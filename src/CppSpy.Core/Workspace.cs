@@ -1,0 +1,361 @@
+using CppSpy.Core.Decompiler;
+using CppSpy.Core.Analysis;
+using CppSpy.Core.Il2Cpp;
+using CppSpy.Core.Scripting;
+
+namespace CppSpy.Core;
+
+public sealed record WorkspacePrompts(
+    Func<string, string?> LocateBinary,
+    Func<string, bool> ConfirmMismatch,
+    Func<IReadOnlyList<string>, string?>? ChooseEntry = null);
+
+public sealed class Workspace : IDisposable
+{
+    public const string MetaIl2CppMetadata = "il2cpp_metadata";
+    private const long InstructionIndexLimit = 24L * 1024 * 1024;
+
+    private SearchIndex? _search;
+    private ScriptEngine? _scriptEngine;
+    private bool _edited;
+
+    private Workspace(BinaryImage image, Project project)
+    {
+        Image = image;
+        Project = project;
+        project.Changed += () => _edited = true;
+    }
+
+    public BinaryImage Image { get; }
+    public Project Project { get; private set; }
+
+    public string? ArchivePath { get; private set; }
+
+    public string? MetadataPath { get; private set; }
+
+    public byte[]? MetadataBytes { get; private set; }
+
+    public MetadataRecoveryReport? MetadataRecovery { get; private set; }
+
+    public bool NeedsMetadata => Il2CppLocator.LooksLikeIl2Cpp(Image) && Image.Il2Cpp is null;
+
+    public Il2CppProgram? Il2Cpp => Image.Il2Cpp;
+
+    public bool HasUnsavedChanges => Project.FilePath is null && _edited;
+
+    public ScriptEngine ScriptEngine => _scriptEngine ??= new ScriptEngine(Image);
+
+    public SearchIndex? Search => _search;
+    public bool SearchReady => _search is not null;
+    public event Action? SearchIndexed;
+
+    private CSharpWriter? _writer;
+
+    public CSharpOptions CSharpOptions => _csOptions ??= new CSharpOptions { BodyWriter = (method, builder, writer) => Decompiler?.WriteBody(method, builder, writer) ?? false };
+    private CSharpOptions? _csOptions;
+
+    private MethodDecompiler? _decompiler;
+
+    public MethodDecompiler? Decompiler
+    {
+        get
+        {
+            if (Il2Cpp is not { } program) return null;
+            if (_decompiler is null || !ReferenceEquals(_decompiler.Program, program)) _decompiler = new MethodDecompiler(program);
+            return _decompiler;
+        }
+    }
+
+    public CSharpWriter? CSharp => Il2Cpp is null ? null : _writer ??= new CSharpWriter(Il2Cpp, CSharpOptions);
+
+    public void ResetWriter() => _writer = null;
+
+    public void DetachMetadata()
+    {
+        Image.Il2Cpp = null;
+        MetadataRecovery = null;
+        MetadataPath = null;
+        MetadataBytes = null;
+        _writer = null;
+        _decompiler = null;
+        _search?.Dispose();
+        _search = null;
+    }
+
+    public static async Task<Result<Workspace>> OpenAsync(string path, WorkspacePrompts prompts, CancellationToken cancellationToken = default, IProgress<string>? progress = null)
+    {
+        if (path.EndsWith(".cppspy", StringComparison.OrdinalIgnoreCase))
+            return await OpenProjectAsync(path, prompts, cancellationToken, progress);
+        if (ApkArchive.IsArchivePath(path))
+            return await OpenArchiveAsync(path, null, prompts, cancellationToken, progress: progress);
+        return await OpenBinaryAsync(path, prompts, cancellationToken, progress);
+    }
+
+    private static async Task<Result<Workspace>> OpenBinaryAsync(string path, WorkspacePrompts prompts, CancellationToken cancellationToken, IProgress<string>? progress)
+    {
+        var loaded = await Task.Run(() => Analyzer.LoadAndAnalyze(path, CppFiltDemangler.TryCreate(), cancellationToken, progress), cancellationToken);
+        if (!loaded.IsOk) return Result<Workspace>.Fail(loaded.Error!);
+        var image = loaded.Value!;
+
+        var project = TryOpenSibling(path + ".cppspy", image, prompts);
+        return await FinishAsync(image, project ?? Project.Create(image).Unwrap(), archivePath: null, cancellationToken, progress: progress);
+    }
+
+    private static async Task<Result<Workspace>> OpenArchiveAsync(string archivePath, string? entry, WorkspacePrompts prompts, CancellationToken cancellationToken, Project? project = null, IProgress<string>? progress = null)
+    {
+        var opened = ApkArchive.Open(archivePath);
+        if (!opened.IsOk) return Result<Workspace>.Fail(opened.Error!);
+        using var archive = opened.Value!;
+
+        entry ??= archive.DefaultLibrary();
+        if (entry is null)
+        {
+            var libraries = archive.NativeLibraries();
+            if (libraries.Count == 0) return Result<Workspace>.Fail($"no arm64-v8a native libraries in {archivePath}");
+            entry = prompts.ChooseEntry?.Invoke(libraries);
+            if (entry is null) return Result<Workspace>.Fail("cancelled");
+        }
+        byte[]? libraryBytes = archive.Read(entry);
+        if (libraryBytes is null) return Result<Workspace>.Fail($"'{entry}' not found in {archivePath}");
+        string? metaEntry = Il2CppLocator.LooksLikeIl2CppName(entry) ? archive.MetadataEntry() : null;
+        byte[]? metadataBytes = metaEntry is null ? null : archive.Read(metaEntry);
+        string display = archivePath + "!/" + entry;
+
+        var loaded = await Task.Run(() =>
+        {
+            var result = ElfLoader.Load(libraryBytes, display);
+            if (result.IsOk) Analyzer.Run(result.Value!, CppFiltDemangler.TryCreate(), cancellationToken, progress);
+            return result;
+        }, cancellationToken);
+        if (!loaded.IsOk) return Result<Workspace>.Fail(loaded.Error!);
+        var image = loaded.Value!;
+
+        string projectPath = archivePath + "." + Path.GetFileName(entry) + ".cppspy";
+        if (project is not null && !project.Matches(image) &&
+            !prompts.ConfirmMismatch("This project was created for a different build of the library (SHA-256 differs).\nAddresses may not line up. Open it anyway?"))
+        {
+            project.Dispose();
+            return Result<Workspace>.Fail("project cancelled: binary does not match");
+        }
+        project ??= TryOpenSibling(projectPath, image, prompts) ?? Project.Create(image).Unwrap();
+        return await FinishAsync(image, project, archivePath, cancellationToken, metadataBytes, metaEntry is null ? null : archivePath + "!/" + metaEntry, progress);
+    }
+
+    private static Project? TryOpenSibling(string siblingPath, BinaryImage image, WorkspacePrompts prompts)
+    {
+        if (!File.Exists(siblingPath)) return null;
+        var opened = Project.Open(siblingPath);
+        if (!opened.IsOk) return null;
+        var project = opened.Value!;
+        if (!project.Matches(image) &&
+            !prompts.ConfirmMismatch($"'{Path.GetFileName(siblingPath)}' was created for a different build of this file.\nLoad its comments, renames and patches anyway?"))
+        {
+            project.Dispose();
+            return null;
+        }
+        return project;
+    }
+
+    private static async Task<Result<Workspace>> OpenProjectAsync(string path, WorkspacePrompts prompts, CancellationToken cancellationToken, IProgress<string>? progress)
+    {
+        var opened = Project.Open(path);
+        if (!opened.IsOk) return Result<Workspace>.Fail(opened.Error!);
+        var project = opened.Value!;
+
+        string binary = project.BinaryPath;
+        int bang = binary.IndexOf("!/", StringComparison.Ordinal);
+        if (bang > 0)
+        {
+            string archive = binary[..bang], entry = binary[(bang + 2)..];
+            if (!File.Exists(archive))
+            {
+                string? located = prompts.LocateBinary($"The archive for this project was not found:\n{PathDisplay.Mask(archive)}\n\nLocate it?");
+                if (located is null) { project.Dispose(); return Result<Workspace>.Fail("project cancelled: archive not found"); }
+                archive = located;
+            }
+            return await OpenArchiveAsync(archive, entry, prompts, cancellationToken, project, progress);
+        }
+
+        if (!File.Exists(binary))
+        {
+            string? located = prompts.LocateBinary($"The binary for this project was not found:\n{PathDisplay.Mask(binary)}\n\nLocate it?");
+            if (located is null) { project.Dispose(); return Result<Workspace>.Fail("project cancelled: binary not found"); }
+            binary = located;
+        }
+
+        var loaded = await Task.Run(() => Analyzer.LoadAndAnalyze(binary, CppFiltDemangler.TryCreate(), cancellationToken, progress), cancellationToken);
+        if (!loaded.IsOk) { project.Dispose(); return Result<Workspace>.Fail(loaded.Error!); }
+        var image = loaded.Value!;
+
+        if (!project.Matches(image) &&
+            !prompts.ConfirmMismatch("This project was created for a different build of the binary (SHA-256 differs).\nAddresses may not line up. Open it anyway?"))
+        {
+            project.Dispose();
+            return Result<Workspace>.Fail("project cancelled: binary does not match");
+        }
+        return await FinishAsync(image, project, archivePath: null, cancellationToken, progress: progress);
+    }
+
+    private static async Task<Result<Workspace>> FinishAsync(BinaryImage image, Project project, string? archivePath, CancellationToken cancellationToken,
+                                                             byte[]? archiveMetadata = null, string? archiveMetadataName = null, IProgress<string>? progress = null)
+    {
+        var workspace = new Workspace(image, project) { ArchivePath = archivePath };
+
+        if (Il2CppLocator.LooksLikeIl2Cpp(image))
+        {
+            string? remembered = project.GetMeta(MetaIl2CppMetadata);
+            if (archiveMetadata is not null)
+            {
+                var attached = await workspace.AttachMetadataAsync(archiveMetadata, archiveMetadataName ?? "global-metadata.dat", cancellationToken, progress);
+                if (!attached.IsOk)
+                {
+                    workspace.MetadataPath = archiveMetadataName ?? "global-metadata.dat";
+                    workspace.MetadataBytes = (byte[])archiveMetadata.Clone();
+                }
+            }
+            else if (remembered is not null && File.Exists(remembered))
+                await workspace.AttachMetadataFileAsync(remembered, cancellationToken, progress);
+            else if (!image.Path.Contains("!/") && Il2CppLocator.FindMetadata(image.Path) is { } found)
+                await workspace.AttachMetadataFileAsync(found, cancellationToken, progress);
+        }
+
+        project.ApplyTo(image);
+        if (image.Patches.Count > 0) image.XRefs = XRefBuilder.Build(image);
+        workspace._edited = false;
+        return Result<Workspace>.Ok(workspace);
+    }
+
+    public Task<Result<ApplyStats>> AttachMetadataFileAsync(string path, CancellationToken cancellationToken = default, IProgress<string>? progress = null)
+    {
+        byte[] data;
+        try { data = File.ReadAllBytes(path); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Task.FromResult(Result<ApplyStats>.Fail($"failed to read '{path}': {exception.Message}"));
+        }
+        return AttachMetadataAsync(data, path, cancellationToken, progress);
+    }
+
+    public async Task<Result<ApplyStats>> AttachMetadataAsync(byte[] data, string displayPath, CancellationToken cancellationToken = default, IProgress<string>? progress = null)
+    {
+        var result = await Task.Run(() =>
+        {
+            progress?.Report("Reading global-metadata.dat...");
+
+            var parsed = MetadataParser.Parse(data);
+            if (!parsed.IsOk) return Result<ApplyStats>.Fail(parsed.Error!);
+            progress?.Report($"Locating IL2CPP registration tables ({parsed.Value!.Types.Length:N0} types, {parsed.Value.Methods.Length:N0} methods)...");
+            var program = Il2CppProgram.Build(Image, parsed.Value!);
+            if (!program.IsOk) return Result<ApplyStats>.Fail(program.Error!);
+            progress?.Report("Naming managed methods...");
+            var stats = Il2CppApplier.Apply(Image, program.Value!);
+            if (stats.FunctionsCreated > 0)
+            {
+                progress?.Report("Rebuilding cross-references...");
+                Image.XRefs = XRefBuilder.Build(Image, cancellationToken);
+            }
+            return Result<ApplyStats>.Ok(stats);
+        }, cancellationToken);
+
+        if (result.IsOk)
+        {
+            MetadataPath = displayPath;
+            MetadataBytes = (byte[])data.Clone();
+            _writer = null;
+            Project.SetMeta(MetaIl2CppMetadata, displayPath);
+
+            _search?.Dispose();
+            _search = null;
+        }
+        return result;
+    }
+
+    public void MarkMetadataRecovered(MetadataRecoveryReport report) => MetadataRecovery = report;
+
+    public async Task BuildSearchIndexAsync(bool? includeInstructions = null)
+    {
+        long execBytes = Image.Sections.Where(s => s.IsExec && s.HasFileData).Sum(s => (long)s.Size);
+        bool instructions = includeInstructions ?? execBytes <= InstructionIndexLimit;
+        var index = await Task.Run(() =>
+        {
+            var searchIndex = new SearchIndex();
+            searchIndex.Build(Image, instructions);
+            return searchIndex;
+        });
+        _search?.Dispose();
+        _search = index;
+        SearchIndexed?.Invoke();
+    }
+
+    public Result<bool> SaveProjectAs(string path)
+    {
+        var result = Project.SaveAs(path);
+        if (result.IsOk) _edited = false;
+        return result;
+    }
+
+    public void SetComment(ulong address, string? text)
+    {
+        text = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        Project.SetComment(address, text);
+        if (text is null) Image.Comments.Remove(address); else Image.Comments[address] = text;
+        if (Image.FunctionAt(address) is { } function && function.IsDisassembled)
+            foreach (var i in function.Instructions.Where(i => i.Addr == address)) i.Comment = text ?? "";
+        if (text is not null) _search?.Add(HitKind.Comment, address, text);
+    }
+
+    public void RenameFunction(Function function, string? newName)
+    {
+        newName = string.IsNullOrWhiteSpace(newName) || newName == function.Name ? null : newName.Trim();
+        Project.SetRename(function.Name, newName);
+        function.UserName = newName;
+        if (newName is not null) _search?.Add(HitKind.Symbol, function.Addr, newName);
+    }
+
+    public bool IsBookmarked(ulong address) => Project.Bookmarks().Any(b => b.Addr == address);
+
+    public bool ToggleBookmark(ulong address, string label)
+    {
+        if (IsBookmarked(address)) { Project.RemoveBookmark(address); return false; }
+        Project.SetBookmark(address, label);
+        return true;
+    }
+
+    public Result<Patch> PatchBytes(ulong address, byte[] bytes)
+    {
+        if (Image.VaddrToOffset(address) is not { } fileOffset)
+            return Result<Patch>.Fail($"address 0x{address:X} is not mapped in the file");
+        var result = Patcher.Apply(Image, (long)fileOffset, bytes);
+        if (result.IsOk) AfterPatch(result.Value!);
+        return result;
+    }
+
+    public Result<Patch> PatchAssembly(ulong address, string assembly)
+    {
+        var result = Patcher.PatchAssembly(Image, address, assembly);
+        if (result.IsOk) AfterPatch(result.Value!);
+        return result;
+    }
+
+    public void RevertAllPatches()
+    {
+        foreach (var patch in Image.Patches.ToList())
+        {
+            Patcher.Revert(Image, patch);
+            Project.RemovePatch(patch.Offset);
+        }
+        Image.XRefs = XRefBuilder.Build(Image);
+    }
+
+    private void AfterPatch(Patch patch)
+    {
+        Project.SetPatch(patch);
+        Image.XRefs = XRefBuilder.Build(Image);
+    }
+
+    public void Dispose()
+    {
+        _search?.Dispose();
+        Project.Dispose();
+    }
+}

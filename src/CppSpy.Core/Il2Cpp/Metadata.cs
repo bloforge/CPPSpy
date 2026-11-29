@@ -1,0 +1,254 @@
+using System.Buffers.Binary;
+using System.Text;
+
+namespace CppSpy.Core.Il2Cpp;
+
+public readonly record struct TypeDef(
+    int NameIndex, int NamespaceIndex, int ByvalTypeIndex, int DeclaringTypeIndex, int ParentIndex, int ElementTypeIndex,
+    int GenericContainerIndex, uint Flags, int FieldStart, int MethodStart, int EventStart, int PropertyStart,
+    int NestedTypesStart, int InterfacesStart, int VtableStart, int InterfaceOffsetsStart,
+    ushort MethodCount, ushort PropertyCount, ushort FieldCount, ushort EventCount,
+    ushort NestedTypeCount, ushort VtableCount, ushort InterfacesCount, ushort InterfaceOffsetsCount,
+    uint Bitfield, uint Token)
+{
+    public bool IsValueType => (Bitfield & 1) != 0;
+    public bool IsEnum => (Bitfield & 2) != 0;
+    public bool HasFinalizer => (Bitfield & 4) != 0;
+    public bool HasCctor => (Bitfield & 8) != 0;
+    public bool IsBlittable => (Bitfield & 16) != 0;
+}
+
+public readonly record struct MethodDef(
+    int NameIndex, int DeclaringType, int ReturnType, uint ReturnParameterToken, int ParameterStart,
+    int GenericContainerIndex, uint Token, ushort Flags, ushort IFlags, ushort Slot, ushort ParameterCount);
+
+public readonly record struct FieldDef(int NameIndex, int TypeIndex, uint Token);
+public readonly record struct ParamDef(int NameIndex, uint Token, int TypeIndex);
+public readonly record struct PropertyDef(int NameIndex, int Get, int Set, uint Attrs, uint Token);
+public readonly record struct EventDef(int NameIndex, int TypeIndex, int Add, int Remove, int Raise, uint Token);
+public readonly record struct GenericContainerDef(int OwnerIndex, int TypeArgc, int IsMethod, int GenericParameterStart);
+public readonly record struct GenericParamDef(int OwnerIndex, int NameIndex, short ConstraintsStart, short ConstraintsCount, ushort Num, ushort Flags);
+public readonly record struct InterfaceOffsetPair(int TypeIndex, int Offset);
+public readonly record struct ImageDef(
+    int NameIndex, int AssemblyIndex, int TypeStart, uint TypeCount, int ExportedTypeStart, uint ExportedTypeCount,
+    int EntryPointIndex, uint Token, int CustomAttributeStart, uint CustomAttributeCount);
+public readonly record struct AssemblyDef(
+    int ImageIndex, uint Token, int ReferencedAssemblyStart, int ReferencedAssemblyCount, int NameIndex, int CultureIndex,
+    int PublicKeyIndex, uint HashAlg, int HashLen, uint HashFlags, int Major, int Minor, int Build, int Revision);
+public readonly record struct FieldDefault(int FieldIndex, int TypeIndex, int DataIndex);
+public readonly record struct ParamDefault(int ParameterIndex, int TypeIndex, int DataIndex);
+public readonly record struct StringLiteralDef(uint Length, int DataIndex);
+public readonly record struct FieldRef(int TypeIndex, int FieldIndex);
+
+public sealed class Il2CppMetadata
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<int, string> _strings = new();
+
+    public required int Version { get; init; }
+    public required byte[] Data { get; init; }
+    public required int StringOffset { get; init; }
+    public required int StringSize { get; init; }
+    public required int StringLiteralDataOffset { get; init; }
+    public required int DefaultDataOffset { get; init; }
+    public required int DefaultDataSize { get; init; }
+    public int AttributeDataOffset { get; init; }
+    public int AttributeDataSize { get; init; }
+
+    public required TypeDef[] Types { get; init; }
+    public required MethodDef[] Methods { get; init; }
+    public required FieldDef[] Fields { get; init; }
+    public required ParamDef[] Parameters { get; init; }
+    public required PropertyDef[] Properties { get; init; }
+    public required EventDef[] Events { get; init; }
+    public required GenericContainerDef[] GenericContainers { get; init; }
+    public required GenericParamDef[] GenericParams { get; init; }
+    public required int[] GenericConstraints { get; init; }
+    public required int[] NestedTypes { get; init; }
+    public required int[] Interfaces { get; init; }
+    public required uint[] VtableMethods { get; init; }
+    public required InterfaceOffsetPair[] InterfaceOffsets { get; init; }
+    public required ImageDef[] Images { get; init; }
+    public required AssemblyDef[] Assemblies { get; init; }
+    public required FieldDefault[] FieldDefaults { get; init; }
+    public required ParamDefault[] ParamDefaults { get; init; }
+    public required StringLiteralDef[] StringLiterals { get; init; }
+    public required FieldRef[] FieldRefs { get; init; }
+
+    public MetadataRecoveryReport? Recovery { get; set; }
+
+    public string GetString(int index)
+    {
+        if (index < 0 || index >= StringSize) return "";
+        if (_strings.TryGetValue(index, out var text)) return text;
+        int start = StringOffset + index, end = start;
+        while (end < Data.Length && Data[end] != 0) end++;
+        text = Encoding.UTF8.GetString(Data, start, end - start);
+        _strings[index] = text;
+        return text;
+    }
+
+    public string GetStringLiteral(int index)
+    {
+        if (index < 0 || index >= StringLiterals.Length) return "";
+        var literal = StringLiterals[index];
+        int start = StringLiteralDataOffset + literal.DataIndex;
+        if (literal.DataIndex < 0 || start < 0 || (long)start + literal.Length > Data.Length) return "";
+        return Encoding.UTF8.GetString(Data, start, (int)literal.Length);
+    }
+
+    public string TypeName(int typeDefIndex) => GetString(Types[typeDefIndex].NameIndex);
+    public string TypeNamespace(int typeDefIndex) => GetString(Types[typeDefIndex].NamespaceIndex);
+
+    public ReadOnlySpan<byte> DefaultData => Data.AsSpan(DefaultDataOffset, Math.Max(0, Math.Min(DefaultDataSize, Data.Length - DefaultDataOffset)));
+}
+
+public static class MetadataParser
+{
+    public const uint Sanity = 0xFAB11BAF;
+
+    private static bool UsesModernAttributeTable(int version) => version >= 29;
+
+    public static Result<Il2CppMetadata> Parse(byte[] data)
+    {
+        if (data.Length < 16) return Result<Il2CppMetadata>.Fail($"file is too small to be global-metadata.dat: {data.Length} bytes");
+        uint sanity = BinaryPrimitives.ReadUInt32LittleEndian(data);
+        if (sanity != Sanity)
+            return Result<Il2CppMetadata>.Fail(
+                $"not a standard global-metadata.dat (magic 0x{sanity:X8}, expected 0xFAB11BAF); it may be encrypted, so decrypt it first");
+
+        int version = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(4));
+        try
+        {
+            return version switch
+            {
+                27 or (>= 29 and <= 38) => ParseModern(data, version),
+                39 => MetadataParserV39.Parse(data, version),
+                >= 24 and <= 26 => Result<Il2CppMetadata>.Fail(
+                    $"metadata version {version} (Unity 2019.x) is not supported yet; versions 27 to 39 are supported (28 untested; 39 only partially)"),
+                28 => Result<Il2CppMetadata>.Fail(
+                    "metadata version 28 is untested (no sample to verify its header layout against); version 27 is supported"),
+                _ => Result<Il2CppMetadata>.Fail($"unsupported metadata version {version}"),
+            };
+        }
+        catch (Exception e) when (e is ArgumentOutOfRangeException or OverflowException or InvalidDataException or IndexOutOfRangeException)
+        {
+            return Result<Il2CppMetadata>.Fail($"corrupt global-metadata.dat (version {version}): {e.Message}");
+        }
+    }
+
+    private enum H
+    {
+        StringLiteral, StringLiteralData, String, Events, Properties, Methods, ParameterDefaultValues, FieldDefaultValues,
+        FieldAndParameterDefaultValueData, FieldMarshaledSizes, Parameters, Fields, GenericParameters, GenericParameterConstraints,
+        GenericContainers, NestedTypes, Interfaces, VtableMethods, InterfaceOffsets, TypeDefinitions, Images, Assemblies,
+        FieldRefs, ReferencedAssemblies, AttributeData, AttributeDataRange, UnresolvedIndirectCallParameterTypes,
+        UnresolvedIndirectCallParameterRanges, WindowsRuntimeTypeNames, WindowsRuntimeStrings, ExportedTypeDefinitions,
+    }
+
+    private static Result<Il2CppMetadata> ParseModern(byte[] data, int version)
+    {
+        int firstOffset = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(8));
+        int pairs = (firstOffset - 8) / 8;
+        if (pairs < (int)H.ExportedTypeDefinitions + 1)
+            return Result<Il2CppMetadata>.Fail($"metadata header of version {version} has {pairs} tables; expected at least 31");
+
+        (int Off, int Size) Tab(H h)
+        {
+            int headerOffset = 8 + 8 * (int)h;
+            int offset = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(headerOffset)), size = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(headerOffset + 4));
+            if (offset < 0 || size < 0 || (long)offset + size > data.Length)
+                throw new InvalidDataException($"table {h} (offset {offset}, size {size}) lies outside the file");
+            return (offset, size);
+        }
+
+        int methodSize = version >= 31 ? 36 : 32;
+
+        T[] Read<T>(H h, int structSize, Func<MetaCursor, T> read)
+        {
+            var (off, size) = Tab(h);
+            if (size % structSize != 0)
+                throw new InvalidDataException($"table {h}: size {size} is not a multiple of the struct size {structSize} (metadata version {version} layout differs from the one assumed)");
+            var result = new T[size / structSize];
+            var cursor = new MetaCursor(data, off);
+            for (int i = 0; i < result.Length; i++) { cursor.Pos = off + i * structSize; result[i] = read(cursor); }
+            return result;
+        }
+
+        var types = Read(H.TypeDefinitions, 88, c => new TypeDef(
+            c.I32(), c.I32(), c.I32(), c.I32(), c.I32(), c.I32(), c.I32(), c.U32(), c.I32(), c.I32(), c.I32(), c.I32(),
+            c.I32(), c.I32(), c.I32(), c.I32(),
+            c.U16(), c.U16(), c.U16(), c.U16(), c.U16(), c.U16(), c.U16(), c.U16(), c.U32(), c.U32()));
+
+        var methods = Read(H.Methods, methodSize, methodCursor =>
+        {
+            int name = methodCursor.I32(), decl = methodCursor.I32(), ret = methodCursor.I32();
+            uint retTok = version >= 31 ? methodCursor.U32() : 0;
+            int parameterStart = methodCursor.I32(), genericContainer = methodCursor.I32();
+            uint token = methodCursor.U32();
+            return new MethodDef(name, decl, ret, retTok, parameterStart, genericContainer, token, methodCursor.U16(), methodCursor.U16(), methodCursor.U16(), methodCursor.U16());
+        });
+
+        var (strOff, strSize) = Tab(H.String);
+        var (slOff, _) = Tab(H.StringLiteralData);
+        var (ddOff, ddSize) = Tab(H.FieldAndParameterDefaultValueData);
+
+        var (adOff, adSize) = Tab(H.AttributeData);
+        Tab(H.AttributeDataRange);
+        bool modernAttrs = UsesModernAttributeTable(version);
+
+        var metadata = new Il2CppMetadata
+        {
+            Version = version,
+            Data = data,
+            StringOffset = strOff,
+            StringSize = strSize,
+            StringLiteralDataOffset = slOff,
+            DefaultDataOffset = ddOff,
+            DefaultDataSize = ddSize,
+            AttributeDataOffset = modernAttrs ? adOff : 0,
+            AttributeDataSize = modernAttrs ? adSize : 0,
+            Types = types,
+            Methods = methods,
+            Fields = Read(H.Fields, 12, c => new FieldDef(c.I32(), c.I32(), c.U32())),
+            Parameters = Read(H.Parameters, 12, c => new ParamDef(c.I32(), c.U32(), c.I32())),
+            Properties = Read(H.Properties, 20, c => new PropertyDef(c.I32(), c.I32(), c.I32(), c.U32(), c.U32())),
+            Events = Read(H.Events, 24, c => new EventDef(c.I32(), c.I32(), c.I32(), c.I32(), c.I32(), c.U32())),
+            GenericContainers = Read(H.GenericContainers, 16, c => new GenericContainerDef(c.I32(), c.I32(), c.I32(), c.I32())),
+            GenericParams = Read(H.GenericParameters, 16, c => new GenericParamDef(c.I32(), c.I32(), c.I16(), c.I16(), c.U16(), c.U16())),
+            GenericConstraints = Read(H.GenericParameterConstraints, 4, c => c.I32()),
+            NestedTypes = Read(H.NestedTypes, 4, c => c.I32()),
+            Interfaces = Read(H.Interfaces, 4, c => c.I32()),
+            VtableMethods = Read(H.VtableMethods, 4, c => c.U32()),
+            InterfaceOffsets = Read(H.InterfaceOffsets, 8, c => new InterfaceOffsetPair(c.I32(), c.I32())),
+            Images = Read(H.Images, 40, c => new ImageDef(c.I32(), c.I32(), c.I32(), c.U32(), c.I32(), c.U32(), c.I32(), c.U32(), c.I32(), c.U32())),
+            Assemblies = Read(H.Assemblies, 64, assemblyCursor =>
+            {
+                var assembly = new AssemblyDef(assemblyCursor.I32(), assemblyCursor.U32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.U32(), assemblyCursor.I32(), assemblyCursor.U32(),
+                                        assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32());
+                return assembly;
+            }),
+            FieldDefaults = Read(H.FieldDefaultValues, 12, c => new FieldDefault(c.I32(), c.I32(), c.I32())),
+            ParamDefaults = Read(H.ParameterDefaultValues, 12, c => new ParamDefault(c.I32(), c.I32(), c.I32())),
+            StringLiterals = Read(H.StringLiteral, 8, c => new StringLiteralDef(c.U32(), c.I32())),
+            FieldRefs = Read(H.FieldRefs, 8, c => new FieldRef(c.I32(), c.I32())),
+        };
+        return Result<Il2CppMetadata>.Ok(metadata);
+    }
+}
+
+internal sealed class MetaCursor
+{
+    private readonly byte[] _d;
+    public int Pos;
+
+    public MetaCursor(byte[] data, int pos) { _d = data; Pos = pos; }
+
+    public int I32() { int number = BinaryPrimitives.ReadInt32LittleEndian(_d.AsSpan(Pos)); Pos += 4; return number; }
+    public uint U32() { uint number = BinaryPrimitives.ReadUInt32LittleEndian(_d.AsSpan(Pos)); Pos += 4; return number; }
+    public short I16() { short number = BinaryPrimitives.ReadInt16LittleEndian(_d.AsSpan(Pos)); Pos += 2; return number; }
+    public ushort U16() { ushort number = BinaryPrimitives.ReadUInt16LittleEndian(_d.AsSpan(Pos)); Pos += 2; return number; }
+    public ulong U64() { ulong number = BinaryPrimitives.ReadUInt64LittleEndian(_d.AsSpan(Pos)); Pos += 8; return number; }
+    public byte U8() => _d[Pos++];
+
+    public int Idx(int width) => width switch { 1 => (sbyte)U8(), 2 => I16(), _ => I32() };
+}

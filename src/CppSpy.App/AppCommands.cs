@@ -1,0 +1,54 @@
+using System.Windows.Input;
+
+namespace CppSpy.App;
+
+public static class AppCommands
+{
+    private static RoutedUICommand Make(string text, string name, Key key = Key.None, ModifierKeys modifiers = ModifierKeys.None,
+                                        Key altKey = Key.None, ModifierKeys altModifiers = ModifierKeys.None)
+    {
+        var gestures = new InputGestureCollection();
+        if (key != Key.None) gestures.Add(new KeyGesture(key, modifiers));
+        if (altKey != Key.None) gestures.Add(new KeyGesture(altKey, altModifiers));
+        return new RoutedUICommand(text, name, typeof(AppCommands), gestures);
+    }
+
+    public static readonly RoutedUICommand OpenProject = Make("Open Project...", nameof(OpenProject), Key.O, ModifierKeys.Control | ModifierKeys.Shift);
+    public static readonly RoutedUICommand ExportPatched = Make("Export Patched .so...", nameof(ExportPatched), Key.E, ModifierKeys.Control);
+    public static readonly RoutedUICommand CloseTab = Make("Close Tab", nameof(CloseTab), Key.W, ModifierKeys.Control);
+
+    public static readonly RoutedUICommand Jump = Make("Jump to Address...", nameof(Jump), Key.G, ModifierKeys.Control);
+    public static readonly RoutedUICommand GoToAnything = Make("Go to Anything...", nameof(GoToAnything), Key.P, ModifierKeys.Control);
+    public static readonly RoutedUICommand CommandPalette = Make("Command Palette...", nameof(CommandPalette), Key.P, ModifierKeys.Control | ModifierKeys.Shift);
+    public static readonly RoutedUICommand Search = Make("Search Everything...", nameof(Search), Key.F, ModifierKeys.Control | ModifierKeys.Shift);
+    public static readonly RoutedUICommand Back = Make("Back", nameof(Back), Key.Left, ModifierKeys.Alt, Key.BrowserBack);
+    public static readonly RoutedUICommand Forward = Make("Forward", nameof(Forward), Key.Right, ModifierKeys.Alt, Key.BrowserForward);
+    public static readonly RoutedUICommand FocusNavigator = Make("Filter Sidebar", nameof(FocusNavigator), Key.L, ModifierKeys.Control);
+
+    public static readonly RoutedUICommand Cfg = Make("Control Flow Graph", nameof(Cfg), Key.G, ModifierKeys.Control | ModifierKeys.Shift);
+    public static readonly RoutedUICommand ExportDot = Make("Export CFG as DOT...", nameof(ExportDot));
+    public static readonly RoutedUICommand Symbols = Make("Imports & Exports", nameof(Symbols), Key.I, ModifierKeys.Control | ModifierKeys.Shift);
+    public static readonly RoutedUICommand Rename = Make("Rename Function...", nameof(Rename));
+
+    public static readonly RoutedUICommand LoadMetadata = Make("Load global-metadata.dat...", nameof(LoadMetadata), Key.M, ModifierKeys.Control | ModifierKeys.Shift);
+    public static readonly RoutedUICommand SaveRepairedMetadata = Make("Save Repaired global-metadata.dat...", nameof(SaveRepairedMetadata));
+    public static readonly RoutedUICommand DeobfuscateMetadata = Make("Deobfuscate BeeByte / Mfuscator Metadata...", nameof(DeobfuscateMetadata));
+    public static readonly RoutedUICommand ShowScripts = Make("Show Scripts", nameof(ShowScripts), Key.D5, ModifierKeys.Alt);
+    public static readonly RoutedUICommand ExportAllScripts = Make("Export All Scripts (C# + C++)...", nameof(ExportAllScripts));
+    public static readonly RoutedUICommand ScanAntiCheat = Make("Scan for Anti-Cheat Checks...", nameof(ScanAntiCheat));
+    public static readonly RoutedUICommand ExportBuildReport = Make("Export Build Report (Markdown)...", nameof(ExportBuildReport));
+    public static readonly RoutedUICommand ExportDump = Make("Export C# Dump (dump.cs)...", nameof(ExportDump));
+    public static readonly RoutedUICommand ExportScript = Make("Export script.json (Il2CppDumper)...", nameof(ExportScript));
+    public static readonly RoutedUICommand ExportIda = Make("Export Names for IDA (Python)...", nameof(ExportIda));
+    public static readonly RoutedUICommand ExportGhidra = Make("Export Names for Ghidra (Python)...", nameof(ExportGhidra));
+
+    public static readonly RoutedUICommand Console = Make("Console", nameof(Console), Key.OemTilde, ModifierKeys.Control);
+    public static readonly RoutedUICommand RunScript = Make("Run Script...", nameof(RunScript));
+    public static readonly RoutedUICommand RevertPatches = Make("Revert All Patches", nameof(RevertPatches));
+    public static readonly RoutedUICommand ShowFunctions = Make("Show Functions", nameof(ShowFunctions), Key.D1, ModifierKeys.Alt);
+    public static readonly RoutedUICommand ShowTypes = Make("Show Types", nameof(ShowTypes), Key.D2, ModifierKeys.Alt);
+    public static readonly RoutedUICommand ShowStrings = Make("Show Strings", nameof(ShowStrings), Key.D3, ModifierKeys.Alt);
+    public static readonly RoutedUICommand ShowBinary = Make("Show Binary", nameof(ShowBinary), Key.D4, ModifierKeys.Alt);
+
+    public static readonly RoutedUICommand CheckForUpdates = Make("Check for updates", nameof(CheckForUpdates));
+}

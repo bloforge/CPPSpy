@@ -1,0 +1,34 @@
+<Window x:Class="CppSpy.App.Dialogs.SearchDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Search" Width="760" Height="520" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="12">
+        <DockPanel DockPanel.Dock="Top">
+            <TextBox x:Name="Query" FontSize="14" MinHeight="28" TextChanged="OnQueryChanged" PreviewKeyDown="OnQueryKeyDown"/>
+        </DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,8,0,8">
+            <CheckBox x:Name="KSymbols" Content="Symbols" IsChecked="True" Margin="0,0,16,0" Click="OnKindChanged"/>
+            <CheckBox x:Name="KStrings" Content="Strings" IsChecked="True" Margin="0,0,16,0" Click="OnKindChanged"/>
+            <CheckBox x:Name="KInsns" Content="Instructions" IsChecked="True" Margin="0,0,16,0" Click="OnKindChanged"/>
+            <CheckBox x:Name="KComments" Content="Comments" IsChecked="True" Click="OnKindChanged"/>
+        </StackPanel>
+        <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="0,8,0,0"/>
+        <ListView x:Name="Results" FontFamily="{StaticResource MonoFont}" MouseDoubleClick="OnResultDoubleClick"
+                  PreviewKeyDown="OnResultsKeyDown" VirtualizingPanel.IsVirtualizing="True">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">
+                    <Setter Property="MinHeight" Value="20"/>
+                    <Setter Property="Padding" Value="2,1"/>
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="Kind" Width="90" DisplayMemberBinding="{Binding Kind}"/>
+                    <GridViewColumn Header="Address" Width="100" DisplayMemberBinding="{Binding AddrText}"/>
+                    <GridViewColumn Header="In" Width="190" DisplayMemberBinding="{Binding Where}"/>
+                    <GridViewColumn Header="Match" Width="340" DisplayMemberBinding="{Binding Text}"/>
+                </GridView>
+            </ListView.View>
+        </ListView>
+    </DockPanel>
+</Window>

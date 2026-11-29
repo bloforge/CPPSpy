@@ -1,0 +1,191 @@
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using CppSpy.App.ViewModels;
+using CppSpy.Core;
+using CppSpy.Core.Explorer;
+
+namespace CppSpy.App.Controls;
+
+public partial class ExplorerTree : UserControl
+{
+    private readonly ObservableCollection<ExplorerNodeVm> _roots = new();
+    private readonly List<ExplorerNodeVm> _multi = new();
+    private ExplorerNodeVm? _anchor;
+    private bool _quiet;
+
+    public ExplorerTree()
+    {
+        InitializeComponent();
+        Tree.ItemsSource = _roots;
+    }
+
+    public event Action<ExplorerNode, bool>? NodeActivated;
+
+    public event Action<IReadOnlyList<ExplorerNode>>? ExportScriptsRequested;
+
+    public string EmptyMessage { get; set; } = "nothing to show";
+
+    public void SetRoots(IEnumerable<ExplorerNode> roots)
+    {
+        _quiet = true;
+        try
+        {
+            _roots.Clear();
+            foreach (var root in roots) _roots.Add(new ExplorerNodeVm(root));
+        }
+        finally { _quiet = false; }
+        _multi.Clear();
+        _anchor = null;
+        EmptyText.Text = EmptyMessage;
+        EmptyText.Visibility = _roots.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public void Clear() => SetRoots(Array.Empty<ExplorerNode>());
+
+    private ExplorerNodeVm? Current => Tree.SelectedItem as ExplorerNodeVm;
+
+    private void OnSelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (_quiet || e.NewValue is not ExplorerNodeVm { Model: { } model } || model.HasChildren && model.Tag is null) return;
+        NodeActivated?.Invoke(model, true);
+    }
+
+    private void OnDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject dependencyObject && FindItem(dependencyObject) is { DataContext: ExplorerNodeVm { Model: { } model } } && model.Tag is not null)
+            NodeActivated?.Invoke(model, false);
+    }
+
+    private static TreeViewItem? FindItem(DependencyObject dependencyObject)
+    {
+        while (dependencyObject is not null and not TreeViewItem) dependencyObject = System.Windows.Media.VisualTreeHelper.GetParent(dependencyObject);
+        return dependencyObject as TreeViewItem;
+    }
+
+    private void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject dependencyObject || FindItem(dependencyObject) is not { DataContext: ExplorerNodeVm viewModel }) return;
+        var modifiers = Keyboard.Modifiers;
+        if (modifiers.HasFlag(ModifierKeys.Shift) && _anchor is not null)
+        {
+            var flatNodes = Flatten();
+            int anchorIndex = flatNodes.IndexOf(_anchor), clickedIndex = flatNodes.IndexOf(viewModel);
+            if (anchorIndex < 0 || clickedIndex < 0) return;
+            ClearMulti();
+            foreach (var node in flatNodes.Skip(Math.Min(anchorIndex, clickedIndex)).Take(Math.Abs(clickedIndex - anchorIndex) + 1))
+            {
+                node.IsMultiSelected = true;
+                _multi.Add(node);
+            }
+        }
+        else if (modifiers.HasFlag(ModifierKeys.Control))
+        {
+            if (viewModel.IsMultiSelected) { viewModel.IsMultiSelected = false; _multi.Remove(viewModel); }
+            else { viewModel.IsMultiSelected = true; _multi.Add(viewModel); }
+            _anchor = viewModel;
+        }
+        else
+        {
+            ClearMulti();
+            _anchor = viewModel;
+        }
+    }
+
+    private void ClearMulti()
+    {
+        foreach (var node in _multi) node.IsMultiSelected = false;
+        _multi.Clear();
+    }
+
+    private List<ExplorerNodeVm> Flatten()
+    {
+        var list = new List<ExplorerNodeVm>();
+        void Walk(ExplorerNodeVm node)
+        {
+            list.Add(node);
+            if (node.IsExpanded) foreach (var child in node.Children) Walk(child);
+        }
+        foreach (var root in _roots) Walk(root);
+        return list;
+    }
+
+    private List<ExplorerNode> SelectedScriptNodes()
+    {
+        IEnumerable<ExplorerNodeVm> selected = _multi.Count > 0 ? _multi : Current is { } current ? new[] { current } : Array.Empty<ExplorerNodeVm>();
+        var nodes = new List<ExplorerNode>();
+        foreach (var viewModel in selected)
+            if (viewModel.Model is { Tag: ScriptTag } model) nodes.Add(model);
+        return nodes;
+    }
+
+    private void OnKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Current is not { Model: { } model }) return;
+        if (model.Tag is not null) NodeActivated?.Invoke(model, false);
+        else Current.IsExpanded = !Current.IsExpanded;
+        e.Handled = true;
+    }
+
+    private void OnContextMenuOpened(object sender, RoutedEventArgs e)
+    {
+        var scripts = SelectedScriptNodes();
+        var visibility = scripts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ExportSelectedItem.Visibility = visibility;
+        ExportSeparator.Visibility = visibility;
+        if (scripts.Count > 0) ExportSelectedItem.Header = $"Export Selected Script{(scripts.Count == 1 ? "" : "s")} ({scripts.Count})...";
+    }
+
+    private void OnMenuExportSelected(object sender, RoutedEventArgs e)
+    {
+        var scripts = SelectedScriptNodes();
+        if (scripts.Count > 0) ExportScriptsRequested?.Invoke(scripts);
+    }
+
+    private void OnMenuOpen(object sender, RoutedEventArgs e)
+    {
+        if (Current is { Model: { Tag: not null } model }) NodeActivated?.Invoke(model, false);
+    }
+
+    private void OnMenuCopyName(object sender, RoutedEventArgs e)
+    {
+        if (Current is { } node) CopyText(node.Title);
+    }
+
+    private void OnMenuCopyAddress(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { Model: { } model }) return;
+        string? address = model.Tag switch
+        {
+            Function function => "0x" + function.Addr.ToString("X"),
+            _ => model.Detail,
+        };
+        if (address is not null) CopyText(address);
+    }
+
+    private void OnMenuExpand(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } node) return;
+        foreach (var child in node.Children.Take(500)) child.IsExpanded = true;
+        node.IsExpanded = true;
+    }
+
+    private void OnMenuCollapseAll(object sender, RoutedEventArgs e)
+    {
+        foreach (var root in _roots) Collapse(root);
+    }
+
+    private static void Collapse(ExplorerNodeVm node)
+    {
+        if (!node.IsExpanded) return;
+        foreach (var child in node.Children) Collapse(child);
+        node.IsExpanded = false;
+    }
+
+    private static void CopyText(string text)
+    {
+        try { Clipboard.SetText(text); }
+        catch (System.Runtime.InteropServices.ExternalException) { }
+    }
+}

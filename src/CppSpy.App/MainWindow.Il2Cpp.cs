@@ -1,0 +1,283 @@
+using System.IO;
+using System.Windows;
+using CppSpy.App.Dialogs;
+using CppSpy.App.Documents;
+using CppSpy.App.Views;
+using CppSpy.Core;
+using CppSpy.Core.Analysis;
+using CppSpy.Core.Explorer;
+using CppSpy.Core.Il2Cpp;
+using Microsoft.Win32;
+
+namespace CppSpy.App;
+
+public partial class MainWindow
+{
+    private async Task LoadMetadataDialogAsync()
+    {
+        if (_ws is null) return;
+        string? start = Il2CppLocator.CandidatePaths(_ws.Image.Path.Split("!/")[0]).Select(Path.GetDirectoryName).FirstOrDefault(d => d is not null && Directory.Exists(d));
+        var dialog = new OpenFileDialog
+        {
+            Title = "Select global-metadata.dat",
+            Filter = "Unity metadata (global-metadata.dat)|global-metadata.dat|Data files (*.dat)|*.dat|All files (*.*)|*.*",
+            InitialDirectory = start ?? _settings.LastFolder,
+        };
+        if (dialog.ShowDialog(this) == true) await AttachMetadataFromAsync(dialog.FileName);
+    }
+
+    public async Task DeobfuscateMetadataAsync()
+    {
+        if (_ws is null) return;
+        var dialog = new OpenFileDialog
+        {
+            Title = "Select global-metadata.dat to deobfuscate",
+            Filter = "Unity metadata (global-metadata.dat)|global-metadata.dat|Data files (*.dat)|*.dat|All files (*.*)|*.*"
+        };
+        if (dialog.ShowDialog(this) == true) await AttachMetadataFromAsync(dialog.FileName);
+    }
+
+    private async Task<(ApplyStats Stats, MetadataRecoveryReport Report)?> RepairAndAttachMetadataAsync(
+        Workspace workspace, byte[]? embeddedBytes, string path, string originalError, IProgress<string> progress)
+    {
+        SetBusy(true, "Repairing obfuscated metadata locally...");
+        byte[] raw;
+        if (embeddedBytes is not null) raw = embeddedBytes;
+        else
+        {
+            try { raw = await File.ReadAllBytesAsync(path); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                SetBusy(false, $"failed to attach {Path.GetFileName(path)}");
+                MessageBox.Show(this, exception.Message, "Cannot use this metadata", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return null;
+            }
+        }
+
+        var recovered = await Task.Run(() => MetadataRecovery.Recover(raw));
+        if (workspace != _ws) return null;
+        if (!recovered.IsOk)
+        {
+            SetBusy(false, $"failed to attach {Path.GetFileName(path)}");
+            MessageBox.Show(this, recovered.Error ?? originalError, "Cannot use this metadata", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return null;
+        }
+        var (data, report) = recovered.Value!;
+
+        var attached = await workspace.AttachMetadataAsync(data, path, default, progress);
+        if (workspace != _ws) return null;
+        if (!attached.IsOk)
+        {
+            SetBusy(false, $"failed to attach {Path.GetFileName(path)}");
+            MessageBox.Show(this, attached.Error, "Cannot use this metadata", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return null;
+        }
+
+        workspace.MarkMetadataRecovered(report);
+        return (attached.Value!, report);
+    }
+
+    private async Task AttachMetadataFromAsync(string path)
+    {
+        if (_ws is null) return;
+        var workspace = _ws;
+        int generation = ++_loadGeneration;
+        var progress = new Progress<string>(status => { if (generation == _loadGeneration) StatusState.Text = status; });
+        SetBusy(true, "Attaching metadata...");
+        try
+        {
+            var result = await workspace.AttachMetadataFileAsync(path, default, progress);
+            if (workspace != _ws) return;
+            if (!result.IsOk)
+            {
+                var recovery = await RepairAndAttachMetadataAsync(workspace, workspace.MetadataBytes, path, result.Error!, progress);
+                if (recovery is null) return;
+                result = Result<ApplyStats>.Ok(recovery.Value.Stats);
+            }
+
+            var stats = result.Value!;
+            CloseTabsOfStaleFunctions();
+            foreach (var document in Documents) document.RefreshContent();
+            Sidebar.Attach(workspace);
+            UpdateIl2CppStatus();
+            MetaBanner.Visibility = Visibility.Collapsed;
+            if (Environment.GetEnvironmentVariable("CPPSPY_SHOT") is null)
+            {
+                if (_ws?.MetadataRecovery is { Recovered: true }) ShowRecoveryNotice();
+                else if (_ws?.Il2Cpp is { LooksBeeByteObfuscated: true }) ShowBeeByteNotice();
+            }
+            _settings.LastFolder = Path.GetDirectoryName(path);
+            SetBusy(false, $"Metadata attached: {stats.MethodsNamed:N0} methods and {stats.GenericsNamed:N0} generic instantiations named" +
+                           (stats.FunctionsCreated > 0 ? $", {stats.FunctionsCreated:N0} functions created" : "") + ". Building search index...");
+            await workspace.BuildSearchIndexAsync();
+            if (workspace == _ws) StatusState.Text = "ready";
+        }
+        catch (Exception exception)
+        {
+            SetBusy(false, $"failed to attach {Path.GetFileName(path)}");
+            MessageBox.Show(this, exception.ToString(), "Unexpected error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void CloseTabsOfStaleFunctions()
+    {
+        if (_ws is null) return;
+        foreach (var entry in _tabs.Values.Where(t => t.Content is FunctionDocument).ToList())
+        {
+            var functionDocument = (FunctionDocument)entry.Content;
+            if (!ReferenceEquals(_ws.Image.FunctionAt(functionDocument.Function.Addr), functionDocument.Function)) { CloseTab(entry); continue; }
+
+            entry.Title.Text = functionDocument.Title;
+        }
+    }
+
+    private void SaveRepairedMetadata()
+    {
+        if (_ws?.Il2Cpp is not { } program) return;
+        var dialog = new SaveFileDialog { Title = "Save repaired global-metadata.dat", Filter = "Unity metadata (global-metadata.dat)|global-metadata.dat|All files (*.*)|*.*", FileName = "global-metadata.repaired.dat" };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            File.WriteAllBytes(dialog.FileName, program.Meta.Data);
+            StatusState.Text = $"Saved {Path.GetFileName(dialog.FileName)}";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, exception.Message, "Cannot write file", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void ShowRecoveryNotice()
+    {
+        if (_ws?.MetadataRecovery is not { Recovered: true } recovery) return;
+        string text = "This game's metadata is obfuscated, so it was repaired automatically:\n\n  - " + string.Join("\n  - ", recovery.Notes) +
+                      "\n\nUse IL2CPP > Save Repaired global-metadata.dat to export a clean copy for other tools.";
+        MessageBox.Show(this, text, "Obfuscated metadata repaired", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void ShowBeeByteNotice()
+    {
+        const string text = "This build looks BeeByte-obfuscated: private fields, methods and locals were renamed to " +
+                             "meaningless capital letters (e.g. BBNBHKBDFMB) at compile time.\n\n" +
+                             "Unlike the encrypted-metadata obfuscators CPPSpy repairs, BeeByte doesn't touch the metadata itself - " +
+                             "there's no mapping left to recover, so nothing needed fixing to parse this file.\n\n" +
+                             "Field names that look BeeByte-shaped are instead shown with a name guessed from their type " +
+                             "(e.g. \"obiActor\" for an ObiActor field), with the original kept in a \"// was ...\" comment next to " +
+                             "the declaration. These are suggestions, not real names - method names are left alone since there's no " +
+                             "reliable signal to guess them from.";
+        MessageBox.Show(this, text, "BeeByte-obfuscated names detected", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private async Task ExportAllScriptsAsync()
+    {
+        if (_ws?.Il2Cpp is not { } program) return;
+        await ExportScriptTypeDefsAsync(ExplorerBuilder.AllScriptTypeDefs(program));
+    }
+
+    private async Task ScanAntiCheatAsync()
+    {
+        if (_ws?.Il2Cpp is not { } program) return;
+        var typeDefs = ExplorerBuilder.AllScriptTypeDefs(program);
+        var workspace = _ws;
+        SetBusy(true, "Scanning for anti-cheat checks...");
+        var progress = new Progress<string>(status => { if (workspace == _ws) StatusState.Text = status; });
+        var findings = workspace.Decompiler is { } decompiler
+            ? await Task.Run(() => AntiCheatScanner.Scan(program, decompiler, typeDefs, progress))
+            : new List<AntiCheatFinding>();
+        if (workspace != _ws) return;
+        SetBusy(false, $"Anti-cheat scan: {findings.Count:N0} finding(s)");
+        OpenAntiCheatResults(program, findings);
+    }
+
+    private void OpenAntiCheatResults(Il2CppProgram program, List<AntiCheatFinding> findings)
+    {
+        if (_tabs.TryGetValue("anticheat", out var stale)) { Tabs.Items.Remove(stale.Tab); _tabs.Remove("anticheat"); }
+        OpenDoc("anticheat", () =>
+        {
+            var view = new AntiCheatResultsView(program, findings);
+            view.NavigateToMethod += mi => OpenMethod(mi);
+            return (view, $"Anti-Cheat Scan ({findings.Count})");
+        }, preview: false);
+    }
+
+    private async Task ExportSelectedScriptsAsync(IReadOnlyList<ExplorerNode> nodes)
+    {
+        var typeDefs = nodes.Select(n => n.Tag).OfType<ScriptTag>().Select(t => t.TypeDef).Distinct().ToList();
+        if (typeDefs.Count > 0) await ExportScriptTypeDefsAsync(typeDefs);
+    }
+
+    private async Task ExportScriptTypeDefsAsync(IReadOnlyList<int> typeDefs)
+    {
+        if (_ws?.Il2Cpp is not { } program || _ws.Decompiler is not { } decompiler || typeDefs.Count == 0) return;
+        var choice = ExportScriptsDialog.Ask(this, typeDefs.Count, _settings.LastFolder);
+        if (choice is not { } exportChoice) return;
+        var workspace = _ws;
+        SetBusy(true, "Exporting scripts...");
+        var progress = new Progress<string>(status => StatusState.Text = status);
+        try
+        {
+            var exportResult = await Task.Run(() => ScriptExporter.ExportScripts(program, decompiler, typeDefs, exportChoice.Folder, exportChoice.IncludeBodies, progress));
+            if (workspace != _ws) return;
+            if (!exportResult.IsOk)
+            {
+                SetBusy(false, $"failed to export to {PathDisplay.Mask(exportChoice.Folder)}");
+                MessageBox.Show(this, exportResult.Error, "Cannot export", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            _settings.LastFolder = exportChoice.Folder;
+            var result = exportResult.Value!;
+            string message = $"Exported {result.Count:N0} script{(result.Count == 1 ? "" : "s")} to {PathDisplay.Mask(exportChoice.Folder)}";
+            if (result.Errors.Count > 0) message += $" ({result.Errors.Count} failed)";
+            SetBusy(false, message);
+            if (result.Errors.Count > 0)
+            {
+                string more = result.Errors.Count > 20 ? $"\n... and {result.Errors.Count - 20} more" : "";
+                MessageBox.Show(this, string.Join("\n", result.Errors.Take(20)) + more, "Some scripts could not be exported", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            SetBusy(false, $"failed to export to {PathDisplay.Mask(exportChoice.Folder)}");
+            MessageBox.Show(this, exception.Message, "Cannot write files", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async Task ExportDumpAsync()
+    {
+        if (_ws?.Il2Cpp is not { } program) return;
+        var dialog = new SaveFileDialog { Title = "Export C# dump", Filter = "C# source (*.cs)|*.cs", FileName = "dump.cs" };
+        if (dialog.ShowDialog(this) != true) return;
+        SetBusy(true, "Exporting dump.cs...");
+        var progress = new Progress<string>(status => StatusState.Text = status);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var writer = new StreamWriter(dialog.FileName, false, new System.Text.UTF8Encoding(false));
+                Il2CppExporter.WriteDump(program, writer, null, progress);
+            });
+            SetBusy(false, $"Exported {Path.GetFileName(dialog.FileName)}");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            SetBusy(false, $"failed to export {Path.GetFileName(dialog.FileName)}");
+            MessageBox.Show(this, exception.Message, "Cannot write file", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void ExportText(string defaultName, string title, string filter, Func<Workspace, string> generate)
+    {
+        if (_ws is null) return;
+        var dialog = new SaveFileDialog { Title = $"Export {title}", Filter = filter, FileName = defaultName };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            File.WriteAllText(dialog.FileName, generate(_ws), new System.Text.UTF8Encoding(false));
+            StatusState.Text = $"Exported {Path.GetFileName(dialog.FileName)}";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, exception.Message, "Cannot write file", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+}

@@ -1,0 +1,76 @@
+using CppSpy.Core.Arch;
+
+namespace CppSpy.Core.Analysis;
+
+public static class Patcher
+{
+    public static Result<Patch> Apply(BinaryImage image, long offset, byte[] bytes) =>
+        ApplyRaw(image, offset, bytes, record: true);
+
+    internal static Result<Patch> ApplyRaw(BinaryImage image, long offset, byte[] bytes, bool record)
+    {
+        if (bytes.Length == 0) return Result<Patch>.Fail("nothing to write");
+        if (offset < 0 || offset + bytes.Length > image.Raw.Length)
+            return Result<Patch>.Fail($"patch at file offset 0x{offset:X} (+{bytes.Length}) is outside the file");
+
+        var original = image.Raw.AsSpan((int)offset, bytes.Length).ToArray();
+
+        var existing = image.Patches.FirstOrDefault(p => p.Offset == offset && p.Replacement.Length == bytes.Length);
+        if (existing is not null) original = existing.Original;
+
+        bytes.CopyTo(image.Raw, (int)offset);
+        var patch = new Patch(offset, original, (byte[])bytes.Clone());
+        if (record)
+        {
+            image.Patches.RemoveAll(p => p.Offset == offset);
+            image.Patches.Add(patch);
+        }
+        Invalidate(image, offset, bytes.Length);
+        return Result<Patch>.Ok(patch);
+    }
+
+    public static Result<bool> Revert(BinaryImage image, Patch patch)
+    {
+        var applied = ApplyRaw(image, patch.Offset, patch.Original, record: false);
+        if (!applied.IsOk) return Result<bool>.Fail(applied.Error!);
+        image.Patches.RemoveAll(p => p.Offset == patch.Offset);
+        return Result<bool>.Ok(true);
+    }
+
+    public static Result<Patch> PatchAssembly(BinaryImage image, ulong address, string assembly)
+    {
+        var assembled = Arm64Assembler.Assemble(assembly, address);
+        if (!assembled.IsOk) return Result<Patch>.Fail(assembled.Error!);
+        if (image.VaddrToOffset(address) is not { } offset) return Result<Patch>.Fail($"address 0x{address:X} is not mapped in the file");
+        return Apply(image, (long)offset, assembled.Value!);
+    }
+
+    public static Result<bool> Export(BinaryImage image, string path)
+    {
+        try
+        {
+            File.WriteAllBytes(path, image.Raw);
+            return Result<bool>.Ok(true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Result<bool>.Fail($"failed to write {path}: {exception.Message}");
+        }
+    }
+
+    private static void Invalidate(BinaryImage image, long offset, int length)
+    {
+        ulong? start = image.OffsetToVaddr((ulong)offset);
+        if (start is null) return;
+        ulong end = start.Value + (ulong)length;
+        foreach (var function in image.Functions)
+        {
+            if (function.Addr < end && function.End > start.Value)
+            {
+                function.Instructions.Clear();
+                function.BasicBlocks.Clear();
+                function.PseudoC = null;
+            }
+        }
+    }
+}

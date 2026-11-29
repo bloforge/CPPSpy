@@ -1,0 +1,118 @@
+using System.Buffers.Binary;
+using CppSpy.Core.Arch;
+
+namespace CppSpy.Core.Analysis;
+
+public static class FunctionFinder
+{
+    private const uint StpFpLrPreMask = 0xFFC07FFF, StpFpLrPre = 0xA9807BFD;
+
+    private const uint StpFpLrOffMask = 0xFFC07FFF, StpFpLrOff = 0xA9007BFD;
+
+    private const uint SubSpMask = 0xFF8003FF, SubSp = 0xD10003FF;
+    private const uint Paciasp = 0xD503233F;
+    private const int SubSpLookahead = 6;
+
+    public static List<Function> Find(BinaryImage image)
+    {
+        var execSections = image.Sections
+            .Where(s => s.IsExec && s.IsAlloc && s.HasFileData && s.Size > 0 && !s.Name.StartsWith(".plt", StringComparison.Ordinal))
+            .OrderBy(s => s.Addr).ToList();
+
+        var byAddress = new SortedDictionary<ulong, Function>();
+
+        foreach (var stub in PltResolver.Resolve(image)) byAddress[stub.Addr] = stub;
+        if (execSections.Count == 0) return byAddress.Values.ToList();
+
+        foreach (var symbol in image.DefinedSymbols)
+        {
+            if (symbol.Kind != SymbolKind.Function || symbol.Addr == 0) continue;
+            ulong address = symbol.Addr & ~1UL;
+            if (!InAny(execSections, address) || byAddress.ContainsKey(address)) continue;
+            byAddress[address] = new Function { Addr = address, Size = symbol.Size, Name = symbol.Name, FromSymbol = true };
+        }
+
+        foreach (var (start, size) in EhFrameParser.Parse(image))
+        {
+            if (!InAny(execSections, start)) continue;
+            if (byAddress.TryGetValue(start, out var known))
+            {
+                if (known.Size == 0) known.Size = size;
+                continue;
+            }
+            byAddress[start] = new Function { Addr = start, Size = size, Name = CppSpy.Core.Naming.NativeNames.Unnamed(start) };
+        }
+
+        var covered = new Coverage(byAddress.Values.Where(f => f.Size > 0));
+        foreach (var section in execSections)
+        {
+            if (image.ReadAt(section.Addr, (int)Math.Min(section.Size, int.MaxValue)) is not { } memory) continue;
+            var code = memory.Span;
+            int words = code.Length / 4;
+            for (int i = 0; i < words; i++)
+            {
+                ulong instructionAddress = section.Addr + (ulong)i * 4;
+                uint word = BinaryPrimitives.ReadUInt32LittleEndian(code[(i * 4)..]);
+
+                if (IsPrologue(code, i, words, word))
+                    AddHeuristic(byAddress, covered, instructionAddress);
+
+                if (A64.IsBl(word) && A64.BranchTarget(instructionAddress, word) is { } target && InAny(execSections, target))
+                    AddHeuristic(byAddress, covered, target);
+            }
+        }
+
+        var ordered = byAddress.Values.ToList();
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            var function = ordered[i];
+            if (function.Size != 0) continue;
+            var section = execSections.First(s => function.Addr >= s.Addr && function.Addr < s.Addr + s.Size);
+            ulong limit = section.Addr + section.Size;
+            if (i + 1 < ordered.Count && ordered[i + 1].Addr < limit) limit = ordered[i + 1].Addr;
+            function.Size = limit - function.Addr;
+        }
+        return ordered;
+    }
+
+    private static bool InAny(List<Section> sections, ulong address) =>
+        sections.Any(s => address >= s.Addr && address < s.Addr + s.Size);
+
+    private static void AddHeuristic(SortedDictionary<ulong, Function> byAddress, Coverage covered, ulong address)
+    {
+        if ((address & 3) != 0 || byAddress.ContainsKey(address) || covered.Contains(address)) return;
+        byAddress[address] = new Function { Addr = address, Name = CppSpy.Core.Naming.NativeNames.Unnamed(address) };
+    }
+
+    private static bool IsPrologue(ReadOnlySpan<byte> code, int index, int words, uint word)
+    {
+        if ((word & StpFpLrPreMask) == StpFpLrPre || word == Paciasp) return true;
+        if ((word & SubSpMask) != SubSp) return false;
+
+        for (int j = index + 1; j <= index + SubSpLookahead && j < words; j++)
+        {
+            uint candidate = BinaryPrimitives.ReadUInt32LittleEndian(code[(j * 4)..]);
+            if ((candidate & StpFpLrOffMask) == StpFpLrOff || (candidate & StpFpLrPreMask) == StpFpLrPre) return true;
+        }
+        return false;
+    }
+
+    private sealed class Coverage
+    {
+        private readonly ulong[] _starts, _ends;
+
+        public Coverage(IEnumerable<Function> functions)
+        {
+            var sorted = functions.OrderBy(f => f.Addr).ToArray();
+            _starts = sorted.Select(f => f.Addr).ToArray();
+            _ends = sorted.Select(f => f.End).ToArray();
+        }
+
+        public bool Contains(ulong address)
+        {
+            int index = Array.BinarySearch(_starts, address);
+            if (index < 0) index = ~index - 1;
+            return index >= 0 && address < _ends[index];
+        }
+    }
+}

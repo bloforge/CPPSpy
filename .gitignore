@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+*.user
+dist/
+dist-*/
+.private/
+.freebuff/
+*.pem
+*.cppspy
+Thumbs.db

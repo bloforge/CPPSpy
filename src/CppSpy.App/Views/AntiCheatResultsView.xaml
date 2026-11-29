@@ -1,0 +1,23 @@
+<UserControl x:Class="CppSpy.App.Views.AntiCheatResultsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="10,8,10,0">
+            <Button DockPanel.Dock="Right" Content="Export Report..." Padding="10,3" Click="OnExportReport"/>
+            <TextBlock x:Name="CountText" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Margin="10,8,10,8" TextWrapping="Wrap"
+                   Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"
+                   Text="Checks that quit/exit the app, look for a known mod/cheat tool, a debugger, root or an emulator, verify the app's own signature, throttle a speed-hack, or alert a Discord/Telegram webhook - regardless of how the containing class or method is named. A lead to review, not proof of anything. Double-click a row to open that method."/>
+        <DataGrid x:Name="Grid" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
+                  GridLinesVisibility="None" SelectionMode="Single" BorderThickness="0"
+                  FontFamily="{StaticResource MonoFont}" MouseDoubleClick="OnDoubleClick">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Signal" Binding="{Binding Signal}" Width="140"/>
+                <DataGridTextColumn Header="Type" Binding="{Binding TypeName}" Width="260"/>
+                <DataGridTextColumn Header="Method" Binding="{Binding MethodName}" Width="200"/>
+                <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

@@ -1,0 +1,43 @@
+<UserControl x:Class="CppSpy.App.Views.WelcomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="760" HorizontalAlignment="Center" Margin="32,56,32,32">
+            <TextBlock Text="CPPSpy" FontSize="40" FontWeight="SemiBold"/>
+            <TextBlock Margin="0,4,0,28" FontSize="15" TextWrapping="Wrap"
+                       Text="Reverse-engineering workbench for arm64-v8a Android libraries, with first-class Unity IL2CPP support."/>
+
+            <UniformGrid Columns="2" Margin="0,0,0,28">
+                <Button Click="OnOpen" HorizontalContentAlignment="Left" Padding="16,14" Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Text="Open library or APK" FontWeight="SemiBold" FontSize="14"/>
+                        <TextBlock Text="A .so, or an .apk/.aab: libil2cpp.so and global-metadata.dat are picked up automatically." TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Button>
+                <Button Click="OnOpenProject" HorizontalContentAlignment="Left" Padding="16,14" Margin="8,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Open project" FontWeight="SemiBold" FontSize="14"/>
+                        <TextBlock Text="Continue with your renames, comments, bookmarks and patches (.cppspy)." TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Button>
+            </UniformGrid>
+
+            <TextBlock x:Name="RecentTitle" Text="Recent" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,8"/>
+            <ItemsControl x:Name="RecentList">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Click="OnRecent" Tag="{Binding Path}" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Padding="8,6">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding Folder}" FontSize="11" Opacity="0.6" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="You can also drop files onto the window. Drop a global-metadata.dat on an open IL2CPP library to attach it."
+                       Margin="0,28,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

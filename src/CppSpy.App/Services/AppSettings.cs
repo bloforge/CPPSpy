@@ -1,0 +1,64 @@
+using System.IO;
+using System.Text.Json;
+
+namespace CppSpy.App.Services;
+
+public sealed class AppSettings
+{
+    private const int MaxRecent = 12;
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    public List<string> Recent { get; set; } = new();
+    public string Theme { get; set; } = "Dark";
+    public double SidebarWidth { get; set; } = 360;
+    public double XRefWidth { get; set; } = 340;
+    public bool ShowXRefs { get; set; } = true;
+    public double CodeFontSize { get; set; } = 13;
+    public double WindowWidth { get; set; } = 1500;
+    public double WindowHeight { get; set; } = 900;
+    public bool WindowMaximized { get; set; }
+    public string? LastFolder { get; set; }
+    public string BackgroundTheme { get; set; } = PremadeThemes.Default;
+    public string? Wallpaper { get; set; }
+    public bool WallpaperBlur { get; set; } = true;
+    public int WallpaperIntensity { get; set; } = 100;
+    public bool FirstRunDone { get; set; }
+    public int Rating { get; set; }
+    public bool CheckForUpdates { get; set; } = true;
+    public string? DismissedUpdate { get; set; }
+
+    private static string Folder => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CPPSpy");
+    public static string FilePath => Path.Combine(Folder, "settings.json");
+
+    public static AppSettings Load()
+    {
+        if (!File.Exists(FilePath)) return new AppSettings();
+        try
+        {
+            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+        }
+        catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return new AppSettings();
+        }
+    }
+
+    public void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+    }
+
+    public void AddRecent(string path)
+    {
+        Recent.RemoveAll(item => string.Equals(item, path, StringComparison.OrdinalIgnoreCase));
+        Recent.Insert(0, path);
+        if (Recent.Count > MaxRecent) Recent.RemoveRange(MaxRecent, Recent.Count - MaxRecent);
+        LastFolder = Path.GetDirectoryName(path);
+    }
+}

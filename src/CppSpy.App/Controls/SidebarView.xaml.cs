@@ -1,0 +1,232 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+using CppSpy.Core;
+using CppSpy.Core.Analysis;
+using CppSpy.Core.Explorer;
+
+namespace CppSpy.App.Controls;
+
+public enum SidebarTab { Types, Scripts, Functions, Strings, Binary, Secrets }
+
+public partial class SidebarView : UserControl
+{
+    private readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(220) };
+    private Workspace? _ws;
+    private int _generation;
+    private bool _built;
+    private bool _initialized;
+    private readonly HashSet<SidebarTab> _populated = new();
+    private List<SecretFinding>? _secretsCache;
+
+    public SidebarView()
+    {
+        InitializeComponent();
+        _debounce.Tick += async (_, _) => { _debounce.Stop(); await ApplyFilterAsync(); };
+        foreach (var tree in new[] { TypesTree, ScriptsTree, FunctionsTree, StringsTree, BinaryTree, SecretsTree })
+        {
+            tree.NodeActivated += (n, preview) => NodeActivated?.Invoke(n, preview);
+            tree.ExportScriptsRequested += nodes => ExportScriptsRequested?.Invoke(nodes);
+        }
+        TypesTree.EmptyMessage = "No managed types.\nLoad a global-metadata.dat\n(File > Load IL2CPP metadata).";
+        ScriptsTree.EmptyMessage = "No scripts.\nLoad a global-metadata.dat\nto list the game's scripts.";
+        FunctionsTree.EmptyMessage = "no functions found";
+        StringsTree.EmptyMessage = "no strings found";
+        SecretsTree.EmptyMessage = "Nothing found.\nChecked every string and managed\nliteral for known secret shapes.";
+        _initialized = true;
+        ShowTab(SidebarTab.Functions);
+    }
+
+    public event Action<ExplorerNode, bool>? NodeActivated;
+
+    public event Action<IReadOnlyList<ExplorerNode>>? ExportScriptsRequested;
+
+    public SidebarTab Current { get; private set; } = SidebarTab.Functions;
+
+    private ExplorerTree TreeFor(SidebarTab tab) => tab switch
+    {
+        SidebarTab.Types => TypesTree,
+        SidebarTab.Scripts => ScriptsTree,
+        SidebarTab.Strings => StringsTree,
+        SidebarTab.Binary => BinaryTree,
+        SidebarTab.Secrets => SecretsTree,
+        _ => FunctionsTree,
+    };
+
+    public void Attach(Workspace? workspace)
+    {
+        _ws = workspace;
+        _populated.Clear();
+        _secretsCache = null;
+        _built = false;
+        Filter.Clear();
+        foreach (var tree in new[] { TypesTree, ScriptsTree, FunctionsTree, StringsTree, BinaryTree, SecretsTree }) tree.Clear();
+
+        DeobfuscateButton.IsEnabled = workspace?.Il2Cpp is not null;
+        bool il2cpp = workspace?.Il2Cpp is not null;
+        TabTypes.Visibility = il2cpp ? Visibility.Visible : Visibility.Collapsed;
+        TabScripts.Visibility = il2cpp ? Visibility.Visible : Visibility.Collapsed;
+        TabBar.Columns = il2cpp ? 6 : 4;
+        if (workspace is null) { Summary.Text = ""; return; }
+
+        _built = true;
+        SelectTab(il2cpp ? SidebarTab.Types : SidebarTab.Functions);
+        Summary.Text = SummaryText();
+    }
+
+    private string SummaryText()
+    {
+        if (_ws is null) return "";
+        var image = _ws.Image;
+        string n(int number) => number.ToString("N0", CultureInfo.InvariantCulture);
+        return _ws.Il2Cpp is { } program
+            ? $"{n(program.Types.Length)} types · {n(image.Functions.Count)} functions · {n(image.Strings.Count + program.Meta.StringLiterals.Length)} strings"
+            : $"{n(image.Functions.Count)} functions · {n(image.Strings.Count)} strings";
+    }
+
+    public void SelectTab(SidebarTab tab)
+    {
+        var button = tab switch
+        {
+            SidebarTab.Types => TabTypes,
+            SidebarTab.Scripts => TabScripts,
+            SidebarTab.Strings => TabStrings,
+            SidebarTab.Binary => TabBinary,
+            SidebarTab.Secrets => TabSecrets,
+            _ => TabFunctions,
+        };
+        if (button.IsChecked == true) ShowTab(tab); else button.IsChecked = true;
+    }
+
+    private void OnTabChecked(object sender, RoutedEventArgs e)
+    {
+        if (_initialized && sender is RadioButton { Tag: string tabName } && Enum.TryParse<SidebarTab>(tabName, out var tab)) ShowTab(tab);
+    }
+
+    private void ShowTab(SidebarTab tab)
+    {
+        Current = tab;
+        foreach (SidebarTab t in Enum.GetValues<SidebarTab>())
+            TreeFor(t).Visibility = t == tab ? Visibility.Visible : Visibility.Collapsed;
+        Hint.Text = tab switch
+        {
+            SidebarTab.Types => "Filter types, methods, fields",
+            SidebarTab.Scripts => "Filter scripts (e.g. GorillaPlayer)",
+            SidebarTab.Functions => "Filter functions or addresses",
+            SidebarTab.Strings => "Filter strings",
+            SidebarTab.Secrets => "Filter findings",
+            _ => "Filter (Ctrl+L)",
+        };
+        if (!_built) return;
+        _ = Populate(tab);
+    }
+
+    private async Task Populate(SidebarTab tab)
+    {
+        if (_ws is null) return;
+        if (!string.IsNullOrWhiteSpace(Filter.Text)) { await ApplyFilterAsync(); return; }
+        if (!_populated.Add(tab)) return;
+        if (tab == SidebarTab.Secrets) EnsureSecrets();
+        TreeFor(tab).SetRoots(Roots(tab));
+    }
+
+    private async void OnDeobfuscate(object sender, RoutedEventArgs e)
+    {
+        if (_ws is null) return;
+        if (Window.GetWindow(this) is MainWindow mainWindow) await mainWindow.DeobfuscateMetadataAsync();
+    }
+
+    private void EnsureSecrets()
+    {
+        if (_secretsCache is not null || _ws is null) return;
+        _secretsCache = SecretScanner.Scan(_ws.Image);
+    }
+
+    private IReadOnlyList<ExplorerNode> Roots(SidebarTab tab)
+    {
+        var workspace = _ws!;
+        return tab switch
+        {
+            SidebarTab.Types when workspace.Il2Cpp is { } program => ExplorerBuilder.Types(program),
+            SidebarTab.Scripts when workspace.Il2Cpp is { } scriptsProgram => ExplorerBuilder.Scripts(scriptsProgram),
+            SidebarTab.Functions => ExplorerBuilder.Functions(workspace.Image),
+            SidebarTab.Strings => ExplorerBuilder.Strings(workspace.Image),
+            SidebarTab.Binary => ExplorerBuilder.Binary(workspace.Image, workspace.Project.Bookmarks()),
+            SidebarTab.Secrets when _secretsCache is not null => ExplorerBuilder.Secrets(workspace.Image, _secretsCache),
+            _ => Array.Empty<ExplorerNode>(),
+        };
+    }
+
+    public void RefreshBinary()
+    {
+        _populated.Remove(SidebarTab.Binary);
+        if (_ws is not null && Current == SidebarTab.Binary && string.IsNullOrWhiteSpace(Filter.Text)) _ = Populate(SidebarTab.Binary);
+    }
+
+    public void RefreshActive()
+    {
+        if (_ws is null) return;
+        _populated.Remove(Current);
+        _ = Populate(Current);
+    }
+
+    public void SetFilter(string text) => Filter.Text = text;
+
+    public void FocusFilter()
+    {
+        Filter.Focus();
+        Filter.SelectAll();
+    }
+
+    private void OnFilterChanged(object sender, TextChangedEventArgs e)
+    {
+        Hint.Visibility = Filter.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _debounce.Stop();
+        _debounce.Start();
+    }
+
+    private void OnFilterKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape) { Filter.Clear(); e.Handled = true; }
+        else if (e.Key == Key.Down) { TreeFor(Current).Focus(); e.Handled = true; }
+    }
+
+    private async Task ApplyFilterAsync()
+    {
+        if (_ws is null || !_built) return;
+        var tab = Current;
+        string query = Filter.Text.Trim();
+        var tree = TreeFor(tab);
+        int generation = ++_generation;
+
+        if (query.Length == 0)
+        {
+            _populated.Remove(tab);
+            await Populate(tab);
+            Summary.Text = SummaryText();
+            return;
+        }
+
+        var workspace = _ws;
+        if (tab == SidebarTab.Secrets) EnsureSecrets();
+        var secretsCache = _secretsCache;
+        IReadOnlyList<ExplorerNode> results = await Task.Run(() => tab switch
+        {
+            SidebarTab.Types when workspace.Il2Cpp is { } program => ExplorerBuilder.SearchTypes(program, query),
+            SidebarTab.Scripts when workspace.Il2Cpp is { } scriptsProgram => ExplorerBuilder.SearchScripts(scriptsProgram, query),
+            SidebarTab.Strings => ExplorerBuilder.SearchStrings(workspace.Image, query),
+            SidebarTab.Binary => ExplorerBuilder.SearchFunctions(workspace.Image, query, 500),
+            SidebarTab.Secrets when secretsCache is not null => ExplorerBuilder.SearchSecrets(workspace.Image, secretsCache, query),
+            SidebarTab.Secrets => Array.Empty<ExplorerNode>(),
+            _ => ExplorerBuilder.SearchFunctions(workspace.Image, query),
+        });
+        if (generation != _generation) return;
+
+        _populated.Remove(tab);
+        tree.EmptyMessage = $"no matches for “{query}”";
+        tree.SetRoots(results);
+        Summary.Text = results.Count == 0 ? "no matches" : $"{results.Count:N0} match(es)" + (results.Count >= 500 ? " (showing the first ones)" : "");
+    }
+}

@@ -1,0 +1,65 @@
+name: release
+
+# Pushing a tag like v0.3.0 checks the version and the changelog, runs the checks, builds CppSpy.exe,
+# and publishes the release with its checksums and the changelog notes.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: check the tag and write the release notes from the changelog
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart("v")
+          $project = Select-String -Path src/CppSpy.App/CppSpy.App.csproj -Pattern '<Version>(.+)</Version>' | Select-Object -First 1
+          if (-not $project) { throw "no <Version> in the csproj" }
+          $declared = $project.Matches[0].Groups[1].Value
+          if ($declared -ne $version) { throw "tag $env:GITHUB_REF_NAME does not match csproj version $declared" }
+          $lines = Get-Content CHANGELOG.md
+          $start = -1
+          for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match ("^## " + [regex]::Escape($version) + "(\s|$)")) { $start = $i; break }
+          }
+          if ($start -lt 0) { throw "CHANGELOG.md has no section for $version" }
+          $body = @()
+          for ($i = $start + 1; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match "^## ") { break }
+            $body += $lines[$i]
+          }
+          Set-Content -Path "$env:RUNNER_TEMP/RELEASE_NOTES.md" -Value $body -Encoding utf8
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: check
+        shell: pwsh
+        run: ./scripts/check.ps1
+
+      - name: package
+        shell: pwsh
+        run: ./scripts/build_release.ps1
+
+      - name: publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view $env:GITHUB_REF_NAME *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "release $env:GITHUB_REF_NAME already exists, leaving its files as they are"
+            exit 0
+          }
+          gh release create $env:GITHUB_REF_NAME dist/CppSpy.exe dist/SHA256SUMS.txt --title "CPPSpy $env:VERSION" --notes-file "$env:RUNNER_TEMP/RELEASE_NOTES.md"
+          if ($LASTEXITCODE -ne 0) { throw "gh failed" }

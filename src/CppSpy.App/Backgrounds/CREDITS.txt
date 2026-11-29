@@ -1,0 +1,18 @@
+Background photos for the premade CPPSpy themes.
+All are from Wikimedia Commons (https://commons.wikimedia.org). Each file was resized to 1920 px wide and saved as JPEG.
+
+sunset.jpg           Sunset on the Aresquiers beach          CC BY 4.0      Christian Ferrer   https://commons.wikimedia.org/wiki/File:Sunset_on_the_Aresquiers_beach.jpg
+city-skyline.jpg     Chateau Frontenac illuminated at night  CC0             (no attribution required)  https://commons.wikimedia.org/wiki/File:Chateau_Frontenac_illuminated_at_night_in_Quebec_City.jpg
+mountains.jpg        Kinner Kailash Mountain Range (edited)  CC BY-SA 4.0   see file page     https://commons.wikimedia.org/wiki/File:Kinner_Kailash_Mountain_Range_(edited).jpg
+northern-lights.jpg  Aurora borealis over Eielson AFB        Public domain  (U.S. Air Force)  https://commons.wikimedia.org/wiki/File:Aurora_borealis_over_Eielson_Air_Force_Base,_Alaska.jpg
+ocean.jpg            Waves at La Corniche                     CC BY 4.0      see file page     https://commons.wikimedia.org/wiki/File:Waves_at_La_Corniche.jpg
+forest.jpg           Baumsilhouetten am Uetliberg             CC BY-SA 4.0   see file page     https://commons.wikimedia.org/wiki/File:Baumsilhouetten_am_Uetliberg_mit_Novembernebel_und_Sonnenstrahlen.jpg
+deep-space.jpg       Keyhole Nebula, Hubble 1999             Public domain  NASA / ESA        https://commons.wikimedia.org/wiki/File:Keyhole_Nebula_-_Hubble_1999.jpg
+lake-night.jpg       Bontecou Lake Milky Way panorama        CC BY-SA 4.0   see file page     https://commons.wikimedia.org/wiki/File:Bontecou_Lake_Milky_Way_panorama.jpg
+desert.jpg           Dunes, Desert du Thar                   CC BY-SA 4.0   see file page     https://commons.wikimedia.org/wiki/File:Dunes,_D%C3%A9sert_du_Thar.jpg
+snow.jpg             Winter in Tatry Mountains, Poland       CC BY 4.0      see file page     https://commons.wikimedia.org/wiki/File:Winter_in_Tatry_Mountains_-_Poland.jpg
+neon-rain.jpg        Neon-lit city street reflected in rain  CC BY-SA 4.0   see file page     https://commons.wikimedia.org/wiki/File:DFC_0505_Neon-lit_city_street_at_night_reflected_in_a_rain_puddle_colorful_signs_and_lights_mirrored_on_the_wet_pavement.jpg
+
+"see file page" means the author name is on the Commons file page linked beside it. CC BY and CC BY-SA files need that name shown.
+
+sunset-video.mp4     Sunset, Sea, Sun (Pixabay video 153976, tiny 2.7 MB version)  Pixabay Content License (free to use, no attribution required)  author shown on the Pixabay page  https://pixabay.com/videos/sunset-sea-sun-evening-atmosphere-153976/

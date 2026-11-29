@@ -1,0 +1,83 @@
+# Privacy
+
+CPPSpy reads the files you open and writes the files you save. It does not send anything anywhere.
+
+## What is read
+
+- **The file you open**: a `.so`, `.apk`, `.aab`, or `.cppspy` file, read from the path you pick. An archive is read in memory. Nothing is unpacked to disk.
+- **The metadata file**: `global-metadata.dat`, from inside the archive, from a path you pick, or from a nearby folder. The app looks in the folder of the library and up to four folders above it, for `global-metadata.dat` and for `assets\bin\Data\Managed\Metadata\global-metadata.dat`.
+- **A sibling project**: when you open a `.so`, the app looks for `<file>.cppspy` next to it, and loads it if it is there.
+- **A script file**: a `.csx` or `.cs` file, only when you choose **Run Script**.
+- **A wallpaper file**: a picture or `.mp4`, only when you choose one. The path is saved in the settings file. The picture is not copied.
+- **Settings**: `%APPDATA%\CPPSpy\settings.json`.
+- **The `PATH` variable**: used to look for `c++filt`, `llvm-cxxfilt`, or `aarch64-linux-android-c++filt`. If one is found, the app starts it as a local process and sends it the mangled names on standard input, so it can demangle them. It reads the names back from standard output. If none is found, names stay mangled.
+- **`APPDATA`**: to find the settings folder. The app reads the user profile folder path so it can show it as `~` in the window and the status bar. This only changes how a path is displayed.
+
+The app does not read other files or your documents, and it does not list other processes. It does not read the clipboard. It writes to the clipboard only when you choose a copy command.
+
+## What is written
+
+| What | Where | When |
+|---|---|---|
+| Settings | `%APPDATA%\CPPSpy\settings.json` | When you close the window, when you open a file (the recent list), and when you change the theme or the wallpaper. |
+| Project file | The path you choose in the save dialog. The suggested name is `<file>.cppspy`, in the folder of the opened file. | When you save the project. Until then, comments, renames, bookmarks, and patches are only in memory. |
+| Exports | The file or folder you choose in a save dialog or folder dialog | When you press an export command. |
+| Single-file extraction | A temporary folder, made by the .NET single-file host | When the release exe starts. The build uses `IncludeNativeLibrariesForSelfExtract`, so native libraries are unpacked to a temp folder and loaded from there. |
+| Video cache | `%TEMP%\CPPSpy\sunset-video.mp4` | When the sunset video wallpaper is shown. The video is copied out of the exe, because the player needs a file. |
+| Update download | `%TEMP%\CPPSpy-update\CppSpy.exe` | When you press Update. The file is checked against the published hash before anything is replaced. |
+| Previous exe | `CppSpy.exe.old`, next to `CppSpy.exe` | When you press Update. It is deleted on the next start. |
+
+The exports are: C# dump, `script.json`, the IDA and Ghidra scripts, the per-script `.cs` and `.cpp` files, the build report, the anti-cheat report, the repaired `global-metadata.dat`, the patched `.so`, a function view's text, and the CFG as a `.dot` file.
+
+The settings file holds: the recent file list (12 paths at most), the last folder, the theme, the wallpaper path and options, the window size and whether it is maximized, the panel widths, the code font size, whether the first-run note was done, the star rating from the first-run note, whether the automatic update check is on, and the release whose update popup you dismissed. It holds no analysis results.
+
+A project file stores the full path of the opened binary (and the archive path for an APK), its SHA-256, and the metadata path. Remove it or check it before you share a project.
+
+The opened binary is never changed. Patches are made to a copy in memory. The patched file is written only when you use **Export Patched .so**, to the path you choose.
+
+CPPSpy keeps no log file and no crash report. It makes no files other than the ones in these tables.
+
+Two developer variables exist. `CPPSPY_SHOT` makes the app save a screenshot of its own window as a PNG to the path in the variable, then use `CPPSPY_VIEW` to pick the view. `CPPSPY_UPDATE_PREVIEW=1` shows the update popup with sample text and skips the network check, for screenshots. `CPPSPY_DEBUG` adds the full exception text to a decompiler error message. None of them is set by default.
+
+## What the scans do
+
+The secret scan, the anti-cheat scan, and the string search match text with local patterns. A match on a webhook URL or an API key does not cause a request. The text of the match stays in the window until you export a report.
+
+An exported report, script, or dump can contain strings from the file you opened, including keys that a scan found. Check an export before you share it.
+
+## Network
+
+CPPSpy has one network feature: the update check. It has no telemetry, no accounts, and no crash upload.
+
+- **Update check.** When CPPSpy starts, it asks GitHub for the latest release of `bloforge/cppspy` and downloads the small `SHA256SUMS.txt` file from that release. It compares the hash listed for `CppSpy.exe` with the hash of the running file. If they differ, a popup shows the release's update log and an Update button. The requests use the generic user agent `CPPSpy` and carry no identifier, no file names, and no data from your analysis.
+- **Update.** Only when you press Update does CPPSpy download `CppSpy.exe` from the release. It checks the download against the published hash before it replaces anything.
+- **Turning it off.** Help > Check for updates on start turns the automatic check off. Help > Check for updates still checks when you ask it to.
+
+The network code is in one file, `src/CppSpy.App/Services/UpdateChecker.cs`. The search table below shows the other places the code starts a process or names a network API.
+
+| Search | Matches |
+|---|---|
+| `HttpClient` | `UpdateChecker.cs` only |
+| `System.Net` | `UpdateChecker.cs` only |
+| `WebClient`, `WebRequest`, `Socket`, `TcpClient` | none |
+| `Process.Start` | 3 |
+
+The three `Process.Start` calls are:
+
+1. `src/CppSpy.Core/Analysis/Demangler.cs`: starts `c++filt` or a similar local tool, with the window hidden and with input and output redirected. It is described above.
+2. `src/CppSpy.App/MainWindow.xaml.cs`: opens `https://github.com/bloforge/cppspy` in your default browser. This runs only when you press the star button on the first-run note. The app does not connect. Your browser does.
+3. `src/CppSpy.App/Services/UpdateChecker.cs`: starts the new `CppSpy.exe` after an update you chose to install.
+
+The dependencies are Capstone (disassembly), Roslyn scripting, `Microsoft.Data.Sqlite`, and AvalonEdit. None of them is used for network access in this code.
+
+**Run Script** and the console execute C# you type or load. That code runs with your user rights and can do anything .NET can do, including network access. CPPSpy does not limit it. Read a script before you run it.
+
+## Check it yourself
+
+The search above can be repeated from the repository root:
+
+```
+rg -n "HttpClient|WebClient|WebRequest|Socket|TcpClient|System\.Net" src --glob "*.cs" --glob "*.xaml" --glob "*.csproj"
+```
+
+For a running copy, the Windows Resource Monitor shows whether `CppSpy.exe` has any network connection.

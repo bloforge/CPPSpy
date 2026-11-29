@@ -1,0 +1,127 @@
+using CppSpy.Core.Il2Cpp;
+
+namespace CppSpy.Core.Decompiler;
+
+public static partial class Il2CppLowering
+{
+    public static void Run(LoweringContext context)
+    {
+        var function = context.Fn;
+        SetupParameters(context);
+
+        for (int round = 0; round < 3; round++)
+        {
+            bool changed = SplitLoadPhis(context);
+            changed |= FoldConstantLoads(context);
+            new Optimizer(function).Run();
+            changed |= RemoveGuards(context);
+            changed |= CfgEdit.Simplify(function);
+            changed |= CfgEdit.BypassEmptyBlocks(function);
+            new Optimizer(function).Run();
+            if (!changed) break;
+        }
+
+        if (ResolveInterfaceDispatch(context)) { new Optimizer(function).Run(); CfgEdit.Simplify(function); }
+        if (NormalizeInductionVars(context)) new Optimizer(function).Run();
+        LowerReturns(context);
+        ResolveDirectCalls(context);
+        new Optimizer(function).Run();
+        if (RemoveRedundantTests(context)) { new Optimizer(function).Run(); CfgEdit.Simplify(function); }
+        PromoteStackObjects(context);
+        new Optimizer(function).Run();
+        ForwardStackStores(context);
+        if (DemoteStackSlots(context, substituteOnly: true)) new Optimizer(function).Run();
+        new Optimizer(function).Run();
+
+        for (int round = 0; round < 6; round++)
+        {
+            bool changed = InferTypes(context);
+            changed |= RecognizeCasts(context);
+            changed |= ExpandPackedStores(context);
+            changed |= SplitWideConstantStores(context);
+            changed |= LowerMemory(context);
+            changed |= LowerBlockCopies(context);
+            changed |= CollapseStructStores(context);
+            changed |= ResolveVirtualCalls(context);
+            changed |= MergeConstructors(context);
+            changed |= PromoteStackObjects(context);
+            new Optimizer(function).Run();
+            if (!changed) break;
+        }
+
+        for (int extra = 0; extra < 3; extra++)
+        {
+            bool more = InferTypes(context);
+            more |= ExpandPackedStores(context);
+            more |= LowerMemory(context);
+            more |= LowerBlockCopies(context);
+            more |= CollapseStructStores(context);
+            more |= PromoteStackObjects(context);
+            if (!more) break;
+            new Optimizer(function).Run();
+        }
+        RemoveDeadLocalStores(context);
+        FinishIndirectCalls(context);
+        new Optimizer(function).Run();
+        CfgEdit.Simplify(function);
+        new Optimizer(function).Run();
+        DemoteStackSlots(context);
+        new Optimizer(function).Run();
+        InferTypes(context);
+        InferFlagVars(context);
+    }
+}
+
+public sealed class MethodLifter
+{
+    public DecompilerEnvironment Env { get; }
+
+    public MethodLifter(DecompilerEnvironment env) => Env = env;
+
+    public Result<LoweringContext> LowerNative(ulong address, ulong size)
+    {
+        if (size == 0) return Result<LoweringContext>.Fail($"size of function at 0x{address:X} is unknown");
+        var lowered = DecompilerPipeline.Lower(Env.Image, address, size, Env.NoReturn);
+        if (!lowered.IsOk) return Result<LoweringContext>.Fail(lowered.Error!);
+        var program = Env.Program;
+        var method = new MethodInfo { Index = -1, TypeIndex = 0, Name = CppSpy.Core.Naming.NativeNames.Unnamed(address), Def = default };
+        var signature = new MethodSig { MethodIndex = -1, Name = method.Name, DeclaringType = 0, IsStatic = true, Return = new TypeRef { Code = Et.I8 }, Params = Array.Empty<ParamSig>() };
+        var context = new LoweringContext { Env = Env, Fn = lowered.Value!, Method = method, Sig = signature, IsNative = true };
+        try { Il2CppLowering.Run(context); }
+        catch (Exception expression) when (expression is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException or NullReferenceException)
+        {
+            return Result<LoweringContext>.Fail("decompilation failed: " + expression.Message);
+        }
+        _ = program;
+        return Result<LoweringContext>.Ok(context);
+    }
+
+    public Result<LoweringContext> Lower(int methodIndex, Func<ulong, ulong>? sizeOf = null)
+    {
+        var program = Env.Program;
+        if (methodIndex < 0 || methodIndex >= program.Methods.Length) return Result<LoweringContext>.Fail($"no such method {methodIndex}");
+        var method = program.Methods[methodIndex];
+        if (method.Address == 0) return Result<LoweringContext>.Fail($"method {method.Name} has no native code (abstract, interface or stripped)");
+        ulong size = sizeOf?.Invoke(method.Address) ?? Env.Image.FunctionAt(method.Address)?.Size ?? 0;
+        if (size == 0) return Result<LoweringContext>.Fail($"size of method {method.Name} is unknown");
+
+        var generic = program.GenericByAddress.TryGetValue(method.Address, out var genericMethod) ? genericMethod : null;
+        var lowered = DecompilerPipeline.Lower(Env.Image, method.Address, size, Env.NoReturn);
+        if (!lowered.IsOk) return Result<LoweringContext>.Fail(lowered.Error!);
+
+        var context = new LoweringContext
+        {
+            Env = Env,
+            Fn = lowered.Value!,
+            Method = method,
+            Generic = generic,
+            Sig = Env.Model.Sig(methodIndex, generic),
+        };
+        try { Il2CppLowering.Run(context); }
+        catch (Exception expression) when (expression is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException or NullReferenceException)
+        {
+            return Result<LoweringContext>.Fail("decompilation failed: " + (Environment.GetEnvironmentVariable("CPPSPY_DEBUG") is null ? expression.Message : expression.ToString()));
+        }
+        return Result<LoweringContext>.Ok(context);
+    }
+}

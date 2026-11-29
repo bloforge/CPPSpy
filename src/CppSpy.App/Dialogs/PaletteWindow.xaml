@@ -1,0 +1,35 @@
+<Window x:Class="CppSpy.App.Dialogs.PaletteWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Width="680" SizeToContent="Height"
+        WindowStartupLocation="Manual" Deactivated="OnDeactivated" PreviewKeyDown="OnKeyDown" Topmost="True">
+    <Border BorderThickness="1" CornerRadius="6" Padding="8"
+            BorderBrush="{DynamicResource {x:Static SystemColors.ControlDarkBrushKey}}"
+            Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}">
+        <DockPanel>
+            <TextBox x:Name="Query" DockPanel.Dock="Top" FontSize="15" Padding="10,8" TextChanged="OnQueryChanged"/>
+            <ListBox x:Name="Results" Margin="0,8,0,0" MaxHeight="420" BorderThickness="0" Background="Transparent"
+                     MouseDoubleClick="OnDouble" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.IsVirtualizing="True" Visibility="Collapsed">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                        <Setter Property="MinHeight" Value="26"/>
+                        <Setter Property="Padding" Value="4,2"/>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel>
+                            <Border Width="18" Height="18" CornerRadius="3" Margin="0,0,8,0" Background="{Binding Fill}"
+                                    Visibility="{Binding HasBadge, Converter={StaticResource BoolToCollapsed}}">
+                                <TextBlock Text="{Binding Letter}" Foreground="White" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Margin="12,0,0,0" FontFamily="{StaticResource MonoFont}" FontSize="11" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+    </Border>
+</Window>

@@ -1,0 +1,12 @@
+<UserControl x:Class="CppSpy.App.Controls.CodeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ae="http://icsharpcode.net/sharpdevelop/avalonedit">
+    <Grid>
+        <ae:TextEditor x:Name="Editor" IsReadOnly="True" ShowLineNumbers="True" FontFamily="{StaticResource MonoFont}"
+                       FontSize="13" WordWrap="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                       Padding="4,2,0,0" BorderThickness="0" Background="Transparent"/>
+        <TextBlock x:Name="Overlay" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   FontSize="14" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+    </Grid>
+</UserControl>
