@@ -4,8 +4,6 @@ obj/
 *.user
 dist/
 dist-*/
-.private/
-.freebuff/
 *.pem
 *.cppspy
 Thumbs.db
