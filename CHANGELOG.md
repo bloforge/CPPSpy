@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 - 2026-11-30
+
+- The C# dump shows custom attributes above types, fields, methods, properties, and events, such as `[RequireComponent(typeof(Rigidbody))]` and `[Tooltip("...")]`. This needs metadata version 29 or later. If an argument can't be read, that attribute and the rest on the same member show only their names.
+- Export Diffable C# Dump writes one file meant for diffing two builds. It leaves out addresses, tokens, and type indexes, and it sorts members and types by name.
+- Builds with method table entries outside the mapped image load instead of failing, which fixes metadata version 31 builds.
+
 ## 0.3.1 - 2026-11-29
 
 - Every build produces one `CppSpy.exe`, in Debug and in Release. The release is the same file.
