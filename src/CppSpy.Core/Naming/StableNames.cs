@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using CppSpy.Core.Analysis;
 using CppSpy.Core.Il2Cpp;
@@ -23,7 +24,9 @@ public sealed class StableNames
     private readonly Dictionary<int, string> _properties = new();
     private readonly Dictionary<int, string> _events = new();
     private Dictionary<int, string>? _semantics;
+    private Constants? _constants;
     private bool _allTypesNamed;
+    private bool _withMethods;
     private bool _allMembersNamed;
 
     public StableNames(Il2CppProgram program) => _p = program;
@@ -136,13 +139,34 @@ public sealed class StableNames
         for (int typeIndex = 0; typeIndex < _p.Types.Length; typeIndex++)
             if (IsObfuscated(_p.Types[typeIndex].RawName)) StableType(typeIndex);
 
-        var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        var shared = _types.GroupBy(pair => pair.Value, StringComparer.Ordinal).Where(group => group.Count() > 1).SelectMany(group => group.Select(pair => pair.Key)).ToList();
+        foreach (int typeIndex in shared) _types.Remove(typeIndex);
+        _withMethods = true;
+        foreach (int typeIndex in shared.Order())
+            if (!_types.ContainsKey(typeIndex)) StableType(typeIndex);
+
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var name in _types.Values) counts[name] = counts.TryGetValue(name, out var previous) ? previous + 1 : 1;
+
+        var renamed = new Dictionary<string, int>(StringComparer.Ordinal);
         for (int currentType = 0; currentType < _p.Types.Length; currentType++)
         {
             if (!_types.TryGetValue(currentType, out var name)) continue;
-            int count = seen.TryGetValue(name, out var previous) ? previous + 1 : 1;
-            seen[name] = count;
-            if (count > 1) _types[currentType] = name + "_" + count;
+            string suffix = "";
+            int tick = name.LastIndexOf('`');
+            if (tick > 0)
+            {
+                suffix = name.Substring(tick);
+                name = name.Substring(0, tick);
+            }
+            if (counts[_types[currentType]] == 1)
+            {
+                _types[currentType] = name + "Unique" + suffix;
+                continue;
+            }
+            int occurrence = renamed.TryGetValue(_types[currentType], out var seen) ? seen + 1 : 0;
+            renamed[_types[currentType]] = occurrence;
+            _types[currentType] = name + occurrence + suffix;
         }
     }
 
@@ -219,7 +243,7 @@ public sealed class StableNames
             }
         }
 
-        foreach (int memberMethodIndex in _p.TypeMethods(typeDef))
+        foreach (int memberMethodIndex in _withMethods || (flags & 0x20) != 0 ? _p.TypeMethods(typeDef) : Enumerable.Empty<int>())
         {
             if (unique.Full) break;
             unique.Push(_p.Methods[memberMethodIndex].Name);
@@ -305,7 +329,7 @@ public sealed class StableNames
 
         var fields = new List<(int Index, string Name)>();
         foreach (int fieldIndex in _p.TypeFields(typeDef))
-            if (IsObfuscated(_p.Meta.GetString(_p.Meta.Fields[fieldIndex].NameIndex))) fields.Add((fieldIndex, FieldStable(fieldIndex)));
+            if (IsObfuscated(_p.Meta.GetString(_p.Meta.Fields[fieldIndex].NameIndex))) fields.Add((fieldIndex, EnumValueName(typeDef, fieldIndex) ?? FieldStable(fieldIndex)));
         Assign(fields, _fields);
 
         var definition = _p.Meta.Types[typeDef];
@@ -354,6 +378,16 @@ public sealed class StableNames
         builder.Append('_').Append(TypeMember(ReturnType(methodIndex)));
         for (int k = 0; k < definition.ParameterCount; k++) builder.Append('_').Append(TypeMember(ParamType(methodIndex, k)));
         return builder.ToString();
+    }
+
+    private string? EnumValueName(int typeDef, int fieldIndex)
+    {
+        uint attributes = _p.FieldAttributes(fieldIndex);
+        if (!_p.Types[typeDef].IsEnum || (attributes & 0x10) == 0 || (attributes & 0x8000) == 0) return null;
+        _constants ??= new Constants(_p);
+        if (!_constants.TryFieldDefault(fieldIndex, out var defaultValue)) return null;
+        var underlyingType = new TypeRef { Code = _constants.UnderlyingCode(typeDef) };
+        return _constants.Read(underlyingType, defaultValue.DataIndex) is { } value ? "EnumValue" + Convert.ToString(value, CultureInfo.InvariantCulture) : null;
     }
 
     private string FieldStable(int fieldIndex)
