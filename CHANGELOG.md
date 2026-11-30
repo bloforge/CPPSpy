@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 - 2026-11-30
+
+- Export Normal DLLs writes the same assemblies as Export Dummy DLLs, with IL for the methods it can recover: straight-line code, field access, calls and object creation between methods in the dump, integer and float arithmetic, and comparisons. Every other method keeps the `throw null` stub. `il_recovery.txt` in the output folder lists each method as emitted or stubbed, with the reason. On the test game, 59,323 methods are recovered and 157,347 are stubs. The export takes several minutes on a large game. The recovered IL is checked for stack depth and branch targets, but not with a full IL verifier, and the DLLs haven't been opened in a decompiler.
+- The ELF loader reads Android packed relocations (APS2 and RELR). These are untested, because no packed sample was available.
+- The C# dump writes static array fields (HasFieldRVA) with their initial bytes, such as `= new byte[] { 0x01, 0x02 }`.
+- Names follow Cpp2IL's rules for shared and obfuscated names. A type whose name is unique gets `Unique`, and types that share a name get 0, 1, 2, and so on. This changes names in dumps: on the test game, 152 lines change. Enum constants with obfuscated names are named `EnumValue{value}`, with a minus sign written as `Minus`. The test game has none of these, so that path isn't exercised.
+- Metadata version 38 is read with the version 39 parser, with 4-byte parameter indices. This is untested, because no version 38 sample is available. One-byte and two-byte indices are read as unsigned, so values from 128 to 254 are no longer read as negative numbers in version 39.
+
 ## 0.5.0 - 2026-11-30
 
 - Export Dummy DLLs writes one .NET assembly for each game assembly. Each one has the types, fields, methods, properties, and events with their signatures, so a decompiler can browse the game's types. Every method body throws `null`. The dummy DLLs don't include the game's code, and the normal DLLs with recovered code aren't in this release.
