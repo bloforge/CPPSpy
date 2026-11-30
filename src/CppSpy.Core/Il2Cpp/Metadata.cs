@@ -123,10 +123,10 @@ public static class MetadataParser
         {
             return version switch
             {
-                27 or (>= 29 and <= 38) => ParseModern(data, version),
-                39 => MetadataParserV39.Parse(data, version),
+                27 or (>= 29 and <= 37) => ParseModern(data, version),
+                38 or 39 => MetadataParserV39.Parse(data, version),
                 >= 24 and <= 26 => Result<Il2CppMetadata>.Fail(
-                    $"metadata version {version} (Unity 2019.x) is not supported yet; versions 27 to 39 are supported (28 untested; 39 only partially)"),
+                    $"metadata version {version} (Unity 2019.x) is not supported yet; versions 27 to 39 are supported (28 untested; 38 and 39 only partially)"),
                 28 => Result<Il2CppMetadata>.Fail(
                     "metadata version 28 is untested (no sample to verify its header layout against); version 27 is supported"),
                 _ => Result<Il2CppMetadata>.Fail($"unsupported metadata version {version}"),
@@ -254,5 +254,13 @@ internal sealed class MetaCursor
     public ulong U64() { ulong number = BinaryPrimitives.ReadUInt64LittleEndian(_d.AsSpan(Pos)); Pos += 8; return number; }
     public byte U8() => _d[Pos++];
 
-    public int Idx(int width) => width switch { 1 => (sbyte)U8(), 2 => I16(), _ => I32() };
+    public int Idx(int width)
+    {
+        switch (width)
+        {
+            case 1: { byte number = U8(); return number == byte.MaxValue ? -1 : number; }
+            case 2: { ushort number = U16(); return number == ushort.MaxValue ? -1 : number; }
+            default: return I32();
+        }
+    }
 }

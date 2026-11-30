@@ -4,7 +4,7 @@ namespace CppSpy.Core.Il2Cpp;
 
 public static class MetadataParserV39
 {
-    private static int IndexWidth(int count) => count < byte.MaxValue ? 1 : count < ushort.MaxValue ? 2 : 4;
+    private static int IndexWidth(int count) => count <= byte.MaxValue ? 1 : count <= ushort.MaxValue ? 2 : 4;
 
     private enum H
     {
@@ -37,12 +37,11 @@ public static class MetadataParserV39
         var genericContainers = Tab(H.GenericContainers);
         var parameters = Tab(H.Parameters);
         var interfaceOffsets = Tab(H.InterfaceOffsets);
-        var methods = Tab(H.Methods);
 
         int typeDefinitionIndexSize = IndexWidth(typeDefs.Count);
         int genericContainerIndexSize = IndexWidth(genericContainers.Count);
-        int parameterIndexSize = IndexWidth(parameters.Count);
-        int methodIndexSize = IndexWidth(methods.Count);
+        int parameterIndexSize = version >= 39 ? IndexWidth(parameters.Count) : 4;
+        const int methodIndexSize = 4;
 
         int interfaceOffsetPairSize = interfaceOffsets.Count == 0 ? 8 : interfaceOffsets.Size / interfaceOffsets.Count;
         int typeIndexSize = interfaceOffsetPairSize switch { 8 => 4, 6 => 2, 5 => 1, _ => 4 };
