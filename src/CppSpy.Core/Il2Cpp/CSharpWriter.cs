@@ -306,7 +306,7 @@ public sealed class CSharpWriter
         WriteType(type);
         string fieldName = _p.FieldDisplayName(fieldIndex);
         _sb.Write(" ").Ref(fieldName, RefKind.Field, fieldIndex);
-        if (isLiteral && _consts.TryFieldDefault(fieldIndex, out var defaultValue))
+        if ((isLiteral || (attrs & 0x8000) != 0) && _consts.TryFieldDefault(fieldIndex, out var defaultValue))
             _sb.Write(" = " + _consts.Format(type, _consts.Read(type, defaultValue.DataIndex)));
         _sb.Write(";");
         var comments = new List<string>();
@@ -635,6 +635,8 @@ public sealed class CSharpWriter
             case Et.SzArray: WriteType(type.Element!); _sb.Write("[]"); return;
             case Et.Array: WriteType(type.Element!); _sb.Write("[" + new string(',', type.Rank - 1) + "]"); return;
             case Et.Ptr: WriteType(type.Element!); _sb.Write("*"); return;
+            case Et.I: _sb.Write("nint"); return;
+            case Et.U: _sb.Write("nuint"); return;
             default: _sb.Write(_p.TypeTable.BareName(type)); return;
         }
     }
@@ -663,6 +665,8 @@ public sealed class CSharpWriter
             "Char" => "char",
             "Void" => "void",
             "Decimal" => "decimal",
+            "IntPtr" => "nint",
+            "UIntPtr" => "nuint",
             _ => null,
         };
     }
