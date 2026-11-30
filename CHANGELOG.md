@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 - 2026-11-30
+
+- Export Dummy DLLs writes one .NET assembly for each game assembly. Each one has the types, fields, methods, properties, and events with their signatures, so a decompiler can browse the game's types. Every method body throws `null`. The dummy DLLs don't include the game's code, and the normal DLLs with recovered code aren't in this release.
+- The C# dump writes `nint` and `nuint` for native-integer types, instead of `IntPtr` and `UIntPtr`.
+- Fields that have a default value in the metadata show it in the C# dump, not only `const` fields.
+
 ## 0.4.0 - 2026-11-30
 
 - The C# dump shows custom attributes above types, fields, methods, properties, and events, such as `[RequireComponent(typeof(Rigidbody))]` and `[Tooltip("...")]`. This needs metadata version 29 or later. If an argument can't be read, that attribute and the rest on the same member show only their names.
