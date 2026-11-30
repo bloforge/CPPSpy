@@ -1,3 +1,5 @@
 # Announcements
 
-No announcements right now.
+## 2026-11-30
+
+Test announcement: Thingyyy.
