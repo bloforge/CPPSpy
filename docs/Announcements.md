@@ -2,4 +2,4 @@
 
 ## 2026-11-30
 
-fun fact, announcement popups are almost done, just improving their ui now.
+announcements are done. if you havent already, update your cppspy by restarting the app and pressing update.
