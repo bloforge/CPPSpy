@@ -11,6 +11,8 @@ public sealed class CSharpOptions
 
     public bool EmitHeader { get; set; } = true;
 
+    public bool Attributes { get; set; } = true;
+
     public bool ShowAccessorMethods { get; set; }
 
     public Func<MethodInfo, IReadOnlyList<string>?>? BodyProvider { get; set; }
@@ -27,12 +29,14 @@ public sealed class CSharpWriter
     private readonly Il2CppProgram _p;
     private readonly CSharpOptions _o;
     private readonly Constants _consts;
+    private readonly CustomAttributeAnalyzer _attributes;
 
     public CSharpWriter(Il2CppProgram program, CSharpOptions? options = null)
     {
         _p = program;
         _o = options ?? new CSharpOptions();
         _consts = new Constants(program);
+        _attributes = new CustomAttributeAnalyzer(program, _consts);
     }
 
     public Constants Constants => _consts;
@@ -129,6 +133,7 @@ public sealed class CSharpWriter
         var typeInfo = _p.Types[typeDef];
         var definition = typeInfo.Def;
         _sb.AnchorType(typeDef);
+        EmitAttributes(definition.Token);
 
         string kind = Kind(typeInfo, out bool isDelegate);
         var header = new StringBuilder();
@@ -181,6 +186,12 @@ public sealed class CSharpWriter
 
         _sb.Unindent();
         _sb.Line("}");
+    }
+
+    private void EmitAttributes(uint token)
+    {
+        if (!_o.Attributes) return;
+        foreach (var attribute in _attributes.Describe(token)) _sb.Line(attribute);
     }
 
     private void EmitDelegate(int typeDef, string modifiers)
@@ -283,6 +294,7 @@ public sealed class CSharpWriter
         bool isStatic = (attrs & 0x10) != 0, isLiteral = (attrs & 0x40) != 0, isReadonly = (attrs & 0x20) != 0;
         var type = _p.TypeTable.Get(field.TypeIndex);
 
+        EmitAttributes(field.Token);
         _sb.AnchorField(fieldIndex);
         _sb.Write(FieldAccess(attrs));
         if (isLiteral) _sb.Write("const ");
@@ -339,6 +351,7 @@ public sealed class CSharpWriter
         bool indexer = get is { Def.ParameterCount: > 0 } || (get is null && set is { Def.ParameterCount: > 1 });
 
         if (_o.Annotations) WriteOffsets(representative);
+        EmitAttributes(property.Token);
         _sb.AnchorMethod(representative.Index);
         _sb.Write(MethodModifiers(representative, typeDef, forProperty: true));
         WriteType(type);
@@ -378,6 +391,7 @@ public sealed class CSharpWriter
         if (representative is null) return;
 
         if (_o.Annotations) WriteOffsets(representative);
+        EmitAttributes(eventDef.Token);
         _sb.AnchorMethod(representative.Index);
         _sb.Write(MethodModifiers(representative, typeDef, forProperty: true)).Write("event ");
         WriteType(_p.TypeTable.Get(eventDef.TypeIndex));
@@ -397,6 +411,7 @@ public sealed class CSharpWriter
         bool isInterface = typeInfo.IsInterface;
         if (_o.Annotations) WriteOffsets(method);
         if (_o.CallerCount is { } callerCount) _sb.Line($"// callers: {callerCount(method)}");
+        EmitAttributes(definition.Token);
         _sb.AnchorMethod(method.Index);
 
         string mods = MethodModifiers(method, typeDef, forProperty: false);

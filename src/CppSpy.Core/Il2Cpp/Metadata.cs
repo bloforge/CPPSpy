@@ -53,6 +53,8 @@ public sealed class Il2CppMetadata
     public required int DefaultDataSize { get; init; }
     public int AttributeDataOffset { get; init; }
     public int AttributeDataSize { get; init; }
+    public int AttributeDataRangeOffset { get; init; }
+    public int AttributeDataRangeSize { get; init; }
 
     public required TypeDef[] Types { get; init; }
     public required MethodDef[] Methods { get; init; }
@@ -193,7 +195,7 @@ public static class MetadataParser
         var (ddOff, ddSize) = Tab(H.FieldAndParameterDefaultValueData);
 
         var (adOff, adSize) = Tab(H.AttributeData);
-        Tab(H.AttributeDataRange);
+        var (adrOff, adrSize) = Tab(H.AttributeDataRange);
         bool modernAttrs = UsesModernAttributeTable(version);
 
         var metadata = new Il2CppMetadata
@@ -207,6 +209,8 @@ public static class MetadataParser
             DefaultDataSize = ddSize,
             AttributeDataOffset = modernAttrs ? adOff : 0,
             AttributeDataSize = modernAttrs ? adSize : 0,
+            AttributeDataRangeOffset = modernAttrs ? adrOff : 0,
+            AttributeDataRangeSize = modernAttrs ? adrSize : 0,
             Types = types,
             Methods = methods,
             Fields = Read(H.Fields, 12, c => new FieldDef(c.I32(), c.I32(), c.U32())),

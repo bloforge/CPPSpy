@@ -137,7 +137,7 @@ public static class MetadataParserV39
         var (slOff, _, _) = Tab(H.StringLiteralData);
         var (ddOff, ddSize, _) = Tab(H.FieldAndParameterDefaultValueData);
         var (adOff, adSize, _) = Tab(H.AttributeData);
-        Tab(H.AttributeDataRange);
+        var (adrOff, adrSize, _) = Tab(H.AttributeDataRange);
 
         var metadata = new Il2CppMetadata
         {
@@ -150,6 +150,8 @@ public static class MetadataParserV39
             DefaultDataSize = ddSize,
             AttributeDataOffset = adOff,
             AttributeDataSize = adSize,
+            AttributeDataRangeOffset = adrOff,
+            AttributeDataRangeSize = adrSize,
             Types = types,
             Methods = methodDefs,
             Fields = fields,
