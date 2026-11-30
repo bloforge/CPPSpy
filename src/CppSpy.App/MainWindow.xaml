@@ -113,6 +113,7 @@
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.ScanAntiCheat}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportBuildReport}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportMethodDump}"/>
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportAllScripts}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportDump}"/>

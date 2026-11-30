@@ -149,6 +149,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.ExportAllScripts, async () => await ExportAllScriptsAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ScanAntiCheat, async () => await ScanAntiCheatAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportBuildReport, () => ExportBuildReport(), () => _ws?.Il2Cpp is not null);
+        Bind(AppCommands.ExportMethodDump, () => ExportMethodDump(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportDump, async () => await ExportDumpAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportScript, () => ExportText("script.json", "Il2CppDumper script.json", "JSON (*.json)|*.json", workspace => Il2CppExporter.ScriptJson(workspace.Image)), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportIda, () => ExportText("il2cpp_names_ida.py", "IDA names script", "Python (*.py)|*.py", exportWorkspace => Il2CppExporter.IdaScript(exportWorkspace.Image)), () => _ws?.Il2Cpp is not null);
@@ -399,6 +400,27 @@ public partial class MainWindow : Window
         {
             File.WriteAllText(dialog.FileName, CppSpy.Core.Analysis.BuildReport.Create(program, Path.GetFileName(_ws.Image.Path)));
             StatusState.Text = $"build report saved to {PathDisplay.Mask(dialog.FileName)}";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            StatusState.Text = $"failed to write {PathDisplay.Mask(dialog.FileName)}: {exception.Message}";
+        }
+    }
+
+    private void ExportMethodDump()
+    {
+        if (_ws?.Il2Cpp is not { } program) return;
+        var dialog = new SaveFileDialog
+        {
+            Title = "Export method dump",
+            Filter = "Text (*.txt)|*.txt|All files (*.*)|*.*",
+            FileName = "method-dump.txt",
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            File.WriteAllText(dialog.FileName, MethodDump.Create(program, _ws.Image.XRefs), new System.Text.UTF8Encoding(false));
+            StatusState.Text = $"method dump saved to {PathDisplay.Mask(dialog.FileName)}";
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
