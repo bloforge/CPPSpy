@@ -9,7 +9,9 @@ public static class ElfLoader
     private const uint SHT_SYMTAB = 2, SHT_RELA = 4, SHT_DYNAMIC = 6, SHT_DYNSYM = 11,
                        SHT_GNU_VERNEED = 0x6ffffffe, SHT_GNU_VERSYM = 0x6fffffff;
     private const long DT_NEEDED = 1, DT_SONAME = 14, DT_HASH = 4, DT_STRTAB = 5, DT_SYMTAB = 6, DT_RELA = 7,
-                       DT_RELASZ = 8, DT_STRSZ = 10, DT_JMPREL = 23, DT_PLTRELSZ = 2, DT_GNU_HASH = 0x6ffffef5;
+                       DT_RELASZ = 8, DT_STRSZ = 10, DT_JMPREL = 23, DT_PLTRELSZ = 2, DT_GNU_HASH = 0x6ffffef5,
+                       DT_RELRSZ = 35, DT_RELR = 36, DT_ANDROID_RELA = 0x60000011, DT_ANDROID_RELASZ = 0x60000012,
+                       DT_ANDROID_RELR = 0x6fffe000, DT_ANDROID_RELRSZ = 0x6fffe001;
     private const uint R_AARCH64_ABS64 = 257, R_AARCH64_GLOB_DAT = 1025, R_AARCH64_JUMP_SLOT = 1026, R_AARCH64_RELATIVE = 1027;
     private const int MaxSymbols = 2_000_000;
 
@@ -210,6 +212,13 @@ public static class ElfLoader
             if (dynamicData.JmpRelVaddr != 0 && VaddrToFileOffset(segments, dynamicData.JmpRelVaddr) is { } jumpRelocationOffset)
                 ProcessRelocations(raw, jumpRelocationOffset, dynamicData.PltRelSize / 24, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol);
         }
+        if (dynamicInfo is { } packedData)
+        {
+            if (packedData.AndroidRelaVaddr != 0 && VaddrToFileOffset(segments, packedData.AndroidRelaVaddr) is { } packedOffset)
+                ProcessPackedRelocations(raw, packedOffset, packedData.AndroidRelaSize, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol);
+            if (packedData.RelrVaddr != 0 && VaddrToFileOffset(segments, packedData.RelrVaddr) is { } relrOffset)
+                ProcessRelr(raw, segments, relrOffset, packedData.RelrSize, relocationSlots, relocationValues);
+        }
         var relocations = relocationSlots.Count == 0 ? RelocationTable.Empty : new RelocationTable(relocationSlots.ToArray(), relocationValues.ToArray());
         return (relocations, gotSlotToSymbol);
     }
@@ -323,6 +332,7 @@ public static class ElfLoader
     private readonly record struct DynamicInfo(
         ulong SymTabVaddr, ulong StrTabVaddr, ulong StrTabSize, ulong HashVaddr, ulong GnuHashVaddr,
         ulong RelaVaddr, ulong RelaSize, ulong JmpRelVaddr, ulong PltRelSize,
+        ulong AndroidRelaVaddr, ulong AndroidRelaSize, ulong RelrVaddr, ulong RelrSize,
         List<ulong> NeededOffsets, ulong? SonameOffset);
 
     private static DynamicInfo? ParseDynamicSegment(byte[] raw, List<Segment> segments)
@@ -331,6 +341,7 @@ public static class ElfLoader
         if (dynamicSegment is null || dynamicSegment.FileSize == 0) return null;
 
         ulong symbolTable = 0, stringTable = 0, stringTableSize = 0, hash = 0, gnuHash = 0, relocationTable = 0, relocationSize = 0, jumpRelocations = 0, pltRelocationSize = 0;
+        ulong androidRela = 0, androidRelaSize = 0, relr = 0, relrSize = 0;
         var neededOffsets = new List<ulong>();
         ulong? sonameOff = null;
         ulong count = dynamicSegment.FileSize / 16;
@@ -352,11 +363,15 @@ public static class ElfLoader
                 case DT_RELASZ: relocationSize = entryValue; break;
                 case DT_JMPREL: jumpRelocations = entryValue; break;
                 case DT_PLTRELSZ: pltRelocationSize = entryValue; break;
+                case DT_ANDROID_RELA: androidRela = entryValue; break;
+                case DT_ANDROID_RELASZ: androidRelaSize = entryValue; break;
+                case DT_RELR or DT_ANDROID_RELR: relr = entryValue; break;
+                case DT_RELRSZ or DT_ANDROID_RELRSZ: relrSize = entryValue; break;
                 case DT_NEEDED: neededOffsets.Add(entryValue); break;
                 case DT_SONAME: sonameOff = entryValue; break;
             }
         }
-        return new DynamicInfo(symbolTable, stringTable, stringTableSize, hash, gnuHash, relocationTable, relocationSize, jumpRelocations, pltRelocationSize, neededOffsets, sonameOff);
+        return new DynamicInfo(symbolTable, stringTable, stringTableSize, hash, gnuHash, relocationTable, relocationSize, jumpRelocations, pltRelocationSize, androidRela, androidRelaSize, relr, relrSize, neededOffsets, sonameOff);
     }
 
     private static ulong? VaddrToFileOffset(List<Segment> segments, ulong vaddr)
@@ -405,25 +420,112 @@ public static class ElfLoader
         for (ulong i = 0; i < count; i++)
         {
             int entryOffset = Checked(offset + i * 24, 24, raw.Length);
-            ulong slotOffset = U64(raw, entryOffset), info = U64(raw, entryOffset + 8);
-            uint type = (uint)(info & 0xFFFFFFFF);
-            int symbolIndex = (int)(info >> 32);
-
-            if (type == R_AARCH64_RELATIVE)
-            {
-                relocationSlots.Add(slotOffset);
-                relocationValues.Add(U64(raw, entryOffset + 16));
-            }
-            else if (type is R_AARCH64_ABS64 or R_AARCH64_GLOB_DAT && symbolIndex > 0 && symbolIndex < dynamicSymbols.Count && dynamicSymbols[symbolIndex].Shndx != 0)
-            {
-                relocationSlots.Add(slotOffset);
-                relocationValues.Add(dynamicSymbols[symbolIndex].Value + U64(raw, entryOffset + 16));
-            }
-
-            if (type is R_AARCH64_JUMP_SLOT or R_AARCH64_GLOB_DAT or R_AARCH64_ABS64
-                && symbolIndex > 0 && symbolIndex < dynamicSymbols.Count && dynamicSymbols[symbolIndex].Shndx == 0)
-                gotSlotToSymbol.TryAdd(slotOffset, symbolIndex);
+            AddRelocation(U64(raw, entryOffset), U64(raw, entryOffset + 8), U64(raw, entryOffset + 16), dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol);
         }
+    }
+
+    private static void AddRelocation(ulong slotOffset, ulong info, ulong addend, List<RawSym> dynamicSymbols,
+        List<ulong> relocationSlots, List<ulong> relocationValues, Dictionary<ulong, int> gotSlotToSymbol)
+    {
+        uint type = (uint)(info & 0xFFFFFFFF);
+        int symbolIndex = (int)(info >> 32);
+
+        if (type == R_AARCH64_RELATIVE)
+        {
+            relocationSlots.Add(slotOffset);
+            relocationValues.Add(addend);
+        }
+        else if (type is R_AARCH64_ABS64 or R_AARCH64_GLOB_DAT && symbolIndex > 0 && symbolIndex < dynamicSymbols.Count && dynamicSymbols[symbolIndex].Shndx != 0)
+        {
+            relocationSlots.Add(slotOffset);
+            relocationValues.Add(dynamicSymbols[symbolIndex].Value + addend);
+        }
+
+        if (type is R_AARCH64_JUMP_SLOT or R_AARCH64_GLOB_DAT or R_AARCH64_ABS64
+            && symbolIndex > 0 && symbolIndex < dynamicSymbols.Count && dynamicSymbols[symbolIndex].Shndx == 0)
+            gotSlotToSymbol.TryAdd(slotOffset, symbolIndex);
+    }
+
+    private static void ProcessPackedRelocations(byte[] raw, ulong offset, ulong size, List<RawSym> dynamicSymbols,
+        List<ulong> relocationSlots, List<ulong> relocationValues, Dictionary<ulong, int> gotSlotToSymbol)
+    {
+        if (size < 4) return;
+        int position = Checked(offset, 4, raw.Length);
+        if (raw[position] != 'A' || raw[position + 1] != 'P' || raw[position + 2] != 'S' || raw[position + 3] != '2') return;
+        position += 4;
+        int end = (int)Math.Min(offset + size, (ulong)raw.Length);
+
+        long count = ReadSleb(raw, ref position, end);
+        if (count < 0 || count > 20_000_000) throw new InvalidDataException($"implausible relocation count: {count}");
+        long slot = ReadSleb(raw, ref position, end), info = 0, addend = 0;
+
+        for (long done = 0; done < count;)
+        {
+            long groupSize = ReadSleb(raw, ref position, end);
+            long groupFlags = ReadSleb(raw, ref position, end);
+            if (groupSize <= 0 || groupSize > count - done) throw new InvalidDataException($"bad relocation group size: {groupSize}");
+
+            bool groupedByInfo = (groupFlags & 1) != 0, groupedByOffsetDelta = (groupFlags & 2) != 0;
+            bool groupedByAddend = (groupFlags & 4) != 0, hasAddend = (groupFlags & 8) != 0;
+
+            long groupOffsetDelta = groupedByOffsetDelta ? ReadSleb(raw, ref position, end) : 0;
+            if (groupedByInfo) info = ReadSleb(raw, ref position, end);
+            if (hasAddend && groupedByAddend) addend += ReadSleb(raw, ref position, end);
+            else if (!hasAddend) addend = 0;
+
+            for (long i = 0; i < groupSize; i++)
+            {
+                slot += groupedByOffsetDelta ? groupOffsetDelta : ReadSleb(raw, ref position, end);
+                if (!groupedByInfo) info = ReadSleb(raw, ref position, end);
+                if (hasAddend && !groupedByAddend) addend += ReadSleb(raw, ref position, end);
+                AddRelocation((ulong)slot, (ulong)info, (ulong)addend, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol);
+            }
+            done += groupSize;
+        }
+    }
+
+    private static void ProcessRelr(byte[] raw, List<Segment> segments, ulong offset, ulong size, List<ulong> relocationSlots, List<ulong> relocationValues)
+    {
+        ulong count = size / 8;
+        if (count > 20_000_000) throw new InvalidDataException($"implausible relocation count: {count}");
+        ulong next = 0;
+        for (ulong i = 0; i < count; i++)
+        {
+            ulong word = U64(raw, Checked(offset + i * 8, 8, raw.Length));
+            if ((word & 1) == 0)
+            {
+                AddRelrSlot(raw, segments, word, relocationSlots, relocationValues);
+                next = word + 8;
+                continue;
+            }
+            ulong slot = next;
+            for (word >>= 1; word != 0; word >>= 1, slot += 8)
+                if ((word & 1) != 0) AddRelrSlot(raw, segments, slot, relocationSlots, relocationValues);
+            next += 63 * 8;
+        }
+    }
+
+    private static void AddRelrSlot(byte[] raw, List<Segment> segments, ulong slot, List<ulong> relocationSlots, List<ulong> relocationValues)
+    {
+        if (VaddrToFileOffset(segments, slot) is not { } slotOffset) return;
+        relocationSlots.Add(slot);
+        relocationValues.Add(U64(raw, Checked(slotOffset, 8, raw.Length)));
+    }
+
+    private static long ReadSleb(byte[] raw, ref int position, int end)
+    {
+        long result = 0;
+        int shift = 0;
+        byte value;
+        do
+        {
+            if (position >= end) throw new InvalidDataException("packed relocations exceed section size");
+            value = raw[position++];
+            if (shift < 64) result |= (long)(value & 0x7F) << shift;
+            shift += 7;
+        } while ((value & 0x80) != 0);
+        if (shift < 64 && (value & 0x40) != 0) result |= -1L << shift;
+        return result;
     }
 
     private static void ReadVerNeeds(byte[] raw, RawSection versionNeed, RawSection stringTable, Dictionary<ushort, string> libraryByVersion)
