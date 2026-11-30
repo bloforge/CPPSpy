@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1 - 2026-11-30
+
+- The announcement check runs once at start and then every 2 minutes. Version 0.7.0 checked every 3 seconds, which made many requests to GitHub. A new announcement can take up to about seven minutes to appear: up to two minutes for the check, plus up to five minutes for GitHub's cache.
+
 ## 0.7.0 - 2026-11-30
 
 - Announcements: while CPPSpy is open, it checks `docs/Announcements.md` on the `main` branch every 3 seconds. When the content changes, a popup shows it. The file is Markdown: headings, lists, tables, code, and links are rendered. Images are not loaded; each shows as a link to its address. The first check records the current content without a popup. Closing a popup records its content, so the same version does not show again.
