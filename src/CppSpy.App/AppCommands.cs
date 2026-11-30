@@ -43,6 +43,7 @@ public static class AppCommands
     public static readonly RoutedUICommand ExportDumpWithCallers = Make("Export C# Dump with Caller Counts...", nameof(ExportDumpWithCallers));
     public static readonly RoutedUICommand ExportDiffableDump = Make("Export Diffable C# Dump...", nameof(ExportDiffableDump));
     public static readonly RoutedUICommand ExportDummyDlls = Make("Export Dummy DLLs...", nameof(ExportDummyDlls));
+    public static readonly RoutedUICommand ExportNormalDlls = Make("Export Normal DLLs...", nameof(ExportNormalDlls));
     public static readonly RoutedUICommand ExportScript = Make("Export script.json (Il2CppDumper)...", nameof(ExportScript));
     public static readonly RoutedUICommand ExportIda = Make("Export Names for IDA (Python)...", nameof(ExportIda));
     public static readonly RoutedUICommand ExportGhidra = Make("Export Names for Ghidra (Python)...", nameof(ExportGhidra));

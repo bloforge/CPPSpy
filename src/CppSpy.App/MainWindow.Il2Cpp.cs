@@ -276,6 +276,39 @@ public partial class MainWindow
         }
     }
 
+    private async Task ExportNormalDllsAsync()
+    {
+        if (_ws?.Il2Cpp is not { } program) return;
+        var dialog = new OpenFolderDialog { Title = "Choose a folder for the normal DLLs" };
+        if (dialog.ShowDialog(this) != true) return;
+        string folder = dialog.FolderName;
+        using var cancel = new CancellationTokenSource();
+        _irDumpCancel = cancel;
+        CancelBusy.Visibility = Visibility.Visible;
+        SetBusy(true, "exporting normal DLLs...");
+        var progress = new Progress<string>(status => { if (_irDumpCancel == cancel) StatusState.Text = status; });
+        try
+        {
+            var report = await Task.Run(() => DllExporter.WriteNormal(program, folder, progress, cancel.Token), cancel.Token);
+            SetBusy(false, $"exported normal DLLs to {PathDisplay.Mask(folder)} ({report.Emitted:N0} methods as il, {report.Stubbed:N0} stubbed)");
+        }
+        catch (OperationCanceledException)
+        {
+            SetBusy(false, "normal DLL export cancelled");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or AggregateException)
+        {
+            SetBusy(false, "failed to export normal DLLs");
+            MessageBox.Show(this, exception.Message, "Cannot write DLL files", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _irDumpCancel = null;
+            CancelBusy.Visibility = Visibility.Collapsed;
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
     private async Task SaveDumpAsync(string title, string fileName, CSharpOptions? options)
     {
         if (_ws?.Il2Cpp is not { } program) return;

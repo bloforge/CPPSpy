@@ -5,6 +5,7 @@ using AsmResolver.DotNet.Signatures;
 using AsmResolver.PE.Builder;
 using AsmResolver.PE.DotNet.Cil;
 using AsmResolver.PE.DotNet.Metadata.Tables;
+using CppSpy.Core.Il2Cpp.IlRecovery;
 
 namespace CppSpy.Core.Il2Cpp;
 
@@ -14,8 +15,22 @@ public static class DllExporter
     {
         Directory.CreateDirectory(outputFolder);
         var builder = new DummyDllBuilder(program);
-        var modules = builder.Build(cancellationToken);
+        WriteModules(builder.Build(cancellationToken), outputFolder, progress, cancellationToken);
+    }
 
+    public static IlRecoveryReport WriteNormal(Il2CppProgram program, string outputFolder, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+    {
+        Directory.CreateDirectory(outputFolder);
+        var builder = new DummyDllBuilder(program);
+        var modules = builder.Build(cancellationToken);
+        var report = IlGenerator.FillBodies(program, builder, progress, cancellationToken);
+        WriteModules(modules, outputFolder, progress, cancellationToken);
+        report.Write(Path.Combine(outputFolder, "il_recovery.txt"));
+        return report;
+    }
+
+    private static void WriteModules(List<ModuleDefinition> modules, string outputFolder, IProgress<string>? progress, CancellationToken cancellationToken)
+    {
         var fileBuilder = new ManagedPEFileBuilder();
         int done = 0;
         foreach (var module in modules)
@@ -33,7 +48,10 @@ internal sealed class DummyDllBuilder
     private readonly Il2CppProgram _p;
     private readonly Dictionary<int, TypeDefinition> _types = new();
     private readonly Dictionary<int, MethodDefinition> _methods = new();
+    private readonly Dictionary<int, FieldDefinition> _fields = new();
     private readonly Dictionary<(string Module, int TypeDef), ITypeDefOrRef> _references = new();
+    private readonly Dictionary<(string Module, int Method), IMethodDefOrRef> _methodReferences = new();
+    private readonly Dictionary<(string Module, int Field), IFieldDescriptor> _fieldReferences = new();
     private AssemblyReference?[] _assemblyReferences = Array.Empty<AssemblyReference?>();
     private ModuleDefinition?[] _modules = Array.Empty<ModuleDefinition?>();
 
@@ -41,6 +59,8 @@ internal sealed class DummyDllBuilder
     {
         _p = program;
     }
+
+    public IReadOnlyDictionary<int, MethodDefinition> Methods => _methods;
 
     public List<ModuleDefinition> Build(CancellationToken cancellationToken)
     {
@@ -139,7 +159,9 @@ internal sealed class DummyDllBuilder
         {
             var field = _p.Meta.Fields[fieldIndex];
             var signature = new FieldSignature(ToSignature(module, _p.TypeTable.Get(field.TypeIndex)));
-            definition.Fields.Add(new FieldDefinition(_p.FieldDisplayName(fieldIndex), (FieldAttributes)_p.FieldAttributes(fieldIndex), signature));
+            var fieldDefinition = new FieldDefinition(_p.FieldDisplayName(fieldIndex), (FieldAttributes)_p.FieldAttributes(fieldIndex), signature);
+            definition.Fields.Add(fieldDefinition);
+            _fields[fieldIndex] = fieldDefinition;
         }
 
         foreach (int methodIndex in _p.TypeMethods(typeIndex))
@@ -159,15 +181,7 @@ internal sealed class DummyDllBuilder
     {
         var method = _p.Methods[methodIndex];
         var def = method.Def;
-
-        var returnType = ToSignature(module, _p.TypeTable.Get(def.ReturnType));
-        var parameterTypes = new List<TypeSignature>();
-        for (int i = 0; i < def.ParameterCount; i++)
-            parameterTypes.Add(ToSignature(module, _p.TypeTable.Get(_p.Meta.Parameters[def.ParameterStart + i].TypeIndex)));
-
-        var signature = method.IsStatic
-            ? MethodSignature.CreateStatic(returnType, parameterTypes)
-            : MethodSignature.CreateInstance(returnType, parameterTypes);
+        var signature = SignatureFor(module, methodIndex);
 
         var definition = new MethodDefinition(_p.Names.Method(methodIndex), (MethodAttributes)def.Flags, signature);
         AddGenericParameters(definition.GenericParameters, def.GenericContainerIndex);
@@ -195,6 +209,41 @@ internal sealed class DummyDllBuilder
         }
 
         return definition;
+    }
+
+    private MethodSignature SignatureFor(ModuleDefinition module, int methodIndex)
+    {
+        var method = _p.Methods[methodIndex];
+        var def = method.Def;
+        var returnType = ToSignature(module, _p.TypeTable.Get(def.ReturnType));
+        var parameterTypes = new List<TypeSignature>();
+        for (int i = 0; i < def.ParameterCount; i++)
+            parameterTypes.Add(ToSignature(module, _p.TypeTable.Get(_p.Meta.Parameters[def.ParameterStart + i].TypeIndex)));
+
+        return method.IsStatic
+            ? MethodSignature.CreateStatic(returnType, parameterTypes)
+            : MethodSignature.CreateInstance(returnType, parameterTypes);
+    }
+
+    public IMethodDefOrRef? MethodFor(ModuleDefinition module, int methodIndex)
+    {
+        if (!_methods.TryGetValue(methodIndex, out var definition)) return null;
+        if (definition.DeclaringModule == module) return definition;
+        if (_methodReferences.TryGetValue((module.Name!, methodIndex), out var cached)) return cached;
+        var reference = new MemberReference(ReferenceFor(module, _p.Methods[methodIndex].TypeIndex), definition.Name, SignatureFor(module, methodIndex));
+        _methodReferences[(module.Name!, methodIndex)] = reference;
+        return reference;
+    }
+
+    public IFieldDescriptor? FieldFor(ModuleDefinition module, int fieldIndex)
+    {
+        if (!_fields.TryGetValue(fieldIndex, out var definition)) return null;
+        if (definition.DeclaringModule == module) return definition;
+        if (_fieldReferences.TryGetValue((module.Name!, fieldIndex), out var cached)) return cached;
+        var signature = new FieldSignature(ToSignature(module, _p.TypeTable.Get(_p.Meta.Fields[fieldIndex].TypeIndex)));
+        var reference = new MemberReference(ReferenceFor(module, _p.Index.FieldOwner(fieldIndex)), definition.Name, signature);
+        _fieldReferences[(module.Name!, fieldIndex)] = reference;
+        return reference;
     }
 
     private void AddProperty(ModuleDefinition module, TypeDefinition owner, int propertyIndex, int methodStart)
@@ -241,7 +290,7 @@ internal sealed class DummyDllBuilder
         return _methods.GetValueOrDefault(methodStart + relative);
     }
 
-    private TypeSignature ToSignature(ModuleDefinition module, TypeRef type)
+    public TypeSignature ToSignature(ModuleDefinition module, TypeRef type)
     {
         var factory = module.CorLibTypeFactory;
         TypeSignature signature = type.Code switch
@@ -297,7 +346,7 @@ internal sealed class DummyDllBuilder
 
     private ITypeDefOrRef ReferenceFor(ModuleDefinition module, TypeRef type) => ReferenceFor(module, type.TypeDef);
 
-    private ITypeDefOrRef ReferenceFor(ModuleDefinition module, int typeIndex)
+    public ITypeDefOrRef ReferenceFor(ModuleDefinition module, int typeIndex)
     {
         if (_types.TryGetValue(typeIndex, out var local) && _modules[_p.Types[typeIndex].ImageIndex] == module) return local;
         if (_references.TryGetValue((module.Name!, typeIndex), out var cached)) return cached;
