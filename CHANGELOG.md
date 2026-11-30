@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2 - 2026-11-30
+
+- The announcement popup shows its text in white. Some headings and quotes were black or grey before. Links are light blue.
+
 ## 0.7.1 - 2026-11-30
 
 - The announcement check runs once at start and then every 2 minutes. Version 0.7.0 checked every 3 seconds, which made many requests to GitHub. A new announcement can take up to about seven minutes to appear: up to two minutes for the check, plus up to five minutes for GitHub's cache.
