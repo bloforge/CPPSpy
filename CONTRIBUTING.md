@@ -51,7 +51,7 @@ Read these points before you change code:
 
 ## Announcements
 
-To tell users about a change, edit `docs/Announcements.md` and push it to `main`. Every running copy of CPPSpy checks the file every 3 seconds and shows a popup when its content changes. The file is Markdown, so headings, lists, tables, code, and links work. Images are not loaded.
+To tell users about a change, edit `docs/Announcements.md` and push it to `main`. Every running copy of CPPSpy checks the file every 2 minutes and shows a popup when its content changes. The file is Markdown, so headings, lists, tables, code, and links work. Images are not loaded.
 
 - Write the file as a whole. Each change replaces what users see, so keep the newest announcement at the top, and keep it short.
 - A new popup appears only when the content changes. Changing one word shows the popup again, so change the file once per announcement.

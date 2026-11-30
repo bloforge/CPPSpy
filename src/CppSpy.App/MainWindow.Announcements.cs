@@ -10,7 +10,7 @@ public partial class MainWindow
     private const string AnnouncementsUrl = "https://raw.githubusercontent.com/bloforge/cppspy/main/docs/Announcements.md";
     private static readonly HttpClient AnnouncementHttp = CreateAnnouncementClient();
     private readonly AnnouncementFeed _announcements = new(AnnouncementHttp, AnnouncementsUrl);
-    private readonly DispatcherTimer _announcementTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private readonly DispatcherTimer _announcementTimer = new() { Interval = TimeSpan.FromMinutes(2) };
     private bool _announcementsWired;
     private bool _announcementCheckRunning;
     private AnnouncementDocument? _shownAnnouncement;
@@ -29,6 +29,7 @@ public partial class MainWindow
         if (!_settings.CheckForAnnouncements || Environment.GetEnvironmentVariable("CPPSPY_SHOT") is not null) return;
         _announcementTimer.Tick -= OnAnnouncementTick;
         _announcementTimer.Tick += OnAnnouncementTick;
+        OnAnnouncementTick(this, EventArgs.Empty);
         _announcementTimer.Start();
     }
 
