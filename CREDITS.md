@@ -4,6 +4,8 @@ CPPSpy uses ideas and code from Cpp2IL, which is MIT licensed.
 
 CPPSpy writes its dummy DLLs with [AsmResolver](https://github.com/Washi1337/AsmResolver), which is MIT licensed.
 
+CPPSpy shows announcements as markdown with [Markdig.Wpf](https://www.nuget.org/packages/Markdig.Wpf), which is MIT licensed, and [Markdig](https://www.nuget.org/packages/Markdig), which is BSD-2-Clause licensed.
+
 ## Cpp2IL
 
 - Project: https://github.com/SamboyCoding/Cpp2IL

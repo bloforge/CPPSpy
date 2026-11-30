@@ -101,6 +101,7 @@ public partial class MainWindow : Window
             ThemeBus.Update(this);
             UpdateChecker.RemoveLeftover();
             _ = CheckForUpdatesOnStartAsync();
+            StartWatchingAnnouncements();
             var args = Environment.GetCommandLineArgs();
             if (args.Length > 1 && File.Exists(args[1])) await OpenPathAsync(args[1]);
             if (args.Length > 2 && File.Exists(args[2]) && _ws is not null) await AttachMetadataFromAsync(args[2]);
@@ -168,6 +169,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.ShowStrings, () => Sidebar.SelectTab(SidebarTab.Strings), () => HasImage);
         Bind(AppCommands.ShowBinary, () => Sidebar.SelectTab(SidebarTab.Binary), () => HasImage);
         Bind(AppCommands.CheckForUpdates, async () => await CheckForUpdatesNowAsync(), () => CanCheckForUpdates);
+        Bind(AppCommands.Announcements, async () => await ShowAnnouncementsNowAsync(), () => true);
     }
 
     private async Task OpenBinaryDialogAsync()

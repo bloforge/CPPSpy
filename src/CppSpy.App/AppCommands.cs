@@ -57,4 +57,5 @@ public static class AppCommands
     public static readonly RoutedUICommand ShowBinary = Make("Show Binary", nameof(ShowBinary), Key.D4, ModifierKeys.Alt);
 
     public static readonly RoutedUICommand CheckForUpdates = Make("Check for updates", nameof(CheckForUpdates));
+    public static readonly RoutedUICommand Announcements = Make("Announcements...", nameof(Announcements));
 }

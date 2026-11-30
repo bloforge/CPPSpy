@@ -142,6 +142,9 @@
                     <MenuItem Command="{x:Static local:AppCommands.CheckForUpdates}"/>
                     <MenuItem x:Name="UpdateOnStartMenu" Header="Check for updates on start" IsCheckable="True" IsChecked="True" Click="OnToggleUpdateOnStart"/>
                     <Separator/>
+                    <MenuItem Command="{x:Static local:AppCommands.Announcements}"/>
+                    <MenuItem x:Name="AnnouncementsWatchMenu" Header="Watch for announcements" IsCheckable="True" IsChecked="True" Click="OnToggleAnnouncementsWatch"/>
+                    <Separator/>
                     <MenuItem Header="_About" Click="OnAbout"/>
                 </MenuItem>
             </Menu>
@@ -240,6 +243,7 @@
             </Grid>
         </DockPanel>
         <views:FirstRunNote x:Name="FirstRun" Margin="0,32,0,0"/>
+        <views:AnnouncementOverlay x:Name="AnnouncementOverlay" Margin="0,32,0,0" Visibility="Collapsed"/>
         <views:UpdateNotice x:Name="UpdateOverlay" Margin="0,32,0,0" Visibility="Collapsed"/>
     </Grid>
 </Window>

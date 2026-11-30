@@ -24,6 +24,8 @@ public sealed class AppSettings
     public int WallpaperIntensity { get; set; } = 100;
     public bool FirstRunDone { get; set; }
     public int Rating { get; set; }
+    public bool CheckForAnnouncements { get; set; } = true;
+    public string? AnnouncementHash { get; set; }
     public bool CheckForUpdates { get; set; } = true;
     public string? DismissedUpdate { get; set; }
 

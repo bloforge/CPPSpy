@@ -17,7 +17,7 @@ CPPSpy opens arm64-v8a Android shared objects (`.so`) and the `.apk` and `.aab` 
 
 > **Status:** early. Pseudocode and recovered C# are best-effort readings of machine code, not the original source. Read the [limits](#limits) before you rely on them.
 
-Everything stays on your machine. CPPSpy has no account and no telemetry. Its only network request is an optional update check, which you can turn off under Help.
+Everything stays on your machine. CPPSpy has no account and no telemetry. Its only network requests are an optional update check and an optional announcements check, which you can turn off under Help.
 
 ## Get started
 
@@ -50,6 +50,7 @@ Every build leaves one `CppSpy.exe` in `src\CppSpy.App\bin\<configuration>\net10
 - **Export.** C# dump (`dump.cs`), Il2CppDumper-style `script.json`, IDA and Ghidra scripts, and a Markdown build report.
 - **Projects.** Renames, comments, bookmarks and patches are stored in a `.cppspy` SQLite project next to the binary.
 - **Updates.** On start, CPPSpy checks GitHub for a newer release and offers it with its update log. You can turn the check off under Help.
+- **Announcements.** While CPPSpy is open, it checks the project's `docs/Announcements.md` every 3 seconds and shows a popup when it changes. Help > Announcements... shows it on demand. You can turn the watch off under Help.
 
 ## Keyboard
 

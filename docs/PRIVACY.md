@@ -29,7 +29,7 @@ The app does not read other files or your documents, and it does not list other 
 
 The exports are: C# dump, `script.json`, the IDA and Ghidra scripts, the per-script `.cs` and `.cpp` files, the build report, the anti-cheat report, the repaired `global-metadata.dat`, the patched `.so`, a function view's text, and the CFG as a `.dot` file.
 
-The settings file holds: the recent file list (12 paths at most), the last folder, the theme, the wallpaper path and options, the window size and whether it is maximized, the panel widths, the code font size, whether the first-run note was done, the star rating from the first-run note, whether the automatic update check is on, and the release whose update popup you dismissed. It holds no analysis results.
+The settings file holds: the recent file list (12 paths at most), the last folder, the theme, the wallpaper path and options, the window size and whether it is maximized, the panel widths, the code font size, whether the first-run note was done, the star rating from the first-run note, whether the automatic update check is on, the release whose update popup you dismissed, whether the announcement watch is on, and a hash of the last announcement you closed. It holds no analysis results.
 
 A project file stores the full path of the opened binary (and the archive path for an APK), its SHA-256, and the metadata path. Remove it or check it before you share a project.
 
@@ -47,28 +47,31 @@ An exported report, script, or dump can contain strings from the file you opened
 
 ## Network
 
-CPPSpy has one network feature: the update check. It has no telemetry, no accounts, and no crash upload.
+CPPSpy has two network features: the update check and the announcements check. It has no telemetry, no accounts, and no crash upload.
 
 - **Update check.** When CPPSpy starts, it asks GitHub for the latest release of `bloforge/cppspy` and downloads the small `SHA256SUMS.txt` file from that release. It compares the hash listed for `CppSpy.exe` with the hash of the running file. If they differ, a popup shows the release's update log and an Update button. The requests use the generic user agent `CPPSpy` and carry no identifier, no file names, and no data from your analysis.
 - **Update.** Only when you press Update does CPPSpy download `CppSpy.exe` from the release. It checks the download against the published hash before it replaces anything.
-- **Turning it off.** Help > Check for updates on start turns the automatic check off. Help > Check for updates still checks when you ask it to.
+- **Announcements.** While CPPSpy is open, it asks GitHub for `docs/Announcements.md` on the `main` branch of `bloforge/cppspy` every 3 seconds. Each request is conditional, so GitHub answers "not changed" when the file has not changed. When the file's content changes, a popup shows it. The requests use the generic user agent `CPPSpy` and carry no identifier. The first check after the watch is turned on records the current content without a popup, and closing a popup records its content, so the same content does not show again. Help > Announcements... downloads the file once when you ask, and shows it.
+- **Images and links in announcements.** An announcement is shown as text. Images are not loaded: each image shows as a link to its address. The popup opens a link only when it is `https` and only when you press it, in your default browser.
+- **Turning it off.** Help > Check for updates on start turns the automatic update check off. Help > Watch for announcements turns the announcement watch off. Help > Check for updates still checks when you ask it to, and Help > Announcements... still downloads when you ask.
 
-The network code is in one file, `src/CppSpy.App/Services/UpdateChecker.cs`. The search table below shows the other places the code starts a process or names a network API.
+The network code is in three files, `src/CppSpy.Core/AnnouncementFeed.cs`, `src/CppSpy.App/Services/UpdateChecker.cs`, and `src/CppSpy.App/MainWindow.Announcements.cs`. The search table below shows the other places the code starts a process or names a network API.
 
 | Search | Matches |
 |---|---|
-| `HttpClient` | `UpdateChecker.cs` only |
-| `System.Net` | `UpdateChecker.cs` only |
+| `HttpClient` | `UpdateChecker.cs`, `MainWindow.Announcements.cs`, and `AnnouncementFeed.cs` only |
+| `System.Net` | `UpdateChecker.cs`, `MainWindow.Announcements.cs`, and `AnnouncementFeed.cs` only |
 | `WebClient`, `WebRequest`, `Socket`, `TcpClient` | none |
-| `Process.Start` | 3 |
+| `Process.Start` | 4 |
 
-The three `Process.Start` calls are:
+The four `Process.Start` calls are:
 
 1. `src/CppSpy.Core/Analysis/Demangler.cs`: starts `c++filt` or a similar local tool, with the window hidden and with input and output redirected. It is described above.
 2. `src/CppSpy.App/MainWindow.xaml.cs`: opens `https://github.com/bloforge/cppspy` in your default browser. This runs only when you press the star button on the first-run note. The app does not connect. Your browser does.
 3. `src/CppSpy.App/Services/UpdateChecker.cs`: starts the new `CppSpy.exe` after an update you chose to install.
+4. `src/CppSpy.App/Views/AnnouncementOverlay.xaml.cs`: opens an `https` link from an announcement in your browser, when you press its Open link button.
 
-The dependencies are Capstone (disassembly), Roslyn scripting, `Microsoft.Data.Sqlite`, and AvalonEdit. None of them is used for network access in this code.
+The dependencies are Capstone (disassembly), Roslyn scripting, `Microsoft.Data.Sqlite`, AvalonEdit, and Markdig.Wpf (markdown for announcements). None of them makes a network request in this code. Markdig.Wpf loads images from their addresses, so the announcement code removes image syntax before it renders.
 
 **Run Script** and the console execute C# you type or load. That code runs with your user rights and can do anything .NET can do, including network access. CPPSpy does not limit it. Read a script before you run it.
 
