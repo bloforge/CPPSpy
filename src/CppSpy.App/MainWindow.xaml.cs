@@ -152,6 +152,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.ExportMethodDump, () => ExportMethodDump(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportIrDump, async () => await ExportIrDumpAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);
         Bind(AppCommands.ExportDump, async () => await ExportDumpAsync(), () => _ws?.Il2Cpp is not null);
+        Bind(AppCommands.ExportDumpWithCallers, async () => await ExportDumpWithCallersAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportScript, () => ExportText("script.json", "Il2CppDumper script.json", "JSON (*.json)|*.json", workspace => Il2CppExporter.ScriptJson(workspace.Image)), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportIda, () => ExportText("il2cpp_names_ida.py", "IDA names script", "Python (*.py)|*.py", exportWorkspace => Il2CppExporter.IdaScript(exportWorkspace.Image)), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportGhidra, () => ExportText("il2cpp_names_ghidra.py", "Ghidra names script", "Python (*.py)|*.py", exportSource => Il2CppExporter.GhidraScript(exportSource.Image)), () => _ws?.Il2Cpp is not null);

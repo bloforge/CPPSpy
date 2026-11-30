@@ -118,6 +118,7 @@
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportAllScripts}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportDump}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportDumpWithCallers}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportScript}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportIda}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportGhidra}"/>

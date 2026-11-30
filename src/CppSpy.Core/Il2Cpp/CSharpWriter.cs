@@ -16,6 +16,8 @@ public sealed class CSharpOptions
     public Func<MethodInfo, IReadOnlyList<string>?>? BodyProvider { get; set; }
 
     public Func<MethodInfo, SourceBuilder, CSharpWriter, bool>? BodyWriter { get; set; }
+
+    public Func<MethodInfo, int>? CallerCount { get; set; }
 }
 
 public sealed class CSharpWriter
@@ -374,6 +376,7 @@ public sealed class CSharpWriter
         var typeInfo = _p.Types[typeDef];
         bool isInterface = typeInfo.IsInterface;
         if (_o.Annotations) WriteOffsets(method);
+        if (_o.CallerCount is { } callerCount) _sb.Line($"// callers: {callerCount(method)}");
         _sb.AnchorMethod(method.Index);
 
         string mods = MethodModifiers(method, typeDef, forProperty: false);

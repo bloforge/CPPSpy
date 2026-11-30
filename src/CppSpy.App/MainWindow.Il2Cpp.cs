@@ -258,7 +258,32 @@ public partial class MainWindow
                 using var writer = new StreamWriter(dialog.FileName, false, new System.Text.UTF8Encoding(false));
                 Il2CppExporter.WriteDump(program, writer, null, progress);
             });
-            SetBusy(false, $"Exported {Path.GetFileName(dialog.FileName)}");
+            SetBusy(false, $"exported {Path.GetFileName(dialog.FileName)}");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            SetBusy(false, $"failed to export {Path.GetFileName(dialog.FileName)}");
+            MessageBox.Show(this, exception.Message, "Cannot write file", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async Task ExportDumpWithCallersAsync()
+    {
+        if (_ws?.Il2Cpp is not { } program) return;
+        var xRefs = _ws.Image.XRefs;
+        var dialog = new SaveFileDialog { Title = "Export C# dump with caller counts", Filter = "C# source (*.cs)|*.cs", FileName = "dump-with-callers.cs" };
+        if (dialog.ShowDialog(this) != true) return;
+        SetBusy(true, "exporting dump-with-callers.cs...");
+        var progress = new Progress<string>(status => StatusState.Text = status);
+        var options = new CSharpOptions { CallerCount = method => method.Address == 0 ? 0 : xRefs.To(method.Address).Count(xRef => xRef.Kind == XRefKind.Call) };
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var writer = new StreamWriter(dialog.FileName, false, new System.Text.UTF8Encoding(false));
+                Il2CppExporter.WriteDump(program, writer, options, progress);
+            });
+            SetBusy(false, $"exported {Path.GetFileName(dialog.FileName)}");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -329,7 +354,7 @@ public partial class MainWindow
         try
         {
             File.WriteAllText(dialog.FileName, generate(_ws), new System.Text.UTF8Encoding(false));
-            StatusState.Text = $"Exported {Path.GetFileName(dialog.FileName)}";
+            StatusState.Text = $"exported {Path.GetFileName(dialog.FileName)}";
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
