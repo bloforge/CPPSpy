@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
@@ -13,6 +14,7 @@ public static class Glass
     private static readonly DependencyProperty StateProperty =
         DependencyProperty.RegisterAttached("State", typeof(object), typeof(Glass), new PropertyMetadata(null));
     private static readonly HashSet<ButtonBase> Buttons = new();
+    private static readonly HashSet<Border> Borders = new();
     private static BitmapSource? _source;
     private static bool _hooked;
     private static int _version;
@@ -24,6 +26,8 @@ public static class Glass
         EventManager.RegisterClassHandler(typeof(ButtonBase), FrameworkElement.UnloadedEvent,
             new RoutedEventHandler((sender, _) => { if (sender is ButtonBase removedButton) Buttons.Remove(removedButton); }));
     }
+
+    public static void Track(Border border) => Borders.Add(border);
 
     public static void Capture(FrameworkElement backdrop, Window owner)
     {
@@ -58,19 +62,21 @@ public static class Glass
     private static void RefreshAll(Window owner)
     {
         foreach (var button in Buttons.ToArray())
-            if (Window.GetWindow(button) == owner) Refresh(button, owner);
+            if (Window.GetWindow(button) == owner) Refresh(button, owner, brush => button.Background = brush);
+        foreach (var border in Borders.ToArray())
+            if (Window.GetWindow(border) == owner) Refresh(border, owner, brush => border.Background = brush);
     }
 
-    private static void Refresh(ButtonBase button, Window owner)
+    private static void Refresh(FrameworkElement element, Window owner, Action<Brush> setBackground)
     {
-        if (_source is null || button.ActualWidth <= 0 || button.ActualHeight <= 0 || !button.IsVisible) return;
+        if (_source is null || element.ActualWidth <= 0 || element.ActualHeight <= 0 || !element.IsVisible) return;
 
-        var origin = button.TranslatePoint(new Point(0, 0), owner);
+        var origin = element.TranslatePoint(new Point(0, 0), owner);
         double scale = _source.PixelWidth / owner.ActualWidth;
-        var viewbox = new Rect(origin.X * scale, origin.Y * scale, button.ActualWidth * scale, button.ActualHeight * scale);
-        if (button.GetValue(StateProperty) is ValueTuple<Rect, int> previous && previous.Item1 == viewbox && previous.Item2 == _version) return;
+        var viewbox = new Rect(origin.X * scale, origin.Y * scale, element.ActualWidth * scale, element.ActualHeight * scale);
+        if (element.GetValue(StateProperty) is ValueTuple<Rect, int> previous && previous.Item1 == viewbox && previous.Item2 == _version) return;
 
-        button.SetValue(StateProperty, (viewbox, _version));
-        button.Background = new ImageBrush(_source) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = viewbox };
+        element.SetValue(StateProperty, (viewbox, _version));
+        setBackground(new ImageBrush(_source) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = viewbox });
     }
 }
