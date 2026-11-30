@@ -244,38 +244,25 @@ public partial class MainWindow
         }
     }
 
-    private async Task ExportDumpAsync()
+    private Task ExportDumpAsync() => SaveDumpAsync("Export C# dump", "dump.cs", null);
+
+    private Task ExportDumpWithCallersAsync()
     {
-        if (_ws?.Il2Cpp is not { } program) return;
-        var dialog = new SaveFileDialog { Title = "Export C# dump", Filter = "C# source (*.cs)|*.cs", FileName = "dump.cs" };
-        if (dialog.ShowDialog(this) != true) return;
-        SetBusy(true, "Exporting dump.cs...");
-        var progress = new Progress<string>(status => StatusState.Text = status);
-        try
-        {
-            await Task.Run(() =>
-            {
-                using var writer = new StreamWriter(dialog.FileName, false, new System.Text.UTF8Encoding(false));
-                Il2CppExporter.WriteDump(program, writer, null, progress);
-            });
-            SetBusy(false, $"exported {Path.GetFileName(dialog.FileName)}");
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            SetBusy(false, $"failed to export {Path.GetFileName(dialog.FileName)}");
-            MessageBox.Show(this, exception.Message, "Cannot write file", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
+        if (_ws is null) return Task.CompletedTask;
+        var xRefs = _ws.Image.XRefs;
+        var options = new CSharpOptions { CallerCount = method => method.Address == 0 ? 0 : xRefs.To(method.Address).Count(xRef => xRef.Kind == XRefKind.Call) };
+        return SaveDumpAsync("Export C# dump with caller counts", "dump-with-callers.cs", options);
     }
 
-    private async Task ExportDumpWithCallersAsync()
+    private Task ExportDiffableDumpAsync() => SaveDumpAsync("Export diffable C# dump", "dump-diffable.cs", new CSharpOptions { Diffable = true });
+
+    private async Task SaveDumpAsync(string title, string fileName, CSharpOptions? options)
     {
         if (_ws?.Il2Cpp is not { } program) return;
-        var xRefs = _ws.Image.XRefs;
-        var dialog = new SaveFileDialog { Title = "Export C# dump with caller counts", Filter = "C# source (*.cs)|*.cs", FileName = "dump-with-callers.cs" };
+        var dialog = new SaveFileDialog { Title = title, Filter = "C# source (*.cs)|*.cs", FileName = fileName };
         if (dialog.ShowDialog(this) != true) return;
-        SetBusy(true, "exporting dump-with-callers.cs...");
+        SetBusy(true, $"exporting {Path.GetFileName(dialog.FileName)}...");
         var progress = new Progress<string>(status => StatusState.Text = status);
-        var options = new CSharpOptions { CallerCount = method => method.Address == 0 ? 0 : xRefs.To(method.Address).Count(xRef => xRef.Kind == XRefKind.Call) };
         try
         {
             await Task.Run(() =>

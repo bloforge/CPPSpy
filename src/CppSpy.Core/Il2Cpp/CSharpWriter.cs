@@ -18,6 +18,8 @@ public sealed class CSharpOptions
     public Func<MethodInfo, SourceBuilder, CSharpWriter, bool>? BodyWriter { get; set; }
 
     public Func<MethodInfo, int>? CallerCount { get; set; }
+
+    public bool Diffable { get; set; }
 }
 
 public sealed class CSharpWriter
@@ -41,6 +43,7 @@ public sealed class CSharpWriter
     private readonly HashSet<string> _usings = new();
     private string _currentNamespace = "";
     private bool _collect;
+    private bool Labels => _o.Annotations && !_o.Diffable;
 
     public SourceDoc WriteType(int typeDef)
     {
@@ -99,7 +102,7 @@ public sealed class CSharpWriter
     {
         var typeInfo = _p.Types[typeDef];
         var image = typeInfo.ImageIndex >= 0 ? _p.Images[typeInfo.ImageIndex] : null;
-        if (_o.Annotations && _o.EmitHeader)
+        if (_o.Annotations && _o.EmitHeader && !_o.Diffable)
         {
             if (image is not null) _sb.Line($"// {image.Name}");
             _sb.Line($"// Token: 0x{typeInfo.Def.Token:X8}  TypeDefIndex: {typeDef}");
@@ -216,26 +219,28 @@ public sealed class CSharpWriter
         bool first = true;
         void Gap() { if (!first) _sb.Line(); first = false; }
 
-        var fieldIdx = _p.TypeFields(typeDef).ToList();
-        if (fieldIdx.Count > 0 && _o.Annotations) { Gap(); _sb.Line("// Fields"); }
-        else if (fieldIdx.Count > 0) Gap();
-        int fieldInType = 0;
-        foreach (int fieldIndex in fieldIdx)
+        var fields = OrderedFields(typeDef);
+        if (fields.Count > 0 && Labels) { Gap(); _sb.Line("// Fields"); }
+        else if (fields.Count > 0) Gap();
+        foreach (var (fieldIndex, indexInType) in fields)
         {
-            EmitField(typeDef, fieldIndex, fieldInType++);
+            EmitField(typeDef, fieldIndex, indexInType);
         }
 
         var accessors = new HashSet<int>();
         var propertyIndices = Enumerable.Range(definition.PropertyStart, definition.PropertyCount).Where(i => i >= 0 && i < _p.Meta.Properties.Length).ToList();
-        if (propertyIndices.Count > 0) { Gap(); if (_o.Annotations) _sb.Line("// Properties"); }
+        if (_o.Diffable) propertyIndices = propertyIndices.OrderBy(i => _p.Names.Property(i), StringComparer.Ordinal).ThenBy(i => i).ToList();
+        if (propertyIndices.Count > 0) { Gap(); if (Labels) _sb.Line("// Properties"); }
         foreach (int propertyIndex in propertyIndices) EmitProperty(typeDef, propertyIndex, accessors);
 
         var eventIndices = Enumerable.Range(definition.EventStart, definition.EventCount).Where(i => i >= 0 && i < _p.Meta.Events.Length).ToList();
-        if (eventIndices.Count > 0) { Gap(); if (_o.Annotations) _sb.Line("// Events"); }
+        if (_o.Diffable) eventIndices = eventIndices.OrderBy(i => _p.Names.Event(i), StringComparer.Ordinal).ThenBy(i => i).ToList();
+        if (eventIndices.Count > 0) { Gap(); if (Labels) _sb.Line("// Events"); }
         foreach (int eventIndex in eventIndices) EmitEvent(typeDef, eventIndex, accessors);
 
         var methodIndices = _p.TypeMethods(typeDef).Where(i => i >= 0 && i < _p.Methods.Length && (_o.ShowAccessorMethods || !accessors.Contains(i))).ToList();
-        if (methodIndices.Count > 0) { Gap(); if (_o.Annotations) _sb.Line("// Methods"); }
+        if (_o.Diffable) methodIndices = methodIndices.OrderBy(i => _p.Names.Method(i), StringComparer.Ordinal).ThenBy(i => i).ToList();
+        if (methodIndices.Count > 0) { Gap(); if (Labels) _sb.Line("// Methods"); }
         bool firstMethod = true;
         foreach (int methodIndex in methodIndices)
         {
@@ -244,9 +249,10 @@ public sealed class CSharpWriter
             EmitMethod(typeDef, _p.Methods[methodIndex]);
         }
 
-        if (typeInfo.Nested.Count > 0)
+        var nestedTypes = _o.Diffable ? typeInfo.Nested.OrderBy(i => _p.Types[i].Name, StringComparer.Ordinal).ToList() : typeInfo.Nested;
+        if (nestedTypes.Count > 0)
         {
-            foreach (int nestedIndex in typeInfo.Nested)
+            foreach (int nestedIndex in nestedTypes)
             {
                 if (onlyPathTo is not null && depth + 1 < onlyPathTo.Count && onlyPathTo[depth + 1] != nestedIndex) continue;
                 if (onlyPathTo is not null && depth + 1 >= onlyPathTo.Count && depth > 0) continue;
@@ -254,6 +260,20 @@ public sealed class CSharpWriter
                 EmitType(nestedIndex, onlyPathTo, depth + 1);
             }
         }
+    }
+
+    private List<(int FieldIndex, int IndexInType)> OrderedFields(int typeDef)
+    {
+        var fields = _p.TypeFields(typeDef).Select((fieldIndex, indexInType) => (FieldIndex: fieldIndex, IndexInType: indexInType)).ToList();
+        if (!_o.Diffable) return fields;
+        return fields
+            .Select(f => (f.FieldIndex, f.IndexInType, IsStatic: (_p.FieldAttributes(f.FieldIndex) & 0x10) != 0, Name: _p.FieldDisplayName(f.FieldIndex)))
+            .Select(f => (f.FieldIndex, f.IndexInType, f.IsStatic, Offset: f.IsStatic ? 0 : _p.FieldOffset(typeDef, f.IndexInType), f.Name))
+            .OrderBy(f => f.IsStatic ? 0 : 1)
+            .ThenBy(f => f.Offset)
+            .ThenBy(f => f.Name, StringComparer.Ordinal)
+            .Select(f => (f.FieldIndex, f.IndexInType))
+            .ToList();
     }
 
     private void EmitField(int typeDef, int fieldIndex, int indexInType)
@@ -429,6 +449,7 @@ public sealed class CSharpWriter
 
     private void WriteOffsets(MethodInfo method)
     {
+        if (_o.Diffable) return;
         if (method.Address != 0)
         {
             ulong rva = method.Address - _p.Image.BaseAddr;
