@@ -27,6 +27,43 @@ public sealed class Constants
         return map.TryGetValue(paramIndex, out def);
     }
 
+    private const string StaticArrayPrefix = "__StaticArrayInitTypeSize=";
+
+    public byte[]? StaticArrayInitialValue(int fieldIndex, TypeRef type)
+    {
+        if (type.Code != Et.ValueType || type.TypeDef < 0 || type.TypeDef >= _p.Types.Length) return null;
+        string name = _p.Types[type.TypeDef].Name;
+        if (!name.StartsWith(StaticArrayPrefix, StringComparison.Ordinal) || !int.TryParse(name.AsSpan(StaticArrayPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int length) || length <= 0) return null;
+        if (!TryFieldDefault(fieldIndex, out var defaultValue) || defaultValue.DataIndex < 0) return null;
+        var blob = _p.Meta.DefaultData;
+        if (defaultValue.DataIndex > blob.Length - length) return null;
+        return blob.Slice(defaultValue.DataIndex, length).ToArray();
+    }
+
+    public static string FormatStaticArray(byte[] data)
+    {
+        if (TryAscendingInt32Array(data, out var ints)) return "new int[] { " + string.Join(", ", ints) + " }";
+        return "new byte[] { " + string.Join(", ", data.Select(b => "0x" + b.ToString("X2", CultureInfo.InvariantCulture))) + " }";
+    }
+
+    private static bool TryAscendingInt32Array(byte[] data, out int[] ints)
+    {
+        ints = [];
+        if (data.Length < sizeof(int) * 8 || data.Length % sizeof(int) != 0) return false;
+        var values = new int[data.Length / sizeof(int)];
+        int previous = -1;
+        for (int i = 0; i < values.Length; i++)
+        {
+            int value = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(i * sizeof(int)));
+            if (i == 0 && value != 0) return false;
+            if (value <= previous) return false;
+            previous = value;
+            values[i] = value;
+        }
+        ints = values;
+        return true;
+    }
+
     public object? Read(TypeRef type, int dataIndex)
     {
         if (dataIndex < 0) return null;

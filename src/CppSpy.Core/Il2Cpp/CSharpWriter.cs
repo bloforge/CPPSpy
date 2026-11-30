@@ -37,7 +37,11 @@ public sealed class CSharpWriter
         _o = options ?? new CSharpOptions();
         _consts = new Constants(program);
         _attributes = new CustomAttributeAnalyzer(program, _consts);
+        foreach (var method in program.Methods)
+            if (method.Address != 0) _addressCounts[method.Address] = _addressCounts.GetValueOrDefault(method.Address) + 1;
     }
+
+    private readonly Dictionary<ulong, int> _addressCounts = new();
 
     public Constants Constants => _consts;
 
@@ -306,7 +310,9 @@ public sealed class CSharpWriter
         WriteType(type);
         string fieldName = _p.FieldDisplayName(fieldIndex);
         _sb.Write(" ").Ref(fieldName, RefKind.Field, fieldIndex);
-        if ((isLiteral || (attrs & 0x8000) != 0) && _consts.TryFieldDefault(fieldIndex, out var defaultValue))
+        if (isStatic && (attrs & 0x100) != 0 && _consts.StaticArrayInitialValue(fieldIndex, type) is { } initialValue)
+            _sb.Write(" = " + Constants.FormatStaticArray(initialValue));
+        else if ((isLiteral || (attrs & 0x8000) != 0) && _consts.TryFieldDefault(fieldIndex, out var defaultValue))
             _sb.Write(" = " + _consts.Format(type, _consts.Read(type, defaultValue.DataIndex)));
         _sb.Write(";");
         var comments = new List<string>();
@@ -469,6 +475,7 @@ public sealed class CSharpWriter
         {
             ulong rva = method.Address - _p.Image.BaseAddr;
             _sb.Line($"// RVA: 0x{rva:X}  VA: 0x{method.Address:X}  Token: 0x{method.Def.Token:X8}  Slot: {(method.Def.Slot == 0xFFFF ? "-" : method.Def.Slot.ToString(CultureInfo.InvariantCulture))}");
+            if (_addressCounts.GetValueOrDefault(method.Address) is > 1 and var shared) _sb.Line($"// shares its address with {shared - 1} other methods");
         }
         else _sb.Line($"// RVA: -1  Token: 0x{method.Def.Token:X8}");
     }
