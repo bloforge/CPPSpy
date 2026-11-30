@@ -49,7 +49,7 @@ public static class MethodDump
     private static int Callers(XRefIndex xRefs, ulong address) =>
         xRefs.To(address).Count(xRef => xRef.Kind == XRefKind.Call);
 
-    private static string Signature(Il2CppProgram program, MethodInfo method)
+    public static string Signature(Il2CppProgram program, MethodInfo method)
     {
         string name = program.Index.TypeFullName(method.TypeIndex) + "." + program.Index.MethodSignature(method, withReturn: false);
         if (method.IsConstructor) return name;

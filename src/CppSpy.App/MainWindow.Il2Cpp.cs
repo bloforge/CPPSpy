@@ -1,10 +1,12 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Input;
 using CppSpy.App.Dialogs;
 using CppSpy.App.Documents;
 using CppSpy.App.Views;
 using CppSpy.Core;
 using CppSpy.Core.Analysis;
+using CppSpy.Core.Decompiler;
 using CppSpy.Core.Explorer;
 using CppSpy.Core.Il2Cpp;
 using Microsoft.Win32;
@@ -264,6 +266,60 @@ public partial class MainWindow
             MessageBox.Show(this, exception.Message, "Cannot write file", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
+
+    private CancellationTokenSource? _irDumpCancel;
+
+    private async Task ExportIrDumpAsync()
+    {
+        if (_ws?.Il2Cpp is not { } program || _ws.Decompiler is not { } decompiler) return;
+        var methodIndexes = IrDump.MethodsWithCode(program);
+        string question = $"this lifts {methodIndexes.Count:N0} methods and can take a long time;\ncontinue?";
+        if (MessageBox.Show(this, question, "Export IR dump", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        var dialog = new SaveFileDialog { Title = "Export IR dump", Filter = "Text (*.txt)|*.txt|All files (*.*)|*.*", FileName = "ir-dump.txt" };
+        if (dialog.ShowDialog(this) != true) return;
+
+        string path = dialog.FileName;
+        using var cancel = new CancellationTokenSource();
+        _irDumpCancel = cancel;
+        CancelBusy.Visibility = Visibility.Visible;
+        SetBusy(true, $"lifting methods: 0 of {methodIndexes.Count}");
+        var progress = new Progress<string>(status => { if (_irDumpCancel == cancel) StatusState.Text = status; });
+        try
+        {
+            await Task.Run(() => WriteIrDump(decompiler, program, methodIndexes, path, progress, cancel.Token), cancel.Token);
+            SetBusy(false, $"ir dump saved to {PathDisplay.Mask(path)}");
+        }
+        catch (OperationCanceledException)
+        {
+            DeletePartial(path);
+            SetBusy(false, "ir dump cancelled");
+        }
+        catch (Exception exception)
+        {
+            SetBusy(false, $"failed to write {PathDisplay.Mask(path)}: {exception.Message}");
+        }
+        finally
+        {
+            _irDumpCancel = null;
+            CancelBusy.Visibility = Visibility.Collapsed;
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    private static void WriteIrDump(MethodDecompiler decompiler, Il2CppProgram program, List<int> methodIndexes, string path,
+                                    IProgress<string> progress, CancellationToken cancellationToken)
+    {
+        using var writer = new StreamWriter(path, false, new System.Text.UTF8Encoding(false));
+        IrDump.Write(decompiler, program, methodIndexes, writer, progress, cancellationToken);
+    }
+
+    private static void DeletePartial(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+    }
+
+    private void OnCancelBusy(object sender, RoutedEventArgs e) => _irDumpCancel?.Cancel();
 
     private void ExportText(string defaultName, string title, string filter, Func<Workspace, string> generate)
     {

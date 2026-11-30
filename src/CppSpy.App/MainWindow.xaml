@@ -114,6 +114,7 @@
                     <MenuItem Command="{x:Static local:AppCommands.ScanAntiCheat}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportBuildReport}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportMethodDump}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportIrDump}"/>
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportAllScripts}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportDump}"/>
@@ -184,7 +185,10 @@
                 <Separator/>
                 <StatusBarItem><TextBlock x:Name="StatusState" Text="ready"/></StatusBarItem>
                 <StatusBarItem HorizontalAlignment="Right">
-                    <ProgressBar x:Name="Busy" Width="140" Height="8" IsIndeterminate="True" Visibility="Collapsed"/>
+                    <StackPanel Orientation="Horizontal">
+                        <ProgressBar x:Name="Busy" Width="140" Height="8" IsIndeterminate="True" Visibility="Collapsed"/>
+                        <Button x:Name="CancelBusy" Content="Cancel" Padding="8,0" Margin="8,0,0,0" Visibility="Collapsed" Click="OnCancelBusy"/>
+                    </StackPanel>
                 </StatusBarItem>
             </StatusBar>
 
