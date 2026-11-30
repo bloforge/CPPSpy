@@ -169,8 +169,7 @@ public sealed class Il2CppProgram
                     if (methodIndex < 0 || methodIndex >= Methods.Length) continue;
                     uint rid = Methods[methodIndex].Def.Token & 0x00FFFFFF;
                     if (rid == 0 || rid > mod.MethodPointerCount) continue;
-                    ulong addr = Rd.Ptr(mod.MethodPointers + (rid - 1) * 8);
-                    if (addr == 0 || !Rd.IsExecutable(addr)) continue;
+                    if (!Rd.TryPtr(mod.MethodPointers + (rid - 1) * 8, out ulong addr) || addr == 0 || !Rd.IsExecutable(addr)) continue;
                     Methods[methodIndex].Address = addr;
                     MethodByAddress.TryAdd(addr, methodIndex);
                 }
