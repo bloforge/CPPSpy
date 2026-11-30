@@ -387,7 +387,7 @@ public sealed class StableNames
         _constants ??= new Constants(_p);
         if (!_constants.TryFieldDefault(fieldIndex, out var defaultValue)) return null;
         var underlyingType = new TypeRef { Code = _constants.UnderlyingCode(typeDef) };
-        return _constants.Read(underlyingType, defaultValue.DataIndex) is { } value ? "EnumValue" + Convert.ToString(value, CultureInfo.InvariantCulture).Replace("-", "Minus") : null;
+        return _constants.Read(underlyingType, defaultValue.DataIndex) is { } value ? "EnumValue" + (Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty).Replace("-", "Minus") : null;
     }
 
     private string FieldStable(int fieldIndex)
