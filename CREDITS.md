@@ -2,6 +2,8 @@
 
 CPPSpy uses ideas and code from Cpp2IL, which is MIT licensed.
 
+CPPSpy writes its dummy DLLs with [AsmResolver](https://github.com/Washi1337/AsmResolver), which is MIT licensed.
+
 ## Cpp2IL
 
 - Project: https://github.com/SamboyCoding/Cpp2IL

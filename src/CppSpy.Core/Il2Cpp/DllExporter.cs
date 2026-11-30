@@ -1,0 +1,321 @@
+using AsmResolver.DotNet;
+using AsmResolver.DotNet.Builder;
+using AsmResolver.DotNet.Code.Cil;
+using AsmResolver.DotNet.Signatures;
+using AsmResolver.PE.Builder;
+using AsmResolver.PE.DotNet.Cil;
+using AsmResolver.PE.DotNet.Metadata.Tables;
+
+namespace CppSpy.Core.Il2Cpp;
+
+public static class DllExporter
+{
+    public static void Write(Il2CppProgram program, string outputFolder, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+    {
+        Directory.CreateDirectory(outputFolder);
+        var builder = new DummyDllBuilder(program);
+        var modules = builder.Build(cancellationToken);
+
+        var fileBuilder = new ManagedPEFileBuilder();
+        int done = 0;
+        foreach (var module in modules)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var image = module.ToPEImage(new ManagedPEImageBuilder());
+            fileBuilder.CreateFile(image).Write(Path.Combine(outputFolder, module.Name!));
+            progress?.Report($"writing DLLs... {++done} / {modules.Count}");
+        }
+    }
+}
+
+internal sealed class DummyDllBuilder
+{
+    private readonly Il2CppProgram _p;
+    private readonly Dictionary<int, TypeDefinition> _types = new();
+    private readonly Dictionary<int, MethodDefinition> _methods = new();
+    private readonly Dictionary<(string Module, int TypeDef), ITypeDefOrRef> _references = new();
+    private AssemblyReference?[] _assemblyReferences = Array.Empty<AssemblyReference?>();
+    private ModuleDefinition?[] _modules = Array.Empty<ModuleDefinition?>();
+
+    public DummyDllBuilder(Il2CppProgram program)
+    {
+        _p = program;
+    }
+
+    public List<ModuleDefinition> Build(CancellationToken cancellationToken)
+    {
+        var modules = new ModuleDefinition?[_p.Images.Length];
+        _modules = modules;
+        var assemblies = new AssemblyDefinition?[_p.Images.Length];
+        int corlibIndex = Array.FindIndex(_p.Images, image => image.Name.Equals("mscorlib.dll", StringComparison.OrdinalIgnoreCase));
+
+        AssemblyDefinition? corlib = corlibIndex >= 0 ? CreateAssembly(corlibIndex) : null;
+        _assemblyReferences = new AssemblyReference?[_p.Images.Length];
+        for (int i = 0; i < _p.Images.Length; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            assemblies[i] = i == corlibIndex ? corlib : CreateAssembly(i);
+            if (assemblies[i] is { } assembly) _assemblyReferences[i] = new AssemblyReference(assembly);
+        }
+
+        var corlibReference = corlib is null ? null : new AssemblyReference(corlib);
+        for (int i = 0; i < _p.Images.Length; i++)
+        {
+            if (assemblies[i] is not { } assembly) continue;
+            var module = new ModuleDefinition(_p.Images[i].Name, i == corlibIndex ? null : corlibReference);
+            assembly.Modules.Add(module);
+            modules[i] = module;
+        }
+
+        for (int i = 0; i < _p.Images.Length; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (modules[i] is not { } module) continue;
+            foreach (int typeIndex in TopLevelTypes(i))
+                module.TopLevelTypes.Add(CreateType(module, typeIndex));
+        }
+
+        foreach (var (typeIndex, definition) in _types.ToList())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Populate(_modules[_p.Types[typeIndex].ImageIndex]!, typeIndex, definition);
+        }
+
+        return modules.OfType<ModuleDefinition>().ToList();
+    }
+
+    private IEnumerable<int> TopLevelTypes(int imageIndex)
+    {
+        var image = _p.Images[imageIndex];
+        for (int typeIndex = image.FirstType; typeIndex < image.FirstType + image.TypeCount && typeIndex < _p.Types.Length; typeIndex++)
+            if (_p.Types[typeIndex].DeclaringIndex < 0 && _p.Types[typeIndex].RawName != "<Module>") yield return typeIndex;
+    }
+
+    private AssemblyDefinition CreateAssembly(int imageIndex)
+    {
+        var image = _p.Images[imageIndex];
+        return new AssemblyDefinition(image.ShortName, VersionOf(imageIndex));
+    }
+
+    private Version VersionOf(int imageIndex)
+    {
+        if (imageIndex >= _p.Meta.Images.Length) return new Version(0, 0, 0, 0);
+        int assemblyIndex = _p.Meta.Images[imageIndex].AssemblyIndex;
+        if (assemblyIndex < 0 || assemblyIndex >= _p.Meta.Assemblies.Length) return new Version(0, 0, 0, 0);
+        var assembly = _p.Meta.Assemblies[assemblyIndex];
+        return new Version(assembly.Major, assembly.Minor, assembly.Build, assembly.Revision);
+    }
+
+    private TypeDefinition CreateType(ModuleDefinition module, int typeIndex)
+    {
+        var info = _p.Types[typeIndex];
+        string ns = info.DeclaringIndex < 0 ? info.Namespace : string.Empty;
+        var definition = new TypeDefinition(ns, TypeName(typeIndex), (TypeAttributes)info.Def.Flags);
+        AddGenericParameters(definition.GenericParameters, info.Def.GenericContainerIndex);
+        _types[typeIndex] = definition;
+
+        foreach (int nested in info.Nested)
+            definition.NestedTypes.Add(CreateType(module, nested));
+
+        return definition;
+    }
+
+    private void Populate(ModuleDefinition module, int typeIndex, TypeDefinition definition)
+    {
+        var info = _p.Types[typeIndex];
+        var meta = _p.Meta.Types[typeIndex];
+
+        if (meta.ParentIndex >= 0)
+            definition.BaseType = ReferenceFor(module, _p.TypeTable.Get(meta.ParentIndex));
+
+        for (int i = 0; i < meta.InterfacesCount; i++)
+        {
+            int interfaceIndex = meta.InterfacesStart + i;
+            if (interfaceIndex < 0 || interfaceIndex >= _p.Meta.Interfaces.Length) continue;
+            definition.Interfaces.Add(new InterfaceImplementation(ReferenceFor(module, _p.TypeTable.Get(_p.Meta.Interfaces[interfaceIndex]))));
+        }
+
+        foreach (int fieldIndex in _p.TypeFields(typeIndex))
+        {
+            var field = _p.Meta.Fields[fieldIndex];
+            var signature = new FieldSignature(ToSignature(module, _p.TypeTable.Get(field.TypeIndex)));
+            definition.Fields.Add(new FieldDefinition(_p.FieldDisplayName(fieldIndex), (FieldAttributes)_p.FieldAttributes(fieldIndex), signature));
+        }
+
+        foreach (int methodIndex in _p.TypeMethods(typeIndex))
+        {
+            var method = CreateMethod(module, methodIndex, info.IsInterface);
+            definition.Methods.Add(method);
+        }
+
+        for (int i = 0; i < meta.PropertyCount; i++)
+            AddProperty(module, definition, meta.PropertyStart + i, meta.MethodStart);
+
+        for (int i = 0; i < meta.EventCount; i++)
+            AddEvent(module, definition, meta.EventStart + i, meta.MethodStart);
+    }
+
+    private MethodDefinition CreateMethod(ModuleDefinition module, int methodIndex, bool declaringIsInterface)
+    {
+        var method = _p.Methods[methodIndex];
+        var def = method.Def;
+
+        var returnType = ToSignature(module, _p.TypeTable.Get(def.ReturnType));
+        var parameterTypes = new List<TypeSignature>();
+        for (int i = 0; i < def.ParameterCount; i++)
+            parameterTypes.Add(ToSignature(module, _p.TypeTable.Get(_p.Meta.Parameters[def.ParameterStart + i].TypeIndex)));
+
+        var signature = method.IsStatic
+            ? MethodSignature.CreateStatic(returnType, parameterTypes)
+            : MethodSignature.CreateInstance(returnType, parameterTypes);
+
+        var definition = new MethodDefinition(_p.Names.Method(methodIndex), (MethodAttributes)def.Flags, signature);
+        AddGenericParameters(definition.GenericParameters, def.GenericContainerIndex);
+        if (definition.GenericParameters.Count > 0)
+        {
+            signature.GenericParameterCount = definition.GenericParameters.Count;
+            signature.Attributes |= CallingConventionAttributes.Generic;
+        }
+
+        for (int i = 0; i < def.ParameterCount; i++)
+        {
+            var parameter = _p.Meta.Parameters[def.ParameterStart + i];
+            definition.ParameterDefinitions.Add(new ParameterDefinition((ushort)(i + 1), _p.Meta.GetString(parameter.NameIndex), (ParameterAttributes)0));
+        }
+
+        _methods[methodIndex] = definition;
+
+        bool hasBody = !method.IsAbstract && !(declaringIsInterface && !method.IsStatic);
+        if (hasBody)
+        {
+            var body = new CilMethodBody();
+            body.Instructions.Add(new CilInstruction(CilOpCodes.Ldnull));
+            body.Instructions.Add(new CilInstruction(CilOpCodes.Throw));
+            definition.CilMethodBody = body;
+        }
+
+        return definition;
+    }
+
+    private void AddProperty(ModuleDefinition module, TypeDefinition owner, int propertyIndex, int methodStart)
+    {
+        if (propertyIndex < 0 || propertyIndex >= _p.Meta.Properties.Length) return;
+        var property = _p.Meta.Properties[propertyIndex];
+        var getter = MethodAt(methodStart, property.Get);
+        var setter = MethodAt(methodStart, property.Set);
+        var source = getter ?? setter;
+        if (source is null) return;
+
+        TypeSignature type = getter is not null
+            ? getter.Signature!.ReturnType
+            : setter!.Signature!.ParameterTypes[^1];
+        var parameters = getter?.Signature!.ParameterTypes.ToList() ?? setter!.Signature!.ParameterTypes.Take(setter.Signature.ParameterTypes.Count - 1).ToList();
+
+        var signature = source.IsStatic
+            ? PropertySignature.CreateStatic(type, parameters)
+            : PropertySignature.CreateInstance(type, parameters);
+
+        var definition = new PropertyDefinition(_p.Names.Property(propertyIndex), (PropertyAttributes)(ushort)property.Attrs, signature);
+        definition.SetSemanticMethods(getter, setter);
+        owner.Properties.Add(definition);
+    }
+
+    private void AddEvent(ModuleDefinition module, TypeDefinition owner, int eventIndex, int methodStart)
+    {
+        if (eventIndex < 0 || eventIndex >= _p.Meta.Events.Length) return;
+        var eventDef = _p.Meta.Events[eventIndex];
+        var eventType = _p.TypeTable.Get(eventDef.TypeIndex);
+        if (eventType.TypeDef < 0) return;
+
+        var add = MethodAt(methodStart, eventDef.Add);
+        var remove = MethodAt(methodStart, eventDef.Remove);
+        var raise = MethodAt(methodStart, eventDef.Raise);
+        var definition = new EventDefinition(_p.Names.Event(eventIndex), EventAttributes.None, ReferenceFor(module, eventType));
+        definition.SetSemanticMethods(add, remove, raise);
+        owner.Events.Add(definition);
+    }
+
+    private MethodDefinition? MethodAt(int methodStart, int relative)
+    {
+        if (relative < 0) return null;
+        return _methods.GetValueOrDefault(methodStart + relative);
+    }
+
+    private TypeSignature ToSignature(ModuleDefinition module, TypeRef type)
+    {
+        var factory = module.CorLibTypeFactory;
+        TypeSignature signature = type.Code switch
+        {
+            Et.Void => factory.Void,
+            Et.Boolean => factory.Boolean,
+            Et.Char => factory.Char,
+            Et.I1 => factory.SByte,
+            Et.U1 => factory.Byte,
+            Et.I2 => factory.Int16,
+            Et.U2 => factory.UInt16,
+            Et.I4 => factory.Int32,
+            Et.U4 => factory.UInt32,
+            Et.I8 => factory.Int64,
+            Et.U8 => factory.UInt64,
+            Et.R4 => factory.Single,
+            Et.R8 => factory.Double,
+            Et.String => factory.String,
+            Et.I => factory.IntPtr,
+            Et.U => factory.UIntPtr,
+            Et.Class or Et.ValueType when type.TypeDef >= 0 => new TypeDefOrRefSignature(ReferenceFor(module, type), type.Code == Et.ValueType),
+            Et.GenericInst when type.TypeDef >= 0 => new GenericInstanceTypeSignature(ReferenceFor(module, type), type.IsValueType, type.Args.Select(arg => ToSignature(module, arg)).ToArray()),
+            Et.SzArray when type.Element is not null => new SzArrayTypeSignature(ToSignature(module, type.Element)),
+            Et.Array when type.Element is not null => new ArrayTypeSignature(ToSignature(module, type.Element), type.Rank),
+            Et.Ptr when type.Element is not null => new PointerTypeSignature(ToSignature(module, type.Element)),
+            Et.Var or Et.MVar => (TypeSignature?)GenericParameter(type.GenericParam) ?? factory.Object,
+            _ => factory.Object,
+        };
+        return type.ByRef ? new ByReferenceTypeSignature(signature) : signature;
+    }
+
+    private GenericParameterSignature? GenericParameter(int index)
+    {
+        if (index < 0 || index >= _p.Meta.GenericParams.Length) return null;
+        var parameter = _p.Meta.GenericParams[index];
+        if (parameter.OwnerIndex < 0 || parameter.OwnerIndex >= _p.Meta.GenericContainers.Length) return null;
+        var container = _p.Meta.GenericContainers[parameter.OwnerIndex];
+        var kind = container.IsMethod != 0 ? GenericParameterType.Method : GenericParameterType.Type;
+        return new GenericParameterSignature(kind, index - container.GenericParameterStart);
+    }
+
+    private void AddGenericParameters(IList<GenericParameter> list, int containerIndex)
+    {
+        if (containerIndex < 0 || containerIndex >= _p.Meta.GenericContainers.Length) return;
+        var container = _p.Meta.GenericContainers[containerIndex];
+        for (int i = 0; i < container.TypeArgc; i++)
+        {
+            int parameterIndex = container.GenericParameterStart + i;
+            if (parameterIndex < 0 || parameterIndex >= _p.Meta.GenericParams.Length) continue;
+            list.Add(new GenericParameter(_p.Meta.GetString(_p.Meta.GenericParams[parameterIndex].NameIndex)));
+        }
+    }
+
+    private ITypeDefOrRef ReferenceFor(ModuleDefinition module, TypeRef type) => ReferenceFor(module, type.TypeDef);
+
+    private ITypeDefOrRef ReferenceFor(ModuleDefinition module, int typeIndex)
+    {
+        if (_types.TryGetValue(typeIndex, out var local) && _modules[_p.Types[typeIndex].ImageIndex] == module) return local;
+        if (_references.TryGetValue((module.Name!, typeIndex), out var cached)) return cached;
+
+        var info = _p.Types[typeIndex];
+        IResolutionScope scope = info.DeclaringIndex >= 0
+            ? (IResolutionScope)ReferenceFor(module, info.DeclaringIndex)
+            : _assemblyReferences[info.ImageIndex] ?? throw new InvalidOperationException($"no assembly for image {info.ImageIndex}");
+        string ns = info.DeclaringIndex < 0 ? info.Namespace : string.Empty;
+        var reference = new TypeReference(module, scope, ns, TypeName(typeIndex));
+        _references[(module.Name!, typeIndex)] = reference;
+        return reference;
+    }
+
+    private string TypeName(int typeIndex)
+    {
+        var info = _p.Types[typeIndex];
+        string name = _p.Names.OverrideType(typeIndex) ?? info.Name;
+        return info.Arity > 0 && !name.Contains('`') ? $"{name}`{info.Arity}" : name;
+    }
+}

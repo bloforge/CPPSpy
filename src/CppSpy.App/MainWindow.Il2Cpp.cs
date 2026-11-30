@@ -256,6 +256,26 @@ public partial class MainWindow
 
     private Task ExportDiffableDumpAsync() => SaveDumpAsync("Export diffable C# dump", "dump-diffable.cs", new CSharpOptions { Diffable = true });
 
+    private async Task ExportDummyDllsAsync()
+    {
+        if (_ws?.Il2Cpp is not { } program) return;
+        var dialog = new OpenFolderDialog { Title = "Choose a folder for the dummy DLLs" };
+        if (dialog.ShowDialog(this) != true) return;
+        string folder = dialog.FolderName;
+        SetBusy(true, "exporting dummy DLLs...");
+        var progress = new Progress<string>(status => StatusState.Text = status);
+        try
+        {
+            await Task.Run(() => DllExporter.Write(program, folder, progress));
+            SetBusy(false, $"exported dummy DLLs to {PathDisplay.Mask(folder)}");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or AggregateException)
+        {
+            SetBusy(false, "failed to export dummy DLLs");
+            MessageBox.Show(this, exception.Message, "Cannot write DLL files", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private async Task SaveDumpAsync(string title, string fileName, CSharpOptions? options)
     {
         if (_ws?.Il2Cpp is not { } program) return;
