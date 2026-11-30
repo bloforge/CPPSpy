@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 - 2026-11-30
+
+- Announcements: while CPPSpy is open, it checks `docs/Announcements.md` on the `main` branch every 3 seconds. When the content changes, a popup shows it. The file is Markdown: headings, lists, tables, code, and links are rendered. Images are not loaded; each shows as a link to its address. The first check records the current content without a popup. Closing a popup records its content, so the same version does not show again.
+- Help > Announcements... shows the current file on demand. Help > Watch for announcements turns the watch off or on.
+- The watch makes a request every 3 seconds while CPPSpy is open. The requests are conditional, so most come back as "not changed". PRIVACY.md describes exactly what is sent.
+
 ## 0.6.0 - 2026-11-30
 
 - Export Normal DLLs writes the same assemblies as Export Dummy DLLs, with IL for the methods it can recover: straight-line code, field access, calls and object creation between methods in the dump, integer and float arithmetic, and comparisons. Every other method keeps the `throw null` stub. `il_recovery.txt` in the output folder lists each method as emitted or stubbed, with the reason. On the test game, 59,323 methods are recovered and 157,347 are stubs. The export takes several minutes on a large game. The recovered IL is checked for stack depth and branch targets, but not with a full IL verifier, and the DLLs haven't been opened in a decompiler.
