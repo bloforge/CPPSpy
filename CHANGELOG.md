@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.4 - 2026-11-30
+
+- The announcement popup has a glass look. Its background is the blurred view behind it, under a dark tint, the same as the buttons.
+
 ## 0.7.3 - 2026-11-30
 
 - Announcements appear within about 10 seconds of a push to `main`. CPPSpy checks the tip of `main` every 10 seconds and downloads `docs/Announcements.md` only when it changes. Version 0.7.1 checked every 2 minutes, and GitHub's 5-minute cache could add up to 5 more minutes.
