@@ -181,10 +181,10 @@ The Theme menu has Follow System, Light, and Dark. The app has premade backgroun
 
 ## Announcements
 
-- **Watching.** While CPPSpy is open, it checks `docs/Announcements.md` on the `main` branch at start and then every 2 minutes. When the content changes, a popup shows it. The first check records the current content without a popup, so a new install does not show old news.
+- **Watching.** While CPPSpy is open, it checks `docs/Announcements.md` on the `main` branch at start and then about every 10 seconds. When the content changes, a popup shows it. The first check records the current content without a popup, so a new install does not show old news.
 - **The popup.** The file is Markdown: headings, bold and italic text, lists, tables, code, and links. Images are not loaded; each shows as a link to its address. Only `https` links open, and only when you press them. Closing the popup records that content, so it is not shown again until the file changes.
 - **Help > Announcements...** shows the current file once, and does not change what the watch remembers.
 - **Help > Watch for announcements** turns the watch off or on.
 - The file is `docs/Announcements.md`. [CONTRIBUTING](../CONTRIBUTING.md#announcements) says how to publish one.
-- The raw file is cached on GitHub for about five minutes, so an edit can take up to that long to reach an open copy of CPPSpy.
+- An edit reaches an open copy of CPPSpy within about ten seconds of the push.
 - See [PRIVACY](PRIVACY.md) for exactly what is sent.

@@ -7,10 +7,11 @@ namespace CppSpy.App;
 
 public partial class MainWindow
 {
-    private const string AnnouncementsUrl = "https://raw.githubusercontent.com/bloforge/cppspy/main/docs/Announcements.md";
+    private const string AnnouncementsRefsUrl = "https://github.com/bloforge/cppspy.git/info/refs?service=git-upload-pack";
+    private const string AnnouncementsFileUrl = "https://raw.githubusercontent.com/bloforge/cppspy/{commit}/docs/Announcements.md";
     private static readonly HttpClient AnnouncementHttp = CreateAnnouncementClient();
-    private readonly AnnouncementFeed _announcements = new(AnnouncementHttp, AnnouncementsUrl);
-    private readonly DispatcherTimer _announcementTimer = new() { Interval = TimeSpan.FromMinutes(2) };
+    private readonly AnnouncementFeed _announcements = new(AnnouncementHttp, AnnouncementsRefsUrl, AnnouncementsFileUrl);
+    private readonly DispatcherTimer _announcementTimer = new() { Interval = TimeSpan.FromSeconds(10) };
     private bool _announcementsWired;
     private bool _announcementCheckRunning;
     private AnnouncementDocument? _shownAnnouncement;

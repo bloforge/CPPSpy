@@ -50,7 +50,7 @@ Every build leaves one `CppSpy.exe` in `src\CppSpy.App\bin\<configuration>\net10
 - **Export.** C# dump (`dump.cs`), Il2CppDumper-style `script.json`, IDA and Ghidra scripts, and a Markdown build report.
 - **Projects.** Renames, comments, bookmarks and patches are stored in a `.cppspy` SQLite project next to the binary.
 - **Updates.** On start, CPPSpy checks GitHub for a newer release and offers it with its update log. You can turn the check off under Help.
-- **Announcements.** While CPPSpy is open, it checks the project's `docs/Announcements.md` every 2 minutes and shows a popup when it changes. Help > Announcements... shows it on demand. You can turn the watch off under Help.
+- **Announcements.** While CPPSpy is open, it checks the project's `docs/Announcements.md` about every 10 seconds and shows a popup when it changes. Help > Announcements... shows it on demand. You can turn the watch off under Help.
 
 ## Keyboard
 

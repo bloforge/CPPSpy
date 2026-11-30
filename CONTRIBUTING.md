@@ -51,12 +51,12 @@ Read these points before you change code:
 
 ## Announcements
 
-To tell users about a change, edit `docs/Announcements.md` and push it to `main`. Every running copy of CPPSpy checks the file every 2 minutes and shows a popup when its content changes. The file is Markdown, so headings, lists, tables, code, and links work. Images are not loaded.
+To tell users about a change, edit `docs/Announcements.md` and push it to `main`. Every running copy of CPPSpy checks for a new commit about every 10 seconds and shows a popup when the file's content changes. The file is Markdown, so headings, lists, tables, code, and links work. Images are not loaded.
 
 - Write the file as a whole. Each change replaces what users see, so keep the newest announcement at the top, and keep it short.
 - A new popup appears only when the content changes. Changing one word shows the popup again, so change the file once per announcement.
 - Links must be `https`. Other links show as text.
-- GitHub caches the raw file for about five minutes. A change can take up to that long to reach a running copy.
+- A change reaches a running copy within about ten seconds of the push.
 - Test the Markdown on a fork or in a preview before you push it to `main`, because every running copy reads it.
 
 ## Pull requests

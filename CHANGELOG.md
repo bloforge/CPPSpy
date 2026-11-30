@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.3 - 2026-11-30
+
+- Announcements appear within about 10 seconds of a push to `main`. CPPSpy checks the tip of `main` every 10 seconds and downloads `docs/Announcements.md` only when it changes. Version 0.7.1 checked every 2 minutes, and GitHub's 5-minute cache could add up to 5 more minutes.
+- The check uses GitHub's git endpoint, not the REST API, so it does not count against the API's hourly limit. PRIVACY.md describes what is sent.
+
 ## 0.7.2 - 2026-11-30
 
 - The announcement popup shows its text in white. Some headings and quotes were black or grey before. Links are light blue.
