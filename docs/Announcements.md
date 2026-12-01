@@ -2,4 +2,4 @@
 
 ## 2026-11-30
 
-announcements are done. if you havent already, update your cppspy by restarting the app and pressing update.
+big update coming, much more metadata support and obfuscation support
