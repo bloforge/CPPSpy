@@ -182,7 +182,7 @@ public sealed class MethodDecompiler
         string returnType = InferNativeReturnType(returnValues);
         string arguments = string.Join(", ", cached.Ctx.ParamVars
             .Where(used.Contains)
-            .Select(parameter => NativeParameterType(parameter) + " " + parameter.Name));
+            .Select(parameter => NativeParameterType(parameter, cpp) + " " + parameter.Name));
         builder.Write(returnType + " ");
         builder.Ref(function.DisplayName.Length > 0 ? Il2CppLowering.Sanitize(function.DisplayName) : CppSpy.Core.Naming.NativeNames.Unnamed(function.Addr), RefKind.Address, 0);
         builder.Line($"({arguments})");
@@ -197,7 +197,7 @@ public sealed class MethodDecompiler
         return true;
     }
 
-    private static string NativeParameterType(Var parameter)
+    private static string NativeParameterType(Var parameter, bool cpp)
     {
         if (parameter.Class == RegClass.Float)
             return parameter.Bits <= 32 ? "float" : "double";
@@ -207,7 +207,7 @@ public sealed class MethodDecompiler
             CsKind.Bool => "bool",
             CsKind.Int when parameter.Type.Bits <= 32 => parameter.Type.Signed ? "int" : "uint",
             CsKind.Int => parameter.Type.Signed ? "long" : "ulong",
-            CsKind.Pointer => "void*",
+            CsKind.Pointer => cpp ? "void*" : "IntPtr",
             _ => parameter.Bits <= 32 ? "int" : "long",
         };
     }
