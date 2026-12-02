@@ -99,9 +99,41 @@ internal static class NativeStringReferenceScanner
             if (TryAddSubRegister(word, i, values, writtenAt, known))
                 continue;
 
-            if (A64.IsLdrLiteral(word) || IsIntegerLoad(word))
+            if (A64.IsLdrLiteral(word))
             {
-                Invalidate(A64.Rd(word), i, writtenAt, known);
+                int destination = A64.Rd(word);
+                ulong literalAddress = A64.LdrLiteralTarget(pc, word);
+                if (((word >> 30) & 3) == 1 &&
+                    TryReadStringPointer(image, literalAddress, out ulong literalValue, out var literalString))
+                {
+                    values[destination] = literalValue;
+                    known[destination] = true;
+                    writtenAt[destination] = i;
+                    index.Add(pc, literalString.Addr, XRefKind.Data);
+                }
+                else
+                {
+                    Invalidate(destination, i, writtenAt, known);
+                }
+                continue;
+            }
+
+            if (IsIntegerLoad(word))
+            {
+                int destination = A64.Rd(word);
+                if (TryGetLoadSlot(word, values, known, out ulong slot) &&
+                    TryReadStringPointer(image, slot, out ulong loadedValue, out var loadedString))
+                {
+                    values[destination] = loadedValue;
+                    known[destination] = true;
+                    writtenAt[destination] = i;
+                    index.Add(pc, loadedString.Addr, XRefKind.Data);
+                }
+                else
+                {
+                    Invalidate(destination, i, writtenAt, known);
+                }
+
                 if (IsIntegerPairLoad(word))
                     Invalidate((int)((word >> 10) & 0x1F), i, writtenAt, known);
                 continue;
@@ -240,6 +272,56 @@ internal static class NativeStringReferenceScanner
         }
 
         writtenAt[destination] = instructionIndex;
+        return true;
+    }
+
+    private static bool TryGetLoadSlot(uint word, Span<ulong> values, Span<bool> known, out ulong slot)
+    {
+        slot = 0;
+        int baseRegister = A64.Rn(word);
+        if (baseRegister >= 31 || !known[baseRegister]) return false;
+        if (((word >> 30) & 3) != 3 || ((word >> 22) & 3) != 1) return false;
+
+        if ((word & 0x3B000000) == 0x39000000)
+        {
+            ulong immediate = (word >> 10) & 0xFFF;
+            immediate <<= (int)((word >> 30) & 3);
+            slot = unchecked(values[baseRegister] + immediate);
+            return true;
+        }
+
+        if ((word & 0x3B200C00) == 0x38000000)
+        {
+            long immediate = A64.SignExtend((word >> 12) & 0x1FF, 9);
+            slot = unchecked(values[baseRegister] + (ulong)immediate);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryReadStringPointer(BinaryImage image, ulong slot, out ulong pointer, out DetectedString detectedString)
+    {
+        pointer = 0;
+        detectedString = null!;
+
+        if (image.Relocations.TryGet(slot, out ulong relocatedValue) &&
+            FindContainingString(image.Strings, relocatedValue) is { } relocatedString)
+        {
+            pointer = relocatedValue;
+            detectedString = relocatedString;
+            return true;
+        }
+
+        if (image.ReadAt(slot, sizeof(ulong)) is not { Length: >= sizeof(ulong) } memory)
+            return false;
+
+        ulong rawValue = BinaryPrimitives.ReadUInt64LittleEndian(memory.Span);
+        if (FindContainingString(image.Strings, rawValue) is not { } rawString)
+            return false;
+
+        pointer = rawValue;
+        detectedString = rawString;
         return true;
     }
 
