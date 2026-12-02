@@ -344,7 +344,9 @@ internal static class NativeStringReferenceScanner
         bool generalPurposeRegister = ((word >> 26) & 1) == 0;
         bool loadOperation = ((word >> 22) & 3) != 0;
         bool singleOrIndexedLoad = (word & 0x3A000000) == 0x38000000;
-        return generalPurposeRegister && loadOperation && (singleOrIndexedLoad || IsIntegerPairLoad(word));
+        bool exclusiveLoad = (word & 0x3F000000) == 0x08000000;
+        return generalPurposeRegister && loadOperation &&
+            (singleOrIndexedLoad || exclusiveLoad || IsIntegerPairLoad(word));
     }
 
     private static bool IsIntegerPairLoad(uint word) =>
@@ -354,6 +356,7 @@ internal static class NativeStringReferenceScanner
 
     private static bool WritesIntegerDestination(uint word) =>
         (word & 0x1F000000) == 0x0A000000 ||
+        (word & 0x1F000000) == 0x0B000000 ||
         (word & 0x1F800000) == 0x12000000 ||
         (word & 0x1F800000) == 0x13000000 ||
         (word & 0x1F800000) == 0x13800000 ||
