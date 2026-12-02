@@ -1,5 +1,15 @@
 # Announcements
 
+## 2026-12-02: 0.7.9
+
+0.7.9 is out. CPPSpy should offer the update on start, or use Help > Check for updates.
+
+- updating now removes the older CPPSpy exes in the same folder, like `CppSpy (2).exe` from earlier downloads
+- the temp files old versions left behind (about 15 MB each) are cleaned up on start
+- Help > Remove Older Copies of CPPSpy... does the same cleanup on demand
+
+[Release notes](https://github.com/bloforge/cppspy/releases/tag/v0.7.9)
+
 ## 2026-12-02: 0.7.8
 
 0.7.8 is out. CPPSpy should offer the update on start, or use Help > Check for updates.
