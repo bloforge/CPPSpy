@@ -173,7 +173,7 @@ internal static class NativeStringReferenceScanner
         bool is64Bit = (word & 0x80000000) != 0;
         int operation = (int)((word >> 29) & 3);
         int halfword = (int)((word >> 21) & 3);
-        if ((!is64Bit && halfword > 1) || operation == 1)
+        if (!is64Bit || operation == 1)
         {
             Invalidate(destination, instructionIndex, writtenAt, known);
             return true;
