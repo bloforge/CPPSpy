@@ -52,6 +52,8 @@ public sealed class TypeTable
 
     public Func<int, string?>? DisplayOverride { get; set; }
 
+    public Func<int, string?>? NamespaceOverride { get; set; }
+
     private int _stringDef = -2, _objectDef = -2;
 
     private int FindSystemType(string name)
@@ -219,7 +221,7 @@ public sealed class TypeTable
     {
         var chain = Chain(typeDef);
         var builder = new StringBuilder();
-        if (full && _md.GetString(_md.Types[chain[0].TypeDef].NamespaceIndex) is { Length: > 0 } ns) builder.Append(ns).Append('.');
+        if (full && RootNamespace(chain[0].TypeDef) is { Length: > 0 } ns) builder.Append(ns).Append('.');
         int used = 0;
         for (int i = 0; i < chain.Count; i++)
         {
@@ -244,7 +246,7 @@ public sealed class TypeTable
     {
         var chain = Chain(typeDef);
         var builder = new StringBuilder();
-        if (full && _md.GetString(_md.Types[chain[0].TypeDef].NamespaceIndex) is { Length: > 0 } ns) builder.Append(ns).Append('.');
+        if (full && RootNamespace(chain[0].TypeDef) is { Length: > 0 } ns) builder.Append(ns).Append('.');
         for (int i = 0; i < chain.Count; i++)
         {
             if (i > 0) builder.Append('.');
@@ -263,6 +265,8 @@ public sealed class TypeTable
         }
         return builder.ToString();
     }
+
+    private string RootNamespace(int typeDef) => NamespaceOverride?.Invoke(typeDef) ?? _md.GetString(_md.Types[typeDef].NamespaceIndex);
 
     private int[]? _declaring;
 

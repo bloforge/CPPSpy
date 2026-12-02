@@ -31,12 +31,22 @@ public sealed class StableNames
 
     public StableNames(Il2CppProgram program) => _p = program;
 
+    public Dictionary<int, string> TypeOverrides { get; } = new();
+    public Dictionary<int, string> NamespaceOverrides { get; } = new();
+    public Dictionary<int, string> MethodOverrides { get; } = new();
+    public Dictionary<int, string> FieldOverrides { get; } = new();
+    public Dictionary<int, string> PropertyOverrides { get; } = new();
+    public Dictionary<int, string> EventOverrides { get; } = new();
+
     public bool IsObfuscated(string name) =>
         HasInvalidChars(name, allowCompilerGenerated: true) || (_p.LooksBeeByteObfuscated && BeeByteHeuristics.LooksGarbled(name));
+
+    public string? OverrideNamespace(int typeDef) => NamespaceOverrides.TryGetValue(typeDef, out var clean) ? clean : null;
 
     public string Type(int typeDef)
     {
         if (typeDef < 0 || typeDef >= _p.Types.Length) return "?";
+        if (TypeOverrides.TryGetValue(typeDef, out var clean)) return clean;
         string raw = _p.Types[typeDef].RawName;
         if (!IsObfuscated(raw)) return raw;
         EnsureAllTypes();
@@ -45,6 +55,7 @@ public sealed class StableNames
 
     public string? OverrideType(int typeDef)
     {
+        if (TypeOverrides.TryGetValue(typeDef, out var clean)) return TypeTable.StripArity(clean);
         if (typeDef < 0 || typeDef >= _p.Types.Length || !IsObfuscated(_p.Types[typeDef].RawName)) return null;
         EnsureAllTypes();
         string name = _types.TryGetValue(typeDef, out var stable) ? stable : _p.Types[typeDef].RawName;
@@ -53,6 +64,7 @@ public sealed class StableNames
 
     public string Method(int methodIndex)
     {
+        if (MethodOverrides.TryGetValue(methodIndex, out var clean)) return clean;
         string raw = _p.Methods[methodIndex].Name;
         if (!IsObfuscated(raw)) return raw;
         EnsureAllMembers();
@@ -61,6 +73,7 @@ public sealed class StableNames
 
     public string Field(int fieldIndex)
     {
+        if (FieldOverrides.TryGetValue(fieldIndex, out var clean)) return clean;
         string raw = _p.Meta.GetString(_p.Meta.Fields[fieldIndex].NameIndex);
         if (!IsObfuscated(raw)) return raw;
         EnsureAllMembers();
@@ -69,6 +82,7 @@ public sealed class StableNames
 
     public string Property(int propertyIndex)
     {
+        if (PropertyOverrides.TryGetValue(propertyIndex, out var clean)) return clean;
         string raw = _p.Meta.GetString(_p.Meta.Properties[propertyIndex].NameIndex);
         if (!IsObfuscated(raw)) return raw;
         EnsureAllMembers();
@@ -77,6 +91,7 @@ public sealed class StableNames
 
     public string Event(int eventIndex)
     {
+        if (EventOverrides.TryGetValue(eventIndex, out var clean)) return clean;
         string raw = _p.Meta.GetString(_p.Meta.Events[eventIndex].NameIndex);
         if (!IsObfuscated(raw)) return raw;
         EnsureAllMembers();

@@ -18,6 +18,7 @@ CPPSpy shows announcements as markdown with [Markdig.Wpf](https://www.nuget.org/
 - Unnamed function naming (`unnamed_function_XXXXXXXX`), following the unnamed-function style in Cpp2IL. Implemented in `src/CppSpy.Core/Naming/NativeNames.cs`.
 - Build report: a summary of what takes up space in an IL2CPP build (types, methods, metadata, shared code), after Cpp2IL's build report output. Written for CPPSpy in `src/CppSpy.Core/Analysis/BuildReport.cs`.
 - Shared-address methods: flagging methods the compiler merged onto one code address, the idea behind Cpp2IL's deduplicated-method attribute from its call analysis layer.
+- Deobfuscation maps: the `obfuscated;deobfuscated` line format, gzip detection, and the type and member matching rules are ported from Cpp2IL's DeobfuscationMapProcessingLayer. The port is in `src/CppSpy.Core/Il2Cpp/DeobfuscationMap.cs`.
 
 ## Background images and video
 

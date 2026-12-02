@@ -110,6 +110,7 @@
                     <MenuItem Command="{x:Static local:AppCommands.LoadMetadata}"/>
                     <MenuItem Command="{x:Static local:AppCommands.SaveRepairedMetadata}"/>
                     <MenuItem Command="{x:Static local:AppCommands.DeobfuscateMetadata}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ApplyDeobfuscationMap}"/>
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.ScanAntiCheat}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportBuildReport}"/>

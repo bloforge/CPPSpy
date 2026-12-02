@@ -280,6 +280,32 @@ public sealed class Workspace : IDisposable
 
     public void MarkMetadataRecovered(MetadataRecoveryReport report) => MetadataRecovery = report;
 
+    public Result<DeobfuscationStats> ApplyDeobfuscationMap(string path)
+    {
+        if (Il2Cpp is not { } program) return Result<DeobfuscationStats>.Fail("no il2cpp metadata loaded");
+        byte[] data;
+        try { data = File.ReadAllBytes(path); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Result<DeobfuscationStats>.Fail($"failed to read '{PathDisplay.Mask(path)}': {exception.Message}");
+        }
+
+        var result = DeobfuscationMap.Apply(program, data);
+        if (!result.IsOk) return result;
+
+        foreach (var function in Image.Functions)
+        {
+            if (function.Il2CppMethod >= 0 && function.Il2CppMethod < program.Methods.Length) function.Demangled = program.MethodDisplay(program.Methods[function.Il2CppMethod]);
+            else if (function.Il2CppGeneric >= 0 && function.Il2CppGeneric < program.GenericMethods.Length) function.Demangled = program.GenericMethodDisplay(program.GenericMethods[function.Il2CppGeneric]);
+        }
+        program.ResetIndex();
+        _writer = null;
+        _decompiler = null;
+        _search?.Dispose();
+        _search = null;
+        return result;
+    }
+
     public async Task BuildSearchIndexAsync(bool? includeInstructions = null)
     {
         long execBytes = Image.Sections.Where(s => s.IsExec && s.HasFileData).Sum(s => (long)s.Size);

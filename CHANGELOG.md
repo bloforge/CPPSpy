@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.6 - 2026-12-02
+
+- IL2CPP > Apply Deobfuscation Map reads a Cpp2IL-style map (`obfuscated;deobfuscated` per line, plain or gzipped) and shows the clean names for types, namespaces, methods, fields, properties and events in dumps, exports and the sidebar. The original names stay in the function symbols for searching.
+
 ## 0.7.5 - 2026-12-02
 
 - Libraries with damaged or forged section headers load from their program headers instead of failing. A broken symbol, version, or relocation table is skipped and the rest of the file still loads. What was skipped is shown in the status bar and listed under Load warnings in the build report.

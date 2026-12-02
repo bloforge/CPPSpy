@@ -72,6 +72,8 @@ public sealed class Il2CppProgram
 
     public ProgramIndex Index => _index ??= new ProgramIndex(this);
 
+    public void ResetIndex() => _index = null;
+
     public Dictionary<ulong, int> MethodByAddress { get; } = new();
     public Dictionary<ulong, GenericMethodInfo> GenericByAddress { get; } = new();
 
@@ -141,6 +143,7 @@ public sealed class Il2CppProgram
 
         var program = new Il2CppProgram { Image = image, Meta = metadata, Reg = reg, Rd = reader, TypeTable = typeTable, Images = images, Types = types, Methods = methods };
         typeTable.DisplayOverride = program.Names.OverrideType;
+        typeTable.NamespaceOverride = program.Names.OverrideNamespace;
         program.ResolveMethodPointers();
         program.ResolveGenericMethods();
         return Result<Il2CppProgram>.Ok(program);
