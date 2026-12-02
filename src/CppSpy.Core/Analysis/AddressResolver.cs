@@ -21,7 +21,11 @@ public static class AddressResolver
 
     private static ulong? ByName(BinaryImage image, string name)
     {
-        var function = image.Functions.FirstOrDefault(f => SameName(f.Name, name) || SameName(f.DisplayName, name) || SameName(f.UserName, name));
+        var function = image.Functions.FirstOrDefault(f =>
+            SameName(f.Name, name)
+            || SameName(f.DisplayName, name)
+            || SameName(f.UserName, name)
+            || f.Aliases.Any(alias => SameName(alias, name)));
         if (function is not null) return function.Addr;
         var symbol = image.DefinedSymbols.Concat(image.Exports).FirstOrDefault(s => s.Addr != 0 && (SameName(s.Name, name) || SameName(s.DisplayName, name)));
         if (symbol is not null) return symbol.Addr;

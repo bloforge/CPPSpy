@@ -1212,15 +1212,23 @@ public sealed class BodyEmitter
 
     private void WriteDirectCall(CallExpr callExpr, ulong address)
     {
-        if (_p.MethodByAddress.TryGetValue(address, out int methodIndex))
+        if (_p.GenericMethodsByAddress.TryGetValue(address, out var variants) && variants.Count > 0)
         {
-            WriteManagedCall(callExpr, methodIndex, -1);
+            bool hasMethod = _p.MethodByAddress.TryGetValue(address, out int mappedMethodIndex);
+            if (variants.Count == 1 && (!hasMethod || mappedMethodIndex == variants[0].MethodDefIndex))
+            {
+                var genericMethod = variants[0];
+                WriteManagedCall(callExpr, genericMethod.MethodDefIndex, genericMethod.SpecIndex);
+                return;
+            }
+
+            WriteUnsupportedExpression($"ambiguous shared generic call at 0x{address:X} ({variants.Count} instantiations)");
             return;
         }
 
-        if (_p.GenericByAddress.TryGetValue(address, out var genericMethod))
+        if (_p.MethodByAddress.TryGetValue(address, out int methodIndex))
         {
-            WriteManagedCall(callExpr, genericMethod.MethodDefIndex, genericMethod.SpecIndex);
+            WriteManagedCall(callExpr, methodIndex, -1);
             return;
         }
 

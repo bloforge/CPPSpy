@@ -74,6 +74,7 @@ public sealed class Il2CppProgram
 
     public Dictionary<ulong, int> MethodByAddress { get; } = new();
     public Dictionary<ulong, GenericMethodInfo> GenericByAddress { get; } = new();
+    public Dictionary<ulong, List<GenericMethodInfo>> GenericMethodsByAddress { get; } = new();
 
     public static Result<Il2CppProgram> Build(BinaryImage image, Il2CppMetadata metadata)
     {
@@ -204,6 +205,10 @@ public sealed class Il2CppProgram
             };
             list.Add(genericMethod);
             GenericByAddress.TryAdd(addr, genericMethod);
+            if (!GenericMethodsByAddress.TryGetValue(addr, out var variants))
+                GenericMethodsByAddress[addr] = variants = new List<GenericMethodInfo>();
+            if (!variants.Any(existing => existing.SpecIndex == specIndex))
+                variants.Add(genericMethod);
         }
         GenericMethods = list.ToArray();
     }

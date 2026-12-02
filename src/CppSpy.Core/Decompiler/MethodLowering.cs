@@ -96,6 +96,24 @@ public sealed class MethodLifter
         return Result<LoweringContext>.Ok(context);
     }
 
+    public static GenericMethodInfo? ResolveGenericMethod(
+        IReadOnlyDictionary<ulong, List<GenericMethodInfo>> methodsByAddress,
+        ulong address,
+        int methodIndex)
+    {
+        if (!methodsByAddress.TryGetValue(address, out var variants)) return null;
+
+        GenericMethodInfo? match = null;
+        foreach (var variant in variants)
+        {
+            if (variant.MethodDefIndex != methodIndex) continue;
+            if (match is not null) return null;
+            match = variant;
+        }
+
+        return match;
+    }
+
     public Result<LoweringContext> Lower(int methodIndex, Func<ulong, ulong>? sizeOf = null)
     {
         var program = Env.Program;
@@ -105,7 +123,7 @@ public sealed class MethodLifter
         ulong size = sizeOf?.Invoke(method.Address) ?? Env.Image.FunctionAt(method.Address)?.Size ?? 0;
         if (size == 0) return Result<LoweringContext>.Fail($"size of method {method.Name} is unknown");
 
-        var generic = program.GenericByAddress.TryGetValue(method.Address, out var genericMethod) ? genericMethod : null;
+        GenericMethodInfo? generic = ResolveGenericMethod(program.GenericMethodsByAddress, method.Address, methodIndex);
         var lowered = DecompilerPipeline.Lower(Env.Image, method.Address, size, Env.NoReturn);
         if (!lowered.IsOk) return Result<LoweringContext>.Fail(lowered.Error!);
 

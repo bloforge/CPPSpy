@@ -179,10 +179,14 @@ public sealed class MethodDecompiler
             .Where(value => value is not null)
             .Cast<Expr>()
             .ToArray();
-        string returnType = InferNativeReturnType(returnValues);
+        string returnType = InferNativeReturnType(returnValues, cached.Ctx, cpp);
         string arguments = string.Join(", ", cached.Ctx.ParamVars
             .Where(used.Contains)
-            .Select(parameter => NativeParameterType(parameter, cpp) + " " + parameter.Name));
+            .Select(parameter =>
+            {
+                CsType inferred = cached.Ctx.Types.TryGetValue(parameter, out var type) ? type : parameter.Type;
+                return NativeParameterType(parameter, inferred, cpp) + " " + parameter.Name;
+            }));
         builder.Write(returnType + " ");
         builder.Ref(function.DisplayName.Length > 0 ? Il2CppLowering.Sanitize(function.DisplayName) : CppSpy.Core.Naming.NativeNames.Unnamed(function.Addr), RefKind.Address, 0);
         builder.Line($"({arguments})");
@@ -197,56 +201,79 @@ public sealed class MethodDecompiler
         return true;
     }
 
-    private static string NativeParameterType(Var parameter, bool cpp)
+    private static string NativeParameterType(Var parameter, CsType type, bool cpp)
     {
         if (parameter.Class == RegClass.Float)
-            return parameter.Bits <= 32 ? "float" : "double";
+            return type.Kind == CsKind.Double || parameter.Bits > 32 ? "double" : "float";
 
-        return parameter.Type.Kind switch
+        return type.Kind switch
         {
             CsKind.Bool => "bool",
-            CsKind.Int when parameter.Type.Bits <= 32 => parameter.Type.Signed ? "int" : "uint",
-            CsKind.Int => parameter.Type.Signed ? "long" : "ulong",
-            CsKind.Pointer => cpp ? "void*" : "IntPtr",
+            CsKind.Int when type.Name == "IntPtr" => cpp ? "void*" : "IntPtr",
+            CsKind.Int => type.Bits <= 32 ? (type.Signed ? "int" : "uint") : (type.Signed ? "long" : "ulong"),
+            CsKind.Pointer or CsKind.Ref => cpp ? "void*" : "IntPtr",
+            CsKind.Struct when !string.IsNullOrWhiteSpace(type.Name) => type.Name,
+            CsKind.Float => "float",
+            CsKind.Double => "double",
             _ => parameter.Bits <= 32 ? "int" : "long",
         };
     }
 
-    private static string InferNativeReturnType(IReadOnlyList<Expr> values)
+    private static string InferNativeReturnType(IReadOnlyList<Expr> values, LoweringContext context, bool cpp)
     {
         if (values.Count == 0) return "void";
 
         string? inferred = null;
         foreach (var value in values)
         {
-            string? current = value switch
-            {
-                FBin binary => binary.IsDouble ? "double" : "float",
-                FUn unary => unary.IsDouble ? "double" : "float",
-                Load { IsFloat: true, Bytes: 4 } => "float",
-                Load { IsFloat: true, Bytes: 8 } => "double",
-                VarRef { Var.Class: RegClass.Float, Var.Bits: <= 32 } => "float",
-                VarRef { Var.Class: RegClass.Float } => "double",
-                VarRef { Var.Type.Kind: CsKind.Float } => "float",
-                VarRef { Var.Type.Kind: CsKind.Double } => "double",
-                Select select => InferMatchingFloatType(select.IfTrue, select.IfFalse),
-                _ => null,
-            };
-
+            string? current = NativeExpressionType(value, context, cpp);
             if (current is null || (inferred is not null && inferred != current))
                 return "long";
-
             inferred = current;
         }
 
         return inferred ?? "long";
     }
 
-    private static string? InferMatchingFloatType(Expr left, Expr right)
+    private static string? NativeExpressionType(Expr expression, LoweringContext context, bool cpp)
     {
-        string? leftType = InferNativeReturnType([left]);
-        string? rightType = InferNativeReturnType([right]);
-        return leftType is "float" or "double" && leftType == rightType ? leftType : null;
+        return expression switch
+        {
+            FBin binary => binary.IsDouble ? "double" : "float",
+            FUn unary => unary.IsDouble ? "double" : "float",
+            Load { IsFloat: true, Bytes: 4 } => "float",
+            Load { IsFloat: true, Bytes: 8 } => "double",
+            Cmp or BoolAnd or BoolOr or BoolNot or BoolConst => "bool",
+            Const constant => constant.Width <= 32 ? "int" : "long",
+            Bin binary => binary.Width <= 32 ? "int" : "long",
+            VarRef reference => NativeTypeName(
+                context.Types.TryGetValue(reference.Var, out var type) ? type : reference.Var.Type,
+                reference.Var,
+                cpp),
+            Select select => NativeExpressionType(select.IfTrue, context, cpp) is { } left
+                && NativeExpressionType(select.IfFalse, context, cpp) == left ? left : null,
+            _ => null,
+        };
+    }
+
+    private static string? NativeTypeName(CsType type, Var variable, bool cpp)
+    {
+        if (!type.IsKnown)
+            return variable.Class == RegClass.Float
+                ? (variable.Bits > 32 ? "double" : "float")
+                : (variable.Bits <= 32 ? "int" : "long");
+
+        return type.Kind switch
+        {
+            CsKind.Bool => "bool",
+            CsKind.Int when type.Name == "IntPtr" => cpp ? "void*" : "IntPtr",
+            CsKind.Int => type.Bits <= 32 ? (type.Signed ? "int" : "uint") : (type.Signed ? "long" : "ulong"),
+            CsKind.Pointer or CsKind.Ref => cpp ? "void*" : "IntPtr",
+            CsKind.Struct when !string.IsNullOrWhiteSpace(type.Name) => type.Name,
+            CsKind.Float => "float",
+            CsKind.Double => "double",
+            _ => null,
+        };
     }
 
     private Cached BuildNative(Function function)

@@ -33,6 +33,7 @@ public sealed class SearchIndex : IDisposable
             {
                 Insert(command, HitKind.Symbol, function.Addr, function.DisplayName);
                 if (function.UserName is not null || function.Demangled is not null) Insert(command, HitKind.Symbol, function.Addr, function.Name);
+                foreach (string alias in function.Aliases) Insert(command, HitKind.Symbol, function.Addr, alias);
             }
             foreach (var import in image.Imports) Insert(command, HitKind.Symbol, import.PltAddr, import.DisplayName);
             foreach (var detectedString in image.Strings) Insert(command, HitKind.String, detectedString.Addr, detectedString.Text);

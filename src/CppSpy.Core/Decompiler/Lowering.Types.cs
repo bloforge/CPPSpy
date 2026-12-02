@@ -6,27 +6,26 @@ public static partial class Il2CppLowering
 {
     public static CsType TypeOf(LoweringContext context, Expr expression)
     {
-        var model = context.Model;
         switch (expression)
         {
             case VarRef v: return context.Types.TryGetValue(v.Var, out var t) ? t : v.Var.Type;
-            case StringLit: return model.StringCs;
-            case NewObject no: return model.ToCs(context.P.TypeTable.Get(no.TypeIndex));
-            case NewWithCtor nc: return model.ToCs(context.P.TypeTable.Get(nc.TypeIndex));
-            case NewArray na: return model.ToCs(context.P.TypeTable.Get(na.ElementTypeIndex));
+            case StringLit: return context.Model.StringCs;
+            case NewObject no: return context.Model.ToCs(context.P.TypeTable.Get(no.TypeIndex));
+            case NewWithCtor nc: return context.Model.ToCs(context.P.TypeTable.Get(nc.TypeIndex));
+            case NewArray na: return context.Model.ToCs(context.P.TypeTable.Get(na.ElementTypeIndex));
             case FieldAccess fieldAccess: return FieldTypeOf(context, fieldAccess);
             case StaticFieldAccess sf: return FieldType(context, sf.FieldIndex);
             case NewValue nv: return nv.Type;
             case ArrayElem ae:
                 {
                     var arrayType = TypeOf(context, ae.Array);
-                    return arrayType.Ref is { Element: { } el } ? model.ToCs(el) : ElemOfSize(ae.ElemBytes, ae.IsFloat);
+                    return arrayType.Ref is { Element: { } el } ? context.Model.ToCs(el) : ElemOfSize(ae.ElemBytes, ae.IsFloat);
                 }
             case ArrayLength or StringLength: return CsType.Int32;
             case UnboxValue uv: return uv.IsFloat ? (uv.Bytes == 8 ? CsType.Double : CsType.Single) : IntOfSize(uv.Bytes, uv.Signed);
             case StringChar: return CsType.Char;
             case CallExpr callExpression: return CallType(context, callExpression);
-            case IsInstOf io: return model.ToCs(context.P.TypeTable.Get(io.TypeIndex));
+            case IsInstOf io: return context.Model.ToCs(context.P.TypeTable.Get(io.TypeIndex));
             case BoxOf: return CsType.Object;
             case DefaultOf d: return d.Type;
             case MakeStruct ms: return ms.Type;
@@ -286,6 +285,25 @@ public static partial class Il2CppLowering
         {
             switch (node)
             {
+                case FBin binary:
+                    changed |= SetOperandType(context, binary.A, binary.IsDouble ? CsType.Double : CsType.Single);
+                    changed |= SetOperandType(context, binary.B, binary.IsDouble ? CsType.Double : CsType.Single);
+                    break;
+                case FUn unary:
+                    changed |= SetOperandType(context, unary.A, unary.IsDouble ? CsType.Double : CsType.Single);
+                    break;
+                case FlagsFloat floatComparison:
+                    changed |= SetOperandType(context, floatComparison.A, floatComparison.IsDouble ? CsType.Double : CsType.Single);
+                    changed |= SetOperandType(context, floatComparison.B, floatComparison.IsDouble ? CsType.Double : CsType.Single);
+                    break;
+                case Cmp { IsFloat: true } floatCompare:
+                    var floatType = floatCompare.Width == 64 ? CsType.Double : CsType.Single;
+                    changed |= SetOperandType(context, floatCompare.A, floatType);
+                    changed |= SetOperandType(context, floatCompare.B, floatType);
+                    break;
+                case Cvt conversion when conversion.Kind is CvtKind.FloatToSInt or CvtKind.FloatToUInt or CvtKind.FloatToBits or CvtKind.FloatToFloat:
+                    changed |= SetOperandType(context, conversion.A, conversion.FromBits == 64 ? CsType.Double : CsType.Single);
+                    break;
                 case CallExpr { Target: ManagedTarget mt } ce:
                     {
                         var genericMethod = mt.GenericIndex >= 0 ? context.Env.GenericOf(mt.GenericIndex) : null;
@@ -321,6 +339,9 @@ public static partial class Il2CppLowering
         });
         return changed;
     }
+
+    private static bool SetOperandType(LoweringContext context, Expr expression, CsType type) =>
+        StripToVar(expression) is { } variable && Set(context, variable, type);
 
     private static Expr StripAdd(Expr expression)
     {
