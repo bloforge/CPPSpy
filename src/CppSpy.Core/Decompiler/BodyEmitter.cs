@@ -429,10 +429,12 @@ public sealed class BodyEmitter
                 _sb.Line(";");
                 break;
             case AsmStmt asmStmt:
-                _sb.Line("/* asm: " + asmStmt.Text.Replace("*/", "* /") + " */");
+                if (_cpp) _sb.Line("/* asm: " + asmStmt.Text.Replace("*/", "* /") + " */");
+                else WriteUnsupportedStatement("inline assembly: " + asmStmt.Text);
                 break;
             case CallStmt callStmt:
-                _sb.Line($"/* unresolved call to {IrPrinter.Target(callStmt.Target)} */");
+                if (_cpp) _sb.Line($"/* unresolved call to {IrPrinter.Target(callStmt.Target)} */");
+                else WriteUnsupportedStatement("unresolved call: " + IrPrinter.Target(callStmt.Target));
                 break;
         }
     }
@@ -445,6 +447,11 @@ public sealed class BodyEmitter
             _sb.Write(" = ");
             WriteCoerced(storeStmt.Value, TypeOf(storeStmt.Address));
             _sb.Line(";");
+            return;
+        }
+        if (!_cpp)
+        {
+            WriteUnsupportedStatement($"raw memory store ({storeStmt.Bytes} bytes)");
             return;
         }
         string type = storeStmt.IsFloat ? (storeStmt.Bytes == 8 ? "double" : "float") : storeStmt.Bytes switch { 1 => "byte", 2 => "ushort", 4 => "int", _ => "long" };
@@ -696,26 +703,39 @@ public sealed class BodyEmitter
             case NewArray newArray: WriteNewArray(newArray); break;
             case IsInstOf isInstOf: WriteExpr(isInstOf.Obj, PrecRel + 1); _sb.Write(isInstOf.Throwing ? " /* cast to */ " : " as "); WriteTypeIndex(isInstOf.TypeIndex); break;
             case BoxOf boxOf: _sb.Write("(object)"); WriteExpr(boxOf.Value, PrecUnary); break;
-            case UnboxOf unboxOf: _sb.Write("(unbox)"); WriteExpr(unboxOf.Obj, PrecUnary); break;
+            case UnboxOf: WriteUnsupportedExpression("unbox pointer"); break;
             case UnboxValue unboxValue: _sb.Write("(" + (unboxValue.IsFloat ? (unboxValue.Bytes == 8 ? "double" : "float") : unboxValue.Bytes switch { 1 => unboxValue.Signed ? "sbyte" : "byte", 2 => unboxValue.Signed ? "short" : "ushort", 4 => unboxValue.Signed ? "int" : "uint", _ => unboxValue.Signed ? "long" : "ulong" }) + ")"); WriteExpr(unboxValue.Obj, PrecUnary); break;
-            case BoxedData boxedData: _sb.Write("unbox("); WriteExpr(boxedData.Obj, 0); _sb.Write(")"); break;
+            case BoxedData: WriteUnsupportedExpression("boxed data pointer"); break;
             case ClassOf classOf: _sb.Write("typeof("); WriteTypeIndex(classOf.TypeIndex); _sb.Write(")"); break;
             case TypeObjOf typeObjOf: _sb.Write("typeof("); WriteTypeIndex(typeObjOf.TypeIndex); _sb.Write(")"); break;
-            case MethodInfoOf methodInfoOf: _sb.Write("/* method */ "); _sb.Ref(_p.Names.Method(methodInfoOf.MethodIndex), RefKind.Method, methodInfoOf.MethodIndex); break;
-            case MethodSpecOf: _sb.Write("/* generic method */ null"); break;
-            case FieldInfoOf: _sb.Write("/* field */ null"); break;
-            case StaticBase staticBase: WriteTypeIndex(staticBase.TypeIndex); _sb.Write(".<statics>"); break;
+            case MethodInfoOf: WriteUnsupportedExpression("method metadata handle"); break;
+            case MethodSpecOf: WriteUnsupportedExpression("generic method metadata handle"); break;
+            case FieldInfoOf: WriteUnsupportedExpression("field metadata handle"); break;
+            case StaticBase: WriteUnsupportedExpression("unlowered static-field base"); break;
             case CallExpr callExpr: WriteCall(callExpr); break;
             case MakeStruct makeStruct: WriteMakeStruct(makeStruct); break;
             case StructPart structPart: WritePart(structPart); break;
-            case InterfaceInvokeData interfaceInvoke: _sb.Write("/* interface slot */ "); WriteExpr(interfaceInvoke.Obj, PrecPrimary); break;
-            case AddrOf addrOf: _sb.Write("&"); WriteExpr(addrOf.Inner, PrecUnary); break;
+            case InterfaceInvokeData: WriteUnsupportedExpression("unresolved interface invocation data"); break;
+            case AddrOf: WriteUnsupportedExpression("raw address-of expression"); break;
             case NewValue newValue: _sb.Write("new "); WriteType(newValue.Type); _sb.Write("("); WriteArgsTyped(newValue.Args, _m.Sig(newValue.MethodIndex, newValue.GenericIndex >= 0 ? _ctx.Env.GenericOf(newValue.GenericIndex) : null), 0); _sb.Write(")"); break;
-            case StackAddr stackAddr: _sb.Write($"&stack[{(stackAddr.Offset < 0 ? "-0x" + (-stackAddr.Offset).ToString("X") : "0x" + stackAddr.Offset.ToString("X"))}]"); break;
-            case Load load: WriteRawLoad(load); break;
+            case StackAddr: WriteUnsupportedExpression("stack address"); break;
+            case Load load:
+                if (_cpp) WriteRawLoad(load);
+                else WriteUnsupportedExpression($"raw memory load ({load.Bytes} bytes)");
+                break;
             case Intrinsic intrinsic: _sb.Write(intrinsic.Name + "("); WriteArgs(intrinsic.Args); _sb.Write(")"); break;
-            default: _sb.Write("/* " + expression.GetType().Name + " */"); break;
+            default: WriteUnsupportedExpression("unsupported expression: " + expression.GetType().Name); break;
         }
+    }
+
+    private void WriteUnsupportedExpression(string reason)
+    {
+        _sb.Write("throw new global::System.NotSupportedException(\"" + Constants.EscapeString("CPPSpy could not reconstruct " + reason) + "\")");
+    }
+
+    private void WriteUnsupportedStatement(string reason)
+    {
+        _sb.Line("throw new global::System.NotSupportedException(\"" + Constants.EscapeString("CPPSpy could not reconstruct " + reason) + "\");");
     }
 
     private static string CppMath(FOp op) => op switch
@@ -1160,14 +1180,9 @@ public sealed class BodyEmitter
         {
             case ManagedTarget managedTarget: WriteManagedCall(callExpr, managedTarget.MethodIndex, managedTarget.GenericIndex); break;
             case VirtualTarget virtualTarget: WriteManagedCall(callExpr, virtualTarget.MethodIndex, -1); break;
-            case NativeTarget nativeTarget: _sb.Write(nativeTarget.Name + "("); WriteArgs(callExpr.Args); _sb.Write(")"); break;
+            case NativeTarget nativeTarget: WriteUnsupportedExpression("native call: " + nativeTarget.Name); break;
             case DirectTarget directTarget: WriteDirectCall(callExpr, directTarget.Address); break;
-            case IndirectTarget indirectTarget:
-                _sb.Write("CallIndirect(");
-                WriteExpr(indirectTarget.Address, 0);
-                foreach (var argument in callExpr.Args) { _sb.Write(", "); WriteExpr(argument, 2); }
-                _sb.Write(")");
-                break;
+            case IndirectTarget: WriteUnsupportedExpression("indirect native call"); break;
         }
     }
 
@@ -1190,11 +1205,7 @@ public sealed class BodyEmitter
             && !string.IsNullOrWhiteSpace(knownFunction.DisplayName)
             ? knownFunction.DisplayName
             : NativeNames.Unnamed(address);
-
-        _sb.Ref(name, RefKind.Address, 0);
-        _sb.Write("(");
-        WriteArgs(callExpr.Args);
-        _sb.Write(")");
+        WriteUnsupportedExpression($"unresolved native call {name} at 0x{address:X}");
     }
 
     private void WriteManagedCall(CallExpr callExpr, int methodIndex, int genericIndex)
