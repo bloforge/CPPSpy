@@ -1,5 +1,17 @@
 # Announcements
 
+## 2026-12-02: 0.8.0
+
+0.8.0 is out. CPPSpy should offer the update on start, or use Help > Check for updates. Most of this release comes from freshbreadd's fork, thanks!
+
+- IL2CPP > Export Unity Scripts (Assets) writes the scripts as C# into a Unity project's Assets folder, with an assembly definition and a syntax check
+- strings passed to native functions show up in cross-references and as literals in the pseudo-C
+- more functions are found on ARM64 builds, and functions with several symbol names can be searched by any of them
+- more calls into shared code are shown as the method they call, and float values get the right types
+- fixes for dropped `break`/`continue` in loops and empty `else` blocks
+
+[Release notes](https://github.com/bloforge/cppspy/releases/tag/v0.8.0)
+
 ## 2026-12-02: 0.7.9
 
 0.7.9 is out. CPPSpy should offer the update on start, or use Help > Check for updates.
