@@ -16,9 +16,13 @@ internal static class NativeStringReferenceScanner
     private const int ArgumentRegisterCount = 8;
     private const int VolatileRegisterCount = 19;
 
-    public static void AddCallSiteReferences(BinaryImage image, Function function, XRefIndex index)
+    public static void AddCallSiteReferences(
+        BinaryImage image,
+        Function function,
+        XRefIndex index,
+        IReadOnlyList<DetectedString> strings)
     {
-        if (image.Strings.Count == 0 || function.Size < 4) return;
+        if (strings.Count == 0 || function.Size < 4) return;
         if (image.ReadAt(function.Addr, (int)Math.Min(function.Size, int.MaxValue)) is not { } memory) return;
 
         Span<ulong> values = stackalloc ulong[31];
@@ -45,7 +49,7 @@ internal static class NativeStringReferenceScanner
                 for (int register = 0; register < ArgumentRegisterCount; register++)
                 {
                     if (!known[register]) continue;
-                    var detected = FindContainingString(image.Strings, values[register]);
+                    var detected = FindContainingString(strings, values[register]);
                     if (detected is null) continue;
 
                     var key = (pc, detected.Addr);
@@ -104,7 +108,7 @@ internal static class NativeStringReferenceScanner
                 int destination = A64.Rd(word);
                 ulong literalAddress = A64.LdrLiteralTarget(pc, word);
                 if (((word >> 30) & 3) == 1 &&
-                    TryReadStringPointer(image, literalAddress, out ulong literalValue, out var literalString))
+                    TryReadStringPointer(image, strings, literalAddress, out ulong literalValue, out var literalString))
                 {
                     values[destination] = literalValue;
                     known[destination] = true;
@@ -122,7 +126,7 @@ internal static class NativeStringReferenceScanner
             {
                 int destination = A64.Rd(word);
                 if (TryGetLoadSlot(word, values, known, out ulong slot) &&
-                    TryReadStringPointer(image, slot, out ulong loadedValue, out var loadedString))
+                    TryReadStringPointer(image, strings, slot, out ulong loadedValue, out var loadedString))
                 {
                     values[destination] = loadedValue;
                     known[destination] = true;
@@ -300,13 +304,18 @@ internal static class NativeStringReferenceScanner
         return false;
     }
 
-    private static bool TryReadStringPointer(BinaryImage image, ulong slot, out ulong pointer, out DetectedString detectedString)
+    private static bool TryReadStringPointer(
+        BinaryImage image,
+        IReadOnlyList<DetectedString> strings,
+        ulong slot,
+        out ulong pointer,
+        out DetectedString detectedString)
     {
         pointer = 0;
         detectedString = null!;
 
         if (image.Relocations.TryGet(slot, out ulong relocatedValue) &&
-            FindContainingString(image.Strings, relocatedValue) is { } relocatedString)
+            FindContainingString(strings, relocatedValue) is { } relocatedString)
         {
             pointer = relocatedValue;
             detectedString = relocatedString;
@@ -317,7 +326,7 @@ internal static class NativeStringReferenceScanner
             return false;
 
         ulong rawValue = BinaryPrimitives.ReadUInt64LittleEndian(memory.Span);
-        if (FindContainingString(image.Strings, rawValue) is not { } rawString)
+        if (FindContainingString(strings, rawValue) is not { } rawString)
             return false;
 
         pointer = rawValue;
