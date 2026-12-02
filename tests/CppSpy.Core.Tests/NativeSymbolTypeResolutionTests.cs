@@ -161,6 +161,17 @@ public sealed class NativeSymbolTypeResolutionTests
         Assert.Null(MethodLifter.ResolveGenericMethod(variants, 0x1234, 7));
     }
 
+    [Fact]
+    public void SharedNativeAddressOnlyResolvesWhenOneManagedMethodOwnsIt()
+    {
+        var unique = new Dictionary<ulong, List<int>> { [0x1234] = [7] };
+        var shared = new Dictionary<ulong, List<int>> { [0x1234] = [7, 8] };
+
+        Assert.Equal(7, MethodLifter.ResolveUniqueMethod(unique, 0x1234));
+        Assert.Null(MethodLifter.ResolveUniqueMethod(shared, 0x1234));
+        Assert.Null(MethodLifter.ResolveUniqueMethod(shared, 0x9999));
+    }
+
     private static GenericMethodInfo GenericMethod(int specIndex, int methodDefIndex) => new()
     {
         SpecIndex = specIndex,

@@ -40,7 +40,7 @@ public static class UnityScriptsExporter
         var writer = new CSharpWriter(program, new CSharpOptions
         {
             Annotations = true,
-            ShowAccessorMethods = true,
+            ShowAccessorMethods = false,
             BodyWriter = includeBodies ? (method, builder, sourceWriter) => decompiler.WriteBody(method, builder, sourceWriter) : null,
         });
 

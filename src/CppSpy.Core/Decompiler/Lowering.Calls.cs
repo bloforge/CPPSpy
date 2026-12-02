@@ -15,9 +15,18 @@ public static partial class Il2CppLowering
     private static (MethodInfo Method, GenericMethodInfo? Generic)? ManagedAt(LoweringContext context, ulong address)
     {
         var program = context.P;
-        if (program.MethodByAddress.TryGetValue(address, out int methodIndex)) return (program.Methods[methodIndex], null);
-        if (program.GenericByAddress.TryGetValue(address, out var genericMethod)) return (program.Methods[genericMethod.MethodDefIndex], genericMethod);
-        return null;
+        if (MethodLifter.ResolveUniqueMethod(program.MethodsByAddress, address) is { } methodIndex)
+            return (program.Methods[methodIndex], null);
+
+        if (!program.GenericMethodsByAddress.TryGetValue(address, out var variants) || variants.Count != 1)
+            return null;
+
+        var genericMethod = variants[0];
+        if (program.MethodsByAddress.TryGetValue(address, out var mappedMethods)
+            && mappedMethods.Any(index => index != genericMethod.MethodDefIndex))
+            return null;
+
+        return (program.Methods[genericMethod.MethodDefIndex], genericMethod);
     }
 
     private static string? ImportAt(LoweringContext context, ulong address)

@@ -73,6 +73,7 @@ public sealed class Il2CppProgram
     public ProgramIndex Index => _index ??= new ProgramIndex(this);
 
     public Dictionary<ulong, int> MethodByAddress { get; } = new();
+    public Dictionary<ulong, List<int>> MethodsByAddress { get; } = new();
     public Dictionary<ulong, GenericMethodInfo> GenericByAddress { get; } = new();
     public Dictionary<ulong, List<GenericMethodInfo>> GenericMethodsByAddress { get; } = new();
 
@@ -173,6 +174,10 @@ public sealed class Il2CppProgram
                     if (!Rd.TryPtr(mod.MethodPointers + (rid - 1) * 8, out ulong addr) || addr == 0 || !Rd.IsExecutable(addr)) continue;
                     Methods[methodIndex].Address = addr;
                     MethodByAddress.TryAdd(addr, methodIndex);
+                    if (!MethodsByAddress.TryGetValue(addr, out var methodsAtAddress))
+                        MethodsByAddress[addr] = methodsAtAddress = new List<int>();
+                    if (!methodsAtAddress.Contains(methodIndex))
+                        methodsAtAddress.Add(methodIndex);
                 }
             }
         }

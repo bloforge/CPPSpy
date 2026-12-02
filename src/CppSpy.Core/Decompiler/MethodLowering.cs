@@ -96,6 +96,13 @@ public sealed class MethodLifter
         return Result<LoweringContext>.Ok(context);
     }
 
+    public static int? ResolveUniqueMethod(IReadOnlyDictionary<ulong, List<int>> methodsByAddress, ulong address)
+    {
+        return methodsByAddress.TryGetValue(address, out var methods) && methods.Count == 1
+            ? methods[0]
+            : null;
+    }
+
     public static GenericMethodInfo? ResolveGenericMethod(
         IReadOnlyDictionary<ulong, List<GenericMethodInfo>> methodsByAddress,
         ulong address,

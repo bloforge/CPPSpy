@@ -1204,39 +1204,74 @@ public sealed class BodyEmitter
         {
             case ManagedTarget managedTarget: WriteManagedCall(callExpr, managedTarget.MethodIndex, managedTarget.GenericIndex); break;
             case VirtualTarget virtualTarget: WriteManagedCall(callExpr, virtualTarget.MethodIndex, -1); break;
-            case NativeTarget nativeTarget: WriteUnsupportedExpression("native call: " + nativeTarget.Name); break;
+            case NativeTarget nativeTarget: WriteNativeCall(callExpr, nativeTarget.Name); break;
             case DirectTarget directTarget: WriteDirectCall(callExpr, directTarget.Address); break;
             case IndirectTarget: WriteUnsupportedExpression("indirect native call"); break;
         }
     }
 
+    private void WriteNativeCall(CallExpr callExpr, string name)
+    {
+        var imports = _p.Image.Imports
+            .Where(symbol => string.Equals(symbol.Name, name, StringComparison.Ordinal))
+            .ToArray();
+        string identity = name;
+        var libraries = imports
+            .Select(symbol => symbol.Library)
+            .Where(library => !string.IsNullOrWhiteSpace(library))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        if (libraries.Length == 1) identity = libraries[0] + "!" + name;
+        else if (libraries.Length > 1) identity = name + " (libraries: " + string.Join(", ", libraries) + ")";
+
+        string kind = imports.Length > 0 ? "native import" : "native runtime helper";
+        _sb.Write("/* " + kind + ": " + identity.Replace("*/", "* /").Replace('\r', ' ').Replace('\n', ' ')
+            + "; " + callExpr.Args.Count.ToString(CultureInfo.InvariantCulture)
+            + " argument(s); ABI signature unavailable, call not emitted */ ");
+        WriteUnsupportedExpression(kind + " " + identity + " (ABI signature unavailable)");
+    }
+
     private void WriteDirectCall(CallExpr callExpr, ulong address)
     {
-        if (_p.GenericMethodsByAddress.TryGetValue(address, out var variants) && variants.Count > 0)
+        _p.GenericMethodsByAddress.TryGetValue(address, out var variants);
+        variants ??= new List<GenericMethodInfo>();
+        var mappedMethods = _p.MethodsByAddress.GetValueOrDefault(address) ?? new List<int>();
+
+        if (variants.Count > 0)
         {
-            bool hasMethod = _p.MethodByAddress.TryGetValue(address, out int mappedMethodIndex);
-            if (variants.Count == 1 && (!hasMethod || mappedMethodIndex == variants[0].MethodDefIndex))
+            if (variants.Count == 1
+                && (mappedMethods.Count == 0 || mappedMethods.All(index => index == variants[0].MethodDefIndex)))
             {
                 var genericMethod = variants[0];
                 WriteManagedCall(callExpr, genericMethod.MethodDefIndex, genericMethod.SpecIndex);
                 return;
             }
 
-            WriteUnsupportedExpression($"ambiguous shared generic call at 0x{address:X} ({variants.Count} instantiations)");
+            var candidates = variants.Select(variant => _p.MethodDisplay(_p.Methods[variant.MethodDefIndex]))
+                .Concat(mappedMethods.Select(index => _p.MethodDisplay(_p.Methods[index])))
+                .Distinct(StringComparer.Ordinal);
+            WriteUnsupportedExpression($"ambiguous shared generic call ({string.Join(", ", candidates)})");
             return;
         }
 
-        if (_p.MethodByAddress.TryGetValue(address, out int methodIndex))
+        if (MethodLifter.ResolveUniqueMethod(_p.MethodsByAddress, address) is { } methodIndex)
         {
             WriteManagedCall(callExpr, methodIndex, -1);
             return;
         }
 
+        if (mappedMethods.Count > 1)
+        {
+            string candidates = string.Join(", ", mappedMethods.Select(index => _p.MethodDisplay(_p.Methods[index])).Distinct(StringComparer.Ordinal));
+            WriteUnsupportedExpression($"ambiguous shared native body ({candidates}) at 0x{address:X}");
+            return;
+        }
+
         var function = _p.Image.FunctionAt(address);
-        string name = function is { } knownFunction && knownFunction.Addr == address
-            && !string.IsNullOrWhiteSpace(knownFunction.DisplayName)
-            ? knownFunction.DisplayName
-            : NativeNames.Unnamed(address);
+        string name = NativeNames.ForCSharp(
+            address,
+            function is { } knownFunction && knownFunction.Addr == address ? knownFunction.DisplayName : null,
+            function?.Aliases);
         WriteUnsupportedExpression($"unresolved native call {name} at 0x{address:X}");
     }
 

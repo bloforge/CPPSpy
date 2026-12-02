@@ -19,7 +19,7 @@ public static class ScriptExporter
         var csWriter = new CSharpWriter(program, new CSharpOptions
         {
             Annotations = true,
-            ShowAccessorMethods = true,
+            ShowAccessorMethods = false,
             BodyWriter = includeBodies ? (m, sb, w) => decompiler.WriteBody(m, sb, w) : null,
         });
         var cppWriter = new CppWriter(program, decompiler);
