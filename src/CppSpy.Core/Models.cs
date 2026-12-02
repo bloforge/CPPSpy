@@ -61,6 +61,7 @@ public sealed class Function
     public bool FromSymbol { get; init; }
     public bool IsPlt { get; init; }
     public ulong Lsda { get; set; }
+    public List<string> Aliases { get; } = new();
 
     public int Il2CppMethod { get; set; } = -1;
 
@@ -77,6 +78,18 @@ public sealed class Function
     public string? PseudoC { get; set; }
 
     public string DisplayName => UserName ?? Demangled ?? Name;
+
+    public void AddAlias(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)
+            || string.Equals(name, Name, StringComparison.Ordinal)
+            || string.Equals(name, Demangled, StringComparison.Ordinal)
+            || string.Equals(name, UserName, StringComparison.Ordinal)
+            || Aliases.Contains(name, StringComparer.Ordinal))
+            return;
+        Aliases.Add(name);
+    }
+
     public ulong End => Addr + Size;
     public bool Contains(ulong address) => address >= Addr && address < End;
 }

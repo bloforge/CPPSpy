@@ -211,6 +211,62 @@ public partial class MainWindow
         await ExportScriptTypeDefsAsync(ExplorerBuilder.AllScriptTypeDefs(program));
     }
 
+    private async Task ExportUnityScriptsAsync()
+    {
+        if (_ws?.Il2Cpp is not { } program || _ws.Decompiler is not { } decompiler) return;
+        var typeDefs = ExplorerBuilder.AllScriptTypeDefs(program);
+        if (typeDefs.Count == 0) return;
+        var choice = ExportScriptsDialog.AskUnityAssets(this, typeDefs.Count, _settings.LastFolder);
+        if (choice is not { } exportChoice) return;
+
+        var workspace = _ws;
+        SetBusy(true, "Exporting Unity scripts...");
+        var progress = new Progress<string>(status => { if (workspace == _ws) StatusState.Text = status; });
+        try
+        {
+            var exportResult = await Task.Run(() => UnityScriptsExporter.Export(
+                program, decompiler, typeDefs, exportChoice.Folder, exportChoice.IncludeBodies, progress));
+            if (workspace != _ws) return;
+            if (!exportResult.IsOk)
+            {
+                SetBusy(false, $"failed to export Unity scripts to {PathDisplay.Mask(exportChoice.Folder)}");
+                MessageBox.Show(this, exportResult.Error, "Cannot export Unity scripts", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            _settings.LastFolder = exportChoice.Folder;
+            var result = exportResult.Value!;
+            string message = $"Exported {result.Count:N0} C# file{(result.Count == 1 ? "" : "s")} to {PathDisplay.Mask(result.OutputFolder)}";
+            if (result.Errors.Count > 0) message += $" ({result.Errors.Count} export error(s))";
+            if (result.SyntaxIssues.Count > 0) message += $"; {result.SyntaxIssues.Count} C# syntax error(s)";
+            SetBusy(false, message);
+
+            if (result.Errors.Count > 0 || result.SyntaxIssues.Count > 0)
+            {
+                var details = result.Errors
+                    .Concat(result.SyntaxIssues.Select(issue => $"{issue.FilePath}:{issue.Line}:{issue.Column} ({issue.Id}) {issue.Message}"))
+                    .Take(20)
+                    .ToList();
+                string more = result.Errors.Count + result.SyntaxIssues.Count > details.Count
+                    ? $"\n... and {result.Errors.Count + result.SyntaxIssues.Count - details.Count} more"
+                    : "";
+                MessageBox.Show(this, string.Join("\n", details) + more, "Unity script export completed with diagnostics",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            else
+            {
+                MessageBox.Show(this,
+                    "No C# syntax errors found. Open the project in Unity to check that it compiles.",
+                    "Unity scripts exported", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            SetBusy(false, $"failed to export Unity scripts to {PathDisplay.Mask(exportChoice.Folder)}");
+            MessageBox.Show(this, exception.Message, "Cannot write Unity scripts", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private async Task ScanAntiCheatAsync()
     {
         if (_ws?.Il2Cpp is not { } program) return;

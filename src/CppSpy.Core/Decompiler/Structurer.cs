@@ -271,6 +271,8 @@ public sealed class Structurer
 
         List<Node> Body(Block target)
         {
+            if (target == context.ContinueTo) return new List<Node> { new ContinueNode() };
+            if (target == context.BreakTo) return new List<Node> { new BreakNode() };
             if (target == join) return new List<Node>();
             return Seq(target, join ?? stop, context);
         }
@@ -411,7 +413,11 @@ public sealed class Structurer
             {
                 case IfNode ifNode:
                     Cleanup(ifNode.Then);
-                    if (ifNode.Else is not null) Cleanup(ifNode.Else);
+                    if (ifNode.Else is not null)
+                    {
+                        Cleanup(ifNode.Else);
+                        if (ifNode.Else.Count == 0) ifNode.Else = null;
+                    }
                     break;
                 case WhileNode whileNode:
                     Cleanup(whileNode.Body);
@@ -507,7 +513,11 @@ public sealed class Structurer
             case ContinueNode: body.RemoveAt(body.Count - 1); TrimTrailingContinue(body); break;
             case IfNode ifNode:
                 TrimTrailingContinue(ifNode.Then);
-                if (ifNode.Else is not null) TrimTrailingContinue(ifNode.Else);
+                if (ifNode.Else is not null)
+                {
+                    TrimTrailingContinue(ifNode.Else);
+                    if (ifNode.Else.Count == 0) ifNode.Else = null;
+                }
                 break;
         }
     }

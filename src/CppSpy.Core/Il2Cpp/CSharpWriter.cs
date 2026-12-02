@@ -25,6 +25,8 @@ public sealed class CSharpOptions
     public IReadOnlyDictionary<int, MethodCalls>? CallAnalysis { get; set; }
 
     public bool Diffable { get; set; }
+
+    public bool CompileSafe { get; set; }
 }
 
 public sealed class CSharpWriter
@@ -47,6 +49,8 @@ public sealed class CSharpWriter
     private readonly Dictionary<ulong, int> _addressCounts = new();
 
     public Constants Constants => _consts;
+
+    public bool CompileSafe => _o.CompileSafe;
 
     private SourceBuilder _sb = new();
     private HashSet<string> _qualify = new();
@@ -445,16 +449,18 @@ public sealed class CSharpWriter
         _sb.Write(")");
         WriteMethodConstraints(method);
 
-        if (_o.BodyWriter is { } bodyWriter && !method.IsAbstract && !(isInterface && !method.IsStatic))
+        bool isExtern = (definition.IFlags & 0x1000) != 0;
+        if (_o.BodyWriter is { } bodyWriter && !method.IsAbstract && !isExtern && !(isInterface && !method.IsStatic))
         {
             _sb.Line();
             if (bodyWriter(method, _sb, this)) return;
-            _sb.Line("{ }");
+            if (_o.CompileSafe) EmitUnsupportedBody("no native method body is available for this method");
+            else _sb.Line("{ }");
             return;
         }
 
         var body = _o.BodyProvider?.Invoke(method);
-        if (method.IsAbstract || isInterface && !method.IsStatic && body is null)
+        if (method.IsAbstract || isExtern || isInterface && !method.IsStatic && body is null)
         {
             _sb.Line(";");
             return;
@@ -517,6 +523,15 @@ public sealed class CSharpWriter
         _sb.Write("typeof(");
         WriteType(type, ignoreByRef: true);
         _sb.Write(type.ByRef ? "&)" : ")");
+    }
+
+    private void EmitUnsupportedBody(string reason)
+    {
+        _sb.Line("{");
+        _sb.Indent();
+        _sb.Line("throw new global::System.NotSupportedException(\"" + Constants.EscapeString(reason) + "\");");
+        _sb.Unindent();
+        _sb.Line("}");
     }
 
     private void WriteOffsets(MethodInfo method)

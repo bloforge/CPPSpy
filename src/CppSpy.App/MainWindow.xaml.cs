@@ -153,6 +153,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.ApplyDeobfuscationMap, async () => await ApplyDeobfuscationMapAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ShowScripts, () => Sidebar.SelectTab(SidebarTab.Scripts), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportAllScripts, async () => await ExportAllScriptsAsync(), () => _ws?.Il2Cpp is not null);
+        Bind(AppCommands.ExportUnityScripts, async () => await ExportUnityScriptsAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ScanAntiCheat, async () => await ScanAntiCheatAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.IndexFieldAccesses, async () => await IndexFieldAccessesAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);
         Bind(AppCommands.MatchBuild, async () => await MatchBuildAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);

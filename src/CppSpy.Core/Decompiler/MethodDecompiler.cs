@@ -81,13 +81,13 @@ public sealed class MethodDecompiler
         return null;
     }
 
-    private bool WriteStateMachineHeader(ref MethodInfo method, SourceBuilder builder)
+    private bool WriteStateMachineHeader(ref MethodInfo method, SourceBuilder builder, bool compileSafe)
     {
         if (FindStateMachine(method) is not { } machine) return false;
         if (machine.MoveNext is null)
         {
             if (machine.Kind != "async") return false;
-            Stub(builder, $"async method: the code is in {machine.Name}.MoveNext()");
+            Stub(builder, $"async method: the code is in {machine.Name}.MoveNext()", compileSafe);
             return true;
         }
         builder.Line($"// {machine.Kind} method: this is the body of {machine.Name}.MoveNext()");
@@ -98,20 +98,21 @@ public sealed class MethodDecompiler
     public bool WriteBody(MethodInfo method, SourceBuilder builder, CSharpWriter writer)
     {
         if (method.Address == 0) return false;
+        bool compileSafe = writer.CompileSafe;
         if (IsDelegateBoilerplate(method)) { Stub(builder, "implemented by the runtime (delegate member)"); return true; }
-        if (WriteStateMachineHeader(ref method, builder)) return true;
+        if (WriteStateMachineHeader(ref method, builder, compileSafe)) return true;
         bool wholeType = _deadlineTicks != 0;
         if (wholeType)
         {
             ulong size = Program.Image.FunctionAt(method.Address)?.Size ?? 0;
-            if (size > (ulong)(_maxBytes > 0 ? _maxBytes : MaxBytesInTypeView)) { Stub(builder, $"method is large ({size:N0} bytes of code); open it on its own to decompile it"); return true; }
-            if (OverBudget() && !_cache.ContainsKey(method.Index)) { Stub(builder, "decompilation time budget for this view was used up; open the method on its own"); return true; }
+            if (size > (ulong)(_maxBytes > 0 ? _maxBytes : MaxBytesInTypeView)) { Stub(builder, $"method is large ({size:N0} bytes of code); open it on its own to decompile it", compileSafe); return true; }
+            if (OverBudget() && !_cache.ContainsKey(method.Index)) { Stub(builder, "decompilation time budget for this view was used up; open the method on its own", compileSafe); return true; }
         }
 
         var cached = Get(method.Index);
         if (cached.Ctx is null || cached.Nodes is null)
         {
-            Stub(builder, "cannot decompile: " + cached.Error);
+            Stub(builder, "cannot decompile: " + cached.Error, compileSafe);
             return true;
         }
         try
@@ -120,7 +121,7 @@ public sealed class MethodDecompiler
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException or NullReferenceException or InvalidCastException)
         {
-            Stub(builder, "cannot write the body: " + exception.Message);
+            Stub(builder, "cannot write the body: " + exception.Message, compileSafe);
         }
         return true;
     }
@@ -129,7 +130,7 @@ public sealed class MethodDecompiler
     {
         if (method.Address == 0) return false;
         if (IsDelegateBoilerplate(method)) { Stub(builder, "implemented by the runtime (delegate member)"); return true; }
-        if (WriteStateMachineHeader(ref method, builder)) return true;
+        if (WriteStateMachineHeader(ref method, builder, false)) return true;
         var cached = Get(method.Index);
         if (cached.Ctx is null || cached.Nodes is null) { Stub(builder, "cannot decompile: " + cached.Error); return true; }
         try { new BodyEmitter(cached.Ctx, null, builder, cpp: true).WriteBody(cached.Nodes); }
@@ -140,11 +141,12 @@ public sealed class MethodDecompiler
         return true;
     }
 
-    private static void Stub(SourceBuilder builder, string reason)
+    private static void Stub(SourceBuilder builder, string reason, bool compileSafe = false)
     {
         builder.Line("{");
         builder.Indent();
-        builder.Line("// " + reason);
+        builder.Line("// " + reason.Replace('\r', ' ').Replace('\n', ' '));
+        if (compileSafe) builder.Line("throw new global::System.NotSupportedException(\"" + Constants.EscapeString(reason) + "\");");
         builder.Unindent();
         builder.Line("}");
     }
@@ -203,9 +205,22 @@ public sealed class MethodDecompiler
             }
         }
         Scan(cached.Nodes);
-        bool returns = cached.Ctx.Fn.Blocks.Any(b => b.Term is Return { Value: not null });
-        string arguments = string.Join(", ", cached.Ctx.ParamVars.Where(used.Contains).Select(p => (p.Name!.StartsWith('f') ? "float " : "long ") + p.Name));
-        builder.Write(returns ? "long " : "void ");
+        var returnValues = cached.Ctx.Fn.Blocks
+            .Select(block => block.Term)
+            .OfType<Return>()
+            .Select(term => term.Value)
+            .Where(value => value is not null)
+            .Cast<Expr>()
+            .ToArray();
+        string returnType = InferNativeReturnType(returnValues, cached.Ctx, cpp);
+        string arguments = string.Join(", ", cached.Ctx.ParamVars
+            .Where(used.Contains)
+            .Select(parameter =>
+            {
+                CsType inferred = cached.Ctx.Types.TryGetValue(parameter, out var type) ? type : parameter.Type;
+                return NativeParameterType(parameter, inferred, cpp) + " " + parameter.Name;
+            }));
+        builder.Write(returnType + " ");
         builder.Ref(function.DisplayName.Length > 0 ? Il2CppLowering.Sanitize(function.DisplayName) : CppSpy.Core.Naming.NativeNames.Unnamed(function.Addr), RefKind.Address, 0);
         builder.Line($"({arguments})");
         try
@@ -217,6 +232,81 @@ public sealed class MethodDecompiler
             Stub(builder, "cannot write the body: " + exception.Message);
         }
         return true;
+    }
+
+    private static string NativeParameterType(Var parameter, CsType type, bool cpp)
+    {
+        if (parameter.Class == RegClass.Float)
+            return type.Kind == CsKind.Double || parameter.Bits > 32 ? "double" : "float";
+
+        return type.Kind switch
+        {
+            CsKind.Bool => "bool",
+            CsKind.Int when type.Name == "IntPtr" => cpp ? "void*" : "IntPtr",
+            CsKind.Int => type.Bits <= 32 ? (type.Signed ? "int" : "uint") : (type.Signed ? "long" : "ulong"),
+            CsKind.Pointer or CsKind.Ref => cpp ? "void*" : "IntPtr",
+            CsKind.Struct when !string.IsNullOrWhiteSpace(type.Name) => type.Name,
+            CsKind.Float => "float",
+            CsKind.Double => "double",
+            _ => parameter.Bits <= 32 ? "int" : "long",
+        };
+    }
+
+    private static string InferNativeReturnType(IReadOnlyList<Expr> values, LoweringContext context, bool cpp)
+    {
+        if (values.Count == 0) return "void";
+
+        string? inferred = null;
+        foreach (var value in values)
+        {
+            string? current = NativeExpressionType(value, context, cpp);
+            if (current is null || (inferred is not null && inferred != current))
+                return "long";
+            inferred = current;
+        }
+
+        return inferred ?? "long";
+    }
+
+    private static string? NativeExpressionType(Expr expression, LoweringContext context, bool cpp)
+    {
+        return expression switch
+        {
+            FBin binary => binary.IsDouble ? "double" : "float",
+            FUn unary => unary.IsDouble ? "double" : "float",
+            Load { IsFloat: true, Bytes: 4 } => "float",
+            Load { IsFloat: true, Bytes: 8 } => "double",
+            Cmp or BoolAnd or BoolOr or BoolNot or BoolConst => "bool",
+            Const constant => constant.Width <= 32 ? "int" : "long",
+            Bin binary => binary.Width <= 32 ? "int" : "long",
+            VarRef reference => NativeTypeName(
+                context.Types.TryGetValue(reference.Var, out var type) ? type : reference.Var.Type,
+                reference.Var,
+                cpp),
+            Select select => NativeExpressionType(select.IfTrue, context, cpp) is { } left
+                && NativeExpressionType(select.IfFalse, context, cpp) == left ? left : null,
+            _ => null,
+        };
+    }
+
+    private static string? NativeTypeName(CsType type, Var variable, bool cpp)
+    {
+        if (!type.IsKnown)
+            return variable.Class == RegClass.Float
+                ? (variable.Bits > 32 ? "double" : "float")
+                : (variable.Bits <= 32 ? "int" : "long");
+
+        return type.Kind switch
+        {
+            CsKind.Bool => "bool",
+            CsKind.Int when type.Name == "IntPtr" => cpp ? "void*" : "IntPtr",
+            CsKind.Int => type.Bits <= 32 ? (type.Signed ? "int" : "uint") : (type.Signed ? "long" : "ulong"),
+            CsKind.Pointer or CsKind.Ref => cpp ? "void*" : "IntPtr",
+            CsKind.Struct when !string.IsNullOrWhiteSpace(type.Name) => type.Name,
+            CsKind.Float => "float",
+            CsKind.Double => "double",
+            _ => null,
+        };
     }
 
     private Cached BuildNative(Function function)

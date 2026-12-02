@@ -15,6 +15,7 @@ public sealed class Il2CppRegistration
     public ulong MethodSpecs { get; init; }
     public long GenericMethodTableCount { get; init; }
     public ulong GenericMethodTable { get; init; }
+    public int GenericMethodTableStride { get; init; }
     public ulong FieldOffsets { get; init; }
     public long FieldOffsetsCount { get; init; }
     public long MetadataUsagesCount { get; init; }
@@ -30,6 +31,8 @@ public sealed class Il2CppRegistration
 
 public static class RegistrationFinder
 {
+    private sealed record GenericTableCandidate(ulong Pointers, long PointerCount, ulong Invokers, long InvokerCount, int Stride);
+
     public static Result<Il2CppRegistration> Find(BinaryImage image, Il2CppMetadata metadata)
     {
         var reader = new PtrReader(image);
@@ -76,6 +79,7 @@ public static class RegistrationFinder
                     else found.Add(codeGenModule);
                 }
                 if (!ok) continue;
+                if (found.Select(m => m.Name).Distinct(StringComparer.Ordinal).Count() != found.Count) continue;
                 modulesCountAddr = slotAddress;
                 modules = found;
                 break;
@@ -85,44 +89,171 @@ public static class RegistrationFinder
         if (modulesCountAddr == 0)
             return Result<Il2CppRegistration>.Fail("code registration (per-assembly method tables) not found");
 
-        var codeArrays = new List<(ulong Ptr, long Count)>();
-        for (int back = 2; back <= 32; back++)
-        {
-            ulong pairAddr = modulesCountAddr - (ulong)back * 8;
-            if (!reader.IsMapped(pairAddr, 16)) break;
-            ulong pairCount = reader.U64(pairAddr), pointer = reader.Ptr(pairAddr + 8);
-            if (pairCount < 16 || pairCount > 5_000_000 || !reader.IsMapped(pointer, 8)) continue;
-            if (LooksLikeCodeArray(reader, pointer, (long)pairCount)) codeArrays.Add((pointer, (long)pairCount));
-        }
-        codeArrays.Sort((x, y) => y.Count.CompareTo(x.Count));
-        ulong genMethodPtrs = codeArrays.Count > 0 ? codeArrays[0].Ptr : 0, invokers = codeArrays.Count > 1 ? codeArrays[1].Ptr : 0;
-        long genMethodPtrCount = codeArrays.Count > 0 ? codeArrays[0].Count : 0, invokerCount = codeArrays.Count > 1 ? codeArrays[1].Count : 0;
-        ulong codeReg = modulesCountAddr;
-
         ulong metadataRegistration = metaReg;
+        long genericInstsCount = ReadCount(reader, metadataRegistration + 16);
+        ulong genericInsts = reader.Ptr(metadataRegistration + 24);
+        long genericMethodTableCount = ReadCount(reader, metadataRegistration + 32);
+        ulong genericMethodTable = reader.Ptr(metadataRegistration + 40);
+        long typesCountResult = ReadCount(reader, metadataRegistration + 48);
+        ulong types = reader.Ptr(metadataRegistration + 56);
+        long methodSpecsCount = ReadCount(reader, metadataRegistration + 64);
+        ulong methodSpecs = reader.Ptr(metadataRegistration + 72);
+        long fieldOffsetsCount = ReadCount(reader, metadataRegistration + 80);
+        ulong fieldOffsets = reader.Ptr(metadataRegistration + 88);
+
+        var genericCandidate = FindGenericMethodPointers(
+            reader, modulesCountAddr, genericMethodTable, genericMethodTableCount,
+            methodSpecs, methodSpecsCount, metadata.Methods.Length) ?? LargestCodeArrays(reader, modulesCountAddr);
+
         var result = new Il2CppRegistration
         {
             MetadataRegistration = metadataRegistration,
-            CodeRegistration = codeReg,
-            GenericInstsCount = (long)reader.U64(metadataRegistration + 16),
-            GenericInsts = reader.Ptr(metadataRegistration + 24),
-            GenericMethodTableCount = (long)reader.U64(metadataRegistration + 32),
-            GenericMethodTable = reader.Ptr(metadataRegistration + 40),
-            TypesCount = (long)reader.U64(metadataRegistration + 48),
-            Types = reader.Ptr(metadataRegistration + 56),
-            MethodSpecsCount = (long)reader.U64(metadataRegistration + 64),
-            MethodSpecs = reader.Ptr(metadataRegistration + 72),
-            FieldOffsetsCount = (long)reader.U64(metadataRegistration + 80),
-            FieldOffsets = reader.Ptr(metadataRegistration + 88),
-            MetadataUsagesCount = metadata.Version < 27 ? (long)reader.U64(metadataRegistration + 112) : 0,
+            CodeRegistration = modulesCountAddr,
+            GenericInstsCount = genericInstsCount,
+            GenericInsts = genericInsts,
+            GenericMethodTableCount = genericMethodTableCount,
+            GenericMethodTable = genericMethodTable,
+            GenericMethodTableStride = genericCandidate?.Stride ?? 0,
+            TypesCount = typesCountResult,
+            Types = types,
+            MethodSpecsCount = methodSpecsCount,
+            MethodSpecs = methodSpecs,
+            FieldOffsetsCount = fieldOffsetsCount,
+            FieldOffsets = fieldOffsets,
+            MetadataUsagesCount = metadata.Version < 27 ? ReadCount(reader, metadataRegistration + 112) : 0,
             MetadataUsages = metadata.Version < 27 ? reader.Ptr(metadataRegistration + 120) : 0,
-            GenericMethodPointers = genMethodPtrs,
-            GenericMethodPointersCount = genMethodPtrCount,
-            InvokerPointers = invokers,
-            InvokerPointersCount = invokerCount,
+            GenericMethodPointers = genericCandidate?.Pointers ?? 0,
+            GenericMethodPointersCount = genericCandidate?.PointerCount ?? 0,
+            InvokerPointers = genericCandidate?.Invokers ?? 0,
+            InvokerPointersCount = genericCandidate?.InvokerCount ?? 0,
             Modules = modules,
         };
         return Result<Il2CppRegistration>.Ok(result);
+    }
+
+    private static GenericTableCandidate? LargestCodeArrays(PtrReader reader, ulong modulesCountAddress)
+    {
+        var codeArrays = new List<(ulong Pointer, long Count)>();
+        for (int back = 2; back <= 32; back++)
+        {
+            ulong pairAddress = modulesCountAddress - (ulong)back * 8;
+            if (!reader.IsMapped(pairAddress, 16)) break;
+            long pairCount = ReadCount(reader, pairAddress);
+            ulong pointer = reader.Ptr(pairAddress + 8);
+            if (pairCount < 16 || pairCount > 5_000_000 || !reader.IsMapped(pointer, 8)) continue;
+            if (LooksLikeCodeArray(reader, pointer, pairCount)) codeArrays.Add((pointer, pairCount));
+        }
+        if (codeArrays.Count == 0) return null;
+        codeArrays.Sort((x, y) => y.Count.CompareTo(x.Count));
+        var invokers = codeArrays.Count > 1 ? codeArrays[1] : (Pointer: 0UL, Count: 0L);
+        return new GenericTableCandidate(codeArrays[0].Pointer, codeArrays[0].Count, invokers.Pointer, invokers.Count, 0);
+    }
+
+    private static long ReadCount(PtrReader reader, ulong address)
+    {
+        ulong value = reader.U64(address);
+        return value <= long.MaxValue ? (long)value : 0;
+    }
+
+    private static GenericTableCandidate? FindGenericMethodPointers(
+        PtrReader reader,
+        ulong modulesCountAddress,
+        ulong genericMethodTable,
+        long genericMethodTableCount,
+        ulong methodSpecs,
+        long methodSpecsCount,
+        int methodDefinitionLimit)
+    {
+        if (genericMethodTableCount <= 0 || genericMethodTableCount > 10_000_000
+            || methodSpecsCount <= 0 || methodSpecsCount > 10_000_000
+            || !reader.IsMapped(genericMethodTable, 12)
+            || !reader.IsMapped(methodSpecs, 12))
+            return null;
+
+        var matches = new List<GenericTableCandidate>();
+        for (int back = 2; back <= 40; back++)
+        {
+            ulong distance = (ulong)back * 8;
+            if (modulesCountAddress < distance) continue;
+            ulong pairAddress = modulesCountAddress - distance;
+            if (!reader.IsMapped(pairAddress, 16)) continue;
+
+            long pointerCount = ReadCount(reader, pairAddress);
+            ulong pointerArray = reader.Ptr(pairAddress + 8);
+            if (pointerCount <= 0 || pointerCount > 5_000_000
+                || !reader.IsMapped(pointerArray, checked((int)Math.Min(pointerCount * 8, int.MaxValue)))
+                || !LooksLikeCodeArray(reader, pointerArray, pointerCount))
+                continue;
+
+            foreach (int stride in new[] { 12, 16 })
+            {
+                ulong invokerPair = pairAddress + (ulong)(stride == 12 ? 16 : 24);
+                if (!reader.IsMapped(invokerPair, 16)) continue;
+                long invokerCount = ReadCount(reader, invokerPair);
+                ulong invokerArray = reader.Ptr(invokerPair + 8);
+                if (invokerCount <= 0 || invokerCount > 5_000_000
+                    || !reader.IsMapped(invokerArray, checked((int)Math.Min(invokerCount * 8, int.MaxValue)))
+                    || !LooksLikeCodeArray(reader, invokerArray, invokerCount))
+                    continue;
+
+                if (!ValidGenericMethodTable(
+                    reader, genericMethodTable, genericMethodTableCount,
+                    methodSpecs, methodSpecsCount, pointerArray, pointerCount,
+                    invokerArray, invokerCount, stride, methodDefinitionLimit))
+                    continue;
+
+                if (!matches.Any(m => m.Pointers == pointerArray && m.Invokers == invokerArray && m.Stride == stride))
+                    matches.Add(new GenericTableCandidate(pointerArray, pointerCount, invokerArray, invokerCount, stride));
+            }
+        }
+
+        return matches.Count == 1 ? matches[0] : null;
+    }
+
+    private static bool ValidGenericMethodTable(
+        PtrReader reader,
+        ulong table,
+        long tableCount,
+        ulong methodSpecs,
+        long methodSpecsCount,
+        ulong genericPointers,
+        long genericPointerCount,
+        ulong invokers,
+        long invokerCount,
+        int stride,
+        int methodDefinitionLimit)
+    {
+        if (tableCount > int.MaxValue / stride || !reader.IsMapped(table, checked((int)(tableCount * stride)))) return false;
+        if (methodSpecsCount > int.MaxValue / 12 || !reader.IsMapped(methodSpecs, checked((int)(methodSpecsCount * 12)))) return false;
+
+        for (long i = 0; i < tableCount; i++)
+        {
+            ulong entry = table + (ulong)i * (ulong)stride;
+            int specIndex = reader.I32(entry);
+            int pointerIndex = reader.I32(entry + 4);
+            int invokerIndex = reader.I32(entry + 8);
+            if (specIndex < 0 || specIndex >= methodSpecsCount
+                || pointerIndex < 0 || pointerIndex >= genericPointerCount
+                || invokerIndex < -1 || invokerIndex >= invokerCount)
+                return false;
+
+            ulong pointerSlot = genericPointers + (ulong)pointerIndex * 8;
+            ulong target = reader.Ptr(pointerSlot);
+            if (target == 0 || !reader.IsExecutable(target)) return false;
+
+            if (invokerIndex >= 0)
+            {
+                ulong invokerTarget = reader.Ptr(invokers + (ulong)invokerIndex * 8);
+                if (invokerTarget == 0 || !reader.IsExecutable(invokerTarget)) return false;
+            }
+
+            ulong spec = methodSpecs + (ulong)specIndex * 12;
+            int methodDefinitionIndex = reader.I32(spec);
+            if (methodDefinitionIndex < 0 || methodDefinitionIndex >= methodDefinitionLimit) return false;
+            if (stride == 16 && reader.I32(entry + 12) < -1) return false;
+        }
+
+        return true;
     }
 
     private static ulong Align8(ulong address) => (address + 7) & ~7UL;
@@ -138,7 +269,13 @@ public static class RegistrationFinder
         module = null!;
         if (!reader.IsMapped(modAddr, 24) || !reader.TryPtr(modAddr, out var namePtr)) return false;
         if (!reader.LooksLikeName(namePtr, out var name) || !imageNames.Contains(name)) return false;
-        module = new CodeGenModule(name, modAddr, reader.U32(modAddr + 8), reader.Ptr(modAddr + 16));
+
+        uint methodPointerCount = reader.U32(modAddr + 8);
+        ulong methodPointers = reader.Ptr(modAddr + 16);
+        if (methodPointerCount > 10_000_000) return false;
+        if (methodPointerCount > 0 && !reader.IsMapped(methodPointers, checked((int)Math.Min((ulong)methodPointerCount * 8, int.MaxValue)))) return false;
+
+        module = new CodeGenModule(name, modAddr, methodPointerCount, methodPointers);
         return true;
     }
 
@@ -154,6 +291,6 @@ public static class RegistrationFinder
             checkedCount++;
             if (reader.IsExecutable(slotValue)) code++;
         }
-        return checkedCount >= 4 && code * 10 >= checkedCount * 9;
+        return checkedCount > 0 && code * 10 >= checkedCount * 9;
     }
 }

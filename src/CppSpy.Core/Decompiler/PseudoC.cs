@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
+using CppSpy.Core.Analysis;
 using CppSpy.Core.Arch;
 using CppSpy.Core.Naming;
 
@@ -22,6 +23,7 @@ public static class PseudoC
     {
         private readonly BinaryImage _image;
         private readonly Function _fn;
+        private readonly IReadOnlyDictionary<ulong, NativeCallSiteArguments> _callSiteArguments;
         private readonly StringBuilder _sb = new();
         private readonly HashSet<ulong> _labels = new();
         private readonly HashSet<int> _writtenRegs = new();
@@ -29,7 +31,20 @@ public static class PseudoC
         private readonly HashSet<int> _assignedSinceCall = new();
         private int _unlifted, _elided;
 
-        public Generator(BinaryImage image, Function function) { _image = image; _fn = function; }
+        public Generator(BinaryImage image, Function function)
+        {
+            _image = image;
+            _fn = function;
+
+            var code = image.ReadAt(function.Addr, (int)Math.Min(function.Size, int.MaxValue));
+            _callSiteArguments = code is { } memory
+                ? NativeStringReferenceScanner.AnalyzeCallSiteArguments(
+                    image,
+                    function,
+                    image.Strings.OrderBy(detected => detected.Addr).ToArray(),
+                    memory.Span)
+                : new Dictionary<ulong, NativeCallSiteArguments>();
+        }
 
         public string Run()
         {
@@ -72,7 +87,7 @@ public static class PseudoC
             if (_elided > 0) _sb.AppendLine($"// {_elided} frame setup/teardown instruction(s) elided");
             if (_unlifted > 0) _sb.AppendLine($"// {_unlifted} instruction(s) could not be lifted and are kept as asm comments");
             var pars = string.Join(", ", Enumerable.Range(0, paramCount).Select(r => $"uint64_t x{r}"));
-            _sb.AppendLine($"{retType} {_fn.UserName ?? _fn.Name}({(pars.Length == 0 ? "void" : pars)})");
+            _sb.AppendLine($"{retType} {_fn.DisplayName}({(pars.Length == 0 ? "void" : pars)})");
             _sb.AppendLine("{");
             if (locals.Count > 0) _sb.AppendLine($"    uint64_t {string.Join(", ", locals)};");
             _sb.Append(body);
@@ -107,12 +122,12 @@ public static class PseudoC
                 case "ret":
                     return new() { retType == "void" ? "return;" : "return x0;" };
                 case "b" when operands.Count == 1 && Target(operands[0]) is { } branchTarget:
-                    return new() { _fn.Contains(branchTarget) ? $"goto loc_{branchTarget:X};" : $"return {CalleeName(branchTarget)}({Args()});" };
+                    return new() { _fn.Contains(branchTarget) ? $"goto loc_{branchTarget:X};" : $"return {CalleeName(branchTarget)}({Args(instruction.Addr)});" };
                 case "br" when operands.Count == 1:
                     return new() { $"goto *{ReadReg(operands[0], true)}; /* indirect jump */" };
                 case "bl" when operands.Count == 1 && Target(operands[0]) is { } callTarget:
                     {
-                        string call = $"{CalleeName(callTarget)}({Args()})";
+                        string call = $"{CalleeName(callTarget)}({Args(instruction.Addr)})";
                         _assignedSinceCall.Clear();
                         _writtenRegs.Add(0);
                         _flags = null;
@@ -120,7 +135,7 @@ public static class PseudoC
                     }
                 case "blr" when operands.Count == 1:
                     {
-                        string call = $"((uint64_t (*)(void)){ReadReg(operands[0], true)})({Args()})";
+                        string call = $"((uint64_t (*)(void)){ReadReg(operands[0], true)})({Args(instruction.Addr)})";
                         _assignedSinceCall.Clear();
                         _writtenRegs.Add(0);
                         _flags = null;
@@ -318,18 +333,55 @@ public static class PseudoC
             };
         }
 
-        private string Args()
+        private string Args(ulong callAddress)
         {
             int count = 0;
             while (_assignedSinceCall.Contains(count) && count < 8) count++;
-            return string.Join(", ", Enumerable.Range(0, count).Select(r => $"x{r}"));
+            if (count == 0) return "";
+
+            var resolved = _callSiteArguments.TryGetValue(callAddress, out var callSite)
+                ? callSite.Arguments.ToDictionary(argument => argument.Register)
+                : new Dictionary<int, NativeCallArgument>();
+
+            return string.Join(", ", Enumerable.Range(0, count).Select(register =>
+            {
+                if (!resolved.TryGetValue(register, out var argument))
+                    return $"x{register}";
+
+                return argument.String is { } detectedString
+                    ? QuoteString(detectedString.Text)
+                    : argument.Value.ToString(CultureInfo.InvariantCulture);
+            }));
+        }
+
+        private static string QuoteString(string value)
+        {
+            var builder = new StringBuilder(value.Length + 2).Append('"');
+            foreach (char character in value)
+            {
+                switch (character)
+                {
+                    case '"': builder.Append("\\\""); break;
+                    case '\\': builder.Append("\\\\"); break;
+                    case '\n': builder.Append("\\n"); break;
+                    case '\r': builder.Append("\\r"); break;
+                    case '\t': builder.Append("\\t"); break;
+                    default:
+                        if (char.IsControl(character))
+                            builder.Append("\\u").Append(((int)character).ToString("X4", CultureInfo.InvariantCulture));
+                        else
+                            builder.Append(character);
+                        break;
+                }
+            }
+            return builder.Append('"').ToString();
         }
 
         private string CalleeName(ulong target)
         {
             var callee = _image.FunctionAt(target);
             if (callee is null) return NativeNames.Unnamed(target);
-            string name = callee.UserName ?? callee.Name;
+            string name = callee.DisplayName;
             if (callee.IsPlt && name.EndsWith("@plt", StringComparison.Ordinal)) name = name[..^4];
             return target == callee.Addr ? name : $"{name}_0x{target - callee.Addr:X}";
         }
@@ -337,7 +389,13 @@ public static class PseudoC
         private string? DataNote(ulong address)
         {
             foreach (var reference in _image.XRefs.From(address))
-                if (reference.Kind == XRefKind.Data && _image.Describe(reference.Dst) is { } description) return description;
+            {
+                if (reference.Kind != XRefKind.Data) continue;
+                if (_callSiteArguments.TryGetValue(address, out var callSite) &&
+                    callSite.Arguments.Any(argument => argument.String?.Addr == reference.Dst))
+                    continue;
+                if (_image.Describe(reference.Dst) is { } description) return description;
+            }
             return null;
         }
 

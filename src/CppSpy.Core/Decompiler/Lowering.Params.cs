@@ -80,10 +80,14 @@ public static partial class Il2CppLowering
         {
             if (cls == RegClass.Int && reg is >= 0 and < 8 || cls == RegClass.Float && reg is >= 0 and < 8)
             {
-                var type = cls == RegClass.Float ? CsType.Single : CsType.Int64;
-                var parameterVariable = new Var(RegClass.Int, -1000 - index++, 0) { Name = cls == RegClass.Float ? $"f{reg}" : $"a{reg}", Type = type, Bits = cls == RegClass.Float ? 32 : 64 };
+                var parameterVariable = new Var(cls, -1000 - index++, 0)
+                {
+                    Name = cls == RegClass.Float ? $"f{reg}" : $"a{reg}",
+                    Type = CsType.Unknown,
+                    Bits = cls == RegClass.Float ? 32 : 64,
+                };
                 context.ParamVars.Add(parameterVariable);
-                context.Types[parameterVariable] = type;
+                context.Types[parameterVariable] = CsType.Unknown;
                 map[entry] = new VarRef(parameterVariable);
             }
             else if (cls != RegClass.Flags) map[entry] = new Undef();

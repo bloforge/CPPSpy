@@ -10,6 +10,7 @@ public static class XRefBuilder
     public static XRefIndex Build(BinaryImage image, CancellationToken cancellationToken = default)
     {
         var index = new XRefIndex();
+        var stringsByAddress = image.Strings.OrderBy(s => s.Addr).ToArray();
 
         foreach (var function in image.Functions.OrderBy(f => f.Addr))
         {
@@ -17,6 +18,7 @@ public static class XRefBuilder
             if (function.IsPlt || function.Size == 0) continue;
             if (image.ReadAt(function.Addr, (int)Math.Min(function.Size, int.MaxValue)) is not { } memory) continue;
             ScanFunction(image, function, memory.Span, index);
+            NativeStringReferenceScanner.AddCallSiteReferences(image, function, index, stringsByAddress, memory.Span, cancellationToken);
         }
         index.Freeze();
         return index;

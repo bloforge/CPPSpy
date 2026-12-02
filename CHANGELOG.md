@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.0 - 2026-12-02
+
+Merged from the fork by freshbreadd:
+
+- IL2CPP > Export Unity Scripts (Assets) writes the scripts as C# into `Assets/CppSpy/Generated` inside a Unity project folder, one folder per namespace, with an assembly definition. Code that could not be recovered is written as `throw new NotSupportedException(...)` so every file parses, and each file is checked with the C# parser. Syntax errors are listed when the export ends. The normal views and exports still show the readable form.
+- On ARM64, strings passed to native functions in argument registers become cross-references, and the pseudo-C shows them as literals in the call. Small constant arguments are shown too.
+- Functions that start with a BTI instruction are found on ARM64 builds.
+- A function with more than one symbol name keeps the others as aliases. Search and Go to Address find it by any of them.
+- A call into shared code that belongs to one method, or to one generic instance, is written as a call to that method. When several methods share the code, a comment lists them before the call.
+- Float operands and float parameters get the `float` type in recovered C#. Native functions get parameter and return types guessed from how the registers are used.
+- The generic method table is validated before it is used, and its entry size is detected. If validation fails, the old search is used, so generic methods do not go missing.
+- `break` and `continue` are no longer dropped when a branch leads straight out of a loop, and empty `else` blocks are removed.
+- InternalCall methods are shown as `extern` declarations without a body.
+
 ## 0.7.9 - 2026-12-02
 
 - On the first start after an update, CPPSpy deletes the older CPPSpy exes in its folder, such as `CppSpy (2).exe` from earlier downloads. They are recognized by their version information, whatever their file name. Newer copies, copies that are open and files in other folders are left alone. The status bar names what was deleted. Before, an update replaced only the copy you ran, and other downloads stayed.

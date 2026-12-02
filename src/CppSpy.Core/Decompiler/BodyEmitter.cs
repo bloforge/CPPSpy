@@ -10,6 +10,7 @@ public sealed class BodyEmitter
     private readonly CSharpWriter? _w;
     private readonly Constants _constants;
     private readonly bool _cpp;
+    private readonly bool _compileSafe;
     private readonly SourceBuilder _sb;
     private readonly Il2CppProgram _p;
     private readonly Il2CppModel _m;
@@ -24,6 +25,7 @@ public sealed class BodyEmitter
         _ctx = context;
         _w = writer;
         _cpp = cpp;
+        _compileSafe = !cpp && writer is { CompileSafe: true };
         _constants = writer?.Constants ?? new Constants(context.P);
         _sb = builder;
         _p = context.P;
@@ -440,10 +442,12 @@ public sealed class BodyEmitter
                 _sb.Line(";");
                 break;
             case AsmStmt asmStmt:
-                _sb.Line("/* asm: " + asmStmt.Text.Replace("*/", "* /") + " */");
+                if (!_compileSafe) _sb.Line("/* asm: " + asmStmt.Text.Replace("*/", "* /") + " */");
+                else WriteUnsupportedStatement("inline assembly: " + asmStmt.Text);
                 break;
             case CallStmt callStmt:
-                _sb.Line($"/* unresolved call to {IrPrinter.Target(callStmt.Target)} */");
+                if (!_compileSafe) _sb.Line($"/* unresolved call to {IrPrinter.Target(callStmt.Target)} */");
+                else WriteUnsupportedStatement("unresolved call: " + IrPrinter.Target(callStmt.Target));
                 break;
         }
     }
@@ -456,6 +460,11 @@ public sealed class BodyEmitter
             _sb.Write(" = ");
             WriteCoerced(storeStmt.Value, TypeOf(storeStmt.Address));
             _sb.Line(";");
+            return;
+        }
+        if (_compileSafe)
+        {
+            WriteUnsupportedStatement($"raw memory store ({storeStmt.Bytes} bytes)");
             return;
         }
         string type = storeStmt.IsFloat ? (storeStmt.Bytes == 8 ? "double" : "float") : storeStmt.Bytes switch { 1 => "byte", 2 => "ushort", 4 => "int", _ => "long" };
@@ -707,27 +716,70 @@ public sealed class BodyEmitter
             case NewArray newArray: WriteNewArray(newArray); break;
             case IsInstOf isInstOf: WriteExpr(isInstOf.Obj, PrecRel + 1); _sb.Write(isInstOf.Throwing ? " /* cast to */ " : " as "); WriteTypeIndex(isInstOf.TypeIndex); break;
             case BoxOf boxOf: _sb.Write("(object)"); WriteExpr(boxOf.Value, PrecUnary); break;
-            case UnboxOf unboxOf: _sb.Write("(unbox)"); WriteExpr(unboxOf.Obj, PrecUnary); break;
+            case UnboxOf unboxOf:
+                if (!_compileSafe) { _sb.Write("(unbox)"); WriteExpr(unboxOf.Obj, PrecUnary); }
+                else WriteUnsupportedExpression("unbox pointer");
+                break;
             case UnboxValue unboxValue: _sb.Write("(" + (unboxValue.IsFloat ? (unboxValue.Bytes == 8 ? "double" : "float") : unboxValue.Bytes switch { 1 => unboxValue.Signed ? "sbyte" : "byte", 2 => unboxValue.Signed ? "short" : "ushort", 4 => unboxValue.Signed ? "int" : "uint", _ => unboxValue.Signed ? "long" : "ulong" }) + ")"); WriteExpr(unboxValue.Obj, PrecUnary); break;
-            case BoxedData boxedData: _sb.Write("unbox("); WriteExpr(boxedData.Obj, 0); _sb.Write(")"); break;
+            case BoxedData boxedData:
+                if (!_compileSafe) { _sb.Write("unbox("); WriteExpr(boxedData.Obj, 0); _sb.Write(")"); }
+                else WriteUnsupportedExpression("boxed data pointer");
+                break;
             case ClassOf classOf: _sb.Write("typeof("); WriteTypeIndex(classOf.TypeIndex); _sb.Write(")"); break;
             case TypeObjOf typeObjOf: _sb.Write("typeof("); WriteTypeIndex(typeObjOf.TypeIndex); _sb.Write(")"); break;
-            case MethodInfoOf methodInfoOf: _sb.Write("/* method */ "); _sb.Ref(_p.Names.Method(methodInfoOf.MethodIndex), RefKind.Method, methodInfoOf.MethodIndex); break;
-            case MethodSpecOf: _sb.Write("/* generic method */ null"); break;
-            case FieldInfoOf: _sb.Write("/* field */ null"); break;
-            case StaticBase staticBase: WriteTypeIndex(staticBase.TypeIndex); _sb.Write(".<statics>"); break;
+            case MethodInfoOf methodInfoOf:
+                if (!_compileSafe) { _sb.Write("/* method */ "); _sb.Ref(_p.Names.Method(methodInfoOf.MethodIndex), RefKind.Method, methodInfoOf.MethodIndex); }
+                else WriteUnsupportedExpression("method metadata handle");
+                break;
+            case MethodSpecOf:
+                if (!_compileSafe) _sb.Write("/* generic method */ null");
+                else WriteUnsupportedExpression("generic method metadata handle");
+                break;
+            case FieldInfoOf:
+                if (!_compileSafe) _sb.Write("/* field */ null");
+                else WriteUnsupportedExpression("field metadata handle");
+                break;
+            case StaticBase staticBase:
+                if (!_compileSafe) { WriteTypeIndex(staticBase.TypeIndex); _sb.Write(".<statics>"); }
+                else WriteUnsupportedExpression("unlowered static-field base");
+                break;
             case CallExpr callExpr: WriteCall(callExpr); break;
             case MakeStruct makeStruct: WriteMakeStruct(makeStruct); break;
             case StructPart structPart: WritePart(structPart); break;
-            case InterfaceInvokeData interfaceInvoke: _sb.Write("/* interface slot */ "); WriteExpr(interfaceInvoke.Obj, PrecPrimary); break;
-            case AddrOf addrOf: _sb.Write("&"); WriteExpr(addrOf.Inner, PrecUnary); break;
+            case InterfaceInvokeData interfaceInvoke:
+                if (!_compileSafe) { _sb.Write("/* interface slot */ "); WriteExpr(interfaceInvoke.Obj, PrecPrimary); }
+                else WriteUnsupportedExpression("unresolved interface invocation data");
+                break;
+            case AddrOf addrOf:
+                if (!_compileSafe) { _sb.Write("&"); WriteExpr(addrOf.Inner, PrecUnary); }
+                else WriteUnsupportedExpression("raw address-of expression");
+                break;
             case NewValue newValue: _sb.Write("new "); WriteType(newValue.Type); _sb.Write("("); WriteArgsTyped(newValue.Args, _m.Sig(newValue.MethodIndex, newValue.GenericIndex >= 0 ? _ctx.Env.GenericOf(newValue.GenericIndex) : null), 0); _sb.Write(")"); break;
-            case StackAddr stackAddr: _sb.Write($"&stack[{(stackAddr.Offset < 0 ? "-0x" + (-stackAddr.Offset).ToString("X") : "0x" + stackAddr.Offset.ToString("X"))}]"); break;
-            case Load load: WriteRawLoad(load); break;
+            case StackAddr stackAddr:
+                if (!_compileSafe) _sb.Write($"&stack[{(stackAddr.Offset < 0 ? "-0x" + (-stackAddr.Offset).ToString("X") : "0x" + stackAddr.Offset.ToString("X"))}]");
+                else WriteUnsupportedExpression("stack address");
+                break;
+            case Load load:
+                if (!_compileSafe) WriteRawLoad(load);
+                else WriteUnsupportedExpression($"raw memory load ({load.Bytes} bytes)");
+                break;
             case Intrinsic { Name: Lifter.ExceptionName or Lifter.SelectorName } exceptionValue: _sb.Write(exceptionValue.Name); break;
             case Intrinsic intrinsic: _sb.Write(intrinsic.Name + "("); WriteArgs(intrinsic.Args); _sb.Write(")"); break;
-            default: _sb.Write("/* " + expression.GetType().Name + " */"); break;
+            default:
+                if (!_compileSafe) _sb.Write("/* " + expression.GetType().Name + " */");
+                else WriteUnsupportedExpression("unsupported expression: " + expression.GetType().Name);
+                break;
         }
+    }
+
+    private void WriteUnsupportedExpression(string reason)
+    {
+        _sb.Write("throw new global::System.NotSupportedException(\"" + Constants.EscapeString("CPPSpy could not reconstruct " + reason) + "\")");
+    }
+
+    private void WriteUnsupportedStatement(string reason)
+    {
+        _sb.Line("throw new global::System.NotSupportedException(\"" + Constants.EscapeString("CPPSpy could not reconstruct " + reason) + "\");");
     }
 
     private static string CppMath(FOp op) => op switch
@@ -1172,15 +1224,71 @@ public sealed class BodyEmitter
         {
             case ManagedTarget managedTarget: WriteManagedCall(callExpr, managedTarget.MethodIndex, managedTarget.GenericIndex); break;
             case VirtualTarget virtualTarget: WriteManagedCall(callExpr, virtualTarget.MethodIndex, -1); break;
-            case NativeTarget nativeTarget: _sb.Write(nativeTarget.Name + "("); WriteArgs(callExpr.Args); _sb.Write(")"); break;
-            case DirectTarget directTarget: _sb.Ref(NativeNames.Unnamed(directTarget.Address), RefKind.Address, 0); _sb.Write("("); WriteArgs(callExpr.Args); _sb.Write(")"); break;
+            case NativeTarget nativeTarget: WriteNativeCall(callExpr, nativeTarget.Name); break;
+            case DirectTarget directTarget: WriteDirectCall(callExpr, directTarget.Address); break;
             case IndirectTarget indirectTarget:
+                if (_compileSafe) { WriteUnsupportedExpression("indirect native call"); break; }
                 _sb.Write("CallIndirect(");
                 WriteExpr(indirectTarget.Address, 0);
                 foreach (var argument in callExpr.Args) { _sb.Write(", "); WriteExpr(argument, 2); }
                 _sb.Write(")");
                 break;
         }
+    }
+
+    private void WriteNativeCall(CallExpr callExpr, string name)
+    {
+        if (!_compileSafe)
+        {
+            _sb.Write(name + "(");
+            WriteArgs(callExpr.Args);
+            _sb.Write(")");
+            return;
+        }
+        var libraries = _p.Image.Imports
+            .Where(symbol => string.Equals(symbol.Name, name, StringComparison.Ordinal))
+            .Select(symbol => symbol.Library)
+            .Where(library => !string.IsNullOrWhiteSpace(library))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        string identity = libraries.Length == 1 ? libraries[0] + "!" + name : name;
+        WriteUnsupportedExpression("native call " + identity + " (signature unknown)");
+    }
+
+    private void WriteDirectCall(CallExpr callExpr, ulong address)
+    {
+        var variants = _p.GenericMethodsByAddress.GetValueOrDefault(address) ?? new List<GenericMethodInfo>();
+        var mappedMethods = _p.MethodsByAddress.GetValueOrDefault(address) ?? new List<int>();
+
+        if (variants.Count == 1 && (mappedMethods.Count == 0 || mappedMethods.All(index => index == variants[0].MethodDefIndex)))
+        {
+            WriteManagedCall(callExpr, variants[0].MethodDefIndex, variants[0].SpecIndex);
+            return;
+        }
+        if (variants.Count == 0 && MethodLifter.ResolveUniqueMethod(_p.MethodsByAddress, address) is { } methodIndex)
+        {
+            WriteManagedCall(callExpr, methodIndex, -1);
+            return;
+        }
+
+        var candidates = variants.Select(variant => variant.MethodDefIndex)
+            .Concat(mappedMethods)
+            .Select(index => _p.MethodDisplay(_p.Methods[index]))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var function = _p.Image.FunctionAt(address);
+        string? displayName = function is { } known && known.Addr == address ? known.DisplayName : null;
+        string name = NativeNames.ForCSharp(address, displayName, function?.Aliases);
+        if (_compileSafe)
+        {
+            WriteUnsupportedExpression(candidates.Count > 1 ? $"shared code call at 0x{address:X} ({string.Join(", ", candidates)})" : $"native call {name} at 0x{address:X}");
+            return;
+        }
+        if (candidates.Count > 1) _sb.Write("/* one of: " + string.Join(", ", candidates).Replace("*/", "* /") + " */ ");
+        _sb.Ref(name.StartsWith("unresolved_", StringComparison.Ordinal) ? NativeNames.Unnamed(address) : Il2CppLowering.Sanitize(name), RefKind.Address, 0);
+        _sb.Write("(");
+        WriteArgs(callExpr.Args);
+        _sb.Write(")");
     }
 
     private void WriteManagedCall(CallExpr callExpr, int methodIndex, int genericIndex)

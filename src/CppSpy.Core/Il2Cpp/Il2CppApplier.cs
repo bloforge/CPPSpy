@@ -27,10 +27,23 @@ public static class Il2CppApplier
         foreach (var method in prog.Methods)
         {
             if (method.Address == 0) continue;
-            var methodFunction = Ensure(method.Address, "");
-            methodFunction.Name = prog.MethodSymbol(method);
-            methodFunction.Demangled = prog.MethodDisplay(method);
-            methodFunction.Il2CppMethod = method.Index;
+            string symbol = prog.MethodSymbol(method);
+            string display = prog.MethodDisplay(method);
+            var methodFunction = Ensure(method.Address, symbol);
+
+            if (methodFunction.Il2CppMethod < 0 && methodFunction.Il2CppGeneric < 0)
+            {
+                methodFunction.AddAlias(methodFunction.Name);
+                methodFunction.AddAlias(methodFunction.Demangled);
+                methodFunction.Name = symbol;
+                methodFunction.Demangled = display;
+                methodFunction.Il2CppMethod = method.Index;
+            }
+            else
+            {
+                methodFunction.AddAlias(symbol);
+                methodFunction.AddAlias(display);
+            }
             named++;
         }
 
@@ -38,12 +51,23 @@ public static class Il2CppApplier
         {
             var genericMethod = prog.GenericMethods[i];
             if (genericMethod.Address == 0) continue;
-            if (byAddress.TryGetValue(genericMethod.Address, out var existing) && existing.Il2CppMethod >= 0) continue;
-            var genericFunction = Ensure(genericMethod.Address, "");
-            if (genericFunction.Il2CppGeneric >= 0) continue;
-            genericFunction.Name = prog.GenericMethodSymbol(genericMethod);
-            genericFunction.Demangled = prog.GenericMethodDisplay(genericMethod);
-            genericFunction.Il2CppGeneric = i;
+            string symbol = prog.GenericMethodSymbol(genericMethod);
+            string display = prog.GenericMethodDisplay(genericMethod);
+            var genericFunction = Ensure(genericMethod.Address, symbol);
+
+            if (genericFunction.Il2CppMethod < 0 && genericFunction.Il2CppGeneric < 0)
+            {
+                genericFunction.AddAlias(genericFunction.Name);
+                genericFunction.AddAlias(genericFunction.Demangled);
+                genericFunction.Name = symbol;
+                genericFunction.Demangled = display;
+                genericFunction.Il2CppGeneric = i;
+            }
+            else
+            {
+                genericFunction.AddAlias(symbol);
+                genericFunction.AddAlias(display);
+            }
             generics++;
         }
 

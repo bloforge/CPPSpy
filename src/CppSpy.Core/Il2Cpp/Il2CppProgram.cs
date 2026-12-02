@@ -75,7 +75,9 @@ public sealed class Il2CppProgram
     public void ResetIndex() => _index = null;
 
     public Dictionary<ulong, int> MethodByAddress { get; } = new();
+    public Dictionary<ulong, List<int>> MethodsByAddress { get; } = new();
     public Dictionary<ulong, GenericMethodInfo> GenericByAddress { get; } = new();
+    public Dictionary<ulong, List<GenericMethodInfo>> GenericMethodsByAddress { get; } = new();
 
     public static Result<Il2CppProgram> Build(BinaryImage image, Il2CppMetadata metadata)
     {
@@ -175,6 +177,10 @@ public sealed class Il2CppProgram
                     if (!Rd.TryPtr(mod.MethodPointers + (rid - 1) * 8, out ulong addr) || addr == 0 || !Rd.IsExecutable(addr)) continue;
                     Methods[methodIndex].Address = addr;
                     MethodByAddress.TryAdd(addr, methodIndex);
+                    if (!MethodsByAddress.TryGetValue(addr, out var methodsAtAddress))
+                        MethodsByAddress[addr] = methodsAtAddress = new List<int>();
+                    if (!methodsAtAddress.Contains(methodIndex))
+                        methodsAtAddress.Add(methodIndex);
                 }
             }
         }
@@ -185,7 +191,7 @@ public sealed class Il2CppProgram
         if (Reg.MethodSpecsCount <= 0 || Reg.GenericMethodTableCount <= 0 || Reg.GenericMethodPointers == 0) return;
 
         var list = new List<GenericMethodInfo>();
-        ulong stride = GenericMethodTableStride();
+        ulong stride = Reg.GenericMethodTableStride is 12 or 16 ? (ulong)Reg.GenericMethodTableStride : GenericMethodTableStride();
         for (long j = 0; j < Reg.GenericMethodTableCount; j++)
         {
             ulong entry = Reg.GenericMethodTable + (ulong)j * stride;
@@ -208,6 +214,10 @@ public sealed class Il2CppProgram
             };
             list.Add(genericMethod);
             GenericByAddress.TryAdd(addr, genericMethod);
+            if (!GenericMethodsByAddress.TryGetValue(addr, out var variants))
+                GenericMethodsByAddress[addr] = variants = new List<GenericMethodInfo>();
+            if (!variants.Any(existing => existing.SpecIndex == specIndex))
+                variants.Add(genericMethod);
         }
         GenericMethods = list.ToArray();
     }
