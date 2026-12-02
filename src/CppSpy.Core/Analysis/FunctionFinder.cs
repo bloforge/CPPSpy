@@ -86,6 +86,10 @@ public static class FunctionFinder
 
     private static bool IsPrologue(ReadOnlySpan<byte> code, int index, int words, uint word)
     {
+        if (IsBti(word)) return true;
+
+        if (HasProloguePrefix(code, index)) return false;
+
         if ((word & StpFpLrPreMask) == StpFpLrPre || word == Paciasp) return true;
         if ((word & SubSpMask) != SubSp) return false;
 
@@ -96,6 +100,21 @@ public static class FunctionFinder
         }
         return false;
     }
+
+    private static bool HasProloguePrefix(ReadOnlySpan<byte> code, int index)
+    {
+        if (index == 0) return false;
+
+        uint previous = BinaryPrimitives.ReadUInt32LittleEndian(code[((index - 1) * 4)..]);
+        if (IsBti(previous) || previous == Paciasp || (previous & SubSpMask) == SubSp) return true;
+
+        if (index < 2) return false;
+        uint beforePrevious = BinaryPrimitives.ReadUInt32LittleEndian(code[((index - 2) * 4)..]);
+        return IsBti(beforePrevious) && previous == Paciasp;
+    }
+
+    private static bool IsBti(uint word) =>
+        word is 0xD503245F or 0xD503249F or 0xD50324DF;
 
     private sealed class Coverage
     {
