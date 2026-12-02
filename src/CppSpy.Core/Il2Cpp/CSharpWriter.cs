@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 
 namespace CppSpy.Core.Il2Cpp;
 
@@ -441,20 +442,22 @@ public sealed class CSharpWriter
         _sb.Write(")");
         WriteMethodConstraints(method);
 
-        if (_o.BodyWriter is { } bodyWriter && !method.IsAbstract && !(isInterface && !method.IsStatic))
-        {
-            _sb.Line();
-            if (bodyWriter(method, _sb, this)) return;
-            _sb.Line("{ }");
-            return;
-        }
-
-        var body = _o.BodyProvider?.Invoke(method);
-        if (method.IsAbstract || isInterface && !method.IsStatic && body is null)
+        bool isExtern = (definition.IFlags & 0x1000) != 0;
+        if (method.IsAbstract || isInterface && !method.IsStatic || isExtern)
         {
             _sb.Line(";");
             return;
         }
+
+        if (_o.BodyWriter is { } bodyWriter)
+        {
+            _sb.Line();
+            if (bodyWriter(method, _sb, this)) return;
+            EmitUnsupportedBody("no native method body is available for this method");
+            return;
+        }
+
+        var body = _o.BodyProvider?.Invoke(method);
         if (body is null)
         {
             _sb.Line(" { }");
@@ -464,6 +467,15 @@ public sealed class CSharpWriter
         _sb.Line("{");
         _sb.Indent();
         foreach (var line in body) _sb.Line(line);
+        _sb.Unindent();
+        _sb.Line("}");
+    }
+
+    private void EmitUnsupportedBody(string reason)
+    {
+        _sb.Line("{");
+        _sb.Indent();
+        _sb.Line("throw new global::System.NotSupportedException(" + JsonSerializer.Serialize(reason) + ");");
         _sb.Unindent();
         _sb.Line("}");
     }

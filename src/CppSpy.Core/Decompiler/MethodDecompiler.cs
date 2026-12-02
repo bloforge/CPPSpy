@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Text.Json;
 using CppSpy.Core.Il2Cpp;
 
 namespace CppSpy.Core.Decompiler;
@@ -68,7 +69,7 @@ public sealed class MethodDecompiler
     public bool WriteBody(MethodInfo method, SourceBuilder builder, CSharpWriter writer)
     {
         if (method.Address == 0) return false;
-        if (IsDelegateBoilerplate(method)) { Stub(builder, "implemented by the runtime (delegate member)"); return true; }
+        if (IsDelegateBoilerplate(method)) { Stub(builder, "implemented by the runtime (delegate member)", throwOnExecution: false); return true; }
         if (AsyncStateMachineName(method) is { } machine) { Stub(builder, $"async method: the code is in {machine}.MoveNext()"); return true; }
         bool wholeType = _deadlineTicks != 0;
         if (wholeType)
@@ -98,23 +99,25 @@ public sealed class MethodDecompiler
     public bool WriteBodyCpp(MethodInfo method, SourceBuilder builder)
     {
         if (method.Address == 0) return false;
-        if (IsDelegateBoilerplate(method)) { Stub(builder, "implemented by the runtime (delegate member)"); return true; }
-        if (AsyncStateMachineName(method) is { } machine) { Stub(builder, $"async method: the code is in {machine}.MoveNext()"); return true; }
+        if (IsDelegateBoilerplate(method)) { Stub(builder, "implemented by the runtime (delegate member)", cpp: true); return true; }
+        if (AsyncStateMachineName(method) is { } machine) { Stub(builder, $"async method: the code is in {machine}.MoveNext()", cpp: true); return true; }
         var cached = Get(method.Index);
-        if (cached.Ctx is null || cached.Nodes is null) { Stub(builder, "cannot decompile: " + cached.Error); return true; }
+        if (cached.Ctx is null || cached.Nodes is null) { Stub(builder, "cannot decompile: " + cached.Error, cpp: true); return true; }
         try { new BodyEmitter(cached.Ctx, null, builder, cpp: true).WriteBody(cached.Nodes); }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException or NullReferenceException or InvalidCastException)
         {
-            Stub(builder, "cannot write the body: " + exception.Message);
+            Stub(builder, "cannot write the body: " + exception.Message, cpp: true);
         }
         return true;
     }
 
-    private static void Stub(SourceBuilder builder, string reason)
+    private static void Stub(SourceBuilder builder, string reason, bool cpp = false, bool throwOnExecution = true)
     {
         builder.Line("{");
         builder.Indent();
-        builder.Line("// " + reason);
+        builder.Line("// " + reason.Replace('\r', ' ').Replace('\n', ' '));
+        if (!cpp && throwOnExecution)
+            builder.Line("throw new global::System.NotSupportedException(" + JsonSerializer.Serialize(reason) + ");");
         builder.Unindent();
         builder.Line("}");
     }

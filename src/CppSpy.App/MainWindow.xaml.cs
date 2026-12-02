@@ -148,6 +148,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.DeobfuscateMetadata, async () => await DeobfuscateMetadataAsync(), () => _ws is not null);
         Bind(AppCommands.ShowScripts, () => Sidebar.SelectTab(SidebarTab.Scripts), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportAllScripts, async () => await ExportAllScriptsAsync(), () => _ws?.Il2Cpp is not null);
+        Bind(AppCommands.ExportUnityScripts, async () => await ExportUnityScriptsAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ScanAntiCheat, async () => await ScanAntiCheatAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportBuildReport, () => ExportBuildReport(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportMethodDump, () => ExportMethodDump(), () => _ws?.Il2Cpp is not null);

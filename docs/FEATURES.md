@@ -155,9 +155,17 @@ All exports ask where to write. Nothing is written without a save dialog or a fo
 | Names for IDA (Python) | `il2cpp_names_ida.py` | A script that sets names in IDA. |
 | Names for Ghidra (Python) | `il2cpp_names_ghidra.py` | A script that sets names in Ghidra. |
 | All Scripts or selected scripts | One `.cs` and one `.cpp` per script | Recovered C# and C++, with or without method bodies. |
+| Unity Scripts (Assets) | `Assets/CppSpy/Generated` | C# files, an assembly definition, an export manifest, and a syntax report for importing into a Unity project. |
 | Build report | `build-report.md` | See above. |
 
 The IDA and Ghidra files are scripts. CPPSpy does not run them.
+
+
+### Unity script export and C# validation
+
+**Export Unity Scripts (Assets)** writes the selected metadata types under the chosen Unity `Assets` folder in `CppSpy/Generated`. It creates a dedicated assembly definition, a file manifest, a README, and a report. Nested types are kept with their outer type so the exported files retain valid type nesting.
+
+CPPSpy parses every generated C# file and records syntax errors with file and line locations. This is syntax validation only; it does not perform Unity semantic compilation or resolve missing project/package assemblies. When method bodies are requested, unrecovered methods and unsupported native operations emit explicit `NotSupportedException` paths instead of silently appearing to work. Methods marked extern remain declarations without bodies. If method bodies are not requested, generated bodies are intentionally empty placeholders.
 
 ## Projects
 

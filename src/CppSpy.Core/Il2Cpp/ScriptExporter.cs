@@ -3,7 +3,7 @@ using CppSpy.Core.Decompiler;
 
 namespace CppSpy.Core.Il2Cpp;
 
-public sealed record ScriptExportResult(int Count, IReadOnlyList<string> Errors);
+public sealed record ScriptExportResult(int Count, IReadOnlyList<string> Errors, IReadOnlyList<CSharpSyntaxIssue>? SyntaxIssues = null);
 
 public static class ScriptExporter
 {
@@ -26,6 +26,7 @@ public static class ScriptExporter
 
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var errors = new List<string>();
+        var syntaxIssues = new List<CSharpSyntaxIssue>();
         int processed = 0, exported = 0;
         decompiler.BeginDocument(TimeSpan.FromMinutes(10), maxBytes: 256 * 1024);
         try
@@ -38,6 +39,7 @@ public static class ScriptExporter
                 try
                 {
                     var csharpSource = csWriter.WriteType(typeDef);
+                    syntaxIssues.AddRange(CSharpSourceValidator.Validate(csharpSource.Text, baseName + ".cs"));
                     File.WriteAllText(Path.Combine(destFolder, baseName + ".cs"), csharpSource.Text, Utf8NoBom);
 
                     var cppSource = cppWriter.WriteType(typeDef, includeBodies);
@@ -53,7 +55,7 @@ public static class ScriptExporter
             }
         }
         finally { decompiler.EndDocument(); }
-        return Result<ScriptExportResult>.Ok(new ScriptExportResult(exported, errors));
+        return Result<ScriptExportResult>.Ok(new ScriptExportResult(exported, errors, syntaxIssues));
     }
 
     private static string FileNameFor(Il2CppProgram program, int typeDef)

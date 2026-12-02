@@ -35,6 +35,7 @@ public static class AppCommands
     public static readonly RoutedUICommand DeobfuscateMetadata = Make("Deobfuscate BeeByte / Mfuscator Metadata...", nameof(DeobfuscateMetadata));
     public static readonly RoutedUICommand ShowScripts = Make("Show Scripts", nameof(ShowScripts), Key.D5, ModifierKeys.Alt);
     public static readonly RoutedUICommand ExportAllScripts = Make("Export All Scripts (C# + C++)...", nameof(ExportAllScripts));
+    public static readonly RoutedUICommand ExportUnityScripts = Make("Export Unity Scripts (Assets)...", nameof(ExportUnityScripts));
     public static readonly RoutedUICommand ScanAntiCheat = Make("Scan for Anti-Cheat Checks...", nameof(ScanAntiCheat));
     public static readonly RoutedUICommand ExportBuildReport = Make("Export Build Report (Markdown)...", nameof(ExportBuildReport));
     public static readonly RoutedUICommand ExportMethodDump = Make("Export Method Dump (text)...", nameof(ExportMethodDump));

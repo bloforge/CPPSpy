@@ -6,10 +6,16 @@ namespace CppSpy.App.Dialogs;
 
 public partial class ExportScriptsDialog : Window
 {
-    private ExportScriptsDialog(int count, string? initialFolder)
+    private ExportScriptsDialog(int count, string? initialFolder, bool unityAssets = false)
     {
         InitializeComponent();
-        Prompt.Text = $"Exporting {count:N0} script{(count == 1 ? "" : "s")} as C# and C++.";
+        Title = unityAssets ? "Export Unity Scripts" : "Export Scripts";
+        Prompt.Text = unityAssets
+            ? $"Exporting {count:N0} script{(count == 1 ? "" : "s")} into a Unity Assets folder."
+            : $"Exporting {count:N0} script{(count == 1 ? "" : "s")} as C# and C++.";
+        Description.Text = unityAssets
+            ? "Writes C# files, an assembly definition, and a syntax report into Assets/CppSpy/Generated."
+            : "Writes one .cs and one .cpp file per script.";
         FolderBox.Text = PathDisplay.Mask(initialFolder ?? "");
         Loaded += (_, _) => { FolderBox.Focus(); FolderBox.SelectAll(); };
     }
@@ -20,6 +26,12 @@ public partial class ExportScriptsDialog : Window
     public static (string Folder, bool IncludeBodies)? Ask(Window owner, int count, string? initialFolder = null)
     {
         var dialog = new ExportScriptsDialog(count, initialFolder) { Owner = owner };
+        return dialog.ShowDialog() == true ? (dialog.Folder, dialog.IncludeBodies) : null;
+    }
+
+    public static (string Folder, bool IncludeBodies)? AskUnityAssets(Window owner, int count, string? initialFolder = null)
+    {
+        var dialog = new ExportScriptsDialog(count, initialFolder, unityAssets: true) { Owner = owner };
         return dialog.ShowDialog() == true ? (dialog.Folder, dialog.IncludeBodies) : null;
     }
 

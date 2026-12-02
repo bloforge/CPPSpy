@@ -117,6 +117,7 @@
                     <MenuItem Command="{x:Static local:AppCommands.ExportIrDump}"/>
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportAllScripts}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportUnityScripts}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportDump}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportDumpWithCallers}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportDiffableDump}"/>

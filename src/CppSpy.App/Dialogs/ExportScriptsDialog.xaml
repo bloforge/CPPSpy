@@ -15,7 +15,7 @@
             <Button x:Name="BrowseBtn" Grid.Column="1" Content="Browse..." Width="90" Click="OnBrowse"/>
         </Grid>
         <CheckBox x:Name="BodiesBox" Content="Include decompiled method bodies" IsChecked="True" Margin="0,14,0,0"/>
-        <TextBlock Text="Writes one .cs and one .cpp file per script." Margin="0,6,0,0" TextWrapping="Wrap"
+        <TextBlock x:Name="Description" Text="Writes one .cs and one .cpp file per script." Margin="0,6,0,0" TextWrapping="Wrap"
                    Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
         <TextBlock x:Name="Hint" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"
                    Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
