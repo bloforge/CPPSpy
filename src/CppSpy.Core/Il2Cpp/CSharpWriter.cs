@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using CppSpy.Core.Analysis;
 
 namespace CppSpy.Core.Il2Cpp;
 
@@ -20,6 +21,8 @@ public sealed class CSharpOptions
     public Func<MethodInfo, SourceBuilder, CSharpWriter, bool>? BodyWriter { get; set; }
 
     public Func<MethodInfo, int>? CallerCount { get; set; }
+
+    public IReadOnlyDictionary<int, MethodCalls>? CallAnalysis { get; set; }
 
     public bool Diffable { get; set; }
 }
@@ -418,6 +421,7 @@ public sealed class CSharpWriter
         if (_o.Annotations) WriteOffsets(method);
         if (_o.CallerCount is { } callerCount) _sb.Line($"// callers: {callerCount(method)}");
         EmitAttributes(definition.Token);
+        EmitCallAnalysis(method);
         _sb.AnchorMethod(method.Index);
 
         string mods = MethodModifiers(method, typeDef, forProperty: false);
@@ -466,6 +470,53 @@ public sealed class CSharpWriter
         foreach (var line in body) _sb.Line(line);
         _sb.Unindent();
         _sb.Line("}");
+    }
+
+    private void EmitCallAnalysis(MethodInfo method)
+    {
+        if (_o.CallAnalysis?.GetValueOrDefault(method.Index) is not { } calls) return;
+        if (calls.DeduplicatedMethod) _sb.Line("[DeduplicatedMethod]");
+        _sb.Line($"[CallerCount(Count = {calls.CallerCount})]");
+        foreach (int calledMethod in calls.Calls) EmitCalls(_p.Methods[calledMethod]);
+        if (calls.CallsDeduplicatedMethods > 0) _sb.Line($"[CallsDeduplicatedMethods(Count = {calls.CallsDeduplicatedMethods})]");
+        if (calls.CallsUnknownMethods > 0) _sb.Line($"[CallsUnknownMethods(Count = {calls.CallsUnknownMethods})]");
+    }
+
+    private void EmitCalls(MethodInfo target)
+    {
+        var declaringType = new TypeRef { Code = _p.Types[target.TypeIndex].IsValueType ? Et.ValueType : Et.Class, TypeDef = target.TypeIndex };
+        _sb.Write("[Calls(Type = ");
+        WriteTypeValue(declaringType);
+        _sb.Write($", Member = \"{_p.Names.Method(target.Index)}\"");
+        var genericParameters = _p.MethodGenericParams(target);
+        if (genericParameters.Count > 0) _sb.Write($", MemberTypeParameters = new object[] {{ {string.Join(", ", genericParameters.Select(name => $"\"{name}\""))} }}");
+        if (target.Def.ParameterCount > 0)
+        {
+            _sb.Write(", MemberParameters = new object[] { ");
+            for (int i = 0; i < target.Def.ParameterCount; i++)
+            {
+                int parameterIndex = target.Def.ParameterStart + i;
+                if (parameterIndex < 0 || parameterIndex >= _p.Meta.Parameters.Length) break;
+                if (i > 0) _sb.Write(", ");
+                WriteTypeValue(_p.TypeTable.Get(_p.Meta.Parameters[parameterIndex].TypeIndex));
+            }
+            _sb.Write(" }");
+        }
+        _sb.Write(", ReturnType = ");
+        WriteTypeValue(_p.TypeTable.Get(target.Def.ReturnType));
+        _sb.Line(")]");
+    }
+
+    private void WriteTypeValue(TypeRef type)
+    {
+        if (type.HasAnyGenericParameters)
+        {
+            _sb.Write($"\"{_p.TypeTable.Name(type, full: true)}\"");
+            return;
+        }
+        _sb.Write("typeof(");
+        WriteType(type, ignoreByRef: true);
+        _sb.Write(type.ByRef ? "&)" : ")");
     }
 
     private void WriteOffsets(MethodInfo method)

@@ -266,7 +266,7 @@ public partial class MainWindow
         var progress = new Progress<string>(status => StatusState.Text = status);
         try
         {
-            await Task.Run(() => DllExporter.Write(program, folder, progress));
+            await Task.Run(() => DllExporter.Write(program, folder, new CSharpOptions { CallAnalysis = CallAnalysisProcessingLayer.Process(program) }, progress));
             SetBusy(false, $"exported dummy DLLs to {PathDisplay.Mask(folder)}");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or AggregateException)
@@ -289,7 +289,7 @@ public partial class MainWindow
         var progress = new Progress<string>(status => { if (_irDumpCancel == cancel) StatusState.Text = status; });
         try
         {
-            var report = await Task.Run(() => DllExporter.WriteNormal(program, folder, progress, cancel.Token), cancel.Token);
+            var report = await Task.Run(() => DllExporter.WriteNormal(program, folder, new CSharpOptions { CallAnalysis = CallAnalysisProcessingLayer.Process(program, cancel.Token) }, progress, cancel.Token), cancel.Token);
             SetBusy(false, $"exported normal DLLs to {PathDisplay.Mask(folder)} ({report.Emitted:N0} methods as il, {report.Stubbed:N0} stubbed)");
         }
         catch (OperationCanceledException)

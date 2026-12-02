@@ -5,23 +5,24 @@ using AsmResolver.DotNet.Signatures;
 using AsmResolver.PE.Builder;
 using AsmResolver.PE.DotNet.Cil;
 using AsmResolver.PE.DotNet.Metadata.Tables;
+using CppSpy.Core.Analysis;
 using CppSpy.Core.Il2Cpp.IlRecovery;
 
 namespace CppSpy.Core.Il2Cpp;
 
 public static class DllExporter
 {
-    public static void Write(Il2CppProgram program, string outputFolder, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+    public static void Write(Il2CppProgram program, string outputFolder, CSharpOptions? options = null, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
         Directory.CreateDirectory(outputFolder);
-        var builder = new DummyDllBuilder(program);
+        var builder = new DummyDllBuilder(program, options?.CallAnalysis);
         WriteModules(builder.Build(cancellationToken), outputFolder, progress, cancellationToken);
     }
 
-    public static IlRecoveryReport WriteNormal(Il2CppProgram program, string outputFolder, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+    public static IlRecoveryReport WriteNormal(Il2CppProgram program, string outputFolder, CSharpOptions? options = null, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
         Directory.CreateDirectory(outputFolder);
-        var builder = new DummyDllBuilder(program);
+        var builder = new DummyDllBuilder(program, options?.CallAnalysis);
         var modules = builder.Build(cancellationToken);
         var report = IlGenerator.FillBodies(program, builder, progress, cancellationToken);
         WriteModules(modules, outputFolder, progress, cancellationToken);
@@ -45,7 +46,13 @@ public static class DllExporter
 
 internal sealed class DummyDllBuilder
 {
+    private const string CallAnalysisNamespace = "Cpp2ILInjected.CallAnalysis";
+
     private readonly Il2CppProgram _p;
+    private readonly IReadOnlyDictionary<int, MethodCalls>? _callAnalysis;
+    private readonly int _attributeType;
+    private readonly int _systemType;
+    private readonly Dictionary<(string Module, string Name), MethodDefinition> _injectedAttributes = new();
     private readonly Dictionary<int, TypeDefinition> _types = new();
     private readonly Dictionary<int, MethodDefinition> _methods = new();
     private readonly Dictionary<int, FieldDefinition> _fields = new();
@@ -55,9 +62,12 @@ internal sealed class DummyDllBuilder
     private AssemblyReference?[] _assemblyReferences = Array.Empty<AssemblyReference?>();
     private ModuleDefinition?[] _modules = Array.Empty<ModuleDefinition?>();
 
-    public DummyDllBuilder(Il2CppProgram program)
+    public DummyDllBuilder(Il2CppProgram program, IReadOnlyDictionary<int, MethodCalls>? callAnalysis)
     {
         _p = program;
+        _callAnalysis = callAnalysis;
+        _attributeType = Array.FindIndex(program.Types, type => type.ImageIndex >= 0 && type.DeclaringIndex < 0 && type.Namespace == "System" && type.RawName == "Attribute");
+        _systemType = Array.FindIndex(program.Types, type => type.ImageIndex >= 0 && type.DeclaringIndex < 0 && type.Namespace == "System" && type.RawName == "Type");
     }
 
     public IReadOnlyDictionary<int, MethodDefinition> Methods => _methods;
@@ -168,6 +178,7 @@ internal sealed class DummyDllBuilder
         {
             var method = CreateMethod(module, methodIndex, info.IsInterface);
             definition.Methods.Add(method);
+            AddCallAnalysisAttributes(module, methodIndex, method);
         }
 
         for (int i = 0; i < meta.PropertyCount; i++)
@@ -209,6 +220,80 @@ internal sealed class DummyDllBuilder
         }
 
         return definition;
+    }
+
+    private void AddCallAnalysisAttributes(ModuleDefinition module, int methodIndex, MethodDefinition definition)
+    {
+        if (_attributeType < 0 || _systemType < 0 || _callAnalysis?.GetValueOrDefault(methodIndex) is not { } calls) return;
+        if (calls.DeduplicatedMethod) definition.CustomAttributes.Add(new CustomAttribute(InjectedAttribute(module, "DeduplicatedMethodAttribute")));
+        AddCountAttribute(module, definition, "CallerCountAttribute", calls.CallerCount);
+        foreach (int calledMethod in calls.Calls) AddCallsAttribute(module, definition, calledMethod);
+        if (calls.CallsDeduplicatedMethods > 0) AddCountAttribute(module, definition, "CallsDeduplicatedMethodsAttribute", calls.CallsDeduplicatedMethods);
+        if (calls.CallsUnknownMethods > 0) AddCountAttribute(module, definition, "CallsUnknownMethodsAttribute", calls.CallsUnknownMethods);
+    }
+
+    private void AddCountAttribute(ModuleDefinition module, MethodDefinition definition, string name, int count)
+    {
+        var int32 = module.CorLibTypeFactory.Int32;
+        var signature = new CustomAttributeSignature();
+        signature.NamedArguments.Add(new CustomAttributeNamedArgument(CustomAttributeArgumentMemberType.Field, "Count", int32, new CustomAttributeArgument(int32, count)));
+        definition.CustomAttributes.Add(new CustomAttribute(InjectedAttribute(module, name, ("Count", int32)), signature));
+    }
+
+    private void AddCallsAttribute(ModuleDefinition module, MethodDefinition definition, int calledMethod)
+    {
+        var factory = module.CorLibTypeFactory;
+        var objectArray = new SzArrayTypeSignature(factory.Object);
+        var constructor = InjectedAttribute(module, "CallsAttribute", ("Type", factory.Object), ("Member", factory.String), ("MemberTypeParameters", objectArray), ("MemberParameters", objectArray), ("ReturnType", factory.Object));
+        var target = _p.Methods[calledMethod];
+        var declaringType = new TypeRef { Code = _p.Types[target.TypeIndex].IsValueType ? Et.ValueType : Et.Class, TypeDef = target.TypeIndex };
+
+        var signature = new CustomAttributeSignature();
+        signature.NamedArguments.Add(Field("Type", factory.Object, new CustomAttributeArgument(factory.Object, TypeValue(module, declaringType))));
+        signature.NamedArguments.Add(Field("Member", factory.String, new CustomAttributeArgument(factory.String, _p.Names.Method(calledMethod))));
+        var genericParameters = _p.MethodGenericParams(target);
+        if (genericParameters.Count > 0)
+            signature.NamedArguments.Add(Field("MemberTypeParameters", objectArray, new CustomAttributeArgument(objectArray, genericParameters.Select(name => (object)new BoxedArgument(factory.String, name)))));
+        if (target.Def.ParameterCount > 0)
+        {
+            var parameters = new List<object>();
+            for (int i = 0; i < target.Def.ParameterCount; i++)
+            {
+                int parameterIndex = target.Def.ParameterStart + i;
+                if (parameterIndex < 0 || parameterIndex >= _p.Meta.Parameters.Length) break;
+                parameters.Add(TypeValue(module, _p.TypeTable.Get(_p.Meta.Parameters[parameterIndex].TypeIndex)));
+            }
+            signature.NamedArguments.Add(Field("MemberParameters", objectArray, new CustomAttributeArgument(objectArray, parameters)));
+        }
+        signature.NamedArguments.Add(Field("ReturnType", factory.Object, new CustomAttributeArgument(factory.Object, TypeValue(module, _p.TypeTable.Get(target.Def.ReturnType)))));
+        definition.CustomAttributes.Add(new CustomAttribute(constructor, signature));
+    }
+
+    private static CustomAttributeNamedArgument Field(string name, TypeSignature type, CustomAttributeArgument argument) =>
+        new(CustomAttributeArgumentMemberType.Field, name, type, argument);
+
+    private BoxedArgument TypeValue(ModuleDefinition module, TypeRef type) => type.HasAnyGenericParameters
+        ? new BoxedArgument(module.CorLibTypeFactory.String, _p.TypeTable.Name(type, full: true))
+        : new BoxedArgument(new TypeDefOrRefSignature(ReferenceFor(module, _systemType), false), ToSignature(module, type));
+
+    private MethodDefinition InjectedAttribute(ModuleDefinition module, string name, params (string Name, TypeSignature Type)[] fields)
+    {
+        if (_injectedAttributes.TryGetValue((module.Name!, name), out var cached)) return cached;
+
+        var attribute = new TypeDefinition(CallAnalysisNamespace, name, TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.BeforeFieldInit, ReferenceFor(module, _attributeType));
+        foreach (var (fieldName, fieldType) in fields)
+            attribute.Fields.Add(new FieldDefinition(fieldName, FieldAttributes.Public, new FieldSignature(fieldType)));
+
+        var constructor = new MethodDefinition(".ctor", MethodAttributes.Public | MethodAttributes.HideBySig | MethodAttributes.SpecialName | MethodAttributes.RuntimeSpecialName, MethodSignature.CreateInstance(module.CorLibTypeFactory.Void));
+        var body = new CilMethodBody();
+        body.Instructions.Add(new CilInstruction(CilOpCodes.Ldnull));
+        body.Instructions.Add(new CilInstruction(CilOpCodes.Throw));
+        constructor.CilMethodBody = body;
+        attribute.Methods.Add(constructor);
+
+        module.TopLevelTypes.Add(attribute);
+        _injectedAttributes[(module.Name!, name)] = constructor;
+        return constructor;
     }
 
     private MethodSignature SignatureFor(ModuleDefinition module, int methodIndex)

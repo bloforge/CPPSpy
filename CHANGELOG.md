@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.6 - 2026-12-02
+
+- Export Dummy DLLs and Export Normal DLLs add Cpp2IL's call analysis attributes to each method with code: `CallerCount`, `Calls`, `CallsUnknownMethods`, `CallsDeduplicatedMethods` and `DeduplicatedMethod`, in the `Cpp2ILInjected.CallAnalysis` namespace of each assembly. Calls come from the cross-references, `bl` and tail-call `b` only. The C# dump writes the same attributes when `CSharpOptions.CallAnalysis` is set, and is unchanged by default.
+
 ## 0.7.5 - 2026-12-02
 
 - Libraries with damaged or forged section headers load from their program headers instead of failing. A broken symbol, version, or relocation table is skipped and the rest of the file still loads. What was skipped is shown in the status bar and listed under Load warnings in the build report.
