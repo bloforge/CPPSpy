@@ -191,10 +191,11 @@ public static class UpdateChecker
         return null;
     }
 
-    public static void RemoveLeftover()
+    public static bool RemoveLeftover()
     {
-        if (Environment.ProcessPath is not { } current) return;
+        if (Environment.ProcessPath is not { } current) return false;
         string old = current + ".old";
+        if (!File.Exists(old)) return false;
         _ = Task.Run(async () =>
         {
             for (int attempt = 0; attempt < 5; attempt++)
@@ -210,6 +211,7 @@ public static class UpdateChecker
                 }
             }
         });
+        return true;
     }
 
     private static void TryDelete(string path)

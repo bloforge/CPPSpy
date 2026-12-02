@@ -101,7 +101,9 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             ThemeBus.Update(this);
-            UpdateChecker.RemoveLeftover();
+            bool justUpdated = UpdateChecker.RemoveLeftover();
+            OldCopies.CleanExtractionCacheInBackground();
+            if (justUpdated) _ = RemoveOldCopiesAfterUpdateAsync();
             _ = CheckForUpdatesOnStartAsync();
             StartWatchingAnnouncements();
             var args = Environment.GetCommandLineArgs();
@@ -175,6 +177,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.ShowStrings, () => Sidebar.SelectTab(SidebarTab.Strings), () => HasImage);
         Bind(AppCommands.ShowBinary, () => Sidebar.SelectTab(SidebarTab.Binary), () => HasImage);
         Bind(AppCommands.CheckForUpdates, async () => await CheckForUpdatesNowAsync(), () => CanCheckForUpdates);
+        Bind(AppCommands.RemoveOldCopies, OfferToRemoveOldCopies);
         Bind(AppCommands.Announcements, async () => await ShowAnnouncementsNowAsync(), () => true);
     }
 

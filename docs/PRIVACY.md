@@ -22,10 +22,12 @@ The app does not read other files or your documents, and it does not list other 
 | Settings | `%APPDATA%\CPPSpy\settings.json` | When you close the window, when you open a file (the recent list), and when you change the theme or the wallpaper. |
 | Project file | The path you choose in the save dialog. The suggested name is `<file>.cppspy`, in the folder of the opened file. | When you save the project. Until then, comments, renames, bookmarks, and patches are only in memory. |
 | Exports | The file or folder you choose in a save dialog or folder dialog | When you press an export command. |
-| Single-file extraction | A temporary folder, made by the .NET single-file host | When the release exe starts. The build uses `IncludeNativeLibrariesForSelfExtract`, so native libraries are unpacked to a temp folder and loaded from there. |
+| Single-file extraction | A temporary folder, made by the .NET single-file host | When the release exe starts. The build uses `IncludeNativeLibrariesForSelfExtract`, so native libraries are unpacked to a temp folder and loaded from there. Each version gets its own folder under `%TEMP%\.net\CppSpy`. On start, CPPSpy deletes the folders of other versions, skipping any with a file in use. |
 | Video cache | `%TEMP%\CPPSpy\sunset-video.mp4` | When the sunset video wallpaper is shown. The video is copied out of the exe, because the player needs a file. |
 | Update download | `%TEMP%\CPPSpy-update\CppSpy.exe` | When you press Update. The file is checked against the published hash before anything is replaced. |
 | Previous exe | `CppSpy.exe.old`, next to `CppSpy.exe` | When you press Update. It is deleted on the next start. |
+
+On the first start after an update, CPPSpy deletes the other, older CPPSpy exes in its own folder. It recognizes them by their version information, whatever their file name, and never touches a newer copy or a file outside that folder. A copy that is open is skipped. The status bar names what was deleted. Help > Remove Older Copies of CPPSpy... lists them at any time and moves them to the Recycle Bin if you press Yes.
 
 The exports are: C# dump, `script.json`, the IDA and Ghidra scripts, the per-script `.cs` and `.cpp` files, the build report, the anti-cheat report, the repaired `global-metadata.dat`, the patched `.so`, a function view's text, and the CFG as a `.dot` file.
 

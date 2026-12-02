@@ -1,5 +1,8 @@
+using System.IO;
+using System.Text;
 using System.Windows;
 using CppSpy.App.Services;
+using CppSpy.Core;
 
 namespace CppSpy.App;
 
@@ -99,6 +102,37 @@ public partial class MainWindow
         _ws?.Dispose();
         _ws = null;
         Application.Current.Shutdown();
+    }
+
+    private async Task RemoveOldCopiesAfterUpdateAsync()
+    {
+        var deleted = await OldCopies.DeleteAllAsync();
+        if (deleted.Count == 0) return;
+        StatusState.Text = $"updated to {UpdateChecker.LocalVersion}; removed {deleted.Count:N0} older {(deleted.Count == 1 ? "copy" : "copies")} of CPPSpy ({string.Join(", ", deleted.Select(c => Path.GetFileName(c.Path)))}), {deleted.Sum(c => c.Size) / 1048576.0:N0} MB";
+    }
+
+    private void OfferToRemoveOldCopies()
+    {
+        var copies = OldCopies.Find();
+        if (copies.Count == 0)
+        {
+            MessageBox.Show(this, "there are no older copies of CPPSpy in this folder", "Older copies", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        string folder = Path.GetDirectoryName(copies[0].Path) ?? "";
+        var message = new StringBuilder();
+        message.AppendLine($"{PathDisplay.Mask(folder)} has {copies.Count:N0} older {(copies.Count == 1 ? "copy" : "copies")} of CPPSpy ({copies.Sum(c => c.Size) / 1048576.0:N0} MB):");
+        message.AppendLine();
+        foreach (var copy in copies) message.AppendLine($"    {Path.GetFileName(copy.Path)}  ({copy.Version})");
+        message.AppendLine();
+        message.Append("Move them to the Recycle Bin?");
+        if (MessageBox.Show(this, message.ToString(), "Older copies of CPPSpy", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+
+        int moved = OldCopies.Recycle(copies.Select(c => c.Path).ToList());
+        StatusState.Text = moved == copies.Count
+            ? $"moved {moved:N0} older {(moved == 1 ? "copy" : "copies")} of CPPSpy to the Recycle Bin"
+            : $"moved {moved:N0} of {copies.Count:N0} older copies to the Recycle Bin; the others are open or could not be moved";
     }
 
     private void OnToggleUpdateOnStart(object sender, RoutedEventArgs e)

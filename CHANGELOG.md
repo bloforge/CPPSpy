@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.9 - 2026-12-02
+
+- On the first start after an update, CPPSpy deletes the older CPPSpy exes in its folder, such as `CppSpy (2).exe` from earlier downloads. They are recognized by their version information, whatever their file name. Newer copies, copies that are open and files in other folders are left alone. The status bar names what was deleted. Before, an update replaced only the copy you ran, and other downloads stayed.
+- Each start deletes the native libraries that other versions unpacked to `%TEMP%\.net\CppSpy`, about 15 MB per version. Folders with a file in use are skipped.
+- Help > Remove Older Copies of CPPSpy... lists the older copies in the folder and moves them to the Recycle Bin if you press Yes.
+
 ## 0.7.8 - 2026-12-02
 
 - A maximized window stays inside the screen's work area. Before, it covered the taskbar, which Windows then treated as a full-screen app and showed as a blank dark bar. With an auto-hiding taskbar, a 1-pixel edge is left free so the taskbar can still slide out.
