@@ -17,6 +17,7 @@ public static class XRefBuilder
             if (function.IsPlt || function.Size == 0) continue;
             if (image.ReadAt(function.Addr, (int)Math.Min(function.Size, int.MaxValue)) is not { } memory) continue;
             ScanFunction(image, function, memory.Span, index);
+            NativeStringReferenceScanner.AddCallSiteReferences(image, function, index);
         }
         index.Freeze();
         return index;
