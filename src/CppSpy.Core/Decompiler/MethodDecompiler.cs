@@ -172,9 +172,18 @@ public sealed class MethodDecompiler
             }
         }
         Scan(cached.Nodes);
-        bool returns = cached.Ctx.Fn.Blocks.Any(b => b.Term is Return { Value: not null });
-        string arguments = string.Join(", ", cached.Ctx.ParamVars.Where(used.Contains).Select(p => (p.Name!.StartsWith('f') ? "float " : "long ") + p.Name));
-        builder.Write(returns ? "long " : "void ");
+        var returnValues = cached.Ctx.Fn.Blocks
+            .Select(block => block.Term)
+            .OfType<Return>()
+            .Select(term => term.Value)
+            .Where(value => value is not null)
+            .Cast<Expr>()
+            .ToArray();
+        string returnType = InferNativeReturnType(returnValues);
+        string arguments = string.Join(", ", cached.Ctx.ParamVars
+            .Where(used.Contains)
+            .Select(parameter => NativeParameterType(parameter) + " " + parameter.Name));
+        builder.Write(returnType + " ");
         builder.Ref(function.DisplayName.Length > 0 ? Il2CppLowering.Sanitize(function.DisplayName) : CppSpy.Core.Naming.NativeNames.Unnamed(function.Addr), RefKind.Address, 0);
         builder.Line($"({arguments})");
         try
@@ -186,6 +195,58 @@ public sealed class MethodDecompiler
             Stub(builder, "cannot write the body: " + exception.Message);
         }
         return true;
+    }
+
+    private static string NativeParameterType(Var parameter)
+    {
+        if (parameter.Class == RegClass.Float)
+            return parameter.Bits <= 32 ? "float" : "double";
+
+        return parameter.Type.Kind switch
+        {
+            CsKind.Bool => "bool",
+            CsKind.Int when parameter.Type.Bits <= 32 => parameter.Type.Signed ? "int" : "uint",
+            CsKind.Int => parameter.Type.Signed ? "long" : "ulong",
+            CsKind.Pointer => "void*",
+            _ => parameter.Bits <= 32 ? "int" : "long",
+        };
+    }
+
+    private static string InferNativeReturnType(IReadOnlyList<Expr> values)
+    {
+        if (values.Count == 0) return "void";
+
+        string? inferred = null;
+        foreach (var value in values)
+        {
+            string? current = value switch
+            {
+                FBin binary => binary.IsDouble ? "double" : "float",
+                FUn unary => unary.IsDouble ? "double" : "float",
+                Load { IsFloat: true, Bytes: 4 } => "float",
+                Load { IsFloat: true, Bytes: 8 } => "double",
+                VarRef { Var.Class: RegClass.Float, Var.Bits: <= 32 } => "float",
+                VarRef { Var.Class: RegClass.Float } => "double",
+                VarRef { Var.Type.Kind: CsKind.Float } => "float",
+                VarRef { Var.Type.Kind: CsKind.Double } => "double",
+                Select select => InferMatchingFloatType(select.IfTrue, select.IfFalse),
+                _ => null,
+            };
+
+            if (current is null || (inferred is not null && inferred != current))
+                return "long";
+
+            inferred = current;
+        }
+
+        return inferred ?? "long";
+    }
+
+    private static string? InferMatchingFloatType(Expr left, Expr right)
+    {
+        string? leftType = InferNativeReturnType([left]);
+        string? rightType = InferNativeReturnType([right]);
+        return leftType is "float" or "double" && leftType == rightType ? leftType : null;
     }
 
     private Cached BuildNative(Function function)
