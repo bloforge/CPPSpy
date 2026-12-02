@@ -33,6 +33,7 @@ public static class AppCommands
     public static readonly RoutedUICommand LoadMetadata = Make("Load global-metadata.dat...", nameof(LoadMetadata), Key.M, ModifierKeys.Control | ModifierKeys.Shift);
     public static readonly RoutedUICommand SaveRepairedMetadata = Make("Save Repaired global-metadata.dat...", nameof(SaveRepairedMetadata));
     public static readonly RoutedUICommand DeobfuscateMetadata = Make("Deobfuscate BeeByte / Mfuscator Metadata...", nameof(DeobfuscateMetadata));
+    public static readonly RoutedUICommand ApplyDeobfuscationMap = Make("Apply Deobfuscation Map...", nameof(ApplyDeobfuscationMap));
     public static readonly RoutedUICommand ShowScripts = Make("Show Scripts", nameof(ShowScripts), Key.D5, ModifierKeys.Alt);
     public static readonly RoutedUICommand ExportAllScripts = Make("Export All Scripts (C# + C++)...", nameof(ExportAllScripts));
     public static readonly RoutedUICommand ScanAntiCheat = Make("Scan for Anti-Cheat Checks...", nameof(ScanAntiCheat));

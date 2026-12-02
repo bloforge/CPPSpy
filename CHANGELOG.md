@@ -6,6 +6,7 @@
 - Methods with exception handlers list each catch or cleanup handler, with its address and the code range it covers, above the body. The handler code itself is not decompiled yet. Before, it was left out without a note.
 - `.eh_frame` records now carry their LSDA address, and a damaged `.eh_frame` no longer stops function discovery with an error.
 - Buttons, the command palette, and the update and announcement popups have slightly smaller corner radii.
+- IL2CPP > Apply Deobfuscation Map reads a Cpp2IL-style map (`obfuscated;deobfuscated` per line, plain or gzipped) and shows the clean names for types, namespaces, methods, fields, properties and events in dumps, exports and the sidebar. The original names stay in the function symbols for searching.
 
 ## 0.7.5 - 2026-12-02
 

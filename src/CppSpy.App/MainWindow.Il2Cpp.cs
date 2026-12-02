@@ -39,6 +39,41 @@ public partial class MainWindow
         if (dialog.ShowDialog(this) == true) await AttachMetadataFromAsync(dialog.FileName);
     }
 
+    private async Task ApplyDeobfuscationMapAsync()
+    {
+        if (_ws?.Il2Cpp is null) return;
+        var dialog = new OpenFileDialog
+        {
+            Title = "Select deobfuscation map",
+            Filter = "Deobfuscation map (*.txt;*.gz)|*.txt;*.gz|All files (*.*)|*.*",
+            InitialDirectory = _settings.LastFolder,
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        var workspace = _ws;
+        string path = dialog.FileName;
+        string name = Path.GetFileName(path);
+        SetBusy(true, $"applying {name}...");
+        var result = await Task.Run(() => workspace.ApplyDeobfuscationMap(path));
+        if (workspace != _ws) return;
+        if (!result.IsOk)
+        {
+            SetBusy(false, $"failed to apply {name}");
+            MessageBox.Show(this, result.Error, "Cannot apply deobfuscation map", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var stats = result.Value!;
+        CloseTabsOfStaleFunctions();
+        foreach (var document in Documents) document.RefreshContent();
+        Sidebar.Attach(workspace);
+        _settings.LastFolder = Path.GetDirectoryName(path);
+        string message = $"applied {name}: {stats.TypesRenamed:N0} types and {stats.MembersRenamed:N0} members renamed, " +
+                         $"{stats.UnknownTypes + stats.UnknownMembers:N0} not found, {stats.SkippedLines:N0} lines skipped";
+        SetBusy(false, message + ", building search index...");
+        await workspace.BuildSearchIndexAsync();
+        if (workspace == _ws) StatusState.Text = message;
+    }
+
     private async Task<(ApplyStats Stats, MetadataRecoveryReport Report)?> RepairAndAttachMetadataAsync(
         Workspace workspace, byte[]? embeddedBytes, string path, string originalError, IProgress<string> progress)
     {
