@@ -48,6 +48,25 @@ public partial class MainWindow
         }, preview: false);
     }
 
+    private async Task GoToStringUseAsync(int literalIndex)
+    {
+        if (_ws?.Il2Cpp is null) return;
+        var workspace = _ws;
+        SetBusy(true, "finding where the string is used...");
+        var usages = workspace.CurrentUsages ?? await Task.Run(() => workspace.EnsureUsages());
+        if (workspace != _ws || usages is null) return;
+        var uses = usages.StringUses(literalIndex);
+        if (uses.Count == 0)
+        {
+            SetBusy(false, $"no code loads string literal #{literalIndex}");
+            return;
+        }
+        SetBusy(false, uses.Count == 1
+            ? $"string literal #{literalIndex} is used at 0x{uses[0].Site:X}"
+            : $"string literal #{literalIndex} is used in {uses.Count:N0} places; showing the first (Find Usages lists all)");
+        NavigateTo(uses[0].Site);
+    }
+
     private static string FieldSubject(Il2CppProgram program, int field)
     {
         int owner = Array.FindIndex(program.Meta.Types, t => field >= t.FieldStart && field < t.FieldStart + t.FieldCount);

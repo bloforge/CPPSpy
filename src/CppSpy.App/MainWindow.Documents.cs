@@ -256,6 +256,7 @@ public partial class MainWindow
             case EventTag eventTag: OpenType(eventTag.TypeDef, method: eventTag.Method, preview: preview); break;
             case LiteralTag literalTag when program is not null:
                 StatusState.Text = $"String literal #{literalTag.Index}: \"{ExplorerBuilder.Preview(program.Meta.GetStringLiteral(literalTag.Index), 200)}\"";
+                if (!preview) _ = GoToStringUseAsync(literalTag.Index);
                 break;
             case DetectedString detected: OpenHex((long)detected.Offset, preview); break;
             case Section { HasFileData: true } section: OpenHex((long)section.Offset, preview); break;
