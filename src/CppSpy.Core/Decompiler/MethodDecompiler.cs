@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using CppSpy.Core.Analysis;
 using CppSpy.Core.Il2Cpp;
 
 namespace CppSpy.Core.Decompiler;
@@ -43,7 +44,9 @@ public sealed class MethodDecompiler
         method.Name is ".ctor" or "Invoke" or "BeginInvoke" or "EndInvoke"
         && Environment.Model.Ancestors(method.TypeIndex).Any(t => Environment.Model.IsSystemType(t, "MulticastDelegate"));
 
-    private string? AsyncStateMachineName(MethodInfo method)
+    private sealed record StateMachine(string Kind, string Name, MethodInfo? MoveNext);
+
+    private StateMachine? FindStateMachine(MethodInfo method)
     {
         var typeDef = Program.Meta.Types[method.TypeIndex];
         string prefix = "<" + method.Name + ">d__";
@@ -53,23 +56,62 @@ public sealed class MethodDecompiler
             if (idx < 0 || idx >= Program.Meta.NestedTypes.Length) break;
             int nested = Program.Meta.NestedTypes[idx];
             if (nested < 0 || nested >= Program.Types.Length || !Program.Types[nested].RawName.StartsWith(prefix, StringComparison.Ordinal)) continue;
-            var nestedTypeDef = Program.Meta.Types[nested];
-            for (int k = 0; k < nestedTypeDef.InterfacesCount; k++)
-            {
-                int ii = nestedTypeDef.InterfacesStart + k;
-                if (ii < 0 || ii >= Program.Meta.Interfaces.Length) break;
-                var interfaceType = Program.TypeTable.Get(Program.Meta.Interfaces[ii]);
-                if (interfaceType.TypeDef >= 0 && Program.Types[interfaceType.TypeDef].Name == "IAsyncStateMachine") return Program.Types[nested].RawName;
-            }
+            if (StateMachineKind(nested) is not { } kind) continue;
+            var moveNext = Program.TypeMethods(nested)
+                .Where(m => m >= 0 && m < Program.Methods.Length)
+                .Select(m => Program.Methods[m])
+                .FirstOrDefault(m => m.Name == "MoveNext" || m.Name.EndsWith(".MoveNext", StringComparison.Ordinal));
+            return new StateMachine(kind, Program.Types[nested].RawName, moveNext is { Address: not 0 } ? moveNext : null);
         }
         return null;
+    }
+
+    private string? StateMachineKind(int typeIndex)
+    {
+        var typeDef = Program.Meta.Types[typeIndex];
+        for (int k = 0; k < typeDef.InterfacesCount; k++)
+        {
+            int ii = typeDef.InterfacesStart + k;
+            if (ii < 0 || ii >= Program.Meta.Interfaces.Length) break;
+            var interfaceType = Program.TypeTable.Get(Program.Meta.Interfaces[ii]);
+            if (interfaceType.TypeDef < 0) continue;
+            string name = Program.Types[interfaceType.TypeDef].Name;
+            if (name == "IAsyncStateMachine") return "async";
+            if (name == "IEnumerator") return "iterator";
+        }
+        return null;
+    }
+
+    private bool WriteStateMachineHeader(ref MethodInfo method, SourceBuilder builder)
+    {
+        if (FindStateMachine(method) is not { } machine) return false;
+        if (machine.MoveNext is null)
+        {
+            if (machine.Kind != "async") return false;
+            Stub(builder, $"async method: the code is in {machine.Name}.MoveNext()");
+            return true;
+        }
+        builder.Line($"// {machine.Kind} method: this is the body of {machine.Name}.MoveNext()");
+        method = machine.MoveNext;
+        return false;
+    }
+
+    private void WriteExceptionHandlers(ulong address, SourceBuilder builder)
+    {
+        if (Program.Image.FunctionAt(address) is not { } function || function.Addr != address) return;
+        var handlers = ExceptionTable.Read(Program.Image, function)
+            .GroupBy(r => r.Handler)
+            .Select(g => (Handler: g.Key, Start: g.Min(r => r.Start), End: g.Max(r => r.End), IsCatch: g.Any(r => r.IsCatch)));
+        foreach (var handler in handlers.OrderBy(h => h.Start))
+            builder.Line($"// {(handler.IsCatch ? "catch" : "cleanup")} handler at 0x{handler.Handler:X} for 0x{handler.Start:X}-0x{handler.End:X} is not shown below");
     }
 
     public bool WriteBody(MethodInfo method, SourceBuilder builder, CSharpWriter writer)
     {
         if (method.Address == 0) return false;
         if (IsDelegateBoilerplate(method)) { Stub(builder, "implemented by the runtime (delegate member)"); return true; }
-        if (AsyncStateMachineName(method) is { } machine) { Stub(builder, $"async method: the code is in {machine}.MoveNext()"); return true; }
+        if (WriteStateMachineHeader(ref method, builder)) return true;
+        WriteExceptionHandlers(method.Address, builder);
         bool wholeType = _deadlineTicks != 0;
         if (wholeType)
         {
@@ -99,7 +141,8 @@ public sealed class MethodDecompiler
     {
         if (method.Address == 0) return false;
         if (IsDelegateBoilerplate(method)) { Stub(builder, "implemented by the runtime (delegate member)"); return true; }
-        if (AsyncStateMachineName(method) is { } machine) { Stub(builder, $"async method: the code is in {machine}.MoveNext()"); return true; }
+        if (WriteStateMachineHeader(ref method, builder)) return true;
+        WriteExceptionHandlers(method.Address, builder);
         var cached = Get(method.Index);
         if (cached.Ctx is null || cached.Nodes is null) { Stub(builder, "cannot decompile: " + cached.Error); return true; }
         try { new BodyEmitter(cached.Ctx, null, builder, cpp: true).WriteBody(cached.Nodes); }
@@ -153,6 +196,7 @@ public sealed class MethodDecompiler
         var cached = _nativeCache.GetOrAdd(function.Addr, _ => new Lazy<Cached>(() => BuildNative(function))).Value;
         if (cached.Ctx is null || cached.Nodes is null) { builder.Line("// cannot decompile: " + cached.Error); return false; }
         builder.Line("// Native function with no managed signature: the parameters are guesses from the registers it reads.");
+        WriteExceptionHandlers(function.Addr, builder);
         var used = new HashSet<Var>();
         void Scan(IEnumerable<Node> nodes)
         {

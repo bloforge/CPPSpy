@@ -60,6 +60,7 @@ public sealed class Function
     public string? Note { get; set; }
     public bool FromSymbol { get; init; }
     public bool IsPlt { get; init; }
+    public ulong Lsda { get; set; }
 
     public int Il2CppMethod { get; set; } = -1;
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.6 - 2026-12-02
+
+- Async methods show the decompiled body of their state machine's `MoveNext()` instead of a stub, with a first line that names the state machine. Iterator methods do the same.
+- Methods with exception handlers list each catch or cleanup handler, with its address and the code range it covers, above the body. The handler code itself is not decompiled yet. Before, it was left out without a note.
+- `.eh_frame` records now carry their LSDA address, and a damaged `.eh_frame` no longer stops function discovery with an error.
+- Buttons, the command palette, and the update and announcement popups have slightly smaller corner radii.
+
 ## 0.7.5 - 2026-12-02
 
 - Libraries with damaged or forged section headers load from their program headers instead of failing. A broken symbol, version, or relocation table is skipped and the rest of the file still loads. What was skipped is shown in the status bar and listed under Load warnings in the build report.

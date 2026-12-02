@@ -32,15 +32,16 @@ public static class FunctionFinder
             byAddress[address] = new Function { Addr = address, Size = symbol.Size, Name = symbol.Name, FromSymbol = true };
         }
 
-        foreach (var (start, size) in EhFrameParser.Parse(image))
+        foreach (var (start, size, lsda) in EhFrameParser.Parse(image))
         {
             if (!InAny(execSections, start)) continue;
             if (byAddress.TryGetValue(start, out var known))
             {
                 if (known.Size == 0) known.Size = size;
+                known.Lsda = lsda;
                 continue;
             }
-            byAddress[start] = new Function { Addr = start, Size = size, Name = CppSpy.Core.Naming.NativeNames.Unnamed(start) };
+            byAddress[start] = new Function { Addr = start, Size = size, Name = CppSpy.Core.Naming.NativeNames.Unnamed(start), Lsda = lsda };
         }
 
         var covered = new Coverage(byAddress.Values.Where(f => f.Size > 0));

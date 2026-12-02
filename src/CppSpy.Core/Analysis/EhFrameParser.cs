@@ -6,15 +6,17 @@ public static class EhFrameParser
 {
     private const int MaxRecords = 4_000_000;
 
-    public static List<(ulong Start, ulong Size)> Parse(BinaryImage image)
+    private readonly record struct Cie(byte FdeEncoding, byte LsdaEncoding, bool HasAugmentationData);
+
+    public static List<(ulong Start, ulong Size, ulong Lsda)> Parse(BinaryImage image)
     {
-        var result = new List<(ulong, ulong)>();
+        var result = new List<(ulong, ulong, ulong)>();
         var section = image.Sections.FirstOrDefault(s => s.Name == ".eh_frame" && s.HasFileData && s.Size >= 8);
         if (section is null || section.Offset >= (ulong)image.Raw.Length) return result;
 
         ulong end = Math.Min(section.Offset + section.Size, (ulong)image.Raw.Length);
         var raw = image.Raw;
-        var fdeEncodingByCie = new Dictionary<ulong, byte>();
+        var cieByOffset = new Dictionary<ulong, Cie>();
         ulong position = section.Offset;
 
         try
@@ -37,41 +39,51 @@ public static class EhFrameParser
                 uint identifier = BinaryPrimitives.ReadUInt32LittleEndian(raw.AsSpan((int)position));
                 if (identifier == 0)
                 {
-                    fdeEncodingByCie[recordStart] = ParseCie(raw, bodyStart + 4, next);
+                    cieByOffset[recordStart] = ParseCie(raw, bodyStart + 4, next);
                 }
                 else
                 {
                     ulong cieOffset = bodyStart - identifier;
-                    if (!fdeEncodingByCie.TryGetValue(cieOffset, out byte encoding))
+                    if (!cieByOffset.TryGetValue(cieOffset, out var cie))
                     {
-                        encoding = ParseCieAt(raw, cieOffset, end);
-                        fdeEncodingByCie[cieOffset] = encoding;
+                        cie = ParseCieAt(raw, cieOffset, end);
+                        cieByOffset[cieOffset] = cie;
                     }
                     ulong field = bodyStart + 4;
-                    if (ReadEncoded(raw, ref field, encoding, section, out ulong start) &&
-                        ReadEncoded(raw, ref field, (byte)(encoding & 0x0F), section, out ulong range) && range > 0)
-                        result.Add((start, range));
+                    if (ReadEncoded(raw, ref field, cie.FdeEncoding, section, out ulong start) &&
+                        ReadEncoded(raw, ref field, (byte)(cie.FdeEncoding & 0x0F), section, out ulong range) && range > 0)
+                        result.Add((start, range, ReadLsda(raw, field, next, cie, section)));
                 }
                 position = next;
             }
         }
-        catch (ArgumentOutOfRangeException)
+        catch (Exception exception) when (exception is ArgumentOutOfRangeException or IndexOutOfRangeException)
         {
         }
         return result;
     }
 
-    private static byte ParseCieAt(byte[] raw, ulong offset, ulong end)
+    private static ulong ReadLsda(byte[] raw, ulong position, ulong end, Cie cie, Section section)
     {
-        if (offset + 8 > end) return 0x1B;
-        ulong length = BinaryPrimitives.ReadUInt32LittleEndian(raw.AsSpan((int)offset));
-        ulong body = offset + 4;
-        return length == 0 || length == 0xFFFFFFFF ? (byte)0x1B : ParseCie(raw, body + 4, Math.Min(body + length, end));
+        if (!cie.HasAugmentationData || cie.LsdaEncoding == 0xFF) return 0;
+        ulong augmentationLength = Uleb(raw, ref position);
+        if (augmentationLength == 0 || position + augmentationLength > end) return 0;
+        return ReadEncoded(raw, ref position, cie.LsdaEncoding, section, out ulong lsda) ? lsda : 0;
     }
 
-    private static byte ParseCie(byte[] raw, ulong position, ulong end)
+    private static Cie ParseCieAt(byte[] raw, ulong offset, ulong end)
     {
-        if (position >= end) return 0x00;
+        var fallback = new Cie(0x1B, 0xFF, false);
+        if (offset + 8 > end) return fallback;
+        ulong length = BinaryPrimitives.ReadUInt32LittleEndian(raw.AsSpan((int)offset));
+        ulong body = offset + 4;
+        return length == 0 || length == 0xFFFFFFFF ? fallback : ParseCie(raw, body + 4, Math.Min(body + length, end));
+    }
+
+    private static Cie ParseCie(byte[] raw, ulong position, ulong end)
+    {
+        var none = new Cie(0x00, 0xFF, false);
+        if (position >= end) return none;
         byte version = raw[position++];
         int augmentationStart = (int)position;
         while (position < end && raw[position] != 0) position++;
@@ -81,18 +93,18 @@ public static class EhFrameParser
         Uleb(raw, ref position);
         Sleb(raw, ref position);
         if (version == 1) position++; else Uleb(raw, ref position);
-        if (!augmentation.StartsWith('z')) return 0x00;
+        if (!augmentation.StartsWith('z')) return none;
 
         ulong augmentationLength = Uleb(raw, ref position);
         ulong augmentationEnd = position + augmentationLength;
-        byte fdeEncoding = 0x00;
+        byte fdeEncoding = 0x00, lsdaEncoding = 0xFF;
         foreach (char character in augmentation.AsSpan(1))
         {
             if (position >= augmentationEnd) break;
             switch (character)
             {
                 case 'R': fdeEncoding = raw[position++]; break;
-                case 'L': position++; break;
+                case 'L': lsdaEncoding = raw[position++]; break;
                 case 'P':
                     {
                         byte encoding = raw[position++];
@@ -102,7 +114,7 @@ public static class EhFrameParser
                 default: break;
             }
         }
-        return fdeEncoding;
+        return new Cie(fdeEncoding, lsdaEncoding, true);
     }
 
     private static int EncodedSize(byte encoding) => (encoding & 0x0F) switch
