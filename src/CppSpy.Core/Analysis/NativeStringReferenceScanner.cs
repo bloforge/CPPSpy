@@ -20,18 +20,16 @@ internal static class NativeStringReferenceScanner
         BinaryImage image,
         Function function,
         XRefIndex index,
-        IReadOnlyList<DetectedString> strings)
+        IReadOnlyList<DetectedString> strings,
+        ReadOnlySpan<byte> code)
     {
         if (strings.Count == 0 || function.Size < 4) return;
-        if (image.ReadAt(function.Addr, (int)Math.Min(function.Size, int.MaxValue)) is not { } memory) return;
 
         Span<ulong> values = stackalloc ulong[31];
         Span<int> writtenAt = stackalloc int[31];
         Span<bool> known = stackalloc bool[31];
+        Span<ulong> callStrings = stackalloc ulong[ArgumentRegisterCount];
         writtenAt.Fill(int.MinValue);
-
-        var added = new HashSet<(ulong Source, ulong Destination)>();
-        ReadOnlySpan<byte> code = memory.Span;
 
         for (int i = 0; i < code.Length / 4; i++)
         {
@@ -46,15 +44,20 @@ internal static class NativeStringReferenceScanner
 
             if (A64.IsBl(word) || A64.IsBlr(word))
             {
+                int callStringCount = 0;
                 for (int register = 0; register < ArgumentRegisterCount; register++)
                 {
                     if (!known[register]) continue;
                     var detected = FindContainingString(strings, values[register]);
                     if (detected is null) continue;
 
-                    var key = (pc, detected.Addr);
-                    if (added.Add(key))
-                        index.Add(pc, detected.Addr, XRefKind.Data);
+                    bool duplicate = false;
+                    for (int previous = 0; previous < callStringCount; previous++)
+                        if (callStrings[previous] == detected.Addr) { duplicate = true; break; }
+                    if (duplicate) continue;
+
+                    callStrings[callStringCount++] = detected.Addr;
+                    index.Add(pc, detected.Addr, XRefKind.Data);
                 }
 
                 for (int register = 0; register < VolatileRegisterCount; register++)
@@ -373,13 +376,16 @@ internal static class NativeStringReferenceScanner
             else high = middle;
         }
 
-        for (int i = low - 1; i >= 0; i--)
+        if (low == 0) return null;
+
+        ulong nearestStart = strings[low - 1].Addr;
+        for (int i = low - 1; i >= 0 && strings[i].Addr == nearestStart; i--)
         {
             var candidate = strings[i];
             ulong byteLength = candidate.Encoding == StringEncoding.Utf16Le
                 ? (ulong)Encoding.Unicode.GetByteCount(candidate.Text)
                 : (ulong)Encoding.UTF8.GetByteCount(candidate.Text);
-            if (address >= candidate.Addr && address - candidate.Addr < byteLength)
+            if (address - candidate.Addr < byteLength)
                 return candidate;
         }
 
