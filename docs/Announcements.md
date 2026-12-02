@@ -1,5 +1,14 @@
 # Announcements
 
+## 2026-12-02: 0.7.8
+
+0.7.8 is out. CPPSpy should offer the update on start, or use Help > Check for updates.
+
+- maximizing CPPSpy no longer blanks the taskbar
+- buttons, popups and menus are less rounded
+
+[Release notes](https://github.com/bloforge/cppspy/releases/tag/v0.7.8)
+
 ## 2026-12-02: 0.7.7
 
 0.7.7 is out. CPPSpy should offer the update on start, or use Help > Check for updates.
