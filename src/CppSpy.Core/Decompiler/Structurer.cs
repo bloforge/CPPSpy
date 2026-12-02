@@ -161,6 +161,10 @@ public sealed class Structurer
 
         List<Node> Body(Block target)
         {
+            // Loop-control edges must be preserved even when they are also the
+            // branch's immediate post-dominator. Otherwise an exit edge can vanish.
+            if (target == context.ContinueTo) return new List<Node> { new ContinueNode() };
+            if (target == context.BreakTo) return new List<Node> { new BreakNode() };
             if (target == join) return new List<Node>();
             return Seq(target, join ?? stop, context);
         }
@@ -183,7 +187,7 @@ public sealed class Structurer
         {
             list.Add(new IfNode(condition, thenNodes, null));
         }
-        else if (thenEnds)
+        else if (thenEnds && !elseEnds)
         {
             list.Add(new IfNode(condition, thenNodes, null));
             list.AddRange(elseNodes);
@@ -292,7 +296,11 @@ public sealed class Structurer
             {
                 case IfNode ifNode:
                     Cleanup(ifNode.Then);
-                    if (ifNode.Else is not null) Cleanup(ifNode.Else);
+                    if (ifNode.Else is not null)
+                    {
+                        Cleanup(ifNode.Else);
+                        if (ifNode.Else.Count == 0) ifNode.Else = null;
+                    }
                     break;
                 case WhileNode whileNode:
                     Cleanup(whileNode.Body);
@@ -353,7 +361,11 @@ public sealed class Structurer
             case ContinueNode: body.RemoveAt(body.Count - 1); TrimTrailingContinue(body); break;
             case IfNode ifNode:
                 TrimTrailingContinue(ifNode.Then);
-                if (ifNode.Else is not null) TrimTrailingContinue(ifNode.Else);
+                if (ifNode.Else is not null)
+                {
+                    TrimTrailingContinue(ifNode.Else);
+                    if (ifNode.Else.Count == 0) ifNode.Else = null;
+                }
                 break;
         }
     }

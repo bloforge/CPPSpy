@@ -188,13 +188,25 @@ public sealed class Cfg
                 if (exits.Contains(orderBlock)) continue;
                 Block? candidate = null;
                 bool first = true;
+                bool hasNonTerminatingSuccessor = false;
                 foreach (var successor in orderBlock.Succs)
                 {
-                    if (!ipdom.ContainsKey(successor) && !exits.Contains(successor)) continue;
+                    // A successor outside the exit-reaching subgraph has no post-dominator
+                    // information. Ignoring it would incorrectly make the remaining
+                    // successor look like a join, even though control may never reach it.
+                    // Nodes outside the reverse-reachable set cannot reach an exit.
+                    // Nodes inside it may simply not have been solved yet (loop SCCs).
+                    if (!number.ContainsKey(successor))
+                    {
+                        hasNonTerminatingSuccessor = true;
+                        break;
+                    }
+
+                    if (!ipdom.ContainsKey(successor)) continue;
                     if (first) { candidate = successor; first = false; }
                     else candidate = IntersectPost(candidate, successor, ipdom, number);
                 }
-                if (first) continue;
+                if (first || hasNonTerminatingSuccessor) continue;
                 if (!ipdom.TryGetValue(orderBlock, out var previous) || previous != candidate) { ipdom[orderBlock] = candidate; changed = true; }
             }
         }
