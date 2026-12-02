@@ -99,9 +99,11 @@ internal static class NativeStringReferenceScanner
             if (TryAddSubRegister(word, i, values, writtenAt, known))
                 continue;
 
-            if (A64.IsLdrLiteral(word) || A64.IsLdrImm64(word) || A64.IsLdrImm32(word))
+            if (A64.IsLdrLiteral(word) || IsIntegerLoad(word))
             {
                 Invalidate(A64.Rd(word), i, writtenAt, known);
+                if (IsIntegerPairLoad(word))
+                    Invalidate((int)((word >> 10) & 0x1F), i, writtenAt, known);
                 continue;
             }
 
@@ -240,6 +242,21 @@ internal static class NativeStringReferenceScanner
         writtenAt[destination] = instructionIndex;
         return true;
     }
+
+    private static bool IsIntegerLoad(uint word)
+    {
+        bool generalPurposeRegister = ((word >> 26) & 1) == 0;
+        bool loadOperation = ((word >> 22) & 3) != 0;
+        bool unsignedImmediate = (word & 0x3B000000) == 0x39000000;
+        bool unscaledOrRegisterOffset = (word & 0x3B200C00) is 0x38000000 or 0x38200800;
+        bool pair = IsIntegerPairLoad(word);
+        return generalPurposeRegister && loadOperation && (unsignedImmediate || unscaledOrRegisterOffset || pair);
+    }
+
+    private static bool IsIntegerPairLoad(uint word) =>
+        (word & 0x3A000000) == 0x28000000 &&
+        ((word >> 26) & 1) == 0 &&
+        ((word >> 22) & 1) != 0;
 
     private static bool WritesIntegerDestination(uint word) =>
         (word & 0x1F000000) == 0x0A000000 ||
