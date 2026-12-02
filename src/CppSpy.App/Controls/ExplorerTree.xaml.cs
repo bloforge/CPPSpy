@@ -25,6 +25,8 @@ public partial class ExplorerTree : UserControl
 
     public event Action<IReadOnlyList<ExplorerNode>>? ExportScriptsRequested;
     public event Action<ExplorerNode>? FindUsagesRequested;
+    public event Action<ExplorerNode, HookAction>? HookRequested;
+    public event Action<ExplorerNode>? RemoveHookRequested;
 
     public string EmptyMessage { get; set; } = "nothing to show";
 
@@ -137,6 +139,25 @@ public partial class ExplorerTree : UserControl
         ExportSeparator.Visibility = visibility;
         if (scripts.Count > 0) ExportSelectedItem.Header = $"Export Selected Script{(scripts.Count == 1 ? "" : "s")} ({scripts.Count})...";
         FindUsagesItem.Visibility = Current is { Model.Tag: MethodTag or FieldTag or TypeTag or ScriptTag or LiteralTag or PropertyTag or EventTag } ? Visibility.Visible : Visibility.Collapsed;
+        HookItem.Visibility = Current is { Model.Tag: MethodTag or PropertyTag or FieldTag or ScriptTag or TypeTag or LiteralTag } ? Visibility.Visible : Visibility.Collapsed;
+        HookReturnItem.Visibility = Current is { Model.Tag: MethodTag } ? Visibility.Visible : Visibility.Collapsed;
+        HookCustomItem.Visibility = HookReturnItem.Visibility;
+        HookEditItem.Visibility = HookReturnItem.Visibility;
+        HookLockItem.Visibility = Current is { Model.Tag: PropertyTag or FieldTag } ? Visibility.Visible : Visibility.Collapsed;
+        HookDisableItem.Visibility = Current is { Model.Tag: ScriptTag or TypeTag } ? Visibility.Visible : Visibility.Collapsed;
+        HookReplaceItem.Visibility = Current is { Model.Tag: LiteralTag } ? Visibility.Visible : Visibility.Collapsed;
+        RemoveHookItem.Visibility = Current is { Model.Tag: HookTag } ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnMenuHook(object sender, RoutedEventArgs e)
+    {
+        if (Current is { Model: { Tag: not null } model } && sender is MenuItem { Tag: string name } && Enum.TryParse<HookAction>(name, out var action))
+            HookRequested?.Invoke(model, action);
+    }
+
+    private void OnMenuRemoveHook(object sender, RoutedEventArgs e)
+    {
+        if (Current is { Model: { Tag: HookTag } model }) RemoveHookRequested?.Invoke(model);
     }
 
     private void OnMenuFindUsages(object sender, RoutedEventArgs e)

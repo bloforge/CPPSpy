@@ -93,6 +93,15 @@ Renames, comments, bookmarks, and patches are kept in memory until you save a pr
 - **Patch instruction** takes arm64-v8a assembly or hex bytes. A preview shows the bytes before you accept. If the text cannot be assembled, the dialog says why and does not let you accept.
 - **Replace with NOP** writes a NOP at the instruction.
 - **Hex view > Patch bytes** writes raw bytes.
+- **Hook** in the sidebar, from the right-click menu of a method, property, field, class, script or string literal:
+  - **Return value or skip** on a method returns a fixed value (true/false, a whole number, a float or null). Leave the value empty to skip the body and return the default. Void methods are skipped.
+  - **Custom hook (asm)** on a method runs your arm64 assembly instead of the method. `bl {original}` calls the original method, and `{method}` is its address. Save x30 around that call and end with `ret`.
+  - **Edit code (asm)** on a method opens its arm64 listing. Lines the assembler cannot write stay as `.inst 0x<hex>` words, so unchanged instructions keep their bytes. The edited code is written in place and padded with NOPs. It must fit in the method's existing bytes; use Custom hook for longer code.
+  - **Lock value** on a property makes its getter always return the value and makes its setter do nothing. On a field it replaces the reads of the field and removes its writes in every method that uses the field. The field's reads and writes must be indexed first (IL2CPP > Index Field Reads and Writes). The lock matches loads and stores by offset in those methods, so another field at the same offset in one of them is locked too. Static fields are not supported.
+  - **Disable script** on a class or script makes each of its methods that has its own code return a default value.
+  - **Replace string** on a string literal changes every use of that literal. IL2CPP > Export Patched global-metadata.dat writes the replaced strings.
+- **Hooks tab** in the sidebar lists every hook in the project. **Remove hook** undoes one.
+- Hooks are stored in the project. Export Patched .so writes custom hook code into a new segment of the file.
 - Patches change the copy in memory. The file you opened is not changed. **Tools > Export Patched .so** (Ctrl+E) writes the patched bytes to a file you choose. **Tools > Revert All Patches** undoes every patch.
 - Patches are stored in the project with the original and the replacement bytes.
 

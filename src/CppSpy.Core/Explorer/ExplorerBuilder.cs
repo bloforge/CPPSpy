@@ -469,6 +469,18 @@ public static class ExplorerBuilder
         Tag = finding.Tag,
     };
 
+    public static IReadOnlyList<ExplorerNode> Hooks(IReadOnlyList<Analysis.HookRecord> hooks, string? query = null)
+    {
+        var nodes = new List<ExplorerNode>();
+        foreach (var hook in hooks)
+        {
+            string detail = $"{hook.Kind.ToString().ToLowerInvariant()}  {Preview(hook.Detail, 80)}";
+            if (!string.IsNullOrEmpty(query) && !hook.Name.Contains(query, StringComparison.OrdinalIgnoreCase) && !detail.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
+            nodes.Add(new ExplorerNode { Kind = NodeKind.Hook, Title = hook.Name, Tag = new HookTag(hook.Id), Detail = detail });
+        }
+        return nodes;
+    }
+
     public static IReadOnlyList<ExplorerNode> Secrets(BinaryImage image, IReadOnlyList<Analysis.SecretFinding> findings)
     {
         var program = image.Il2Cpp;

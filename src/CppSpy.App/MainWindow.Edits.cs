@@ -102,10 +102,11 @@ public partial class MainWindow
 
     private void RevertPatches()
     {
-        if (_ws is null || _ws.Image.Patches.Count == 0) return;
-        if (MessageBox.Show(this, $"Revert all {_ws.Image.Patches.Count} patch(es)?", "Revert patches", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        if (_ws is null || _ws.Image.Patches.Count == 0 && _ws.Hooks().Count == 0) return;
+        if (MessageBox.Show(this, $"Revert all {_ws.Image.Patches.Count} patch(es) and {_ws.Hooks().Count} hook(s)?", "Revert patches", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
         _ws.RevertAllPatches();
+        Sidebar.RefreshHooks();
         AfterPatch("All patches reverted");
     }
 }

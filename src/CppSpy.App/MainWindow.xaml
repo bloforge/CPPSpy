@@ -109,6 +109,7 @@
                 <MenuItem Header="_IL2CPP">
                     <MenuItem Command="{x:Static local:AppCommands.LoadMetadata}"/>
                     <MenuItem Command="{x:Static local:AppCommands.SaveRepairedMetadata}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportPatchedMetadata}"/>
                     <MenuItem Command="{x:Static local:AppCommands.DeobfuscateMetadata}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ApplyDeobfuscationMap}"/>
                     <Separator/>

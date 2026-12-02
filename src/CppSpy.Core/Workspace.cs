@@ -284,11 +284,41 @@ public sealed class Workspace : IDisposable
             MetadataBytes = (byte[])data.Clone();
             _writer = null;
             Project.SetMeta(MetaIl2CppMetadata, displayPath);
+            if (Image.Il2Cpp is { } loaded) foreach (var (index, text) in LiteralEdits()) loaded.Meta.LiteralOverrides[index] = text;
 
             _search?.Dispose();
             _search = null;
         }
         return result;
+    }
+
+    private const string MetaLiteralEdits = "literal_edits";
+
+    public Dictionary<int, string> LiteralEdits()
+    {
+        var json = Project.GetMeta(MetaLiteralEdits);
+        if (string.IsNullOrEmpty(json)) return new();
+        try { return System.Text.Json.JsonSerializer.Deserialize<Dictionary<int, string>>(json) ?? new(); }
+        catch (System.Text.Json.JsonException) { return new(); }
+    }
+
+    public void SetLiteral(int index, string? text)
+    {
+        var edits = LiteralEdits();
+        if (text is null) edits.Remove(index); else edits[index] = text;
+        Project.SetMeta(MetaLiteralEdits, System.Text.Json.JsonSerializer.Serialize(edits));
+        if (Il2Cpp is not { } program) return;
+        if (text is null) program.Meta.LiteralOverrides.Remove(index); else program.Meta.LiteralOverrides[index] = text;
+        _writer = null;
+    }
+
+    public Result<bool> ExportMetadata(string path)
+    {
+        if (MetadataBytes is null) return Result<bool>.Fail("no il2cpp metadata loaded");
+        var patched = LiteralPatcher.Apply(MetadataBytes, LiteralEdits());
+        if (!patched.IsOk) return Result<bool>.Fail(patched.Error!);
+        try { File.WriteAllBytes(path, patched.Value!); return Result<bool>.Ok(true); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return Result<bool>.Fail($"failed to write {path}: {exception.Message}"); }
     }
 
     public void MarkMetadataRecovered(MetadataRecoveryReport report) => MetadataRecovery = report;
@@ -392,6 +422,107 @@ public sealed class Workspace : IDisposable
         return result;
     }
 
+    private const string MetaCustomHooks = "custom_hooks";
+    private const string MetaHooks = "hooks";
+
+    public List<CustomHook> CustomHooks()
+    {
+        var json = Project.GetMeta(MetaCustomHooks);
+        if (string.IsNullOrEmpty(json)) return new();
+        try { return System.Text.Json.JsonSerializer.Deserialize<List<CustomHook>>(json) ?? new(); }
+        catch (System.Text.Json.JsonException) { return new(); }
+    }
+
+    private void SaveCustomHooks(List<CustomHook> hooks) => Project.SetMeta(MetaCustomHooks, System.Text.Json.JsonSerializer.Serialize(hooks));
+
+    public List<HookRecord> Hooks()
+    {
+        var json = Project.GetMeta(MetaHooks);
+        if (string.IsNullOrEmpty(json)) return new();
+        try { return System.Text.Json.JsonSerializer.Deserialize<List<HookRecord>>(json) ?? new(); }
+        catch (System.Text.Json.JsonException) { return new(); }
+    }
+
+    private void SaveHooks(List<HookRecord> hooks) => Project.SetMeta(MetaHooks, System.Text.Json.JsonSerializer.Serialize(hooks));
+
+    public bool IsPatched(ulong address, int length) =>
+        Image.VaddrToOffset(address) is { } offset && Overlaps((long)offset, length);
+
+    public Result<HookRecord> ApplyHook(HookKind kind, string name, string detail, ulong target, IReadOnlyList<(ulong Address, byte[] Bytes)> writes)
+    {
+        var planned = new List<(long Offset, byte[] Bytes)>();
+        foreach (var (address, bytes) in writes)
+        {
+            if (Image.VaddrToOffset(address) is not { } fileOffset) return Result<HookRecord>.Fail($"0x{address:X} is not mapped in the file");
+            long offset = (long)fileOffset;
+            if (offset + bytes.Length > Image.Raw.Length) return Result<HookRecord>.Fail($"0x{address:X} is too close to the end of the file");
+            if (Overlaps(offset, bytes.Length) || planned.Any(p => p.Offset < offset + bytes.Length && offset < p.Offset + p.Bytes.Length))
+                return Result<HookRecord>.Fail($"0x{address:X} is already patched; remove the hook that changed it first");
+            planned.Add((offset, bytes));
+        }
+        foreach (var (offset, bytes) in planned)
+        {
+            var applied = Patcher.Apply(Image, offset, bytes);
+            if (!applied.IsOk) return Result<HookRecord>.Fail(applied.Error!);
+            Project.SetPatch(applied.Value!);
+        }
+        Image.XRefs = XRefBuilder.Build(Image);
+        var hooks = Hooks();
+        var record = new HookRecord(NextHookId(hooks), kind, name, detail, target, planned.Select(p => p.Offset).ToArray());
+        hooks.Add(record);
+        SaveHooks(hooks);
+        return Result<HookRecord>.Ok(record);
+    }
+
+    public Result<HookRecord> AddCustomHook(ulong method, string name, string text)
+    {
+        if (Image.ReadAt(method, HookCave.EntrySize) is not { Length: HookCave.EntrySize } original) return Result<HookRecord>.Fail($"0x{method:X} is not mapped in the file");
+        var customs = CustomHooks();
+        int slot = Enumerable.Range(0, customs.Count + 1).First(index => customs.All(h => h.Slot != index));
+        var hook = new CustomHook(slot, method, name, text, original.ToArray());
+        var built = HookCave.Build(Image, hook);
+        if (!built.IsOk) return Result<HookRecord>.Fail(built.Error!);
+        var applied = ApplyHook(HookKind.Custom, name, "custom asm", method, new[] { (method, built.Value!.Entry) });
+        if (!applied.IsOk) return applied;
+        customs.Add(hook);
+        SaveCustomHooks(customs);
+        return applied;
+    }
+
+    public Result<HookRecord> ReplaceLiteral(int index, string text)
+    {
+        if (Il2Cpp is not { } program) return Result<HookRecord>.Fail("no il2cpp metadata loaded");
+        if (index < 0 || index >= program.Meta.StringLiterals.Length) return Result<HookRecord>.Fail($"string literal #{index} does not exist");
+        SetLiteral(index, text);
+        var hooks = Hooks();
+        hooks.RemoveAll(hook => hook.Kind == HookKind.Literal && hook.Target == (ulong)index);
+        var record = new HookRecord(NextHookId(hooks), HookKind.Literal, $"string #{index}", text, (ulong)index, Array.Empty<long>());
+        hooks.Add(record);
+        SaveHooks(hooks);
+        return Result<HookRecord>.Ok(record);
+    }
+
+    public Result<bool> RemoveHook(int id)
+    {
+        var hooks = Hooks();
+        if (hooks.FirstOrDefault(hook => hook.Id == id) is not { } hook) return Result<bool>.Fail("that hook is already removed");
+        if (hook.Kind == HookKind.Literal) SetLiteral((int)hook.Target, null);
+        if (hook.Kind == HookKind.Custom) SaveCustomHooks(CustomHooks().Where(custom => custom.Method != hook.Target).ToList());
+        foreach (long offset in hook.Offsets) RevertAt(offset);
+        if (hook.Offsets.Length > 0) Image.XRefs = XRefBuilder.Build(Image);
+        hooks.Remove(hook);
+        SaveHooks(hooks);
+        return Result<bool>.Ok(true);
+    }
+
+    public Result<bool> ExportPatched(string path)
+    {
+        var extended = HookCave.Extend(Image, Image.Raw, CustomHooks());
+        if (!extended.IsOk) return Result<bool>.Fail(extended.Error!);
+        try { File.WriteAllBytes(path, extended.Value!); return Result<bool>.Ok(true); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return Result<bool>.Fail($"failed to write {path}: {exception.Message}"); }
+    }
+
     public void RevertAllPatches()
     {
         foreach (var patch in Image.Patches.ToList())
@@ -399,8 +530,23 @@ public sealed class Workspace : IDisposable
             Patcher.Revert(Image, patch);
             Project.RemovePatch(patch.Offset);
         }
+        foreach (int index in LiteralEdits().Keys) SetLiteral(index, null);
+        SaveCustomHooks(new());
+        SaveHooks(new());
         Image.XRefs = XRefBuilder.Build(Image);
     }
+
+    private void RevertAt(long offset)
+    {
+        if (Image.Patches.FirstOrDefault(patch => patch.Offset == offset) is not { } patch) return;
+        Patcher.Revert(Image, patch);
+        Project.RemovePatch(offset);
+    }
+
+    private bool Overlaps(long offset, int length) =>
+        Image.Patches.Any(patch => patch.Offset < offset + length && offset < patch.Offset + patch.Replacement.Length);
+
+    private static int NextHookId(List<HookRecord> hooks) => hooks.Count == 0 ? 1 : hooks.Max(hook => hook.Id) + 1;
 
     private void AfterPatch(Patch patch)
     {

@@ -9,7 +9,7 @@ using CppSpy.Core.Explorer;
 
 namespace CppSpy.App.Controls;
 
-public enum SidebarTab { Types, Scripts, Functions, Strings, Binary, Secrets }
+public enum SidebarTab { Types, Scripts, Functions, Strings, Binary, Secrets, Hooks }
 
 public partial class SidebarView : UserControl
 {
@@ -25,16 +25,19 @@ public partial class SidebarView : UserControl
     {
         InitializeComponent();
         _debounce.Tick += async (_, _) => { _debounce.Stop(); await ApplyFilterAsync(); };
-        foreach (var tree in new[] { TypesTree, ScriptsTree, FunctionsTree, StringsTree, BinaryTree, SecretsTree })
+        foreach (var tree in new[] { TypesTree, ScriptsTree, FunctionsTree, StringsTree, BinaryTree, SecretsTree, HooksTree })
         {
             tree.NodeActivated += (n, preview) => NodeActivated?.Invoke(n, preview);
             tree.ExportScriptsRequested += nodes => ExportScriptsRequested?.Invoke(nodes);
             tree.FindUsagesRequested += node => FindUsagesRequested?.Invoke(node);
+            tree.HookRequested += (node, action) => HookRequested?.Invoke(node, action);
+            tree.RemoveHookRequested += node => RemoveHookRequested?.Invoke(node);
         }
         TypesTree.EmptyMessage = "No managed types.\nLoad a global-metadata.dat\n(File > Load IL2CPP metadata).";
         ScriptsTree.EmptyMessage = "No scripts.\nLoad a global-metadata.dat\nto list the game's scripts.";
         FunctionsTree.EmptyMessage = "no functions found";
         StringsTree.EmptyMessage = "no strings found";
+        HooksTree.EmptyMessage = "No hooks yet.\nRight-click a method, property, field,\nclass or string to add one.";
         SecretsTree.EmptyMessage = "Nothing found.\nChecked every string and managed\nliteral for known secret shapes.";
         _initialized = true;
         ShowTab(SidebarTab.Functions);
@@ -44,6 +47,8 @@ public partial class SidebarView : UserControl
 
     public event Action<IReadOnlyList<ExplorerNode>>? ExportScriptsRequested;
     public event Action<ExplorerNode>? FindUsagesRequested;
+    public event Action<ExplorerNode, HookAction>? HookRequested;
+    public event Action<ExplorerNode>? RemoveHookRequested;
 
     public SidebarTab Current { get; private set; } = SidebarTab.Functions;
 
@@ -54,6 +59,7 @@ public partial class SidebarView : UserControl
         SidebarTab.Strings => StringsTree,
         SidebarTab.Binary => BinaryTree,
         SidebarTab.Secrets => SecretsTree,
+        SidebarTab.Hooks => HooksTree,
         _ => FunctionsTree,
     };
 
@@ -64,13 +70,14 @@ public partial class SidebarView : UserControl
         _secretsCache = null;
         _built = false;
         Filter.Clear();
-        foreach (var tree in new[] { TypesTree, ScriptsTree, FunctionsTree, StringsTree, BinaryTree, SecretsTree }) tree.Clear();
+        foreach (var tree in new[] { TypesTree, ScriptsTree, FunctionsTree, StringsTree, BinaryTree, SecretsTree, HooksTree }) tree.Clear();
 
         DeobfuscateButton.IsEnabled = workspace?.Il2Cpp is not null;
         bool il2cpp = workspace?.Il2Cpp is not null;
         TabTypes.Visibility = il2cpp ? Visibility.Visible : Visibility.Collapsed;
         TabScripts.Visibility = il2cpp ? Visibility.Visible : Visibility.Collapsed;
-        TabBar.Columns = il2cpp ? 6 : 4;
+        TabHooks.Visibility = il2cpp ? Visibility.Visible : Visibility.Collapsed;
+        TabBar.Columns = il2cpp ? 7 : 4;
         if (workspace is null) { Summary.Text = ""; return; }
 
         _built = true;
@@ -97,6 +104,7 @@ public partial class SidebarView : UserControl
             SidebarTab.Strings => TabStrings,
             SidebarTab.Binary => TabBinary,
             SidebarTab.Secrets => TabSecrets,
+            SidebarTab.Hooks => TabHooks,
             _ => TabFunctions,
         };
         if (button.IsChecked == true) ShowTab(tab); else button.IsChecked = true;
@@ -119,6 +127,7 @@ public partial class SidebarView : UserControl
             SidebarTab.Functions => "Filter functions or addresses",
             SidebarTab.Strings => "Filter strings",
             SidebarTab.Secrets => "Filter findings",
+            SidebarTab.Hooks => "Filter hooks",
             _ => "Filter (Ctrl+L)",
         };
         if (!_built) return;
@@ -156,6 +165,7 @@ public partial class SidebarView : UserControl
             SidebarTab.Functions => ExplorerBuilder.Functions(workspace.Image),
             SidebarTab.Strings => ExplorerBuilder.Strings(workspace.Image),
             SidebarTab.Binary => ExplorerBuilder.Binary(workspace.Image, workspace.Project.Bookmarks()),
+            SidebarTab.Hooks => ExplorerBuilder.Hooks(workspace.Hooks()),
             SidebarTab.Secrets when _secretsCache is not null => ExplorerBuilder.Secrets(workspace.Image, _secretsCache),
             _ => Array.Empty<ExplorerNode>(),
         };
@@ -165,6 +175,12 @@ public partial class SidebarView : UserControl
     {
         _populated.Remove(SidebarTab.Binary);
         if (_ws is not null && Current == SidebarTab.Binary && string.IsNullOrWhiteSpace(Filter.Text)) _ = Populate(SidebarTab.Binary);
+    }
+
+    public void RefreshHooks()
+    {
+        _populated.Remove(SidebarTab.Hooks);
+        if (_ws is not null && Current == SidebarTab.Hooks && string.IsNullOrWhiteSpace(Filter.Text)) _ = Populate(SidebarTab.Hooks);
     }
 
     public void RefreshActive()
@@ -214,12 +230,14 @@ public partial class SidebarView : UserControl
         var workspace = _ws;
         if (tab == SidebarTab.Secrets) EnsureSecrets();
         var secretsCache = _secretsCache;
+        var hooks = tab == SidebarTab.Hooks ? workspace.Hooks() : new List<HookRecord>();
         IReadOnlyList<ExplorerNode> results = await Task.Run(() => tab switch
         {
             SidebarTab.Types when workspace.Il2Cpp is { } program => ExplorerBuilder.SearchTypes(program, query),
             SidebarTab.Scripts when workspace.Il2Cpp is { } scriptsProgram => ExplorerBuilder.SearchScripts(scriptsProgram, query),
             SidebarTab.Strings => ExplorerBuilder.SearchStrings(workspace.Image, query),
             SidebarTab.Binary => ExplorerBuilder.SearchFunctions(workspace.Image, query, 500),
+            SidebarTab.Hooks => ExplorerBuilder.Hooks(hooks, query),
             SidebarTab.Secrets when secretsCache is not null => ExplorerBuilder.SearchSecrets(workspace.Image, secretsCache, query),
             SidebarTab.Secrets => Array.Empty<ExplorerNode>(),
             _ => ExplorerBuilder.SearchFunctions(workspace.Image, query),

@@ -30,6 +30,15 @@
                     <MenuItem Header="Copy name" Click="OnMenuCopyName"/>
                     <MenuItem Header="Copy address" Click="OnMenuCopyAddress"/>
                     <MenuItem x:Name="FindUsagesItem" Header="Find Usages" Click="OnMenuFindUsages"/>
+                    <MenuItem x:Name="HookItem" Header="Hook">
+                <MenuItem x:Name="HookReturnItem" Header="Return value or skip..." Tag="Return" Click="OnMenuHook"/>
+                <MenuItem x:Name="HookCustomItem" Header="Custom hook (asm)..." Tag="Custom" Click="OnMenuHook"/>
+                <MenuItem x:Name="HookEditItem" Header="Edit code (asm)..." Tag="Edit" Click="OnMenuHook"/>
+                <MenuItem x:Name="HookLockItem" Header="Lock value..." Tag="Lock" Click="OnMenuHook"/>
+                <MenuItem x:Name="HookDisableItem" Header="Disable script" Tag="Disable" Click="OnMenuHook"/>
+                <MenuItem x:Name="HookReplaceItem" Header="Replace string..." Tag="Replace" Click="OnMenuHook"/>
+            </MenuItem>
+            <MenuItem x:Name="RemoveHookItem" Header="Remove hook" Click="OnMenuRemoveHook"/>
                     <Separator/>
                     <MenuItem x:Name="ExportSelectedItem" Header="Export Selected Scripts..." Click="OnMenuExportSelected"/>
                     <Separator x:Name="ExportSeparator"/>

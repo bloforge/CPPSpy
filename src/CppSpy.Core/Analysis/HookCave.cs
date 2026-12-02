@@ -1,0 +1,161 @@
+using System.Buffers.Binary;
+using CppSpy.Core.Arch;
+
+namespace CppSpy.Core.Analysis;
+
+public static class HookCave
+{
+    public const int EntrySize = 16;
+    public const ulong SlotSize = 0x400;
+    private const ulong Align = 0x10000;
+    private const ulong HeaderReserve = 0x1000;
+    private const ulong TrampolineSize = 0x100;
+    private const int PhdrSize = 56;
+
+    public static ulong Base(BinaryImage image)
+    {
+        ulong end = image.Segments.Where(s => s.Type == "LOAD").Select(s => s.Addr + s.MemSize).DefaultIfEmpty(0UL).Max();
+        return AlignUp(end, Align);
+    }
+
+    public static ulong SlotAddress(BinaryImage image, int slot) => Base(image) + HeaderReserve + (ulong)slot * SlotSize;
+
+    public static Result<CustomHookBuild> Build(BinaryImage image, CustomHook hook)
+    {
+        ulong slotAddress = SlotAddress(image, hook.Slot);
+        var trampoline = Relocate(hook.Original, hook.Method, slotAddress);
+        if (!trampoline.IsOk) return Result<CustomHookBuild>.Fail(trampoline.Error!);
+        if ((ulong)trampoline.Value!.Length > TrampolineSize) return Result<CustomHookBuild>.Fail("the first instructions of this method are too large to move");
+
+        ulong codeAddress = slotAddress + TrampolineSize;
+        string text = hook.Text
+            .Replace("{original}", $"0x{slotAddress:X}", StringComparison.Ordinal)
+            .Replace("{method}", $"0x{hook.Method:X}", StringComparison.Ordinal);
+        var code = Arm64Assembler.Assemble(text, codeAddress);
+        if (!code.IsOk) return Result<CustomHookBuild>.Fail(code.Error!);
+        if ((ulong)code.Value!.Length > SlotSize - TrampolineSize) return Result<CustomHookBuild>.Fail($"hook code is too long ({code.Value.Length} bytes, limit {SlotSize - TrampolineSize})");
+
+        var slot = new byte[SlotSize];
+        trampoline.Value.CopyTo(slot, 0);
+        code.Value.CopyTo(slot, (int)TrampolineSize);
+        return Result<CustomHookBuild>.Ok(new CustomHookBuild(AbsoluteJump(codeAddress, link: false), slot));
+    }
+
+    public static Result<byte[]> Extend(BinaryImage image, byte[] raw, IReadOnlyList<CustomHook> hooks)
+    {
+        if (hooks.Count == 0) return Result<byte[]>.Ok(raw);
+        if (raw.Length < 64) return Result<byte[]>.Fail("file is too small to be an elf library");
+        ulong phoff = BinaryPrimitives.ReadUInt64LittleEndian(raw.AsSpan(0x20));
+        int phentsize = BinaryPrimitives.ReadUInt16LittleEndian(raw.AsSpan(0x36));
+        int phnum = BinaryPrimitives.ReadUInt16LittleEndian(raw.AsSpan(0x38));
+        if (phentsize != PhdrSize || phoff + (ulong)(phnum * PhdrSize) > (ulong)raw.Length) return Result<byte[]>.Fail("program header table lies outside the file");
+        if ((ulong)((phnum + 1) * PhdrSize) > HeaderReserve) return Result<byte[]>.Fail("too many program headers");
+
+        ulong vaddr = Base(image);
+        ulong fileOffset = AlignUp((ulong)raw.Length, Align);
+        int maxSlot = hooks.Max(h => h.Slot);
+        ulong size = HeaderReserve + (ulong)(maxSlot + 1) * SlotSize;
+
+        var segment = new byte[size];
+        var headers = new List<byte[]>();
+        int lastLoad = -1;
+        for (int i = 0; i < phnum; i++)
+        {
+            var entry = raw.AsSpan((int)phoff + i * PhdrSize, PhdrSize).ToArray();
+            uint type = BinaryPrimitives.ReadUInt32LittleEndian(entry);
+            if (type == 1) lastLoad = headers.Count;
+            if (type == 6)
+            {
+                ulong tableSize = (ulong)((phnum + 1) * PhdrSize);
+                BinaryPrimitives.WriteUInt64LittleEndian(entry.AsSpan(8), fileOffset);
+                BinaryPrimitives.WriteUInt64LittleEndian(entry.AsSpan(16), vaddr);
+                BinaryPrimitives.WriteUInt64LittleEndian(entry.AsSpan(24), vaddr);
+                BinaryPrimitives.WriteUInt64LittleEndian(entry.AsSpan(32), tableSize);
+                BinaryPrimitives.WriteUInt64LittleEndian(entry.AsSpan(40), tableSize);
+            }
+            headers.Add(entry);
+        }
+        if (lastLoad < 0) return Result<byte[]>.Fail("the library has no loadable segment");
+
+        var load = new byte[PhdrSize];
+        BinaryPrimitives.WriteUInt32LittleEndian(load, 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(load.AsSpan(4), 5);
+        BinaryPrimitives.WriteUInt64LittleEndian(load.AsSpan(8), fileOffset);
+        BinaryPrimitives.WriteUInt64LittleEndian(load.AsSpan(16), vaddr);
+        BinaryPrimitives.WriteUInt64LittleEndian(load.AsSpan(24), vaddr);
+        BinaryPrimitives.WriteUInt64LittleEndian(load.AsSpan(32), size);
+        BinaryPrimitives.WriteUInt64LittleEndian(load.AsSpan(40), size);
+        BinaryPrimitives.WriteUInt64LittleEndian(load.AsSpan(48), Align);
+        headers.Insert(lastLoad + 1, load);
+        for (int i = 0; i < headers.Count; i++) headers[i].CopyTo(segment, i * PhdrSize);
+
+        foreach (var hook in hooks)
+        {
+            var built = Build(image, hook);
+            if (!built.IsOk) return Result<byte[]>.Fail($"{hook.Name}: {built.Error}");
+            built.Value!.Code.CopyTo(segment, (int)(HeaderReserve + (ulong)hook.Slot * SlotSize));
+        }
+
+        var output = new byte[fileOffset + size];
+        raw.CopyTo(output, 0);
+        segment.CopyTo(output, (int)fileOffset);
+        BinaryPrimitives.WriteUInt64LittleEndian(output.AsSpan(0x20), fileOffset);
+        BinaryPrimitives.WriteUInt16LittleEndian(output.AsSpan(0x38), (ushort)headers.Count);
+        return Result<byte[]>.Ok(output);
+    }
+
+    private static Result<byte[]> Relocate(byte[] original, ulong from, ulong to)
+    {
+        if (original.Length != EntrySize) return Result<byte[]>.Fail("saved original bytes are the wrong size");
+        var output = new List<uint>();
+        for (int i = 0; i < EntrySize / 4; i++)
+        {
+            uint word = BinaryPrimitives.ReadUInt32LittleEndian(original.AsSpan(i * 4));
+            ulong pc = from + (ulong)(i * 4);
+            if (A64.IsBCond(word) || A64.IsCbzCbnz(word) || A64.IsTbzTbnz(word))
+                return Result<byte[]>.Fail($"a conditional branch at 0x{pc:X} is in the first {EntrySize} bytes, so this method cannot call the original");
+            if (A64.IsAdrp(word)) output.AddRange(LoadConstant(A64.Rd(word), A64.AdrpTarget(pc, word)));
+            else if (A64.IsAdr(word)) output.AddRange(LoadConstant(A64.Rd(word), A64.AdrTarget(pc, word)));
+            else if (A64.IsLdrLiteral(word))
+            {
+                bool wide = (word & 0x40000000) != 0;
+                output.AddRange(LoadConstant(17, A64.LdrLiteralTarget(pc, word)));
+                output.Add((wide ? 0xF9400000u : 0xB9400000u) | (17u << 5) | (word & 0x1F));
+            }
+            else if (A64.IsB(word) || A64.IsBl(word))
+            {
+                ulong target = A64.BranchTarget(pc, word)!.Value;
+                output.AddRange(Words(AbsoluteJump(target, link: A64.IsBl(word))));
+            }
+            else output.Add(word);
+        }
+        output.AddRange(Words(AbsoluteJump(from + EntrySize, link: false)));
+        var bytes = new byte[output.Count * 4];
+        for (int i = 0; i < output.Count; i++) BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(i * 4), output[i]);
+        return Result<byte[]>.Ok(bytes);
+    }
+
+    private static IEnumerable<uint> LoadConstant(int register, ulong value)
+    {
+        yield return 0x58000040u | (uint)register;
+        yield return 0x14000003u;
+        yield return (uint)value;
+        yield return (uint)(value >> 32);
+    }
+
+    private static byte[] AbsoluteJump(ulong target, bool link)
+    {
+        var words = new List<uint> { 0x58000051, 0xD61F0220, (uint)target, (uint)(target >> 32) };
+        if (link) words = new List<uint> { 0x58000071, 0xD63F0220, 0x14000003, (uint)target, (uint)(target >> 32) };
+        var bytes = new byte[words.Count * 4];
+        for (int i = 0; i < words.Count; i++) BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(i * 4), words[i]);
+        return bytes;
+    }
+
+    private static IEnumerable<uint> Words(byte[] bytes)
+    {
+        for (int i = 0; i < bytes.Length; i += 4) yield return BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(i));
+    }
+
+    private static ulong AlignUp(ulong value, ulong align) => (value + align - 1) & ~(align - 1);
+}

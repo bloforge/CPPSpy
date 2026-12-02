@@ -70,6 +70,8 @@ public partial class MainWindow : Window
         Sidebar.NodeActivated += ActivateNode;
         Sidebar.ExportScriptsRequested += async nodes => await ExportSelectedScriptsAsync(nodes);
         Sidebar.FindUsagesRequested += async node => await FindUsagesAsync(node);
+        Sidebar.HookRequested += async (node, action) => await HookAsync(node, action);
+        Sidebar.RemoveHookRequested += RemoveHook;
         XRefs.Navigate += addr => NavigateTo(addr);
         Welcome.OpenRequested += async () => await OpenBinaryDialogAsync();
         Welcome.OpenProjectRequested += async () => await OpenProjectDialogAsync();
@@ -149,6 +151,7 @@ public partial class MainWindow : Window
 
         Bind(AppCommands.LoadMetadata, async () => await LoadMetadataDialogAsync(), () => HasImage);
         Bind(AppCommands.SaveRepairedMetadata, SaveRepairedMetadata, () => _ws?.Il2Cpp is { } program && _ws.MetadataRecovery is { Recovered: true });
+        Bind(AppCommands.ExportPatchedMetadata, ExportPatchedMetadata, () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.DeobfuscateMetadata, async () => await DeobfuscateMetadataAsync(), () => _ws is not null);
         Bind(AppCommands.ApplyDeobfuscationMap, async () => await ApplyDeobfuscationMapAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ShowScripts, () => Sidebar.SelectTab(SidebarTab.Scripts), () => _ws?.Il2Cpp is not null);
@@ -172,7 +175,7 @@ public partial class MainWindow : Window
 
         Bind(AppCommands.Console, () => ToggleConsole());
         Bind(AppCommands.RunScript, async () => await RunScriptAsync(), () => HasImage);
-        Bind(AppCommands.RevertPatches, RevertPatches, () => _ws?.Image.Patches.Count > 0);
+        Bind(AppCommands.RevertPatches, RevertPatches, () => _ws?.Image.Patches.Count > 0 || _ws?.Hooks().Count > 0);
         Bind(AppCommands.ShowFunctions, () => Sidebar.SelectTab(SidebarTab.Functions), () => HasImage);
         Bind(AppCommands.ShowTypes, () => Sidebar.SelectTab(SidebarTab.Types), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ShowStrings, () => Sidebar.SelectTab(SidebarTab.Strings), () => HasImage);
@@ -459,7 +462,7 @@ public partial class MainWindow : Window
             FileName = Path.GetFileNameWithoutExtension(source) + ".patched" + Path.GetExtension(source),
         };
         if (dialog.ShowDialog(this) != true) return;
-        var result = Patcher.Export(_ws.Image, dialog.FileName);
+        var result = _ws.ExportPatched(dialog.FileName);
         StatusState.Text = result.IsOk ? $"Exported {Path.GetFileName(dialog.FileName)} ({_ws.Image.Patches.Count} patch(es))" : result.Error!;
     }
 

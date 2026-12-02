@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.1 - 2026-12-02
+
+- Right-click a method in the sidebar and choose Hook > Return value or skip, or Custom hook (asm). A custom hook runs your arm64 code instead of the method, and `bl {original}` calls the original.
+- Right-click a method and choose Hook > Edit code (asm). The method's arm64 listing opens, and the edited code is written in place and padded with NOPs. It must fit in the method's existing bytes. Lines the assembler cannot write stay as `.inst` words.
+- Right-click a property or field and choose Hook > Lock value. The property getter or the field reads always return the value. The field's writes are removed in the methods that use it.
+- Right-click a class or script and choose Hook > Disable script. Each of its methods returns a default value.
+- Right-click a string literal and choose Hook > Replace string. Export Patched global-metadata.dat writes the new strings.
+- The new Hooks tab in the sidebar lists every hook. Remove hook undoes one.
+- Export Patched .so writes the custom hook code into a new segment of the file. Revert All Patches undoes every hook.
+
 ## 0.8.0 - 2026-12-02
 
 Merged from the fork by freshbreadd:

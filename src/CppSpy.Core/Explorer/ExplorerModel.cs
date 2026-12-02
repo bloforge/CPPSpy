@@ -4,7 +4,7 @@ public enum NodeKind
 {
     Group, Page, Assembly, Namespace, Class, StaticClass, Struct, Interface, Enum, Delegate,
     Method, Constructor, Field, Property, Event, GenericMethod, Script,
-    Function, PltStub, String, Literal, Section, Segment, Import, Export, Library, Jni, Bookmark, Patch, Secret,
+    Function, PltStub, String, Literal, Section, Segment, Import, Export, Library, Jni, Bookmark, Patch, Secret, Hook,
 }
 
 public readonly record struct TypeTag(int TypeDef);
@@ -15,6 +15,7 @@ public readonly record struct FieldTag(int Field);
 public readonly record struct PropertyTag(int Property, int TypeDef, int Method);
 public readonly record struct EventTag(int Event, int TypeDef, int Method);
 public readonly record struct LiteralTag(int Index);
+public readonly record struct HookTag(int Id);
 
 public sealed class ExplorerNode
 {

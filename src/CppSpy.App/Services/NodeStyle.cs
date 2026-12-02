@@ -52,6 +52,7 @@ public static class NodeStyle
         NodeKind.Bookmark => new("★", Gold),
         NodeKind.Patch => new("✎", Orange),
         NodeKind.Secret => new("!", Red),
+        NodeKind.Hook => new("H", Purple),
         _ => None,
     };
 }

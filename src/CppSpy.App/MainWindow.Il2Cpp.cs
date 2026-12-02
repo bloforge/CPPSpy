@@ -168,6 +168,18 @@ public partial class MainWindow
         }
     }
 
+    private void ExportPatchedMetadata()
+    {
+        if (_ws?.Il2Cpp is null) return;
+        if (_ws.LiteralEdits().Count == 0 &&
+            MessageBox.Show(this, "No strings have been replaced. Export an unmodified copy anyway?", "Export", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+            return;
+        var dialog = new SaveFileDialog { Title = "Export patched global-metadata.dat", Filter = "Unity metadata (global-metadata.dat)|global-metadata.dat|All files (*.*)|*.*", FileName = "global-metadata.patched.dat" };
+        if (dialog.ShowDialog(this) != true) return;
+        var result = _ws.ExportMetadata(dialog.FileName);
+        StatusState.Text = result.IsOk ? $"exported {Path.GetFileName(dialog.FileName)} ({_ws.LiteralEdits().Count} string(s) replaced)" : result.Error!;
+    }
+
     private void SaveRepairedMetadata()
     {
         if (_ws?.Il2Cpp is not { } program) return;

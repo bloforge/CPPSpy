@@ -18,7 +18,8 @@
             <RadioButton x:Name="TabFunctions" Content="Functions" Style="{StaticResource {x:Type ToggleButton}}" GroupName="SidebarTab" Margin="0,0,3,0" Checked="OnTabChecked" Tag="Functions" IsChecked="True"/>
             <RadioButton x:Name="TabStrings" Content="Strings" Style="{StaticResource {x:Type ToggleButton}}" GroupName="SidebarTab" Margin="0,0,3,0" Checked="OnTabChecked" Tag="Strings"/>
             <RadioButton x:Name="TabBinary" Content="Binary" Style="{StaticResource {x:Type ToggleButton}}" GroupName="SidebarTab" Margin="0,0,3,0" Checked="OnTabChecked" Tag="Binary"/>
-            <RadioButton x:Name="TabSecrets" Content="Secrets" Style="{StaticResource {x:Type ToggleButton}}" GroupName="SidebarTab" Checked="OnTabChecked" Tag="Secrets"/>
+            <RadioButton x:Name="TabSecrets" Content="Secrets" Style="{StaticResource {x:Type ToggleButton}}" GroupName="SidebarTab" Margin="0,0,3,0" Checked="OnTabChecked" Tag="Secrets"/>
+            <RadioButton x:Name="TabHooks" Content="Hooks" Style="{StaticResource {x:Type ToggleButton}}" GroupName="SidebarTab" Checked="OnTabChecked" Tag="Hooks"/>
             </UniformGrid>
         </DockPanel>
 
@@ -31,6 +32,7 @@
             <c:ExplorerTree x:Name="StringsTree" Visibility="Collapsed"/>
             <c:ExplorerTree x:Name="BinaryTree" Visibility="Collapsed"/>
             <c:ExplorerTree x:Name="SecretsTree" Visibility="Collapsed"/>
+            <c:ExplorerTree x:Name="HooksTree" Visibility="Collapsed"/>
         </Grid>
     </DockPanel>
 </UserControl>

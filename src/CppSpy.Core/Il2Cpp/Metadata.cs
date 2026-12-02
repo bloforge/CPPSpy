@@ -93,8 +93,11 @@ public sealed class Il2CppMetadata
         return text;
     }
 
+    public Dictionary<int, string> LiteralOverrides { get; } = new();
+
     public string GetStringLiteral(int index)
     {
+        if (LiteralOverrides.TryGetValue(index, out var replaced)) return replaced;
         if (index < 0 || index >= StringLiterals.Length) return "";
         var literal = StringLiterals[index];
         int start = StringLiteralDataOffset + literal.DataIndex;
