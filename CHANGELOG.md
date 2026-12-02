@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2 - 2026-12-02
+
+- Double-click a string literal to open the first code that loads it. The status bar says how many uses there are; Find Usages lists them all.
+
 ## 0.8.1 - 2026-12-02
 
 - Right-click a method in the sidebar and choose Hook > Return value or skip, or Custom hook (asm). A custom hook runs your arm64 code instead of the method, and `bl {original}` calls the original.
