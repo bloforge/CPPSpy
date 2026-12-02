@@ -341,10 +341,8 @@ internal static class NativeStringReferenceScanner
     {
         bool generalPurposeRegister = ((word >> 26) & 1) == 0;
         bool loadOperation = ((word >> 22) & 3) != 0;
-        bool unsignedImmediate = (word & 0x3B000000) == 0x39000000;
-        bool unscaledOrRegisterOffset = (word & 0x3B200C00) is 0x38000000 or 0x38200800;
-        bool pair = IsIntegerPairLoad(word);
-        return generalPurposeRegister && loadOperation && (unsignedImmediate || unscaledOrRegisterOffset || pair);
+        bool singleOrIndexedLoad = (word & 0x3A000000) == 0x38000000;
+        return generalPurposeRegister && loadOperation && (singleOrIndexedLoad || IsIntegerPairLoad(word));
     }
 
     private static bool IsIntegerPairLoad(uint word) =>
@@ -357,7 +355,11 @@ internal static class NativeStringReferenceScanner
         (word & 0x1F800000) == 0x12000000 ||
         (word & 0x1F800000) == 0x13000000 ||
         (word & 0x1F800000) == 0x13800000 ||
-        (word & 0x1FE00000) == 0x1A800000;
+        (word & 0x1FE00000) == 0x1A800000 ||
+        (word & 0x5FE00000) == 0x5AC00000 ||
+        (word & 0x5FE00000) == 0x1AC00000 ||
+        (word & 0x1F000000) == 0x1B000000 ||
+        (word & 0xFFF00000) == 0xD5300000;
 
     private static void Invalidate(int register, int instructionIndex, Span<int> writtenAt, Span<bool> known)
     {
