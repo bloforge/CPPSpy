@@ -24,6 +24,7 @@ public partial class ExplorerTree : UserControl
     public event Action<ExplorerNode, bool>? NodeActivated;
 
     public event Action<IReadOnlyList<ExplorerNode>>? ExportScriptsRequested;
+    public event Action<ExplorerNode>? FindUsagesRequested;
 
     public string EmptyMessage { get; set; } = "nothing to show";
 
@@ -135,6 +136,12 @@ public partial class ExplorerTree : UserControl
         ExportSelectedItem.Visibility = visibility;
         ExportSeparator.Visibility = visibility;
         if (scripts.Count > 0) ExportSelectedItem.Header = $"Export Selected Script{(scripts.Count == 1 ? "" : "s")} ({scripts.Count})...";
+        FindUsagesItem.Visibility = Current is { Model.Tag: MethodTag or FieldTag or TypeTag or ScriptTag or LiteralTag or PropertyTag or EventTag } ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnMenuFindUsages(object sender, RoutedEventArgs e)
+    {
+        if (Current is { Model: { Tag: not null } model }) FindUsagesRequested?.Invoke(model);
     }
 
     private void OnMenuExportSelected(object sender, RoutedEventArgs e)

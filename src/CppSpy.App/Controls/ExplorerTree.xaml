@@ -29,6 +29,7 @@
                     <MenuItem Header="Open" Click="OnMenuOpen"/>
                     <MenuItem Header="Copy name" Click="OnMenuCopyName"/>
                     <MenuItem Header="Copy address" Click="OnMenuCopyAddress"/>
+                    <MenuItem x:Name="FindUsagesItem" Header="Find Usages" Click="OnMenuFindUsages"/>
                     <Separator/>
                     <MenuItem x:Name="ExportSelectedItem" Header="Export Selected Scripts..." Click="OnMenuExportSelected"/>
                     <Separator x:Name="ExportSeparator"/>

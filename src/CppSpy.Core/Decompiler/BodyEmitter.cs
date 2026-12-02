@@ -43,6 +43,7 @@ public sealed class BodyEmitter
                 case DoWhileNode doWhileNode: StripDecls(doWhileNode.Body); break;
                 case ForNode forNode: StripDecls(forNode.Body); break;
                 case SwitchNode switchNode: foreach (var switchCase in switchNode.Cases) StripDecls(switchCase.Body); if (switchNode.Default is not null) StripDecls(switchNode.Default); break;
+                case TryNode tryNode: StripDecls(tryNode.Body); StripDecls(tryNode.Handler); break;
             }
         }
     }
@@ -97,6 +98,7 @@ public sealed class BodyEmitter
                     case DoWhileNode doWhileNode: CollectExpr(doWhileNode.Cond, vars); Collect(doWhileNode.Body); break;
                     case ForNode forNode: Collect(forNode.Init); CollectExpr(forNode.Cond, vars); Collect(forNode.Step); Collect(forNode.Body); break;
                     case SwitchNode switchNode: CollectExpr(switchNode.Value, vars); foreach (var switchCase in switchNode.Cases) Collect(switchCase.Body); if (switchNode.Default is not null) Collect(switchNode.Default); break;
+                    case TryNode tryNode: Collect(tryNode.Body); Collect(tryNode.Handler); break;
                     case ReturnNode returnNode when returnNode.Value is not null: CollectExpr(returnNode.Value, vars); break;
                     case ThrowNode throwNode: CollectExpr(throwNode.Value, vars); break;
                 }
@@ -222,6 +224,7 @@ public sealed class BodyEmitter
                     case DoWhileNode doWhileNode: Walk(doWhileNode.Body); NoteExpr(doWhileNode.Cond); break;
                     case ForNode forNode: Walk(forNode.Init); NoteExpr(forNode.Cond); Walk(forNode.Step); Walk(forNode.Body); break;
                     case SwitchNode switchNode: NoteExpr(switchNode.Value); foreach (var switchCase in switchNode.Cases) Walk(switchCase.Body); if (switchNode.Default is not null) Walk(switchNode.Default); break;
+                    case TryNode tryNode: Walk(tryNode.Body); Walk(tryNode.Handler); break;
                     case ReturnNode returnNode when returnNode.Value is not null: NoteExpr(returnNode.Value); break;
                     case ThrowNode throwNode: NoteExpr(throwNode.Value); break;
                 }
@@ -330,6 +333,14 @@ public sealed class BodyEmitter
                 WriteBlock(forNode.Body);
                 break;
             case SwitchNode switchNode: WriteSwitch(switchNode); break;
+            case TryNode tryNode:
+                _sb.Line("try");
+                WriteBlock(tryNode.Body);
+                if (_cpp) _sb.Line(tryNode.Kind == HandlerKind.Catch ? $"catch (Il2CppExceptionWrapper& {Lifter.ExceptionName})" : "catch (...)");
+                else _sb.Line("catch");
+                WriteBlock(tryNode.Handler);
+                break;
+            case RethrowNode: _sb.Line("throw;"); break;
             case BreakNode: _sb.Line("break;"); break;
             case ContinueNode: _sb.Line("continue;"); break;
             case ReturnNode returnNode:
@@ -713,6 +724,7 @@ public sealed class BodyEmitter
             case NewValue newValue: _sb.Write("new "); WriteType(newValue.Type); _sb.Write("("); WriteArgsTyped(newValue.Args, _m.Sig(newValue.MethodIndex, newValue.GenericIndex >= 0 ? _ctx.Env.GenericOf(newValue.GenericIndex) : null), 0); _sb.Write(")"); break;
             case StackAddr stackAddr: _sb.Write($"&stack[{(stackAddr.Offset < 0 ? "-0x" + (-stackAddr.Offset).ToString("X") : "0x" + stackAddr.Offset.ToString("X"))}]"); break;
             case Load load: WriteRawLoad(load); break;
+            case Intrinsic { Name: Lifter.ExceptionName or Lifter.SelectorName } exceptionValue: _sb.Write(exceptionValue.Name); break;
             case Intrinsic intrinsic: _sb.Write(intrinsic.Name + "("); WriteArgs(intrinsic.Args); _sb.Write(")"); break;
             default: _sb.Write("/* " + expression.GetType().Name + " */"); break;
         }

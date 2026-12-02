@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.7 - 2026-12-02
+
+- Recovered C# decompiles exception handlers. Code covered by a handler sits in a `try` block, followed by its `catch` or cleanup block, and a handler that rethrows ends in `throw;`. The C++ view writes `catch (Il2CppExceptionWrapper&)` or `catch (...)`. The catch block still shows the runtime's type checks rather than `catch (SomeException e)`, and `finally` shows as a cleanup handler. The handler list from 0.7.6 above the body is gone.
+- `foreach` loops are recovered when the enumerator's `Dispose` runs in a cleanup handler.
+- Find Usages: right-click a method, field, type, property, event or string literal in the sidebar to list the code that calls, references, reads or writes it. Double-click a row to go there. Calls and references come from the IL2CPP usage slots and the cross-references. Field reads and writes come from a scan of every method (IL2CPP > Index Field Reads and Writes), which can be cancelled and is not saved in the project.
+- IL2CPP > Match Methods with Another Build opens a second build, pairs its types and methods with this one by name, shape, signature and string literals, and shows how many matched. If you apply it, the other build's type and member names are applied here as a deobfuscation map, and its function renames and comments are copied to the matching functions. Matches are structural guesses, so check the ones you rely on.
+- IL2CPP > Export il2cpp.h writes the types as plain C structs: one struct per class with its object header, fields at their real offsets with padding between them, and a static-fields struct for each type that has them.
+- The IDA and Ghidra scripts also apply a C prototype to each method (`this`, the parameters and the `MethodInfo*`) using the types from `il2cpp.h`, and add each string literal as a comment where it is used. Parse `il2cpp.h` in IDA or Ghidra before running the script, or the prototypes are skipped.
+- Metadata versions 24 to 26 (Unity 2019 and 2020.1, metadata 24.2 and later) and 28 load. Neither has been tested against a real build. Metadata 24.0 and 24.1 (Unity 2018) are still refused, with a message saying why.
+- Generic method tables with 12-byte entries (metadata before 24.5 and 27.1) are read with the right stride, and by-ref types in metadata before 27 are read from the right bit.
+
 ## 0.7.6 - 2026-12-02
 
 - Async methods show the decompiled body of their state machine's `MoveNext()` instead of a stub, with a first line that names the state machine. Iterator methods do the same.

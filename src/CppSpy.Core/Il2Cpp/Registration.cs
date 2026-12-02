@@ -17,6 +17,8 @@ public sealed class Il2CppRegistration
     public ulong GenericMethodTable { get; init; }
     public ulong FieldOffsets { get; init; }
     public long FieldOffsetsCount { get; init; }
+    public long MetadataUsagesCount { get; init; }
+    public ulong MetadataUsages { get; init; }
 
     public long GenericMethodPointersCount { get; init; }
     public ulong GenericMethodPointers { get; init; }
@@ -112,6 +114,8 @@ public static class RegistrationFinder
             MethodSpecs = reader.Ptr(metadataRegistration + 72),
             FieldOffsetsCount = (long)reader.U64(metadataRegistration + 80),
             FieldOffsets = reader.Ptr(metadataRegistration + 88),
+            MetadataUsagesCount = metadata.Version < 27 ? (long)reader.U64(metadataRegistration + 112) : 0,
+            MetadataUsages = metadata.Version < 27 ? reader.Ptr(metadataRegistration + 120) : 0,
             GenericMethodPointers = genMethodPtrs,
             GenericMethodPointersCount = genMethodPtrCount,
             InvokerPointers = invokers,

@@ -37,6 +37,9 @@ public static class AppCommands
     public static readonly RoutedUICommand ShowScripts = Make("Show Scripts", nameof(ShowScripts), Key.D5, ModifierKeys.Alt);
     public static readonly RoutedUICommand ExportAllScripts = Make("Export All Scripts (C# + C++)...", nameof(ExportAllScripts));
     public static readonly RoutedUICommand ScanAntiCheat = Make("Scan for Anti-Cheat Checks...", nameof(ScanAntiCheat));
+    public static readonly RoutedUICommand IndexFieldAccesses = Make("Index Field Reads and Writes...", nameof(IndexFieldAccesses));
+    public static readonly RoutedUICommand MatchBuild = Make("Match Methods with Another Build...", nameof(MatchBuild));
+    public static readonly RoutedUICommand ExportHeader = Make("Export il2cpp.h (C Structs)...", nameof(ExportHeader));
     public static readonly RoutedUICommand ExportBuildReport = Make("Export Build Report (Markdown)...", nameof(ExportBuildReport));
     public static readonly RoutedUICommand ExportMethodDump = Make("Export Method Dump (text)...", nameof(ExportMethodDump));
     public static readonly RoutedUICommand ExportIrDump = Make("Export IR Dump (text)...", nameof(ExportIrDump));
@@ -46,8 +49,8 @@ public static class AppCommands
     public static readonly RoutedUICommand ExportDummyDlls = Make("Export Dummy DLLs...", nameof(ExportDummyDlls));
     public static readonly RoutedUICommand ExportNormalDlls = Make("Export Normal DLLs...", nameof(ExportNormalDlls));
     public static readonly RoutedUICommand ExportScript = Make("Export script.json (Il2CppDumper)...", nameof(ExportScript));
-    public static readonly RoutedUICommand ExportIda = Make("Export Names for IDA (Python)...", nameof(ExportIda));
-    public static readonly RoutedUICommand ExportGhidra = Make("Export Names for Ghidra (Python)...", nameof(ExportGhidra));
+    public static readonly RoutedUICommand ExportIda = Make("Export IDA Script (names, types, strings)...", nameof(ExportIda));
+    public static readonly RoutedUICommand ExportGhidra = Make("Export Ghidra Script (names, types, strings)...", nameof(ExportGhidra));
 
     public static readonly RoutedUICommand Console = Make("Console", nameof(Console), Key.OemTilde, ModifierKeys.Control);
     public static readonly RoutedUICommand RunScript = Make("Run Script...", nameof(RunScript));

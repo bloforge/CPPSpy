@@ -43,6 +43,14 @@ public sealed class SwitchNode(Expr value, List<SwitchCase> cases, List<Node>? @
     public List<SwitchCase> Cases { get; } = cases;
     public List<Node>? Default { get; } = @default;
 }
+public sealed class TryNode(List<Node> body, List<Node> handler, HandlerKind kind, ulong handlerAddress) : Node
+{
+    public List<Node> Body { get; } = body;
+    public List<Node> Handler { get; } = handler;
+    public HandlerKind Kind { get; } = kind;
+    public ulong HandlerAddress { get; } = handlerAddress;
+}
+public sealed class RethrowNode : Node { }
 public sealed class BreakNode : Node { }
 public sealed class ContinueNode : Node { }
 public sealed class ReturnNode(Expr? value) : Node { public Expr? Value { get; set; } = value; }
@@ -60,6 +68,8 @@ public sealed class Structurer
     private readonly HashSet<Block> _emitted = new();
     private readonly HashSet<Block> _labelsUsed = new();
     private readonly Queue<Block> _pending = new();
+    private readonly Dictionary<Block, List<TryRegion>> _tries;
+    private readonly HashSet<TryRegion> _opened = new();
 
     private sealed class Ctx
     {
@@ -67,17 +77,27 @@ public sealed class Structurer
         public HashSet<Block>? LoopBody;
     }
 
+    private sealed record TryRegion(Block Pad, HashSet<Block> Blocks, Block? Follow);
+
     public Structurer(IrFunction function)
     {
         _fn = function;
         _cfg = new Cfg(function);
         _ipdom = _cfg.PostDominators();
         _loops = _cfg.Loops();
+        _tries = FindTries();
     }
 
     public List<Node> Run()
     {
         var result = Seq(_fn.Entry, null, new Ctx());
+
+        foreach (var pad in _cfg.Rpo.Where(b => b.Handler != HandlerKind.None && !_emitted.Contains(b)).ToList())
+        {
+            if (_emitted.Contains(pad)) continue;
+            result.Add(new CommentNode($"{(pad.Handler == HandlerKind.Catch ? "catch" : "cleanup")} handler at 0x{pad.Addr:X}: runs when the code above throws, but could not be placed in a try block"));
+            result.AddRange(Seq(pad, null, new Ctx()));
+        }
 
         while (_pending.Count > 0)
         {
@@ -107,6 +127,14 @@ public sealed class Structurer
                 _labelsUsed.Add(block);
                 break;
             }
+            if (NextTry(block) is { } region && (!_loops.TryGetValue(block, out var loopBody) || region.Blocks.IsSupersetOf(loopBody)))
+            {
+                _opened.Add(region);
+                var (tryNode, tryFollow) = Try(block, region, stop, context);
+                list.Add(tryNode);
+                block = tryFollow;
+                continue;
+            }
             if (_loops.ContainsKey(block))
             {
                 var (loop, follow) = Loop(block, context);
@@ -115,16 +143,98 @@ public sealed class Structurer
                 continue;
             }
             _emitted.Add(block);
-            EmitStatements(block, list, label: true);
-            switch (block.Term)
-            {
-                case Jump jump: block = jump.Target; continue;
-                case CondJump conditionalJump: block = Branch(block, conditionalJump, stop, context, list); continue;
-                case SwitchJump switchJump: block = Switch(block, switchJump, stop, context, list); continue;
-                default: EmitTerminal(block, list); block = null; break;
-            }
+            block = Step(block, stop, context, list);
         }
         return list;
+    }
+
+    private Block? Step(Block block, Block? stop, Ctx context, List<Node> list)
+    {
+        EmitStatements(block, list, label: true);
+        switch (block.Term)
+        {
+            case Jump jump: return jump.Target;
+            case CondJump conditionalJump: return Branch(block, conditionalJump, stop, context, list);
+            case SwitchJump switchJump: return Switch(block, switchJump, stop, context, list);
+            default: EmitTerminal(block, list); return null;
+        }
+    }
+
+    private (Node Try, Block? Follow) Try(Block head, TryRegion region, Block? stop, Ctx context)
+    {
+        var end = region.Follow ?? stop;
+        var body = new List<Node>();
+        if (head != context.ContinueTo && (_loops.ContainsKey(head) || NextTry(head) is not null)) body.AddRange(Seq(head, end, context));
+        else
+        {
+            _emitted.Add(head);
+            var next = Step(head, end, context, body);
+            if (next is not null && next != end) body.AddRange(Seq(next, end, context));
+        }
+        var handler = Seq(region.Pad, end, context);
+        return (new TryNode(body, handler, region.Pad.Handler, region.Pad.Addr), region.Follow);
+    }
+
+    private static bool CannotThrow(Block block) =>
+        block.Unwind is null && block.Term is Jump or CondJump or SwitchJump or Return
+        && !block.Stmts.Any(s => s is CallStmt || s.Operands().Any(ExprUtil.HasCall));
+
+    private TryRegion? NextTry(Block head) =>
+        _tries.TryGetValue(head, out var regions) ? regions.FirstOrDefault(r => !_opened.Contains(r)) : null;
+
+    private Dictionary<Block, List<TryRegion>> FindTries()
+    {
+        var tries = new Dictionary<Block, List<TryRegion>>();
+        var byPad = new Dictionary<Block, HashSet<Block>>();
+        foreach (var block in _cfg.Rpo)
+        {
+            if (block.Unwind is not { Rpo: >= 0 } pad) continue;
+            if (!byPad.TryGetValue(pad, out var members)) byPad[pad] = members = new HashSet<Block>();
+            members.Add(block);
+        }
+        if (byPad.Count == 0) return tries;
+
+        var handlerBlocks = byPad.Keys.ToDictionary(pad => pad, pad => _cfg.Rpo.Where(b => _cfg.Dominates(pad, b)).ToHashSet());
+        for (bool grew = true; grew;)
+        {
+            grew = false;
+            foreach (var (pad, members) in byPad)
+            {
+                foreach (var (inner, innerMembers) in byPad)
+                {
+                    if (inner == pad || members.Contains(inner) || innerMembers.Contains(pad) || !handlerBlocks[inner].Overlaps(members)) continue;
+                    members.Add(inner);
+                    members.UnionWith(innerMembers);
+                    members.UnionWith(handlerBlocks[inner]);
+                    grew = true;
+                }
+            }
+        }
+
+        foreach (var (pad, members) in byPad)
+        {
+            var head = members.MinBy(b => b.Rpo)!;
+            var own = handlerBlocks[pad];
+            for (bool added = true; added;)
+            {
+                added = false;
+                foreach (var block in _cfg.Rpo)
+                {
+                    if (members.Contains(block) || own.Contains(block) || !_cfg.Dominates(head, block)) continue;
+                    bool between = block.Preds.Any(members.Contains) && Cfg.NormalSuccessorsOf(block).Any(members.Contains);
+                    bool trailing = block.Preds.All(members.Contains) && CannotThrow(block);
+                    if (!between && !trailing) continue;
+                    members.Add(block);
+                    added = true;
+                }
+            }
+            if (members.Overlaps(own) || !members.All(b => _cfg.Dominates(head, b))) continue;
+            var follow = members.SelectMany(Cfg.NormalSuccessorsOf).Where(b => !members.Contains(b) && !own.Contains(b)).MinBy(b => b.Rpo);
+            if (!tries.TryGetValue(head, out var atHead)) tries[head] = atHead = new List<TryRegion>();
+            atHead.Add(new TryRegion(pad, members, follow));
+        }
+        foreach (var atHead in tries.Values) atHead.Sort((left, right) => right.Blocks.Count.CompareTo(left.Blocks.Count));
+        return tries;
     }
 
     private void EmitStatements(Block block, List<Node> list, bool label)
@@ -199,14 +309,14 @@ public sealed class Structurer
     }
 
     private static bool EndsFlow(List<Node> nodes) =>
-        nodes.Count > 0 && nodes[^1] is ReturnNode or ThrowNode or BreakNode or ContinueNode or GotoNode;
+        nodes.Count > 0 && (nodes[^1] is ReturnNode or ThrowNode or RethrowNode or BreakNode or ContinueNode or GotoNode || nodes[^1] is TryNode tryNode && EndsFlow(tryNode.Body) && EndsFlow(tryNode.Handler));
 
     private (Node Loop, Block? Follow) Loop(Block header, Ctx outer)
     {
         var body = _loops[header];
         var exits = new List<Block>();
         foreach (var loopBlock in body)
-            foreach (var successor in loopBlock.Succs)
+            foreach (var successor in Cfg.NormalSuccessorsOf(loopBlock))
                 if (!body.Contains(successor) && !exits.Contains(successor)) exits.Add(successor);
         Block? follow = exits.OrderBy(e => e.Rpo).FirstOrDefault();
 
@@ -224,8 +334,17 @@ public sealed class Structurer
             return (new WhileNode(condition, bodyNodes), outside);
         }
 
-        _emitted.Add(header);
         var nodes = new List<Node>();
+        if (NextTry(header) is { } region && body.IsSupersetOf(region.Blocks))
+        {
+            _opened.Add(region);
+            var (tryNode, tryFollow) = Try(header, region, header, context);
+            nodes.Add(tryNode);
+            if (tryFollow is not null && tryFollow != header) nodes.AddRange(Seq(tryFollow, header, context));
+            return (new WhileNode(null, nodes), follow);
+        }
+
+        _emitted.Add(header);
         EmitStatements(header, nodes, label: false);
         switch (header.Term)
         {
@@ -307,6 +426,11 @@ public sealed class Structurer
                     foreach (var switchCase in switchNode.Cases) Cleanup(switchCase.Body);
                     if (switchNode.Default is not null) Cleanup(switchNode.Default);
                     break;
+                case TryNode tryNode:
+                    Cleanup(tryNode.Body);
+                    Cleanup(tryNode.Handler);
+                    MarkRethrows(tryNode.Handler);
+                    break;
             }
         }
 
@@ -321,6 +445,35 @@ public sealed class Structurer
                 i--;
             }
         }
+    }
+
+    private static void MarkRethrows(List<Node> nodes)
+    {
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            switch (nodes[i])
+            {
+                case StmtNode { Stmt: CallStmt { NoReturn: true } call } when call.Operands().Any(o => ReadsException(o, 0)):
+                    nodes[i] = new RethrowNode();
+                    break;
+                case IfNode ifNode: MarkRethrows(ifNode.Then); if (ifNode.Else is not null) MarkRethrows(ifNode.Else); break;
+                case SwitchNode switchNode:
+                    foreach (var switchCase in switchNode.Cases) MarkRethrows(switchCase.Body);
+                    if (switchNode.Default is not null) MarkRethrows(switchNode.Default);
+                    break;
+            }
+        }
+    }
+
+    private static bool ReadsException(Expr expression, int depth)
+    {
+        bool found = false;
+        ExprUtil.Visit(expression, node =>
+        {
+            if (node is Intrinsic { Name: Lifter.ExceptionName }) found = true;
+            else if (depth < 4 && node is VarRef { Var.Def: Assign copy } && ReadsException(copy.Value, depth + 1)) found = true;
+        });
+        return found;
     }
 
     private static bool MentionsVar(Expr expression, Var variable)
@@ -339,6 +492,7 @@ public sealed class Structurer
                 case BreakNode: return true;
                 case ContinueNode when considerContinue: return true;
                 case IfNode ifNode when ContainsLoopControl(ifNode.Then, considerContinue) || (ifNode.Else is not null && ContainsLoopControl(ifNode.Else, considerContinue)): return true;
+                case TryNode tryNode when ContainsLoopControl(tryNode.Body, considerContinue) || ContainsLoopControl(tryNode.Handler, considerContinue): return true;
                 case SwitchNode: break;
             }
         }
@@ -369,6 +523,7 @@ public sealed class Structurer
                 case WhileNode whileNode: RemoveUnusedLabels(whileNode.Body); break;
                 case DoWhileNode doWhileNode: RemoveUnusedLabels(doWhileNode.Body); break;
                 case ForNode forNode: RemoveUnusedLabels(forNode.Body); break;
+                case TryNode tryNode: RemoveUnusedLabels(tryNode.Body); RemoveUnusedLabels(tryNode.Handler); break;
                 case SwitchNode switchNode:
                     foreach (var switchCase in switchNode.Cases) RemoveUnusedLabels(switchCase.Body);
                     if (switchNode.Default is not null) RemoveUnusedLabels(switchNode.Default);

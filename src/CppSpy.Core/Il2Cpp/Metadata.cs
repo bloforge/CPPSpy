@@ -39,6 +39,7 @@ public readonly record struct FieldDefault(int FieldIndex, int TypeIndex, int Da
 public readonly record struct ParamDefault(int ParameterIndex, int TypeIndex, int DataIndex);
 public readonly record struct StringLiteralDef(uint Length, int DataIndex);
 public readonly record struct FieldRef(int TypeIndex, int FieldIndex);
+public readonly record struct MetadataUsagePair(uint DestinationIndex, uint EncodedSourceIndex);
 
 public sealed class Il2CppMetadata
 {
@@ -75,6 +76,7 @@ public sealed class Il2CppMetadata
     public required ParamDefault[] ParamDefaults { get; init; }
     public required StringLiteralDef[] StringLiterals { get; init; }
     public required FieldRef[] FieldRefs { get; init; }
+    public MetadataUsagePair[] UsagePairs { get; init; } = Array.Empty<MetadataUsagePair>();
 
     public MetadataRecoveryReport? Recovery { get; set; }
 
@@ -185,12 +187,9 @@ public static class MetadataParser
 
     private static Result<Il2CppMetadata> ParseVersion(byte[] data, int version) => version switch
     {
-        27 or (>= 29 and <= 37) => ParseModern(data, version),
+        >= 24 and <= 26 => ParseTables(data, version, legacy: true),
+        >= 27 and <= 37 => ParseTables(data, version, legacy: false),
         38 or 39 => MetadataParserV39.Parse(data, version),
-        >= 24 and <= 26 => Result<Il2CppMetadata>.Fail(
-            $"metadata version {version} (Unity 2019.x) is not supported yet; versions 27 to 39 are supported (28 untested; 38 and 39 only partially)"),
-        28 => Result<Il2CppMetadata>.Fail(
-            "metadata version 28 is untested (no sample to verify its header layout against); version 27 is supported"),
         _ => Result<Il2CppMetadata>.Fail($"unsupported metadata version {version}"),
     };
 
@@ -201,18 +200,35 @@ public static class MetadataParser
         GenericContainers, NestedTypes, Interfaces, VtableMethods, InterfaceOffsets, TypeDefinitions, Images, Assemblies,
         FieldRefs, ReferencedAssemblies, AttributeData, AttributeDataRange, UnresolvedIndirectCallParameterTypes,
         UnresolvedIndirectCallParameterRanges, WindowsRuntimeTypeNames, WindowsRuntimeStrings, ExportedTypeDefinitions,
+        MetadataUsagePairs,
     }
 
-    private static Result<Il2CppMetadata> ParseModern(byte[] data, int version)
+    private const int LegacyTableCount = 32;
+
+    private static int LegacySlot(H h) => h switch
+    {
+        < H.FieldRefs => (int)h,
+        H.MetadataUsagePairs => 23,
+        H.WindowsRuntimeStrings => throw new InvalidDataException("version 24 metadata has no windows runtime string table"),
+        H.ExportedTypeDefinitions => 31,
+        _ => (int)h + 2,
+    };
+
+    private static Result<Il2CppMetadata> ParseTables(byte[] data, int version, bool legacy)
     {
         int firstOffset = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(8));
         int pairs = (firstOffset - 8) / 8;
-        if (pairs < (int)H.ExportedTypeDefinitions + 1)
+        if (legacy && pairs > LegacyTableCount)
+            return Result<Il2CppMetadata>.Fail(
+                $"metadata version {version} with a {pairs}-table header comes from Unity 2018 or early 2019 (metadata 24.0 or 24.1), which keeps method pointers in one global table; metadata 24.2 and later are supported");
+        if (legacy && pairs < LegacyTableCount)
+            return Result<Il2CppMetadata>.Fail($"metadata header of version {version} has {pairs} tables; expected {LegacyTableCount}");
+        if (!legacy && pairs < (int)H.ExportedTypeDefinitions + 1)
             return Result<Il2CppMetadata>.Fail($"metadata header of version {version} has {pairs} tables; expected at least 31");
 
         (int Off, int Size) Tab(H h)
         {
-            int headerOffset = 8 + 8 * (int)h;
+            int headerOffset = 8 + 8 * (legacy ? LegacySlot(h) : (int)h);
             int offset = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(headerOffset)), size = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(headerOffset + 4));
             if (offset < 0 || size < 0 || (long)offset + size > data.Length)
                 throw new InvalidDataException($"table {h} (offset {offset}, size {size}) lies outside the file");
@@ -232,10 +248,20 @@ public static class MetadataParser
             return result;
         }
 
-        var types = Read(H.TypeDefinitions, 88, c => new TypeDef(
-            c.I32(), c.I32(), c.I32(), c.I32(), c.I32(), c.I32(), c.I32(), c.U32(), c.I32(), c.I32(), c.I32(), c.I32(),
-            c.I32(), c.I32(), c.I32(), c.I32(),
-            c.U16(), c.U16(), c.U16(), c.U16(), c.U16(), c.U16(), c.U16(), c.U16(), c.U32(), c.U32()));
+        var types = Read(H.TypeDefinitions, legacy ? 92 : 88, typeCursor =>
+        {
+            int name = typeCursor.I32(), namespaceIndex = typeCursor.I32(), byval = typeCursor.I32();
+            if (legacy) typeCursor.I32();
+            return new TypeDef(
+                name, namespaceIndex, byval, typeCursor.I32(), typeCursor.I32(), typeCursor.I32(), typeCursor.I32(), typeCursor.U32(),
+                typeCursor.I32(), typeCursor.I32(), typeCursor.I32(), typeCursor.I32(), typeCursor.I32(), typeCursor.I32(), typeCursor.I32(), typeCursor.I32(),
+                typeCursor.U16(), typeCursor.U16(), typeCursor.U16(), typeCursor.U16(), typeCursor.U16(), typeCursor.U16(), typeCursor.U16(), typeCursor.U16(),
+                typeCursor.U32(), typeCursor.U32());
+        });
+
+        int imageCount = Tab(H.Images).Size / 40;
+        int assembliesSize = Tab(H.Assemblies).Size;
+        bool hashValueIndex = legacy && assembliesSize % 68 == 0 && (assembliesSize % 64 != 0 || assembliesSize / 68 == imageCount);
 
         var methods = Read(H.Methods, methodSize, methodCursor =>
         {
@@ -250,9 +276,9 @@ public static class MetadataParser
         var (slOff, _) = Tab(H.StringLiteralData);
         var (ddOff, ddSize) = Tab(H.FieldAndParameterDefaultValueData);
 
-        var (adOff, adSize) = Tab(H.AttributeData);
-        var (adrOff, adrSize) = Tab(H.AttributeDataRange);
         bool modernAttrs = UsesModernAttributeTable(version);
+        var (adOff, adSize) = modernAttrs ? Tab(H.AttributeData) : (0, 0);
+        var (adrOff, adrSize) = modernAttrs ? Tab(H.AttributeDataRange) : (0, 0);
 
         var metadata = new Il2CppMetadata
         {
@@ -281,17 +307,22 @@ public static class MetadataParser
             VtableMethods = Read(H.VtableMethods, 4, c => c.U32()),
             InterfaceOffsets = Read(H.InterfaceOffsets, 8, c => new InterfaceOffsetPair(c.I32(), c.I32())),
             Images = Read(H.Images, 40, c => new ImageDef(c.I32(), c.I32(), c.I32(), c.U32(), c.I32(), c.U32(), c.I32(), c.U32(), c.I32(), c.U32())),
-            Assemblies = Read(H.Assemblies, 64, assemblyCursor =>
+            Assemblies = Read(H.Assemblies, hashValueIndex ? 68 : 64, assemblyCursor =>
             {
-                var assembly = new AssemblyDef(assemblyCursor.I32(), assemblyCursor.U32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.U32(), assemblyCursor.I32(), assemblyCursor.U32(),
-                                        assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32());
-                return assembly;
+                int image = assemblyCursor.I32();
+                uint token = assemblyCursor.U32();
+                int referencedStart = assemblyCursor.I32(), referencedCount = assemblyCursor.I32(), name = assemblyCursor.I32(), culture = assemblyCursor.I32();
+                if (hashValueIndex) assemblyCursor.I32();
+                return new AssemblyDef(image, token, referencedStart, referencedCount, name, culture, assemblyCursor.I32(), assemblyCursor.U32(), assemblyCursor.I32(), assemblyCursor.U32(),
+                                       assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32());
             }),
             FieldDefaults = Read(H.FieldDefaultValues, 12, c => new FieldDefault(c.I32(), c.I32(), c.I32())),
             ParamDefaults = Read(H.ParameterDefaultValues, 12, c => new ParamDefault(c.I32(), c.I32(), c.I32())),
             StringLiterals = Read(H.StringLiteral, 8, c => new StringLiteralDef(c.U32(), c.I32())),
             FieldRefs = Read(H.FieldRefs, 8, c => new FieldRef(c.I32(), c.I32())),
+            UsagePairs = legacy ? Read(H.MetadataUsagePairs, 8, c => new MetadataUsagePair(c.U32(), c.U32())) : Array.Empty<MetadataUsagePair>(),
         };
+        if (legacy || version == 28) metadata.Warnings.Add($"metadata version {version} is supported but has not been tested against a real build; check anything that looks wrong");
         return Result<Il2CppMetadata>.Ok(metadata);
     }
 }

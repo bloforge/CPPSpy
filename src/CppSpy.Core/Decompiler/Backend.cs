@@ -7,7 +7,7 @@ public static class Backend
         bool anyChanged = false;
         foreach (var block in function.Blocks.ToList())
         {
-            if (block.Term is not Return || block == function.Entry || block.Preds.Count < 2 || block.Preds.Count > 6 || block.Phis.Count == 0 || block.Stmts.Count > 8) continue;
+            if (block.Term is not Return || block == function.Entry || block.Unwind is not null || block.Preds.Count < 2 || block.Preds.Count > 6 || block.Phis.Count == 0 || block.Stmts.Count > 8) continue;
 
             if (block.Stmts.Any(s => s is not (Assign or ExprStmt or Return)) || block.Stmts.Count(s => s is ExprStmt || (s is Assign callAssign && ExprUtil.HasCall(callAssign.Value))) > 2) continue;
             foreach (var predecessor in block.Preds.ToList())
@@ -90,7 +90,7 @@ public static class Backend
                 if (copies.Count == 0) continue;
 
                 Block target = pred;
-                if (pred.Succs.Count > 1)
+                if (pred.Succs.Count > 1 && !Cfg.IsUnwindOnly(pred, block))
                 {
                     var edge = new Block(block.Addr) { Index = function.Blocks.Count };
                     var jump = new Jump(block) { Block = edge };

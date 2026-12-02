@@ -185,10 +185,11 @@ public sealed class Il2CppProgram
         if (Reg.MethodSpecsCount <= 0 || Reg.GenericMethodTableCount <= 0 || Reg.GenericMethodPointers == 0) return;
 
         var list = new List<GenericMethodInfo>();
+        ulong stride = GenericMethodTableStride();
         for (long j = 0; j < Reg.GenericMethodTableCount; j++)
         {
-            ulong entry = Reg.GenericMethodTable + (ulong)j * 16;
-            if (!Rd.IsMapped(entry, 16)) break;
+            ulong entry = Reg.GenericMethodTable + (ulong)j * stride;
+            if (!Rd.IsMapped(entry, (int)stride)) break;
             int specIndex = Rd.I32(entry), ptrIndex = Rd.I32(entry + 4);
             if (specIndex < 0 || specIndex >= Reg.MethodSpecsCount || ptrIndex < 0 || ptrIndex >= Reg.GenericMethodPointersCount) continue;
             ulong addr = Rd.Ptr(Reg.GenericMethodPointers + (ulong)ptrIndex * 8);
@@ -209,6 +210,40 @@ public sealed class Il2CppProgram
             GenericByAddress.TryAdd(addr, genericMethod);
         }
         GenericMethods = list.ToArray();
+    }
+
+    private ulong GenericMethodTableStride()
+    {
+        if (Meta.Version >= 29) return 16;
+        long sampled = Math.Min(Reg.GenericMethodTableCount, 256);
+        int noThunk = 0, read = 0;
+        for (long j = 0; j < sampled; j++)
+        {
+            ulong thunk = Reg.GenericMethodTable + (ulong)j * 16 + 12;
+            if (!Rd.IsMapped(thunk, 4)) break;
+            read++;
+            if (Rd.I32(thunk) == -1) noThunk++;
+        }
+        return read > 0 && noThunk * 2 >= read ? 16UL : 12UL;
+    }
+
+    private Dictionary<ulong, (UsageKind Kind, int Index)>? _legacyUsages;
+
+    private Dictionary<ulong, (UsageKind Kind, int Index)> LegacyUsages => _legacyUsages ??= BuildLegacyUsages();
+
+    private Dictionary<ulong, (UsageKind Kind, int Index)> BuildLegacyUsages()
+    {
+        var usages = new Dictionary<ulong, (UsageKind Kind, int Index)>();
+        if (Reg.MetadataUsages == 0 || Reg.MetadataUsagesCount <= 0) return usages;
+        foreach (var pair in Meta.UsagePairs)
+        {
+            if (pair.DestinationIndex >= Reg.MetadataUsagesCount) continue;
+            uint kindCode = pair.EncodedSourceIndex >> 29;
+            if (kindCode is < 1 or > 6) continue;
+            if (!Rd.TryPtr(Reg.MetadataUsages + (ulong)pair.DestinationIndex * 8, out ulong slot) || slot == 0) continue;
+            usages.TryAdd(slot, ((UsageKind)kindCode, (int)(pair.EncodedSourceIndex & 0x1FFFFFFF)));
+        }
+        return usages;
     }
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<int, GenericMethodInfo?> _specs = new();
@@ -329,6 +364,13 @@ public sealed class Il2CppProgram
     {
         kind = UsageKind.None;
         index = -1;
+        if (Meta.Version < 27)
+        {
+            if (Image.Relocations.TryGet(slotAddr, out var target) && LegacyUsages.ContainsKey(target)) slotAddr = target;
+            if (!LegacyUsages.TryGetValue(slotAddr, out var usage)) return false;
+            (kind, index) = usage;
+            return true;
+        }
         if (Image.Relocations.TryGet(slotAddr, out var through) && through != 0 && Rd.IsMapped(through, 8)) slotAddr = through;
         if (!Rd.IsMapped(slotAddr, 8)) return false;
         ulong slotValue = Rd.U64(slotAddr);
@@ -342,6 +384,11 @@ public sealed class Il2CppProgram
 
     public IEnumerable<(ulong Addr, UsageKind Kind, int Index)> UsageSlots()
     {
+        if (Meta.Version < 27)
+        {
+            foreach (var (address, usage) in LegacyUsages.OrderBy(pair => pair.Key)) yield return (address, usage.Kind, usage.Index);
+            yield break;
+        }
         foreach (var section in Image.Sections.Where(s => s.IsAlloc && s.HasFileData && !s.IsExec && s.Flags.Contains('W') && s.Name.StartsWith(".data", StringComparison.Ordinal)))
         {
             for (ulong address = (section.Addr + 7) & ~7UL; address + 8 <= section.Addr + section.Size; address += 8)

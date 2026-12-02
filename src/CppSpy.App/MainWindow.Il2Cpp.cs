@@ -421,6 +421,27 @@ public partial class MainWindow
 
     private void OnCancelBusy(object sender, RoutedEventArgs e) => _irDumpCancel?.Cancel();
 
+    private async Task ExportTextAsync(string defaultName, string title, string filter, Func<Workspace, string> generate)
+    {
+        if (_ws is null) return;
+        var dialog = new SaveFileDialog { Title = $"Export {title}", Filter = filter, FileName = defaultName };
+        if (dialog.ShowDialog(this) != true) return;
+        var workspace = _ws;
+        string path = dialog.FileName;
+        SetBusy(true, $"exporting {Path.GetFileName(path)}...");
+        try
+        {
+            string text = await Task.Run(() => generate(workspace));
+            await File.WriteAllTextAsync(path, text, new System.Text.UTF8Encoding(false));
+            SetBusy(false, $"exported {Path.GetFileName(path)}");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            SetBusy(false, $"failed to export {Path.GetFileName(path)}");
+            MessageBox.Show(this, exception.Message, "Cannot write file", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void ExportText(string defaultName, string title, string filter, Func<Workspace, string> generate)
     {
         if (_ws is null) return;

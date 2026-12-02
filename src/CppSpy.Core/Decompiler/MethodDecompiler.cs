@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using CppSpy.Core.Analysis;
 using CppSpy.Core.Il2Cpp;
 
 namespace CppSpy.Core.Decompiler;
@@ -96,22 +95,11 @@ public sealed class MethodDecompiler
         return false;
     }
 
-    private void WriteExceptionHandlers(ulong address, SourceBuilder builder)
-    {
-        if (Program.Image.FunctionAt(address) is not { } function || function.Addr != address) return;
-        var handlers = ExceptionTable.Read(Program.Image, function)
-            .GroupBy(r => r.Handler)
-            .Select(g => (Handler: g.Key, Start: g.Min(r => r.Start), End: g.Max(r => r.End), IsCatch: g.Any(r => r.IsCatch)));
-        foreach (var handler in handlers.OrderBy(h => h.Start))
-            builder.Line($"// {(handler.IsCatch ? "catch" : "cleanup")} handler at 0x{handler.Handler:X} for 0x{handler.Start:X}-0x{handler.End:X} is not shown below");
-    }
-
     public bool WriteBody(MethodInfo method, SourceBuilder builder, CSharpWriter writer)
     {
         if (method.Address == 0) return false;
         if (IsDelegateBoilerplate(method)) { Stub(builder, "implemented by the runtime (delegate member)"); return true; }
         if (WriteStateMachineHeader(ref method, builder)) return true;
-        WriteExceptionHandlers(method.Address, builder);
         bool wholeType = _deadlineTicks != 0;
         if (wholeType)
         {
@@ -142,7 +130,6 @@ public sealed class MethodDecompiler
         if (method.Address == 0) return false;
         if (IsDelegateBoilerplate(method)) { Stub(builder, "implemented by the runtime (delegate member)"); return true; }
         if (WriteStateMachineHeader(ref method, builder)) return true;
-        WriteExceptionHandlers(method.Address, builder);
         var cached = Get(method.Index);
         if (cached.Ctx is null || cached.Nodes is null) { Stub(builder, "cannot decompile: " + cached.Error); return true; }
         try { new BodyEmitter(cached.Ctx, null, builder, cpp: true).WriteBody(cached.Nodes); }
@@ -196,7 +183,6 @@ public sealed class MethodDecompiler
         var cached = _nativeCache.GetOrAdd(function.Addr, _ => new Lazy<Cached>(() => BuildNative(function))).Value;
         if (cached.Ctx is null || cached.Nodes is null) { builder.Line("// cannot decompile: " + cached.Error); return false; }
         builder.Line("// Native function with no managed signature: the parameters are guesses from the registers it reads.");
-        WriteExceptionHandlers(function.Addr, builder);
         var used = new HashSet<Var>();
         void Scan(IEnumerable<Node> nodes)
         {
@@ -211,6 +197,7 @@ public sealed class MethodDecompiler
                     case DoWhileNode doWhileNode: ExprUtil.Visit(doWhileNode.Cond, e => { if (e is VarRef r) used.Add(r.Var); }); Scan(doWhileNode.Body); break;
                     case ForNode forNode: Scan(forNode.Init); ExprUtil.Visit(forNode.Cond, e => { if (e is VarRef r) used.Add(r.Var); }); Scan(forNode.Step); Scan(forNode.Body); break;
                     case SwitchNode switchNode: ExprUtil.Visit(switchNode.Value, e => { if (e is VarRef r) used.Add(r.Var); }); foreach (var switchCase in switchNode.Cases) Scan(switchCase.Body); if (switchNode.Default is not null) Scan(switchNode.Default); break;
+                    case TryNode tryNode: Scan(tryNode.Body); Scan(tryNode.Handler); break;
                     case ReturnNode returnNode when returnNode.Value is not null: ExprUtil.Visit(returnNode.Value, e => { if (e is VarRef rr) used.Add(rr.Var); }); break;
                 }
             }

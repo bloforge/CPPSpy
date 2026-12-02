@@ -68,6 +68,19 @@ public sealed class Workspace : IDisposable
 
     public CSharpWriter? CSharp => Il2Cpp is null ? null : _writer ??= new CSharpWriter(Il2Cpp, CSharpOptions);
 
+    private UsageIndex? _usages;
+
+    public UsageIndex? CurrentUsages => _usages is { } usages && usages.IsCurrentFor(Image) ? usages : null;
+
+    public UsageIndex? EnsureUsages(CancellationToken cancellationToken = default)
+    {
+        if (Il2Cpp is not { } program) return null;
+        if (CurrentUsages is { } current) return current;
+        var built = UsageIndex.Build(program, cancellationToken);
+        _usages = built;
+        return built;
+    }
+
     public void ResetWriter() => _writer = null;
 
     public void DetachMetadata()
@@ -290,6 +303,14 @@ public sealed class Workspace : IDisposable
             return Result<DeobfuscationStats>.Fail($"failed to read '{PathDisplay.Mask(path)}': {exception.Message}");
         }
 
+        return ApplyDeobfuscationMap(program, data);
+    }
+
+    public Result<DeobfuscationStats> ApplyDeobfuscationMap(byte[] data) =>
+        Il2Cpp is { } program ? ApplyDeobfuscationMap(program, data) : Result<DeobfuscationStats>.Fail("no il2cpp metadata loaded");
+
+    private Result<DeobfuscationStats> ApplyDeobfuscationMap(Il2CppProgram program, byte[] data)
+    {
         var result = DeobfuscationMap.Apply(program, data);
         if (!result.IsOk) return result;
 

@@ -61,6 +61,8 @@ public static class CfgEdit
                 if (block.Term is not Jump jump) continue;
                 var targetBlock = jump.Target;
                 if (targetBlock == block || targetBlock == function.Entry || targetBlock.Preds.Count != 1) continue;
+                if (block.Unwind is not null || targetBlock.Handler != HandlerKind.None) continue;
+                block.Unwind = targetBlock.Unwind;
 
                 foreach (var phi in targetBlock.Phis.ToList())
                 {
@@ -92,7 +94,7 @@ public static class CfgEdit
         bool anyChanged = false;
         foreach (var emptyBlock in function.Blocks.ToList())
         {
-            if (emptyBlock == function.Entry || emptyBlock.Phis.Count > 0 || emptyBlock.Stmts.Count != 1 || emptyBlock.Stmts[0] is not Jump jump || jump.Target == emptyBlock) continue;
+            if (emptyBlock == function.Entry || emptyBlock.Handler != HandlerKind.None || emptyBlock.Phis.Count > 0 || emptyBlock.Stmts.Count != 1 || emptyBlock.Stmts[0] is not Jump jump || jump.Target == emptyBlock) continue;
             var target = jump.Target;
             if (target.Phis.Count > 0) continue;
             foreach (var predecessor in emptyBlock.Preds.ToList())

@@ -150,12 +150,21 @@ All exports ask where to write. Nothing is written without a save dialog or a fo
 |---|---|---|
 | C# Dump | `dump.cs` | All types and members from the metadata, with offsets. |
 | script.json (Il2CppDumper) | `script.json` | Method names and addresses in the Il2CppDumper layout. |
-| Names for IDA (Python) | `il2cpp_names_ida.py` | A script that sets names in IDA. |
-| Names for Ghidra (Python) | `il2cpp_names_ghidra.py` | A script that sets names in Ghidra. |
+| il2cpp.h (C Structs) | `il2cpp.h` | Each type as a C struct with its fields at their offsets, plus a static-fields struct. |
+| IDA Script (Python) | `il2cpp_names_ida.py` | A script that sets names, method prototypes and string-literal comments in IDA. |
+| Ghidra Script (Python) | `il2cpp_names_ghidra.py` | The same for Ghidra. |
 | All Scripts or selected scripts | One `.cs` and one `.cpp` per script | Recovered C# and C++, with or without method bodies. |
 | Build report | `build-report.md` | See above. |
 
-The IDA and Ghidra files are scripts. CPPSpy does not run them.
+The IDA and Ghidra files are scripts. CPPSpy does not run them. Parse `il2cpp.h` in IDA or Ghidra first, or the scripts skip the prototypes.
+
+## Find Usages
+
+Right-click a method, field, type, property, event or string literal in the sidebar and choose **Find Usages**. A tab lists each place that calls, references, reads or writes it, with the function it is in. Double-click a row to go there. Field reads and writes appear after **IL2CPP > Index Field Reads and Writes**, which decompiles every method once. The index lasts until the binary is closed.
+
+## Match with another build
+
+**IL2CPP > Match Methods with Another Build** opens a second build (a project, an APK or a library, with its metadata), pairs its types and methods with the open build, and shows how many matched and how. If you apply the match, names that differ are taken from the other build, and its function renames and comments are copied to the matching functions. Matches are structural, so check the ones you rely on.
 
 ## Projects
 

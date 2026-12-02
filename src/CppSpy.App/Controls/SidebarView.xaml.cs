@@ -29,6 +29,7 @@ public partial class SidebarView : UserControl
         {
             tree.NodeActivated += (n, preview) => NodeActivated?.Invoke(n, preview);
             tree.ExportScriptsRequested += nodes => ExportScriptsRequested?.Invoke(nodes);
+            tree.FindUsagesRequested += node => FindUsagesRequested?.Invoke(node);
         }
         TypesTree.EmptyMessage = "No managed types.\nLoad a global-metadata.dat\n(File > Load IL2CPP metadata).";
         ScriptsTree.EmptyMessage = "No scripts.\nLoad a global-metadata.dat\nto list the game's scripts.";
@@ -42,6 +43,7 @@ public partial class SidebarView : UserControl
     public event Action<ExplorerNode, bool>? NodeActivated;
 
     public event Action<IReadOnlyList<ExplorerNode>>? ExportScriptsRequested;
+    public event Action<ExplorerNode>? FindUsagesRequested;
 
     public SidebarTab Current { get; private set; } = SidebarTab.Functions;
 

@@ -16,6 +16,14 @@ public static class ForEachRecovery
                 case ForNode forNode: Run(forNode.Body, context); break;
                 case ForEachNode forEachNode: Run(forEachNode.Body, context); break;
                 case SwitchNode switchNode: foreach (var switchCase in switchNode.Cases) Run(switchCase.Body, context); if (switchNode.Default is not null) Run(switchNode.Default, context); break;
+                case TryNode tryNode:
+                    Run(tryNode.Body, context);
+                    Run(tryNode.Handler, context);
+                    if (tryNode.Kind != HandlerKind.Cleanup || tryNode.Body.Where(n => n is not LabelNode).ToList() is not [WhileNode wrapped]) break;
+                    nodes[i] = wrapped;
+                    if (TryRecover(nodes, i, wrapped, context)) { i = -1; continue; }
+                    nodes[i] = tryNode;
+                    break;
             }
             if (nodes[i] is WhileNode loop && TryRecover(nodes, i, loop, context)) i = Math.Max(-1, i - 1);
         }
@@ -115,6 +123,7 @@ public static class ForEachRecovery
                 case ForNode forNode: StripDisposeCalls(forNode.Body, context, aliases); break;
                 case ForEachNode forEachNode: StripDisposeCalls(forEachNode.Body, context, aliases); break;
                 case SwitchNode switchNode: foreach (var switchCase in switchNode.Cases) StripDisposeCalls(switchCase.Body, context, aliases); if (switchNode.Default is not null) StripDisposeCalls(switchNode.Default, context, aliases); break;
+                case TryNode tryNode: StripDisposeCalls(tryNode.Body, context, aliases); break;
             }
         }
     }

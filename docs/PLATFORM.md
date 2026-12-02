@@ -29,7 +29,7 @@ Windows on ARM is not a target. The release exe is `win-x64` only.
 |---|---|
 | ELF shared object (`.so`) | 64-bit, little-endian, arm64-v8a only. |
 | `.apk` and `.aab` | The `arm64-v8a` `.so` files inside are listed. `libil2cpp.so` is opened by default. If there are several libraries and none is `libil2cpp.so`, you choose one. |
-| Unity IL2CPP | `global-metadata.dat` versions 27 and 29 to 39. Version 39 is partial. Version 28 is rejected because its layout is untested. Versions 24 to 26 (Unity 2019) are rejected. |
+| Unity IL2CPP | `global-metadata.dat` versions 24.2 to 39. Versions 24 to 26 (Unity 2019 and 2020.1) and 28 load but are untested against a real build. Version 39 is partial. Metadata 24.0 and 24.1 (Unity 2018) are rejected. |
 | Project files | `.cppspy`, made by CPPSpy. |
 
 The metadata is read from the archive, from the folder of the library, or from a file you pick.

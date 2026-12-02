@@ -113,6 +113,8 @@
                     <MenuItem Command="{x:Static local:AppCommands.ApplyDeobfuscationMap}"/>
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.ScanAntiCheat}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.IndexFieldAccesses}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.MatchBuild}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportBuildReport}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportMethodDump}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportIrDump}"/>
@@ -124,6 +126,7 @@
                     <MenuItem Command="{x:Static local:AppCommands.ExportDummyDlls}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportNormalDlls}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportScript}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportHeader}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportIda}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportGhidra}"/>
                 </MenuItem>

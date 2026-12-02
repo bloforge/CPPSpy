@@ -404,6 +404,8 @@ public sealed class PhiNode
     public Dictionary<Block, Expr> Inputs { get; } = new();
 }
 
+public enum HandlerKind { None, Catch, Cleanup }
+
 public sealed class Block
 {
     public Block(ulong address) => Addr = address;
@@ -414,6 +416,9 @@ public sealed class Block
     public List<Block> Succs { get; } = new();
     public List<PhiNode> Phis { get; } = new();
     public Terminator? Term => Stmts.Count > 0 ? Stmts[^1] as Terminator : null;
+
+    public Block? Unwind { get; set; }
+    public HandlerKind Handler { get; set; }
 
     public Block? IDom { get; set; }
     public int Rpo { get; set; } = -1;

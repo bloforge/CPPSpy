@@ -100,7 +100,8 @@ public sealed class TypeTable
         ulong data = _rd.Ptr(typePointer);
         uint bits = _rd.U32(typePointer + 8);
         byte code = (byte)((bits >> 16) & 0xFF);
-        bool byref = ((bits >> 29) & 1) != 0, pinned = ((bits >> 30) & 1) != 0;
+        int byrefBit = _md.Version < 27 ? 30 : 29;
+        bool byref = ((bits >> byrefBit) & 1) != 0, pinned = ((bits >> (byrefBit + 1)) & 1) != 0;
 
         switch (code)
         {
@@ -108,8 +109,8 @@ public sealed class TypeTable
                 return new TypeRef { Code = code, ByRef = byref, Pinned = pinned, TypeDef = (int)data };
             case Et.GenericInst:
                 {
-                    ulong defType = _rd.Ptr(data), inst = _rd.Ptr(data + 8);
-                    var definition = Decode(defType);
+                    ulong inst = _rd.Ptr(data + 8);
+                    var definition = _md.Version < 27 ? LegacyGenericDefinition(_rd.U64(data)) : Decode(_rd.Ptr(data));
                     uint argc = _rd.U32(inst);
                     ulong argv = _rd.Ptr(inst + 8);
                     var args = new TypeRef[argc];
@@ -140,6 +141,13 @@ public sealed class TypeTable
             default:
                 return new TypeRef { Code = code, ByRef = byref, Pinned = pinned };
         }
+    }
+
+    private TypeRef LegacyGenericDefinition(ulong typeDefIndex)
+    {
+        if (typeDefIndex >= (ulong)_md.Types.Length) return Unknown;
+        int index = (int)typeDefIndex;
+        return new TypeRef { Code = _md.Types[index].IsValueType ? Et.ValueType : Et.Class, TypeDef = index };
     }
 
     private static string? Keyword(byte code) => code switch

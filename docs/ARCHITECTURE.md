@@ -19,7 +19,7 @@ Core depends on three packages: Capstone (`Gee.External.Capstone`), Roslyn scrip
 | `Arch` | The arm64-v8a disassembler and the arm64-v8a assembler used by the patch dialog. |
 | `Decompiler` | Turns arm64-v8a code into IR, then into C#, C++, and pseudo C text. See below. |
 | `Explorer` | Builds the sidebar trees (`ExplorerBuilder`) from the loaded image and the IL2CPP program. The node types are in `ExplorerModel.cs`. |
-| `Il2Cpp` | The `global-metadata.dat` parser (versions 27 and 29 to 39; 39 is partial, 28 is rejected), metadata repair, the registration table locator, the type system, the C# writer, and the exporters for `dump.cs`, `script.json`, the IDA and Ghidra scripts, and the per-script files. Also `ApkArchive`, which reads `.apk` and `.aab` files. |
+| `Il2Cpp` | The `global-metadata.dat` parser (versions 24.2 to 39; 24 to 26 and 28 are untested, 39 is partial), metadata repair, the registration table locator, the type system, the C# writer, and the exporters for `dump.cs`, `script.json`, the IDA and Ghidra scripts, and the per-script files. Also `ApkArchive`, which reads `.apk` and `.aab` files. |
 | `Naming` | The name for an unnamed native function (`unnamed_function_<address>`), and `StableNames`, which builds names for obfuscated metadata items. |
 | `Scripting` | `ScriptEngine`, the Roslyn host behind the console. |
 

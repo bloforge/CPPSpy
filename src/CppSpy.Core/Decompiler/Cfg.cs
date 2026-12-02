@@ -95,7 +95,15 @@ public sealed class Cfg
                 if (Dominates(successorBlock, loopBlock)) BackEdges.Add((loopBlock, successorBlock));
     }
 
-    public static IEnumerable<Block> SuccessorsOf(Block block) => block.Term switch
+    public static IEnumerable<Block> SuccessorsOf(Block block)
+    {
+        var normal = NormalSuccessorsOf(block);
+        return block.Unwind is { } pad && !normal.Contains(pad) ? normal.Append(pad) : normal;
+    }
+
+    public static bool IsUnwindOnly(Block from, Block to) => from.Unwind == to && !NormalSuccessorsOf(from).Contains(to);
+
+    public static IEnumerable<Block> NormalSuccessorsOf(Block block) => block.Term switch
     {
         Jump jump => new[] { jump.Target },
         CondJump conditionalJump => conditionalJump.IfTrue == conditionalJump.IfFalse ? new[] { conditionalJump.IfTrue } : new[] { conditionalJump.IfTrue, conditionalJump.IfFalse },
@@ -152,7 +160,7 @@ public sealed class Cfg
 
     public Dictionary<Block, Block?> PostDominators()
     {
-        var exits = Rpo.Where(b => b.Succs.Count == 0).ToList();
+        var exits = Rpo.Where(b => !NormalSuccessorsOf(b).Any()).ToList();
         var order = new List<Block>();
         var seen = new HashSet<Block>();
         var stack = new Stack<(Block B, int Next)>();
@@ -168,7 +176,7 @@ public sealed class Cfg
                 {
                     stack.Push((block, i + 1));
                     var predecessor = block.Preds[i];
-                    if (predecessor.Rpo >= 0 && seen.Add(predecessor)) stack.Push((predecessor, 0));
+                    if (predecessor.Rpo >= 0 && !IsUnwindOnly(predecessor, block) && seen.Add(predecessor)) stack.Push((predecessor, 0));
                 }
                 else post.Add(block);
             }
@@ -188,7 +196,7 @@ public sealed class Cfg
                 if (exits.Contains(orderBlock)) continue;
                 Block? candidate = null;
                 bool first = true;
-                foreach (var successor in orderBlock.Succs)
+                foreach (var successor in NormalSuccessorsOf(orderBlock))
                 {
                     if (!ipdom.ContainsKey(successor) && !exits.Contains(successor)) continue;
                     if (first) { candidate = successor; first = false; }

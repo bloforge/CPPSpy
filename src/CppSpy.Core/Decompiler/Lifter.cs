@@ -20,6 +20,8 @@ public sealed class DefaultLiftContext : ILiftContext
 public sealed class Lifter
 {
     public const ulong MaxFunctionBytes = 200_000;
+    public const string ExceptionName = "__exception";
+    public const string SelectorName = "__exception_selector";
 
     private readonly BinaryImage _image;
     private readonly ILiftContext _ctx;
@@ -41,6 +43,7 @@ public sealed class Lifter
     private Dictionary<Block, long> _entrySp = new();
     private string? _failure;
     private int _tempCounter;
+    private List<Analysis.ExceptionTable.Region> _handlers = new();
 
     private Var NewTemp() => _fn.Arch(RegClass.Int, 100 + _tempCounter++);
 
@@ -61,6 +64,9 @@ public sealed class Lifter
 
         _failure = null;
         _tempCounter = 0;
+        _handlers = _image.FunctionAt(addr) is { } owner && owner.Addr == addr
+            ? Analysis.ExceptionTable.Read(_image, owner).Where(r => InFunction(r.Handler) && r.Start < r.End).ToList()
+            : new List<Analysis.ExceptionTable.Region>();
         BuildBlocks();
         LiftBlocks();
         if (_failure is not null) return Result<IrFunction>.Fail(_failure);
@@ -92,6 +98,13 @@ public sealed class Lifter
             if (A64.BranchTarget(pc, w) is { } t && _ctx.IsNoReturn(t)) leaders.Add(pc + 4);
         }
 
+        foreach (var region in _handlers)
+        {
+            leaders.Add(region.Handler);
+            for (ulong pc = Math.Max(region.Start, _start) & ~3UL; pc < region.End && pc + 4 < _end; pc += 4)
+                if (IsCall(WordAt(pc))) leaders.Add(pc + 4);
+        }
+
         foreach (ulong a in leaders)
         {
             var block = new Block(a);
@@ -99,6 +112,33 @@ public sealed class Lifter
             _fn.Blocks.Add(block);
         }
         for (int i = 0; i < _fn.Blocks.Count; i++) _fn.Blocks[i].Index = i;
+        AttachHandlers();
+    }
+
+    private static bool IsCall(uint word) => A64.IsBl(word) || A64.IsBlr(word);
+
+    private void AttachHandlers()
+    {
+        if (_handlers.Count == 0) return;
+        foreach (var region in _handlers)
+        {
+            var pad = _blockAt[region.Handler];
+            var kind = region.IsCatch ? HandlerKind.Catch : HandlerKind.Cleanup;
+            if (pad.Handler != HandlerKind.Catch) pad.Handler = kind;
+        }
+        Block? current = null;
+        for (int i = 0; i < _words.Length; i++)
+        {
+            ulong pc = _start + (ulong)i * 4;
+            if (_blockAt.TryGetValue(pc, out var leader)) current = leader;
+            if (current is null || !IsCall(_words[i])) continue;
+            foreach (var region in _handlers)
+            {
+                if (pc < region.Start || pc >= region.End) continue;
+                current.Unwind = _blockAt[region.Handler];
+                break;
+            }
+        }
     }
 
     private static bool EndsBlock(uint word) =>
@@ -167,6 +207,11 @@ public sealed class Lifter
         _spKnown = true;
         int idx = (int)((block.Addr - _start) / 4);
         bool ended = false;
+        if (block.Handler != HandlerKind.None)
+        {
+            Emit(new Assign(X(0), new Intrinsic(ExceptionName, new List<Expr>())), block.Addr);
+            Emit(new Assign(X(1), new Intrinsic(SelectorName, new List<Expr>())), block.Addr);
+        }
         for (int i = idx; i < _words.Length; i++)
         {
             ulong pc = _start + (ulong)i * 4;
@@ -186,6 +231,7 @@ public sealed class Lifter
         {
             Terminate(new Unreachable { Addr = _end, Reason = "falls off the end of the function" });
         }
+        if (block.Unwind is { } pad) Flow(block, pad, work);
     }
 
     private void Flow(Block from, Block? to, Queue<Block> work)
@@ -1721,6 +1767,7 @@ public sealed class Lifter
                     Link(linkBlock, s.Default);
                     break;
             }
+            if (linkBlock.Unwind is { } pad) Link(linkBlock, pad);
         }
 
         var reach = new HashSet<Block>();
@@ -1737,7 +1784,7 @@ public sealed class Lifter
         {
             _fn.Blocks.RemoveAll(b => !reach.Contains(b));
             foreach (var predecessorOwner in _fn.Blocks) predecessorOwner.Preds.RemoveAll(p => !reach.Contains(p));
-            _fn.Notes.Add($"{dropped} unreachable block(s) omitted (exception handlers and dead code)");
+            _fn.Notes.Add($"{dropped} unreachable block(s) omitted");
         }
         for (int i = 0; i < _fn.Blocks.Count; i++) _fn.Blocks[i].Index = i;
     }

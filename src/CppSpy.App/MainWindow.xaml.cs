@@ -68,6 +68,7 @@ public partial class MainWindow : Window
         RegisterCommands();
         Sidebar.NodeActivated += ActivateNode;
         Sidebar.ExportScriptsRequested += async nodes => await ExportSelectedScriptsAsync(nodes);
+        Sidebar.FindUsagesRequested += async node => await FindUsagesAsync(node);
         XRefs.Navigate += addr => NavigateTo(addr);
         Welcome.OpenRequested += async () => await OpenBinaryDialogAsync();
         Welcome.OpenProjectRequested += async () => await OpenProjectDialogAsync();
@@ -150,6 +151,9 @@ public partial class MainWindow : Window
         Bind(AppCommands.ShowScripts, () => Sidebar.SelectTab(SidebarTab.Scripts), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportAllScripts, async () => await ExportAllScriptsAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ScanAntiCheat, async () => await ScanAntiCheatAsync(), () => _ws?.Il2Cpp is not null);
+        Bind(AppCommands.IndexFieldAccesses, async () => await IndexFieldAccessesAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);
+        Bind(AppCommands.MatchBuild, async () => await MatchBuildAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);
+        Bind(AppCommands.ExportHeader, async () => await ExportTextAsync("il2cpp.h", "il2cpp.h", "C header (*.h)|*.h", headerSource => HeaderExporter.Write(headerSource.Il2Cpp!, headerSource.Decompiler!.Environment.Model)), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportBuildReport, () => ExportBuildReport(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportMethodDump, () => ExportMethodDump(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportIrDump, async () => await ExportIrDumpAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);
@@ -159,8 +163,8 @@ public partial class MainWindow : Window
         Bind(AppCommands.ExportDummyDlls, async () => await ExportDummyDllsAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportNormalDlls, async () => await ExportNormalDllsAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);
         Bind(AppCommands.ExportScript, () => ExportText("script.json", "Il2CppDumper script.json", "JSON (*.json)|*.json", workspace => Il2CppExporter.ScriptJson(workspace.Image)), () => _ws?.Il2Cpp is not null);
-        Bind(AppCommands.ExportIda, () => ExportText("il2cpp_names_ida.py", "IDA names script", "Python (*.py)|*.py", exportWorkspace => Il2CppExporter.IdaScript(exportWorkspace.Image)), () => _ws?.Il2Cpp is not null);
-        Bind(AppCommands.ExportGhidra, () => ExportText("il2cpp_names_ghidra.py", "Ghidra names script", "Python (*.py)|*.py", exportSource => Il2CppExporter.GhidraScript(exportSource.Image)), () => _ws?.Il2Cpp is not null);
+        Bind(AppCommands.ExportIda, async () => await ExportTextAsync("il2cpp_names_ida.py", "IDA script", "Python (*.py)|*.py", exportWorkspace => Il2CppExporter.IdaScript(exportWorkspace.Image, exportWorkspace.Decompiler?.Environment.Model)), () => _ws?.Il2Cpp is not null);
+        Bind(AppCommands.ExportGhidra, async () => await ExportTextAsync("il2cpp_names_ghidra.py", "Ghidra script", "Python (*.py)|*.py", exportSource => Il2CppExporter.GhidraScript(exportSource.Image, exportSource.Decompiler?.Environment.Model)), () => _ws?.Il2Cpp is not null);
 
         Bind(AppCommands.Console, () => ToggleConsole());
         Bind(AppCommands.RunScript, async () => await RunScriptAsync(), () => HasImage);
