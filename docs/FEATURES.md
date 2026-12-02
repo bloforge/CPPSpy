@@ -190,3 +190,8 @@ The Theme menu has Follow System, Light, and Dark. The app has premade backgroun
 - The file is `docs/Announcements.md`. [CONTRIBUTING](../CONTRIBUTING.md#announcements) says how to publish one.
 - An edit reaches an open copy of CPPSpy within about ten seconds of the push.
 - See [PRIVACY](PRIVACY.md) for exactly what is sent.
+
+
+### Registration validation
+
+Generic method registration is resolved by checking candidate pointer arrays against every generic-method table row: method-spec indices, generic method pointer indices, invoker indices, and executable targets must agree. The row stride is selected from the validated 12-byte or 16-byte layout. If more than one candidate remains valid, CPPSpy leaves generic-method pointer resolution unavailable rather than selecting an array based only on its size. Per-assembly method pointers are still resolved independently.

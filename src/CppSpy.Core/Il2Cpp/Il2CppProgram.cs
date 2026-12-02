@@ -180,12 +180,12 @@ public sealed class Il2CppProgram
 
     private void ResolveGenericMethods()
     {
-        if (Reg.MethodSpecsCount <= 0 || Reg.GenericMethodTableCount <= 0 || Reg.GenericMethodPointers == 0) return;
+        if (Reg.MethodSpecsCount <= 0 || Reg.GenericMethodTableCount <= 0 || Reg.GenericMethodPointers == 0 || Reg.GenericMethodTableStride is not (12 or 16)) return;
 
         var list = new List<GenericMethodInfo>();
         for (long j = 0; j < Reg.GenericMethodTableCount; j++)
         {
-            ulong entry = Reg.GenericMethodTable + (ulong)j * 16;
+            ulong entry = Reg.GenericMethodTable + (ulong)j * (ulong)Reg.GenericMethodTableStride;
             if (!Rd.IsMapped(entry, 16)) break;
             int specIndex = Rd.I32(entry), ptrIndex = Rd.I32(entry + 4);
             if (specIndex < 0 || specIndex >= Reg.MethodSpecsCount || ptrIndex < 0 || ptrIndex >= Reg.GenericMethodPointersCount) continue;
