@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.5 - 2026-12-02
+
+- Libraries with damaged or forged section headers load from their program headers instead of failing. A broken symbol, version, or relocation table is skipped and the rest of the file still loads. What was skipped is shown in the status bar and listed under Load warnings in the build report.
+- Section counts and name indexes stored in section 0 (more than 65,279 sections) are read.
+- Metadata whose types, methods, or assemblies point outside their tables loads with those ranges emptied, instead of failing later in a view. The counts are listed under Load warnings.
+- A damaged `.apk` or `.aab` entry gives an error that names it instead of a crash. If only the archive's `global-metadata.dat` can't be read, the library still opens without it.
+- The control-flow graph resolves clang and gcc jump tables (`ldrb`, `ldrh` and `ldrsw` entries) and draws one edge for each switch case. Tables it can't resolve keep the inferred edges.
+- The disassembler keeps one Capstone handle per thread instead of opening one on every call, which speeds up the search index and the decompiler.
+
 ## 0.7.4 - 2026-11-30
 
 - The announcement popup has a glass look. Its background is the blurred view behind it, under a dark tint, the same as the buttons.

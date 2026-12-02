@@ -70,20 +70,28 @@ public sealed class ApkArchive : IDisposable
     public string? MetadataEntry() =>
         _zip.Entries.Select(e => e.FullName).FirstOrDefault(n => n.EndsWith("Metadata/global-metadata.dat", StringComparison.OrdinalIgnoreCase));
 
-    public byte[]? Read(string entryName)
+    public Result<byte[]> Read(string entryName)
     {
         var entry = _zip.GetEntry(entryName);
-        if (entry is null) return null;
-        using var stream = entry.Open();
-        var buffer = new byte[entry.Length];
-        int bytesRead = 0;
-        while (bytesRead < buffer.Length)
+        if (entry is null) return Result<byte[]>.Fail($"'{entryName}' not found in {PathDisplay.Mask(Path)}");
+        if (entry.Length > Array.MaxLength) return Result<byte[]>.Fail($"'{entryName}' is too large to load ({entry.Length:N0} bytes)");
+        try
         {
-            int count = stream.Read(buffer, bytesRead, buffer.Length - bytesRead);
-            if (count <= 0) break;
-            bytesRead += count;
+            using var stream = entry.Open();
+            var buffer = new byte[entry.Length];
+            int bytesRead = 0;
+            while (bytesRead < buffer.Length)
+            {
+                int count = stream.Read(buffer, bytesRead, buffer.Length - bytesRead);
+                if (count <= 0) break;
+                bytesRead += count;
+            }
+            return Result<byte[]>.Ok(bytesRead == buffer.Length ? buffer : buffer[..bytesRead]);
         }
-        return bytesRead == buffer.Length ? buffer : buffer[..bytesRead];
+        catch (Exception exception) when (exception is IOException or InvalidDataException)
+        {
+            return Result<byte[]>.Fail($"failed to read '{entryName}' from {PathDisplay.Mask(Path)}: {exception.Message}");
+        }
     }
 
     public void Dispose() => _zip.Dispose();

@@ -115,10 +115,17 @@ public sealed class Workspace : IDisposable
             entry = prompts.ChooseEntry?.Invoke(libraries);
             if (entry is null) return Result<Workspace>.Fail("cancelled");
         }
-        byte[]? libraryBytes = archive.Read(entry);
-        if (libraryBytes is null) return Result<Workspace>.Fail($"'{entry}' not found in {archivePath}");
+        var libraryRead = archive.Read(entry);
+        if (!libraryRead.IsOk) return Result<Workspace>.Fail(libraryRead.Error!);
+        byte[] libraryBytes = libraryRead.Value!;
         string? metaEntry = Il2CppLocator.LooksLikeIl2CppName(entry) ? archive.MetadataEntry() : null;
-        byte[]? metadataBytes = metaEntry is null ? null : archive.Read(metaEntry);
+        byte[]? metadataBytes = null;
+        if (metaEntry is not null)
+        {
+            var metadataRead = archive.Read(metaEntry);
+            if (metadataRead.IsOk) metadataBytes = metadataRead.Value;
+            else { progress?.Report(metadataRead.Error!); metaEntry = null; }
+        }
         string display = archivePath + "!/" + entry;
 
         var loaded = await Task.Run(() =>
@@ -244,6 +251,7 @@ public sealed class Workspace : IDisposable
 
             var parsed = MetadataParser.Parse(data);
             if (!parsed.IsOk) return Result<ApplyStats>.Fail(parsed.Error!);
+            foreach (var warning in parsed.Value!.Warnings) progress?.Report(warning);
             progress?.Report($"Locating IL2CPP registration tables ({parsed.Value!.Types.Length:N0} types, {parsed.Value.Methods.Length:N0} methods)...");
             var program = Il2CppProgram.Build(Image, parsed.Value!);
             if (!program.IsOk) return Result<ApplyStats>.Fail(program.Error!);

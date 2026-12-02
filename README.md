@@ -86,7 +86,7 @@ Every build leaves one `CppSpy.exe` in `src\CppSpy.App\bin\<configuration>\net10
 - Function boundaries come from symbols, PLT, `.eh_frame` and heuristics. Hand-written assembly without unwind data can be missed or mis-sized.
 - Pseudocode is not a decompiler. It has no type recovery and no full control-flow structuring.
 - The offline assembler covers the instructions patching needs, not the whole arm64-v8a instruction set.
-- Stripped jump tables are not resolved. Unreached blocks appear as inferred switch cases of the preceding `br`.
+- Jump tables are resolved for the common clang and gcc patterns. Other indirect jumps are not, and unreached blocks after them appear as inferred switch cases of the preceding `br`.
 - Recovered C# does not yet handle try/catch/finally, async and iterator state machines, or multi-dimensional arrays. Very large methods are skipped in whole-type views.
 
 ## Repository layout

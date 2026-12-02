@@ -78,12 +78,14 @@ public sealed class Il2CppMetadata
 
     public MetadataRecoveryReport? Recovery { get; set; }
 
+    public List<string> Warnings { get; } = new();
+
     public string GetString(int index)
     {
         if (index < 0 || index >= StringSize) return "";
         if (_strings.TryGetValue(index, out var text)) return text;
-        int start = StringOffset + index, end = start;
-        while (end < Data.Length && Data[end] != 0) end++;
+        int start = StringOffset + index, end = start, limit = (int)Math.Min((long)StringOffset + StringSize, Data.Length);
+        while (end < limit && Data[end] != 0) end++;
         text = Encoding.UTF8.GetString(Data, start, end - start);
         _strings[index] = text;
         return text;
@@ -121,22 +123,76 @@ public static class MetadataParser
         int version = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(4));
         try
         {
-            return version switch
-            {
-                27 or (>= 29 and <= 37) => ParseModern(data, version),
-                38 or 39 => MetadataParserV39.Parse(data, version),
-                >= 24 and <= 26 => Result<Il2CppMetadata>.Fail(
-                    $"metadata version {version} (Unity 2019.x) is not supported yet; versions 27 to 39 are supported (28 untested; 38 and 39 only partially)"),
-                28 => Result<Il2CppMetadata>.Fail(
-                    "metadata version 28 is untested (no sample to verify its header layout against); version 27 is supported"),
-                _ => Result<Il2CppMetadata>.Fail($"unsupported metadata version {version}"),
-            };
+            var parsed = ParseVersion(data, version);
+            if (parsed.IsOk) ClampRanges(parsed.Value!);
+            return parsed;
         }
         catch (Exception e) when (e is ArgumentOutOfRangeException or OverflowException or InvalidDataException or IndexOutOfRangeException)
         {
             return Result<Il2CppMetadata>.Fail($"corrupt global-metadata.dat (version {version}): {e.Message}");
         }
     }
+
+    private static void ClampRanges(Il2CppMetadata metadata)
+    {
+        int badTypes = 0, badMethods = 0, badImages = 0;
+        static bool Fits(int start, int count, int length) => count == 0 || (start >= 0 && (long)start + count <= length);
+
+        var types = metadata.Types;
+        for (int i = 0; i < types.Length; i++)
+        {
+            var type = types[i];
+            var fixedType = type with
+            {
+                FieldCount = Fits(type.FieldStart, type.FieldCount, metadata.Fields.Length) ? type.FieldCount : (ushort)0,
+                MethodCount = Fits(type.MethodStart, type.MethodCount, metadata.Methods.Length) ? type.MethodCount : (ushort)0,
+                EventCount = Fits(type.EventStart, type.EventCount, metadata.Events.Length) ? type.EventCount : (ushort)0,
+                PropertyCount = Fits(type.PropertyStart, type.PropertyCount, metadata.Properties.Length) ? type.PropertyCount : (ushort)0,
+                NestedTypeCount = Fits(type.NestedTypesStart, type.NestedTypeCount, metadata.NestedTypes.Length) ? type.NestedTypeCount : (ushort)0,
+                InterfacesCount = Fits(type.InterfacesStart, type.InterfacesCount, metadata.Interfaces.Length) ? type.InterfacesCount : (ushort)0,
+                VtableCount = Fits(type.VtableStart, type.VtableCount, metadata.VtableMethods.Length) ? type.VtableCount : (ushort)0,
+                InterfaceOffsetsCount = Fits(type.InterfaceOffsetsStart, type.InterfaceOffsetsCount, metadata.InterfaceOffsets.Length) ? type.InterfaceOffsetsCount : (ushort)0,
+            };
+            if (fixedType == type) continue;
+            types[i] = fixedType;
+            badTypes++;
+        }
+
+        var methods = metadata.Methods;
+        for (int i = 0; i < methods.Length; i++)
+        {
+            var method = methods[i];
+            bool parametersFit = Fits(method.ParameterStart, method.ParameterCount, metadata.Parameters.Length);
+            bool declaringFits = method.DeclaringType >= 0 && method.DeclaringType < types.Length;
+            if (parametersFit && declaringFits) continue;
+            methods[i] = method with { ParameterCount = parametersFit ? method.ParameterCount : (ushort)0, DeclaringType = declaringFits ? method.DeclaringType : 0 };
+            badMethods++;
+        }
+
+        var images = metadata.Images;
+        for (int i = 0; i < images.Length; i++)
+        {
+            var image = images[i];
+            if (image.TypeCount <= int.MaxValue && Fits(image.TypeStart, (int)image.TypeCount, types.Length)) continue;
+            images[i] = image with { TypeCount = 0 };
+            badImages++;
+        }
+
+        if (badTypes > 0) metadata.Warnings.Add($"{badTypes:N0} types had member ranges outside their tables; those members are hidden");
+        if (badMethods > 0) metadata.Warnings.Add($"{badMethods:N0} methods had a bad declaring type or parameter range");
+        if (badImages > 0) metadata.Warnings.Add($"{badImages:N0} assemblies had a type range outside the type table");
+    }
+
+    private static Result<Il2CppMetadata> ParseVersion(byte[] data, int version) => version switch
+    {
+        27 or (>= 29 and <= 37) => ParseModern(data, version),
+        38 or 39 => MetadataParserV39.Parse(data, version),
+        >= 24 and <= 26 => Result<Il2CppMetadata>.Fail(
+            $"metadata version {version} (Unity 2019.x) is not supported yet; versions 27 to 39 are supported (28 untested; 38 and 39 only partially)"),
+        28 => Result<Il2CppMetadata>.Fail(
+            "metadata version 28 is untested (no sample to verify its header layout against); version 27 is supported"),
+        _ => Result<Il2CppMetadata>.Fail($"unsupported metadata version {version}"),
+    };
 
     private enum H
     {

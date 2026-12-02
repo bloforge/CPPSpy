@@ -6,6 +6,7 @@ public static class Analyzer
 {
     public static void Run(BinaryImage image, IDemangler? demangler = null, CancellationToken cancellationToken = default, IProgress<string>? progress = null)
     {
+        foreach (var warning in image.LoadWarnings) progress?.Report(warning);
         progress?.Report("finding functions");
         image.Functions = FunctionFinder.Find(image);
         cancellationToken.ThrowIfCancellationRequested();
@@ -31,7 +32,11 @@ public static class Analyzer
     {
         var disassembly = Arm64Disassembler.Disassemble(image, function);
         if (!disassembly.IsOk) return Result<Function>.Fail(disassembly.Error!);
-        if (function.BasicBlocks.Count == 0) BasicBlockBuilder.Build(function);
+        if (function.BasicBlocks.Count == 0)
+        {
+            JumpTableResolver.Resolve(image, function);
+            BasicBlockBuilder.Build(function);
+        }
         return Result<Function>.Ok(function);
     }
 }

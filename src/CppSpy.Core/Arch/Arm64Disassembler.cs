@@ -6,12 +6,13 @@ namespace CppSpy.Core.Arch;
 
 public static class Arm64Disassembler
 {
+    [ThreadStatic] private static CapstoneArm64Disassembler? _capstone;
+
     public static IReadOnlyList<Instruction> Disassemble(ReadOnlySpan<byte> code, ulong startAddress)
     {
         byte[] buffer = code.ToArray();
         var result = new List<Instruction>(buffer.Length / 4);
-        using var capstone = CapstoneDisassembler.CreateArm64Disassembler(Arm64DisassembleMode.Arm);
-        capstone.EnableInstructionDetails = false;
+        var capstone = _capstone ??= CreateCapstone();
 
         int position = 0;
         while (position + 4 <= buffer.Length)
@@ -32,6 +33,13 @@ public static class Arm64Disassembler
         for (; position < buffer.Length; position++)
             result.Add(new Instruction(startAddress + (ulong)position, new[] { buffer[position] }, ".byte", $"0x{buffer[position]:x2}"));
         return result;
+    }
+
+    private static CapstoneArm64Disassembler CreateCapstone()
+    {
+        var capstone = CapstoneDisassembler.CreateArm64Disassembler(Arm64DisassembleMode.Arm);
+        capstone.EnableInstructionDetails = false;
+        return capstone;
     }
 
     public static Result<IReadOnlyList<Instruction>> DisassembleRange(BinaryImage image, ulong address, int size)

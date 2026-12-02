@@ -19,6 +19,7 @@ public static class BasicBlockBuilder
             uint word = words[i];
             if (A64.BranchTarget(instructions[i].Addr, word) is { } jumpTarget && !A64.IsBl(word) && function.Contains(jumpTarget)) leaders.Add(jumpTarget);
             if (EndsBlock(word) && i + 1 < instructions.Count) leaders.Add(instructions[i + 1].Addr);
+            if (function.JumpTables.TryGetValue(instructions[i].Addr, out var cases)) leaders.UnionWith(cases);
         }
 
         var pending = new List<(int Start, int Last, List<BlockEdge> Edges)>();
@@ -43,6 +44,10 @@ public static class BasicBlockBuilder
                 if (target is { } conditionalTarget && function.Contains(conditionalTarget)) edges.Add(new BlockEdge(conditionalTarget, EdgeKind.ConditionalTrue));
                 if (hasNext) edges.Add(new BlockEdge(next, EdgeKind.ConditionalFalse));
             }
+            else if (function.JumpTables.TryGetValue(programCounter, out var cases))
+            {
+                foreach (ulong caseTarget in cases.Distinct()) edges.Add(new BlockEdge(caseTarget, EdgeKind.Indirect));
+            }
             else if (!A64.IsRet(word) && !A64.IsBr(word) && hasNext)
             {
                 edges.Add(new BlockEdge(next, EdgeKind.Fallthrough));
@@ -60,7 +65,8 @@ public static class BasicBlockBuilder
             ulong blockStart = instructions[pending[blockIndex].Start].Addr;
             if (!reached.Contains(blockStart) && lastDispatch >= 0)
                 pending[lastDispatch].Edges.Add(new BlockEdge(blockStart, EdgeKind.Indirect));
-            if (A64.IsBr(words[pending[blockIndex].Last])) lastDispatch = blockIndex;
+            int last = pending[blockIndex].Last;
+            if (A64.IsBr(words[last])) lastDispatch = function.JumpTables.ContainsKey(instructions[last].Addr) ? -1 : blockIndex;
         }
 
         foreach (var (first, lastIndex, edges) in pending)

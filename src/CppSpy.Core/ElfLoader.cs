@@ -6,7 +6,9 @@ namespace CppSpy.Core;
 public static class ElfLoader
 {
     private const ushort EM_AARCH64 = 183;
-    private const uint SHT_SYMTAB = 2, SHT_RELA = 4, SHT_DYNAMIC = 6, SHT_DYNSYM = 11,
+    private const int SHN_XINDEX = 0xFFFF;
+    private const ulong SHF_ALLOC = 2, SHF_EXECINSTR = 4;
+    private const uint SHT_SYMTAB = 2, SHT_RELA = 4, SHT_DYNAMIC = 6, SHT_NOBITS = 8, SHT_DYNSYM = 11,
                        SHT_GNU_VERNEED = 0x6ffffffe, SHT_GNU_VERSYM = 0x6fffffff;
     private const long DT_NEEDED = 1, DT_SONAME = 14, DT_HASH = 4, DT_STRTAB = 5, DT_SYMTAB = 6, DT_RELA = 7,
                        DT_RELASZ = 8, DT_STRSZ = 10, DT_JMPREL = 23, DT_PLTRELSZ = 2, DT_GNU_HASH = 0x6ffffef5,
@@ -49,18 +51,27 @@ public static class ElfLoader
         int programHeaderEntrySize = U16(raw, 0x36), programHeaderCount = U16(raw, 0x38);
         int sectionHeaderEntrySize = U16(raw, 0x3A), sectionHeaderCount = U16(raw, 0x3C), sectionNameIndex = U16(raw, 0x3E);
 
+        var warnings = new List<string>();
         var segments = ParseSegments(raw, programHeaderOffset, programHeaderEntrySize, programHeaderCount);
-        var rawSections = ParseSectionHeaders(raw, sectionHeaderOffset, sectionHeaderEntrySize, sectionHeaderCount);
+        if (!segments.Any(s => s.Type == "LOAD")) return Result<BinaryImage>.Fail($"{path} has no loadable segments");
+        var rawSections = Optional(warnings, "section headers", new List<RawSection>(),
+            () => ParseSectionHeaders(raw, sectionHeaderOffset, sectionHeaderEntrySize, sectionHeaderCount));
+        if (sectionNameIndex == SHN_XINDEX && rawSections.Count > 0) sectionNameIndex = (int)rawSections[0].Link;
+        if (rawSections.Count > 0 && FirstForgedSection(raw, rawSections, segments) is { } forged)
+        {
+            warnings.Add($"section headers do not match the program headers (section {forged}), using segments instead");
+            rawSections.Clear();
+        }
         var sections = ReadSections(raw, rawSections, sectionNameIndex);
         AddMissingSections(sections, segments);
 
-        var dynamicInfo = ParseDynamicSegment(raw, segments);
-        var dynamicSymbols = ReadDynamicSymbols(raw, rawSections, segments, dynamicInfo);
-        var (versionLibrary, versionSymbols) = ReadVersionInfo(raw, rawSections);
-        var (relocations, gotSlotToSymbol) = ReadRelocations(raw, rawSections, segments, dynamicInfo, dynamicSymbols);
+        var dynamicInfo = Optional(warnings, "dynamic segment", null, () => ParseDynamicSegment(raw, segments));
+        var dynamicSymbols = Optional(warnings, "dynamic symbols", new List<RawSym>(), () => ReadDynamicSymbols(raw, rawSections, segments, dynamicInfo));
+        var (versionLibrary, versionSymbols) = Optional(warnings, "symbol versions", (new Dictionary<ushort, string>(), Array.Empty<ushort>()), () => ReadVersionInfo(raw, rawSections));
+        var (relocations, gotSlotToSymbol) = ReadRelocations(raw, rawSections, segments, dynamicInfo, dynamicSymbols, warnings);
         var (imports, exports, defined, gotSlots) = BuildSymbols(dynamicSymbols, versionSymbols, versionLibrary, gotSlotToSymbol);
-        AddStaticSymbols(raw, rawSections, defined);
-        var (libraries, soname) = ReadLibraries(raw, rawSections, segments, dynamicInfo);
+        Optional(warnings, "static symbols", 0, () => { AddStaticSymbols(raw, rawSections, defined); return 0; });
+        var (libraries, soname) = Optional(warnings, "needed libraries", (new List<string>(), (string?)null), () => ReadLibraries(raw, rawSections, segments, dynamicInfo));
 
         ulong baseAddress = segments.Where(s => s.Type == "LOAD").Select(s => s.Addr).DefaultIfEmpty(0UL).Min();
 
@@ -77,9 +88,35 @@ public static class ElfLoader
             GotSlots = gotSlots,
             Relocations = relocations,
             Libraries = libraries,
+            LoadWarnings = warnings,
             Raw = raw,
             Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(raw)).ToLowerInvariant(),
         });
+    }
+
+    private static T Optional<T>(List<string> warnings, string part, T fallback, Func<T> read)
+    {
+        try { return read(); }
+        catch (Exception exception) when (exception is ArgumentOutOfRangeException or OverflowException or InvalidDataException)
+        {
+            warnings.Add($"ignored {part}: {exception.Message}");
+            return fallback;
+        }
+    }
+
+    private static int? FirstForgedSection(byte[] raw, List<RawSection> rawSections, List<Segment> segments)
+    {
+        for (int i = 0; i < rawSections.Count; i++)
+        {
+            var rawSection = rawSections[i];
+            if (rawSection.Type == SHT_NOBITS || rawSection.Size == 0) continue;
+            if (rawSection.Offset > (ulong)raw.Length || rawSection.Size > (ulong)raw.Length - rawSection.Offset) return i;
+            if ((rawSection.Flags & SHF_ALLOC) == 0 || (rawSection.Flags & SHF_EXECINSTR) == 0) continue;
+            bool mapped = segments.Any(s => s.Type == "LOAD" && rawSection.Addr >= s.Addr && rawSection.Addr - s.Addr == rawSection.Offset - s.Offset
+                                            && rawSection.Addr + rawSection.Size <= s.Addr + s.FileSize);
+            if (!mapped) return i;
+        }
+        return null;
     }
 
     private static List<Segment> ParseSegments(byte[] raw, ulong programHeaderOffset, int programHeaderEntrySize, int programHeaderCount)
@@ -101,11 +138,14 @@ public static class ElfLoader
     private static List<RawSection> ParseSectionHeaders(byte[] raw, ulong sectionHeaderOffset, int sectionHeaderEntrySize, int sectionHeaderCount)
     {
         var rawSections = new List<RawSection>();
-        if (sectionHeaderOffset == 0 || sectionHeaderCount == 0) return rawSections;
+        if (sectionHeaderOffset == 0) return rawSections;
         if (sectionHeaderEntrySize < 64) throw new InvalidDataException($"section header entry too small: {sectionHeaderEntrySize} bytes");
-        for (int i = 0; i < sectionHeaderCount; i++)
+        ulong count = (ulong)sectionHeaderCount;
+        if (count == 0) count = U64(raw, Checked(sectionHeaderOffset, 64, raw.Length) + 32);
+        if (count > 65_536) throw new InvalidDataException($"implausible section count: {count}");
+        for (ulong i = 0; i < count; i++)
         {
-            int entryOffset = Checked(sectionHeaderOffset + (ulong)i * (ulong)sectionHeaderEntrySize, 64, raw.Length);
+            int entryOffset = Checked(sectionHeaderOffset + i * (ulong)sectionHeaderEntrySize, 64, raw.Length);
             rawSections.Add(new RawSection(
                 NameOff: U32(raw, entryOffset), Type: U32(raw, entryOffset + 4), Flags: U64(raw, entryOffset + 8),
                 Addr: U64(raw, entryOffset + 16), Offset: U64(raw, entryOffset + 24), Size: U64(raw, entryOffset + 32),
@@ -193,31 +233,33 @@ public static class ElfLoader
     }
 
     private static (RelocationTable Relocations, Dictionary<ulong, int> GotSlotToSym) ReadRelocations(
-        byte[] raw, List<RawSection> rawSections, List<Segment> segments, DynamicInfo? dynamicInfo, List<RawSym> dynamicSymbols)
+        byte[] raw, List<RawSection> rawSections, List<Segment> segments, DynamicInfo? dynamicInfo, List<RawSym> dynamicSymbols, List<string> warnings)
     {
         var gotSlotToSymbol = new Dictionary<ulong, int>();
         var relocationSlots = new List<ulong>();
         var relocationValues = new List<ulong>();
+        void Table(string part, Action read) => Optional(warnings, part, 0, () => { read(); return 0; });
+
         bool sawRelaSection = false;
         foreach (var rawSection in rawSections)
         {
             if (rawSection.Type != SHT_RELA) continue;
             sawRelaSection = true;
-            ProcessRelocations(raw, rawSection.Offset, rawSection.Size / 24, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol);
+            Table("relocation section", () => ProcessRelocations(raw, rawSection.Offset, rawSection.Size / 24, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol));
         }
         if (!sawRelaSection && dynamicInfo is { } dynamicData)
         {
             if (dynamicData.RelaVaddr != 0 && VaddrToFileOffset(segments, dynamicData.RelaVaddr) is { } relocationOffset)
-                ProcessRelocations(raw, relocationOffset, dynamicData.RelaSize / 24, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol);
+                Table("DT_RELA", () => ProcessRelocations(raw, relocationOffset, dynamicData.RelaSize / 24, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol));
             if (dynamicData.JmpRelVaddr != 0 && VaddrToFileOffset(segments, dynamicData.JmpRelVaddr) is { } jumpRelocationOffset)
-                ProcessRelocations(raw, jumpRelocationOffset, dynamicData.PltRelSize / 24, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol);
+                Table("DT_JMPREL", () => ProcessRelocations(raw, jumpRelocationOffset, dynamicData.PltRelSize / 24, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol));
         }
         if (dynamicInfo is { } packedData)
         {
             if (packedData.AndroidRelaVaddr != 0 && VaddrToFileOffset(segments, packedData.AndroidRelaVaddr) is { } packedOffset)
-                ProcessPackedRelocations(raw, packedOffset, packedData.AndroidRelaSize, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol);
+                Table("packed relocations", () => ProcessPackedRelocations(raw, packedOffset, packedData.AndroidRelaSize, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol));
             if (packedData.RelrVaddr != 0 && VaddrToFileOffset(segments, packedData.RelrVaddr) is { } relrOffset)
-                ProcessRelr(raw, segments, relrOffset, packedData.RelrSize, relocationSlots, relocationValues);
+                Table("RELR relocations", () => ProcessRelr(raw, segments, relrOffset, packedData.RelrSize, relocationSlots, relocationValues));
         }
         var relocations = relocationSlots.Count == 0 ? RelocationTable.Empty : new RelocationTable(relocationSlots.ToArray(), relocationValues.ToArray());
         return (relocations, gotSlotToSymbol);

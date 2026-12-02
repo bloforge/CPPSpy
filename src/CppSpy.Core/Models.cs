@@ -67,9 +67,11 @@ public sealed class Function
 
     private List<Instruction>? _instructions;
     private List<BasicBlock>? _blocks;
+    private Dictionary<ulong, IReadOnlyList<ulong>>? _jumpTables;
 
     public List<Instruction> Instructions => _instructions ??= new();
     public List<BasicBlock> BasicBlocks => _blocks ??= new();
+    public Dictionary<ulong, IReadOnlyList<ulong>> JumpTables => _jumpTables ??= new();
     public bool IsDisassembled => _instructions is { Count: > 0 };
     public string? PseudoC { get; set; }
 
@@ -222,6 +224,8 @@ public sealed class BinaryImage
     public RelocationTable Relocations { get; init; } = RelocationTable.Empty;
 
     public IReadOnlyDictionary<ulong, Symbol> GotSlots { get; init; } = new Dictionary<ulong, Symbol>();
+
+    public IReadOnlyList<string> LoadWarnings { get; init; } = Array.Empty<string>();
 
     private List<Function> _functions = new();
     private List<DetectedString> _strings = new();

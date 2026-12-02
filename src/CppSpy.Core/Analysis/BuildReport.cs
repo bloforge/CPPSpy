@@ -38,6 +38,14 @@ public static class BuildReport
         builder.AppendLine($"| Methods sharing a code address | {sharedMethods:N0} in {shared.Count:N0} groups |");
         builder.AppendLine($"| BeeByte-style names | {(program.LooksBeeByteObfuscated ? "yes" : "no")} |");
         builder.AppendLine();
+        var warnings = program.Image.LoadWarnings.Concat(program.Meta.Warnings).ToList();
+        if (warnings.Count > 0)
+        {
+            builder.AppendLine("## Load warnings");
+            builder.AppendLine();
+            foreach (var warning in warnings) builder.AppendLine($"- {warning}");
+            builder.AppendLine();
+        }
         builder.AppendLine("## Assemblies");
         builder.AppendLine();
         builder.AppendLine("| Assembly | Types | Methods |");
