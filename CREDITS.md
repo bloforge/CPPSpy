@@ -21,6 +21,10 @@ CPPSpy shows announcements as markdown with [Markdig.Wpf](https://www.nuget.org/
 - Deobfuscation maps: the `obfuscated;deobfuscated` line format, gzip detection, and the type and member matching rules are ported from Cpp2IL's DeobfuscationMapProcessingLayer. The port is in `src/CppSpy.Core/Il2Cpp/DeobfuscationMap.cs`.
 - Call analysis: the `CallerCount`, `Calls`, `CallsUnknownMethods`, `CallsDeduplicatedMethods` and `DeduplicatedMethod` attributes in the `Cpp2ILInjected.CallAnalysis` namespace, with their counting rules, follow Cpp2IL's CallAnalysisProcessingLayer. The port is in `src/CppSpy.Core/Analysis/CallAnalysisProcessingLayer.cs`.
 
+## Contributors
+
+- [freshbreadd](https://github.com/freshbreadd): native string cross-references, ARM64 BTI function entries, symbol aliases, generic method table validation, native signature inference, structuring fixes and the Unity Scripts export, merged in 0.8.0.
+
 ## Background images and video
 
 The premade themes use photos and one video from Wikimedia Commons and Pixabay. Each file's author, licence and source link is in [src/CppSpy.App/Backgrounds/CREDITS.txt](src/CppSpy.App/Backgrounds/CREDITS.txt).
