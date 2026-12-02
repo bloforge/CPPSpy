@@ -1,6 +1,18 @@
 # Announcements
 
-## 2026-12-02
+## 2026-12-02: 0.7.7
+
+0.7.7 is out. CPPSpy should offer the update on start, or use Help > Check for updates.
+
+- try/catch is decompiled: recovered C# shows try blocks with their catch and cleanup code, and `throw;` for rethrows
+- Find Usages: right-click a method, field, type or string to see where it is called, read, written or referenced
+- IL2CPP > Match Methods with Another Build carries names, renames and comments over from an older build
+- IL2CPP > Export il2cpp.h, and the IDA and Ghidra scripts now apply method prototypes and string comments
+- metadata from Unity 2019 and 2020.1 (versions 24 to 26) and version 28 now load (untested, so report anything odd)
+
+[Release notes](https://github.com/bloforge/cppspy/releases/tag/v0.7.7)
+
+## 2026-12-02: 0.7.6
 
 0.7.6 is out. CPPSpy should offer the update on start, or use Help > Check for updates.
 
