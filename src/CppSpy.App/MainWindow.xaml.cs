@@ -47,6 +47,7 @@ public partial class MainWindow : Window
             ResizeBorderThickness = new Thickness(6),
             GlassFrameThickness = new Thickness(0),
         });
+        SourceInitialized += (_, _) => MaximizedBounds.Attach(this);
         StateChanged += (_, _) => UpdateMaximizeGlyph();
         _glassTimer.Tick += (_, _) =>
         {

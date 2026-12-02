@@ -40,7 +40,7 @@
             <TreeView.Resources>
                 <HierarchicalDataTemplate DataType="{x:Type vm:ExplorerNodeVm}" ItemsSource="{Binding Children}">
                     <StackPanel Orientation="Horizontal">
-                        <Border Width="16" Height="16" CornerRadius="3" Margin="0,0,6,0" VerticalAlignment="Center"
+                        <Border Width="16" Height="16" CornerRadius="1.5" Margin="0,0,6,0" VerticalAlignment="Center"
                                 Background="{Binding BadgeBrush}"
                                 Visibility="{Binding HasBadge, Converter={StaticResource BoolToCollapsed}}">
                             <TextBlock Text="{Binding Letter}" Foreground="White" FontSize="10" FontWeight="Bold"

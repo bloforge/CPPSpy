@@ -25,7 +25,7 @@ public partial class CodeView : UserControl
         InitializeComponent();
         _colorizer = new RefColorizer(this);
         Editor.TextArea.TextView.LineTransformers.Add(_colorizer);
-        Editor.TextArea.SelectionCornerRadius = 2;
+        Editor.TextArea.SelectionCornerRadius = 1;
         SearchPanel.Install(Editor);
 
         Editor.PreviewMouseWheel += OnWheel;

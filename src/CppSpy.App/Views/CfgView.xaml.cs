@@ -85,7 +85,7 @@ public partial class CfgView : UserControl
                 Height = node.Height,
                 Child = text,
                 BorderThickness = new Thickness(1.2),
-                CornerRadius = new CornerRadius(3),
+                CornerRadius = new CornerRadius(1.5),
                 Cursor = Cursors.Hand,
             };
             box.SetResourceReference(Border.BackgroundProperty, SystemColors.ControlBrushKey);

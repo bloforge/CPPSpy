@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.8 - 2026-12-02
+
+- A maximized window stays inside the screen's work area. Before, it covered the taskbar, which Windows then treated as a full-screen app and showed as a blank dark bar. With an auto-hiding taskbar, a 1-pixel edge is left free so the taskbar can still slide out.
+- Corners are less round: buttons, the command palette, the announcement and update popups, control-flow graph blocks, the colour squares in the sidebar and the text selection. Text boxes, menus and popups from the Windows theme use smaller radii too, where the theme allows it.
+
 ## 0.7.7 - 2026-12-02
 
 - Recovered C# decompiles exception handlers. Code covered by a handler sits in a `try` block, followed by its `catch` or cleanup block, and a handler that rethrows ends in `throw;`. The C++ view writes `catch (Il2CppExceptionWrapper&)` or `catch (...)`. The catch block still shows the runtime's type checks rather than `catch (SomeException e)`, and `finally` shows as a cleanup handler. The handler list from 0.7.6 above the body is gone.

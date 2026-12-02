@@ -3,13 +3,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Foreground="White">
     <Grid Background="#59000000">
-        <Border x:Name="Card" Width="620" MaxHeight="560" Margin="24" CornerRadius="10" BorderThickness="1"
+        <Border x:Name="Card" Width="620" MaxHeight="560" Margin="24" CornerRadius="5" BorderThickness="1"
                 HorizontalAlignment="Center" VerticalAlignment="Center"
                 BorderBrush="#66FFFFFF">
             <Border.Effect>
                 <DropShadowEffect Color="Black" BlurRadius="32" ShadowDepth="6" Direction="270" Opacity="0.45"/>
             </Border.Effect>
-            <Border CornerRadius="9" Padding="22,18">
+            <Border CornerRadius="4" Padding="22,18">
                 <Border.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                         <GradientStop Color="#73101418" Offset="0"/>

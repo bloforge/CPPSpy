@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Width="680" SizeToContent="Height"
         WindowStartupLocation="Manual" Deactivated="OnDeactivated" PreviewKeyDown="OnKeyDown" Topmost="True">
-    <Border BorderThickness="1" CornerRadius="4" Padding="8"
+    <Border BorderThickness="1" CornerRadius="2" Padding="8"
             BorderBrush="{DynamicResource {x:Static SystemColors.ControlDarkBrushKey}}"
             Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}">
         <DockPanel>
@@ -20,7 +20,7 @@
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <DockPanel>
-                            <Border Width="18" Height="18" CornerRadius="3" Margin="0,0,8,0" Background="{Binding Fill}"
+                            <Border Width="18" Height="18" CornerRadius="1.5" Margin="0,0,8,0" Background="{Binding Fill}"
                                     Visibility="{Binding HasBadge, Converter={StaticResource BoolToCollapsed}}">
                                 <TextBlock Text="{Binding Letter}" Foreground="White" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>

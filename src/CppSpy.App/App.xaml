@@ -9,6 +9,9 @@
         <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Courier New</FontFamily>
         <local:BoolToHiddenConverter x:Key="BoolToHidden"/>
         <BooleanToVisibilityConverter x:Key="BoolToCollapsed"/>
+        <CornerRadius x:Key="ControlCornerRadius">2</CornerRadius>
+        <CornerRadius x:Key="OverlayCornerRadius">3</CornerRadius>
+        <CornerRadius x:Key="PopupCornerRadius">3</CornerRadius>
 
         <Style TargetType="TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
@@ -42,9 +45,9 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" CornerRadius="4" Background="{TemplateBinding Background}"
+                        <Border x:Name="Bd" CornerRadius="2" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-                            <Border x:Name="Shade" CornerRadius="3" Background="Transparent">
+                            <Border x:Name="Shade" CornerRadius="1" Background="Transparent">
                                 <ContentPresenter Margin="{TemplateBinding Padding}"
                                                   HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -79,9 +82,9 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="Bd" CornerRadius="4" Background="{TemplateBinding Background}"
+                        <Border x:Name="Bd" CornerRadius="2" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-                            <Border x:Name="Shade" CornerRadius="3" Background="Transparent">
+                            <Border x:Name="Shade" CornerRadius="1" Background="Transparent">
                                 <ContentPresenter Margin="{TemplateBinding Padding}"
                                                   HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
