@@ -29,6 +29,8 @@ public sealed class TypeRef
     internal bool GenericDefIsValueType { get; set; }
 
     public bool IsPrimitive => Code is >= Et.Boolean and <= Et.R8 or Et.I or Et.U;
+
+    public bool HasAnyGenericParameters => Code is Et.Var or Et.MVar || Element?.HasAnyGenericParameters == true || Args.Any(arg => arg.HasAnyGenericParameters);
 }
 
 public sealed class TypeTable

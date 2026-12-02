@@ -7,6 +7,7 @@
 - `.eh_frame` records now carry their LSDA address, and a damaged `.eh_frame` no longer stops function discovery with an error.
 - Buttons, the command palette, and the update and announcement popups have slightly smaller corner radii.
 - IL2CPP > Apply Deobfuscation Map reads a Cpp2IL-style map (`obfuscated;deobfuscated` per line, plain or gzipped) and shows the clean names for types, namespaces, methods, fields, properties and events in dumps, exports and the sidebar. The original names stay in the function symbols for searching.
+- Export Dummy DLLs and Export Normal DLLs add Cpp2IL's call analysis attributes to each method with code: `CallerCount`, `Calls`, `CallsUnknownMethods`, `CallsDeduplicatedMethods` and `DeduplicatedMethod`, in the `Cpp2ILInjected.CallAnalysis` namespace of each assembly. Calls come from the cross-references, `bl` and tail-call `b` only. The C# dump writes the same attributes when `CSharpOptions.CallAnalysis` is set, and is unchanged by default.
 
 ## 0.7.5 - 2026-12-02
 
