@@ -4,6 +4,10 @@ using CppSpy.Core.Arch;
 
 namespace CppSpy.Core.Analysis;
 
+internal sealed record NativeCallArgument(int Register, ulong Value, DetectedString? String);
+
+internal sealed record NativeCallSiteArguments(IReadOnlyList<NativeCallArgument> Arguments);
+
 /// <summary>
 /// Adds call-site cross-references for native strings passed in the AArch64
 /// integer argument registers. This is deliberately a bounded, conservative
@@ -22,13 +26,36 @@ internal static class NativeStringReferenceScanner
         XRefIndex index,
         IReadOnlyList<DetectedString> strings,
         ReadOnlySpan<byte> code,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        ScanCallSites(image, function, index, strings, code, cancellationToken, null);
+
+    public static IReadOnlyDictionary<ulong, NativeCallSiteArguments> AnalyzeCallSiteArguments(
+        BinaryImage image,
+        Function function,
+        IReadOnlyList<DetectedString> strings,
+        ReadOnlySpan<byte> code,
+        CancellationToken cancellationToken = default)
     {
-        if (strings.Count == 0 || function.Size < 4) return;
+        var callSites = new Dictionary<ulong, NativeCallSiteArguments>();
+        ScanCallSites(image, function, null, strings, code, cancellationToken, callSites);
+        return callSites;
+    }
+
+    private static void ScanCallSites(
+        BinaryImage image,
+        Function function,
+        XRefIndex? index,
+        IReadOnlyList<DetectedString> strings,
+        ReadOnlySpan<byte> code,
+        CancellationToken cancellationToken,
+        Dictionary<ulong, NativeCallSiteArguments>? callSites)
+    {
+        if ((strings.Count == 0 && callSites is null) || function.Size < 4) return;
 
         Span<ulong> values = stackalloc ulong[31];
         Span<int> writtenAt = stackalloc int[31];
         Span<bool> known = stackalloc bool[31];
+        Span<bool> scalar = stackalloc bool[31];
         Span<ulong> callStrings = stackalloc ulong[ArgumentRegisterCount];
         writtenAt.Fill(int.MinValue);
 
@@ -41,35 +68,56 @@ internal static class NativeStringReferenceScanner
             for (int register = 0; register < known.Length; register++)
             {
                 if (known[register] && i - writtenAt[register] > MaxValueAge)
+                {
                     known[register] = false;
+                    scalar[register] = false;
+                }
             }
 
             if (A64.IsBl(word) || A64.IsBlr(word))
             {
                 int callStringCount = 0;
+                List<NativeCallArgument>? arguments = callSites is null
+                    ? null
+                    : new List<NativeCallArgument>(ArgumentRegisterCount);
+
                 for (int register = 0; register < ArgumentRegisterCount; register++)
                 {
                     if (!known[register]) continue;
                     var detected = FindContainingString(strings, values[register]);
-                    if (detected is null) continue;
+                    if (detected is not null)
+                    {
+                        bool duplicate = false;
+                        for (int previous = 0; previous < callStringCount; previous++)
+                            if (callStrings[previous] == detected.Addr) { duplicate = true; break; }
 
-                    bool duplicate = false;
-                    for (int previous = 0; previous < callStringCount; previous++)
-                        if (callStrings[previous] == detected.Addr) { duplicate = true; break; }
-                    if (duplicate) continue;
+                        if (!duplicate)
+                        {
+                            callStrings[callStringCount++] = detected.Addr;
+                            index?.Add(pc, detected.Addr, XRefKind.Data);
+                        }
+                    }
 
-                    callStrings[callStringCount++] = detected.Addr;
-                    index.Add(pc, detected.Addr, XRefKind.Data);
+                    if (arguments is not null &&
+                        (detected is not null || (scalar[register] && values[register] <= uint.MaxValue)))
+                        arguments.Add(new NativeCallArgument(register, values[register], detected));
                 }
 
+                if (arguments is { Count: > 0 })
+                    callSites![pc] = new NativeCallSiteArguments(arguments);
+
                 for (int register = 0; register < VolatileRegisterCount; register++)
+                {
                     known[register] = false;
+                    scalar[register] = false;
+                }
                 continue;
             }
 
             if (A64.BranchTarget(pc, word) is not null || A64.IsBr(word) || A64.IsRet(word))
             {
                 known.Clear();
+                scalar.Clear();
                 continue;
             }
 
@@ -82,6 +130,7 @@ internal static class NativeStringReferenceScanner
                         ? A64.AdrpTarget(pc, word)
                         : A64.AdrTarget(pc, word);
                     known[destination] = true;
+                    scalar[destination] = false;
                     writtenAt[destination] = i;
                 }
                 continue;
@@ -92,6 +141,7 @@ internal static class NativeStringReferenceScanner
                 if (moveDestination < 31)
                 {
                     known[moveDestination] = moveSource < 31 && known[moveSource];
+                    scalar[moveDestination] = moveSource < 31 && scalar[moveSource];
                     if (known[moveDestination])
                         values[moveDestination] = values[moveSource];
                     writtenAt[moveDestination] = i;
@@ -99,13 +149,13 @@ internal static class NativeStringReferenceScanner
                 continue;
             }
 
-            if (TryMoveWide(word, i, values, writtenAt, known))
+            if (TryMoveWide(word, i, values, writtenAt, known, scalar))
                 continue;
 
-            if (TryAddSubImmediate(word, i, values, writtenAt, known))
+            if (TryAddSubImmediate(word, i, values, writtenAt, known, scalar))
                 continue;
 
-            if (TryAddSubRegister(word, i, values, writtenAt, known))
+            if (TryAddSubRegister(word, i, values, writtenAt, known, scalar))
                 continue;
 
             if (A64.IsLdrLiteral(word))
@@ -117,12 +167,13 @@ internal static class NativeStringReferenceScanner
                 {
                     values[destination] = literalValue;
                     known[destination] = true;
+                    scalar[destination] = false;
                     writtenAt[destination] = i;
-                    index.Add(pc, literalString.Addr, XRefKind.Data);
+                    index?.Add(pc, literalString.Addr, XRefKind.Data);
                 }
                 else
                 {
-                    Invalidate(destination, i, writtenAt, known);
+                    Invalidate(destination, i, writtenAt, known, scalar);
                 }
                 continue;
             }
@@ -135,21 +186,22 @@ internal static class NativeStringReferenceScanner
                 {
                     values[destination] = loadedValue;
                     known[destination] = true;
+                    scalar[destination] = false;
                     writtenAt[destination] = i;
-                    index.Add(pc, loadedString.Addr, XRefKind.Data);
+                    index?.Add(pc, loadedString.Addr, XRefKind.Data);
                 }
                 else
                 {
-                    Invalidate(destination, i, writtenAt, known);
+                    Invalidate(destination, i, writtenAt, known, scalar);
                 }
 
                 if (IsIntegerPairLoad(word))
-                    Invalidate((int)((word >> 10) & 0x1F), i, writtenAt, known);
+                    Invalidate((int)((word >> 10) & 0x1F), i, writtenAt, known, scalar);
                 continue;
             }
 
             if (WritesIntegerDestination(word))
-                Invalidate(A64.Rd(word), i, writtenAt, known);
+                Invalidate(A64.Rd(word), i, writtenAt, known, scalar);
         }
     }
 
@@ -157,7 +209,8 @@ internal static class NativeStringReferenceScanner
     {
         destination = A64.Rd(word);
         source = (int)((word >> 16) & 0x1F);
-        return (word & 0xFFE0FFE0) == 0xAA0003E0;
+        uint move = word & 0xFFE0FFE0;
+        return move is 0xAA0003E0 or 0x2A0003E0;
     }
 
     private static bool TryMoveWide(
@@ -165,7 +218,8 @@ internal static class NativeStringReferenceScanner
         int instructionIndex,
         Span<ulong> values,
         Span<int> writtenAt,
-        Span<bool> known)
+        Span<bool> known,
+        Span<bool> scalar)
     {
         if ((word & 0x1F800000) != 0x12800000) return false;
 
@@ -175,9 +229,9 @@ internal static class NativeStringReferenceScanner
         bool is64Bit = (word & 0x80000000) != 0;
         int operation = (int)((word >> 29) & 3);
         int halfword = (int)((word >> 21) & 3);
-        if (!is64Bit || operation == 1)
+        if (operation == 1 || (!is64Bit && halfword > 1))
         {
-            Invalidate(destination, instructionIndex, writtenAt, known);
+            Invalidate(destination, instructionIndex, writtenAt, known, scalar);
             return true;
         }
 
@@ -189,26 +243,30 @@ internal static class NativeStringReferenceScanner
         {
             case 0: // MOVN
                 values[destination] = ~immediate;
-                if (!is64Bit) values[destination] &= uint.MaxValue;
                 known[destination] = true;
+                scalar[destination] = true;
                 break;
             case 2: // MOVZ
                 values[destination] = immediate;
                 known[destination] = true;
+                scalar[destination] = true;
                 break;
             case 3: // MOVK
                 if (known[destination])
                 {
                     ulong mask = 0xFFFFUL << shift;
                     values[destination] = (values[destination] & ~mask) | immediate;
-                    if (!is64Bit) values[destination] &= uint.MaxValue;
                 }
                 else
                 {
                     known[destination] = false;
+                    scalar[destination] = false;
                 }
                 break;
         }
+
+        if (known[destination] && !is64Bit)
+            values[destination] &= uint.MaxValue;
 
         writtenAt[destination] = instructionIndex;
         return true;
@@ -219,7 +277,8 @@ internal static class NativeStringReferenceScanner
         int instructionIndex,
         Span<ulong> values,
         Span<int> writtenAt,
-        Span<bool> known)
+        Span<bool> known,
+        Span<bool> scalar)
     {
         if ((word & 0x1F000000) != 0x11000000) return false;
 
@@ -232,16 +291,19 @@ internal static class NativeStringReferenceScanner
         if (((word >> 22) & 1) != 0) immediate <<= 12;
         bool subtract = ((word >> 30) & 1) != 0;
 
-        if (is64Bit && source < 31 && known[source])
+        if (source < 31 && known[source])
         {
             values[destination] = subtract
                 ? unchecked(values[source] - immediate)
                 : unchecked(values[source] + immediate);
+            if (!is64Bit) values[destination] &= uint.MaxValue;
             known[destination] = true;
+            scalar[destination] = scalar[source];
         }
         else
         {
             known[destination] = false;
+            scalar[destination] = false;
         }
 
         writtenAt[destination] = instructionIndex;
@@ -253,7 +315,8 @@ internal static class NativeStringReferenceScanner
         int instructionIndex,
         Span<ulong> values,
         Span<int> writtenAt,
-        Span<bool> known)
+        Span<bool> known,
+        Span<bool> scalar)
     {
         if ((word & 0x1F200000) != 0x0B000000) return false;
 
@@ -267,17 +330,20 @@ internal static class NativeStringReferenceScanner
         int shiftAmount = (int)((word >> 10) & 0x3F);
         bool subtract = ((word >> 30) & 1) != 0;
 
-        if (is64Bit && shiftType == 0 && left < 31 && right < 31 && known[left] && known[right])
+        if (shiftType == 0 && left < 31 && right < 31 && known[left] && known[right])
         {
             ulong operand = unchecked(values[right] << shiftAmount);
             values[destination] = subtract
                 ? unchecked(values[left] - operand)
                 : unchecked(values[left] + operand);
+            if (!is64Bit) values[destination] &= uint.MaxValue;
             known[destination] = true;
+            scalar[destination] = scalar[left] && scalar[right];
         }
         else
         {
             known[destination] = false;
+            scalar[destination] = false;
         }
 
         writtenAt[destination] = instructionIndex;
@@ -366,10 +432,16 @@ internal static class NativeStringReferenceScanner
         (word & 0x1F000000) == 0x1B000000 ||
         (word & 0xFFF00000) == 0xD5300000;
 
-    private static void Invalidate(int register, int instructionIndex, Span<int> writtenAt, Span<bool> known)
+    private static void Invalidate(
+        int register,
+        int instructionIndex,
+        Span<int> writtenAt,
+        Span<bool> known,
+        Span<bool> scalar)
     {
         if (register >= 31) return;
         known[register] = false;
+        scalar[register] = false;
         writtenAt[register] = instructionIndex;
     }
 

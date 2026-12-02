@@ -1,4 +1,4 @@
-# Runs the CI checks on Windows: formatting, a Release build, and the tests when a test project exists.
+# Runs the CI checks on Windows: formatting, a Release build, and the tests when test projects exist.
 # Stops at the first failure.
 
 $ErrorActionPreference = "Stop"
@@ -25,7 +25,9 @@ $tests = Get-ChildItem -Path . -Recurse -Filter "*.csproj" |
     Where-Object { $_.FullName -notmatch "[\\/](obj|bin)[\\/]" } |
     Where-Object { Select-String -Path $_.FullName -Pattern "Microsoft.NET.Test.Sdk" -Quiet }
 if ($tests) {
-    Invoke-Step "dotnet: tests" { dotnet test CppSpy.sln -c Release --no-build }
+    foreach ($test in $tests) {
+        Invoke-Step "dotnet: tests ($($test.Name))" { dotnet test --project $test.FullName -c Release --no-build }
+    }
 } else {
     Write-Host ""
     Write-Host "== dotnet: tests skipped, there is no test project yet"

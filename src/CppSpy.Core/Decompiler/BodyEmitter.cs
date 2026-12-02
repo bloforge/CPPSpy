@@ -1161,7 +1161,7 @@ public sealed class BodyEmitter
             case ManagedTarget managedTarget: WriteManagedCall(callExpr, managedTarget.MethodIndex, managedTarget.GenericIndex); break;
             case VirtualTarget virtualTarget: WriteManagedCall(callExpr, virtualTarget.MethodIndex, -1); break;
             case NativeTarget nativeTarget: _sb.Write(nativeTarget.Name + "("); WriteArgs(callExpr.Args); _sb.Write(")"); break;
-            case DirectTarget directTarget: _sb.Ref(NativeNames.Unnamed(directTarget.Address), RefKind.Address, 0); _sb.Write("("); WriteArgs(callExpr.Args); _sb.Write(")"); break;
+            case DirectTarget directTarget: WriteDirectCall(callExpr, directTarget.Address); break;
             case IndirectTarget indirectTarget:
                 _sb.Write("CallIndirect(");
                 WriteExpr(indirectTarget.Address, 0);
@@ -1169,6 +1169,32 @@ public sealed class BodyEmitter
                 _sb.Write(")");
                 break;
         }
+    }
+
+    private void WriteDirectCall(CallExpr callExpr, ulong address)
+    {
+        if (_p.MethodByAddress.TryGetValue(address, out int methodIndex))
+        {
+            WriteManagedCall(callExpr, methodIndex, -1);
+            return;
+        }
+
+        if (_p.GenericByAddress.TryGetValue(address, out var genericMethod))
+        {
+            WriteManagedCall(callExpr, genericMethod.MethodDefIndex, genericMethod.SpecIndex);
+            return;
+        }
+
+        var function = _p.Image.FunctionAt(address);
+        string name = function is { } knownFunction && knownFunction.Addr == address
+            && !string.IsNullOrWhiteSpace(knownFunction.DisplayName)
+            ? knownFunction.DisplayName
+            : NativeNames.Unnamed(address);
+
+        _sb.Ref(name, RefKind.Address, 0);
+        _sb.Write("(");
+        WriteArgs(callExpr.Args);
+        _sb.Write(")");
     }
 
     private void WriteManagedCall(CallExpr callExpr, int methodIndex, int genericIndex)

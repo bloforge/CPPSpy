@@ -68,6 +68,8 @@ Right-click an instruction, or use the key:
 
 Back and Forward (Alt+Left and Alt+Right, or the mouse buttons) walk the navigation history.
 
+Pseudo C is best-effort native reconstruction, not recovered original C# source. Direct calls use symbol or IL2CPP display names when available. Call arguments show string literals and small integer constants when a bounded straight-line register trace can prove their values; unresolved arguments remain register expressions.
+
 ## Hex view
 
 Opened from a section, segment, patch, or string, or when you jump to an address that is not in a function. Each row shows the file offset, the virtual address, 16 bytes, and the ASCII text. Right-click a row to patch bytes or copy the row.

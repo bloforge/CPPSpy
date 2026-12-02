@@ -18,7 +18,7 @@ public sealed class NativeStringReferenceScannerTests
             stringAddress: 0x1100,
             stringOffset: 0x100);
 
-        var references = XRefBuilder.Build(image).To(0x1100);
+        var references = XRefBuilder.Build(image, TestContext.Current.CancellationToken).To(0x1100);
 
         Assert.Contains(references, reference =>
             reference.Src == 0x1008 && reference.Kind == XRefKind.Data);
@@ -34,10 +34,10 @@ public sealed class NativeStringReferenceScannerTests
             stringAddress: 0x1100,
             stringOffset: 0x100);
 
-        var references = XRefBuilder.Build(image).To(0x1100);
+        var references = XRefBuilder.Build(image, TestContext.Current.CancellationToken).To(0x1100);
 
-        Assert.Single(references.Where(reference =>
-            reference.Src == 0x100C && reference.Kind == XRefKind.Data));
+        Assert.Single(references, reference =>
+            reference.Src == 0x100C && reference.Kind == XRefKind.Data);
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public sealed class NativeStringReferenceScannerTests
             stringAddress: 0x1040,
             stringOffset: 0x40);
 
-        var references = XRefBuilder.Build(image).To(0x1040);
+        var references = XRefBuilder.Build(image, TestContext.Current.CancellationToken).To(0x1040);
 
         Assert.Contains(references, reference =>
             reference.Src == 0x1004 && reference.Kind == XRefKind.Data);
@@ -69,7 +69,7 @@ public sealed class NativeStringReferenceScannerTests
             stringAddress: 0x1100,
             stringOffset: 0x100);
 
-        var references = XRefBuilder.Build(image).To(0x1100);
+        var references = XRefBuilder.Build(image, TestContext.Current.CancellationToken).To(0x1100);
 
         Assert.DoesNotContain(references, reference =>
             reference.Src == 0x100C && reference.Kind == XRefKind.Data);
@@ -86,7 +86,7 @@ public sealed class NativeStringReferenceScannerTests
             stringOffset: 0x40,
             relocations: new RelocationTable([0x1020], [0x1040]));
 
-        var references = XRefBuilder.Build(image).To(0x1040);
+        var references = XRefBuilder.Build(image, TestContext.Current.CancellationToken).To(0x1040);
 
         Assert.Contains(references, reference =>
             reference.Src == 0x1008 && reference.Kind == XRefKind.Data);
@@ -103,7 +103,7 @@ public sealed class NativeStringReferenceScannerTests
             stringAddress: 0x1040,
             stringOffset: 0x40);
 
-        var references = XRefBuilder.Build(image).To(0x1040);
+        var references = XRefBuilder.Build(image, TestContext.Current.CancellationToken).To(0x1040);
 
         Assert.Contains(references, reference =>
             reference.Src == 0x1000 && reference.Kind == XRefKind.Data);
