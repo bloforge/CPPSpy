@@ -703,28 +703,52 @@ public sealed class BodyEmitter
             case NewArray newArray: WriteNewArray(newArray); break;
             case IsInstOf isInstOf: WriteExpr(isInstOf.Obj, PrecRel + 1); _sb.Write(isInstOf.Throwing ? " /* cast to */ " : " as "); WriteTypeIndex(isInstOf.TypeIndex); break;
             case BoxOf boxOf: _sb.Write("(object)"); WriteExpr(boxOf.Value, PrecUnary); break;
-            case UnboxOf: WriteUnsupportedExpression("unbox pointer"); break;
+            case UnboxOf unboxOf:
+                if (_cpp) { _sb.Write("(unbox)"); WriteExpr(unboxOf.Obj, PrecUnary); }
+                else WriteUnsupportedExpression("unbox pointer");
+                break;
             case UnboxValue unboxValue: _sb.Write("(" + (unboxValue.IsFloat ? (unboxValue.Bytes == 8 ? "double" : "float") : unboxValue.Bytes switch { 1 => unboxValue.Signed ? "sbyte" : "byte", 2 => unboxValue.Signed ? "short" : "ushort", 4 => unboxValue.Signed ? "int" : "uint", _ => unboxValue.Signed ? "long" : "ulong" }) + ")"); WriteExpr(unboxValue.Obj, PrecUnary); break;
-            case BoxedData: WriteUnsupportedExpression("boxed data pointer"); break;
+            case BoxedData boxedData:
+                if (_cpp) { _sb.Write("unbox("); WriteExpr(boxedData.Obj, 0); _sb.Write(")"); }
+                else WriteUnsupportedExpression("boxed data pointer");
+                break;
             case ClassOf classOf: _sb.Write("typeof("); WriteTypeIndex(classOf.TypeIndex); _sb.Write(")"); break;
             case TypeObjOf typeObjOf: _sb.Write("typeof("); WriteTypeIndex(typeObjOf.TypeIndex); _sb.Write(")"); break;
-            case MethodInfoOf: WriteUnsupportedExpression("method metadata handle"); break;
-            case MethodSpecOf: WriteUnsupportedExpression("generic method metadata handle"); break;
-            case FieldInfoOf: WriteUnsupportedExpression("field metadata handle"); break;
+            case MethodInfoOf methodInfoOf:
+                if (_cpp) { _sb.Write("/* method */ "); _sb.Ref(_p.Names.Method(methodInfoOf.MethodIndex), RefKind.Method, methodInfoOf.MethodIndex); }
+                else WriteUnsupportedExpression("method metadata handle");
+                break;
+            case MethodSpecOf:
+                if (_cpp) _sb.Write("/* generic method */ null");
+                else WriteUnsupportedExpression("generic method metadata handle");
+                break;
+            case FieldInfoOf:
+                if (_cpp) _sb.Write("/* field */ null");
+                else WriteUnsupportedExpression("field metadata handle");
+                break;
             case StaticBase: WriteUnsupportedExpression("unlowered static-field base"); break;
             case CallExpr callExpr: WriteCall(callExpr); break;
             case MakeStruct makeStruct: WriteMakeStruct(makeStruct); break;
             case StructPart structPart: WritePart(structPart); break;
-            case InterfaceInvokeData: WriteUnsupportedExpression("unresolved interface invocation data"); break;
+            case InterfaceInvokeData interfaceInvoke:
+                if (_cpp) { _sb.Write("/* interface slot */ "); WriteExpr(interfaceInvoke.Obj, PrecPrimary); }
+                else WriteUnsupportedExpression("unresolved interface invocation data");
+                break;
             case AddrOf: WriteUnsupportedExpression("raw address-of expression"); break;
             case NewValue newValue: _sb.Write("new "); WriteType(newValue.Type); _sb.Write("("); WriteArgsTyped(newValue.Args, _m.Sig(newValue.MethodIndex, newValue.GenericIndex >= 0 ? _ctx.Env.GenericOf(newValue.GenericIndex) : null), 0); _sb.Write(")"); break;
-            case StackAddr: WriteUnsupportedExpression("stack address"); break;
+            case StackAddr stackAddr:
+                if (_cpp) _sb.Write($"&stack[{(stackAddr.Offset < 0 ? "-0x" + (-stackAddr.Offset).ToString("X") : "0x" + stackAddr.Offset.ToString("X"))}]");
+                else WriteUnsupportedExpression("stack address");
+                break;
             case Load load:
                 if (_cpp) WriteRawLoad(load);
                 else WriteUnsupportedExpression($"raw memory load ({load.Bytes} bytes)");
                 break;
             case Intrinsic intrinsic: _sb.Write(intrinsic.Name + "("); WriteArgs(intrinsic.Args); _sb.Write(")"); break;
-            default: WriteUnsupportedExpression("unsupported expression: " + expression.GetType().Name); break;
+            default:
+                if (_cpp) _sb.Write("/* " + expression.GetType().Name + " */");
+                else WriteUnsupportedExpression("unsupported expression: " + expression.GetType().Name);
+                break;
         }
     }
 
