@@ -224,6 +224,53 @@ public sealed class StructurerControlFlowTests
         Assert.Contains(branch.Then, node => node is ReturnNode);
     }
 
+    [Fact]
+    public void MultiExitLoopFallsBackToExplicitControlFlow()
+    {
+        var header = new Block(0xA000);
+        var body = new Block(0xA004);
+        var tail = new Block(0xA008);
+        var firstExit = new Block(0xA00C);
+        var secondExit = new Block(0xA010);
+
+        header.Stmts.Add(new CondJump(new BoolConst(true), body, firstExit));
+        body.Stmts.Add(new CondJump(new BoolConst(false), secondExit, tail));
+        AddEffect(tail, "multi-exit-tail");
+        tail.Stmts.Add(new Jump(header));
+        firstExit.Stmts.Add(new Return { Value = null });
+        secondExit.Stmts.Add(new Return { Value = null });
+
+        var nodes = Structure(header, body, tail, firstExit, secondExit);
+
+        Assert.Empty(nodes.OfType<WhileNode>());
+        Assert.Contains(nodes, node => node is LabelNode label && label.Target == header);
+        Assert.True(ContainsGoto(nodes, header));
+
+        static bool ContainsGoto(IEnumerable<Node> items, Block target) =>
+            items.Any(item => item switch
+            {
+                GotoNode jump => jump.Target == target,
+                IfNode branch => ContainsGoto(branch.Then, target)
+                    || (branch.Else is not null && ContainsGoto(branch.Else, target)),
+                WhileNode loop => ContainsGoto(loop.Body, target),
+                DoWhileNode loop => ContainsGoto(loop.Body, target),
+                ForNode loop => ContainsGoto(loop.Init, target) || ContainsGoto(loop.Step, target) || ContainsGoto(loop.Body, target),
+                SwitchNode switchNode => switchNode.Cases.Any(c => ContainsGoto(c.Body, target))
+                    || (switchNode.Default is not null && ContainsGoto(switchNode.Default, target)),
+                _ => false
+            });
+
+        static int CountReturns(IEnumerable<Node> items) =>
+            items.Sum(item => item switch
+            {
+                ReturnNode => 1,
+                IfNode branch => CountReturns(branch.Then) + (branch.Else is null ? 0 : CountReturns(branch.Else)),
+                _ => 0
+            });
+
+        Assert.Equal(2, CountReturns(nodes));
+    }
+
     private static void AddEffect(Block block, string value)
     {
         string name = "value_" + value.Replace('-', '_');

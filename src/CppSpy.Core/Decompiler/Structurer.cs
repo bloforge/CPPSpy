@@ -57,6 +57,7 @@ public sealed class Structurer
     private readonly Cfg _cfg;
     private readonly Dictionary<Block, Block?> _ipdom;
     private readonly Dictionary<Block, HashSet<Block>> _loops;
+    private readonly HashSet<Block> _unstructuredLoops = new();
     private readonly HashSet<Block> _emitted = new();
     private readonly HashSet<Block> _labelsUsed = new();
     private readonly Queue<Block> _pending = new();
@@ -73,6 +74,16 @@ public sealed class Structurer
         _cfg = new Cfg(function);
         _ipdom = _cfg.PostDominators();
         _loops = _cfg.Loops();
+        foreach (var (header, body) in _loops)
+        {
+            int exitCount = body
+                .SelectMany(loopBlock => loopBlock.Succs)
+                .Where(successor => !body.Contains(successor))
+                .Distinct()
+                .Take(2)
+                .Count();
+            if (exitCount > 1) _unstructuredLoops.Add(header);
+        }
     }
 
     public List<Node> Run()
@@ -107,7 +118,7 @@ public sealed class Structurer
                 _labelsUsed.Add(block);
                 break;
             }
-            if (_loops.ContainsKey(block))
+            if (_loops.ContainsKey(block) && !_unstructuredLoops.Contains(block))
             {
                 var (loop, follow) = Loop(block, context);
                 list.Add(loop);
