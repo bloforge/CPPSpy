@@ -21,7 +21,8 @@ internal static class NativeStringReferenceScanner
         Function function,
         XRefIndex index,
         IReadOnlyList<DetectedString> strings,
-        ReadOnlySpan<byte> code)
+        ReadOnlySpan<byte> code,
+        CancellationToken cancellationToken)
     {
         if (strings.Count == 0 || function.Size < 4) return;
 
@@ -33,6 +34,7 @@ internal static class NativeStringReferenceScanner
 
         for (int i = 0; i < code.Length / 4; i++)
         {
+            if ((i & 0xFFF) == 0) cancellationToken.ThrowIfCancellationRequested();
             ulong pc = function.Addr + (ulong)i * 4;
             uint word = BinaryPrimitives.ReadUInt32LittleEndian(code[(i * 4)..]);
 
