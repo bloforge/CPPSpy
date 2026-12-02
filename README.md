@@ -38,7 +38,7 @@ Every build leaves one `CppSpy.exe` in `src\CppSpy.App\bin\<configuration>\net10
 - **Navigator.** Sections, segments, functions, imports, exports, strings, JNI entry points, bookmarks and libraries, with a filter box.
 - **Disassembly.** arm64-v8a instructions with bytes, resolved branch targets and annotations for strings, functions and imports. Double-click follows a branch or call.
 - **Function discovery.** Symbol table, PLT stubs, `.eh_frame` unwind records (exact boundaries even when stripped), then prologue and `bl`-target heuristics.
-- **Cross-references.** Calls, jumps and data references, in a dockable panel.
+- **Cross-references.** Calls, jumps and data references, including detected strings passed to native ARM64 call sites when their pointers can be statically traced, in a dockable panel.
 - **Control-flow graph.** Zoom, click to navigate, and export as Graphviz DOT.
 - **Pseudocode and hex.** A best-effort C-like lift next to the disassembly, and a hex view synced to the selected instruction.
 - **IL2CPP types and scripts.** Types, namespaces, methods, fields and strings from the metadata. The Scripts tab lists each class as a source file (`GorillaPlayer.cs`), with the recovered C# and the C++ IL2CPP generated for it side by side.

@@ -78,7 +78,7 @@ Drawn from the basic blocks of one function. Edge colors: green for taken, red f
 
 ## Cross-references
 
-The cross-references panel (View menu, on by default) shows what refers to the selected address, and what it refers to. Each row has an address, a kind (Call, Jump, or Data), and a description. Double-click a row to go there. References are built when the file is loaded, and again after a patch or after metadata is attached.
+The cross-references panel (View menu, on by default) shows what refers to the selected address, and what it refers to. Each row has an address, a kind (Call, Jump, or Data), and a description. Double-click a row to go there. References are built when the file is loaded, and again after a patch or after metadata is attached. The native string pass also links detected strings to AArch64 call sites when it can conservatively trace their pointers through common register operations and static pointer loads. It is bounded straight-line analysis, not a full control-flow dataflow pass; dynamically decrypted strings and unresolved runtime pointers are not reconstructed.
 
 ## Renames and comments
 
