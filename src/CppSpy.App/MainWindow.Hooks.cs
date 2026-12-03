@@ -14,34 +14,38 @@ public partial class MainWindow
     private async Task HookAsync(ExplorerNode node, HookAction action)
     {
         if (_ws?.Il2Cpp is not { } program) return;
+        object? tag = HookTarget(node.Tag);
         switch (action)
         {
-            case HookAction.Return when node.Tag is MethodTag returnTag:
+            case HookAction.Return when tag is MethodTag returnTag:
                 ReturnHook(program, program.Methods[returnTag.Method]);
                 break;
-            case HookAction.Custom when node.Tag is MethodTag customTag:
+            case HookAction.Custom when tag is MethodTag customTag:
                 CustomHookAsm(program, program.Methods[customTag.Method]);
                 break;
-            case HookAction.Edit when node.Tag is MethodTag editTag:
+            case HookAction.Edit when tag is MethodTag editTag:
                 EditMethodCode(program, program.Methods[editTag.Method]);
                 break;
-            case HookAction.Lock when node.Tag is PropertyTag propertyTag:
+            case HookAction.Lock when tag is PropertyTag propertyTag:
                 LockProperty(program, propertyTag);
                 break;
-            case HookAction.Lock when node.Tag is FieldTag fieldTag:
+            case HookAction.Lock when tag is FieldTag fieldTag:
                 await LockFieldAsync(program, fieldTag.Field);
                 break;
-            case HookAction.Disable when node.Tag is ScriptTag scriptTag:
+            case HookAction.Disable when tag is ScriptTag scriptTag:
                 DisableScript(program, scriptTag.TypeDef);
                 break;
-            case HookAction.Disable when node.Tag is TypeTag typeTag:
+            case HookAction.Disable when tag is TypeTag typeTag:
                 DisableScript(program, typeTag.TypeDef);
                 break;
-            case HookAction.Replace when node.Tag is LiteralTag literalTag:
+            case HookAction.Replace when tag is LiteralTag literalTag:
                 ReplaceString(program, literalTag.Index);
                 break;
         }
     }
+
+    private static object? HookTarget(object? tag) =>
+        tag is Function { Il2CppMethod: >= 0 } function ? new MethodTag(function.Il2CppMethod) : tag;
 
     private void RemoveHook(ExplorerNode node)
     {

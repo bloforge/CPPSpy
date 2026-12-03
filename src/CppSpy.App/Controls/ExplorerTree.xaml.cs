@@ -151,9 +151,10 @@ public partial class ExplorerTree : UserControl
         ExportSeparator.Visibility = visibility;
         if (scripts.Count > 0) ExportSelectedItem.Header = $"Export Selected Script{(scripts.Count == 1 ? "" : "s")} ({scripts.Count})...";
         var tag = TagOf(_menuNode);
+        bool managedMethod = tag is MethodTag or Function { Il2CppMethod: >= 0 };
         FindUsagesItem.Visibility = tag is MethodTag or FieldTag or TypeTag or ScriptTag or LiteralTag or PropertyTag or EventTag ? Visibility.Visible : Visibility.Collapsed;
-        HookItem.Visibility = tag is MethodTag or PropertyTag or FieldTag or ScriptTag or TypeTag or LiteralTag ? Visibility.Visible : Visibility.Collapsed;
-        HookReturnItem.Visibility = tag is MethodTag ? Visibility.Visible : Visibility.Collapsed;
+        HookItem.Visibility = managedMethod || tag is PropertyTag or FieldTag or ScriptTag or TypeTag or LiteralTag ? Visibility.Visible : Visibility.Collapsed;
+        HookReturnItem.Visibility = managedMethod ? Visibility.Visible : Visibility.Collapsed;
         HookCustomItem.Visibility = HookReturnItem.Visibility;
         HookEditItem.Visibility = HookReturnItem.Visibility;
         HookLockItem.Visibility = tag is PropertyTag or FieldTag ? Visibility.Visible : Visibility.Collapsed;
