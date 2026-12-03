@@ -47,6 +47,30 @@ public partial class MainWindow
     private static object? HookTarget(object? tag) =>
         tag is Function { Il2CppMethod: >= 0 } function ? new MethodTag(function.Il2CppMethod) : tag;
 
+    private static bool HookApplies(object? tag, HookAction action) => (action, tag) switch
+    {
+        (HookAction.Return or HookAction.Custom or HookAction.Edit, MethodTag) => true,
+        (HookAction.Lock, PropertyTag or FieldTag) => true,
+        (HookAction.Disable, ScriptTag or TypeTag) => true,
+        (HookAction.Replace, LiteralTag) => true,
+        _ => false,
+    };
+
+    private bool CanHookSelected(HookAction action) =>
+        _ws?.Il2Cpp is not null && Sidebar.SelectedNode is { } node && HookApplies(HookTarget(node.Tag), action);
+
+    private void HookSelected(HookAction action)
+    {
+        if (Sidebar.SelectedNode is { } node) _ = HookAsync(node, action);
+    }
+
+    private void RemoveSelectedHook()
+    {
+        if (Sidebar.SelectedNode is { } node) RemoveHook(node);
+    }
+
+    private bool CanRemoveSelectedHook() => Sidebar.SelectedNode?.Tag is HookTag;
+
     private void RemoveHook(ExplorerNode node)
     {
         if (_ws is null || node.Tag is not HookTag { Id: var id }) return;

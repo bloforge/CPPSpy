@@ -51,6 +51,8 @@ public partial class ExplorerTree : UserControl
 
     private ExplorerNodeVm? Current => Tree.SelectedItem as ExplorerNodeVm;
 
+    public ExplorerNode? SelectedNode => Current?.Model;
+
     private static object? TagOf(ExplorerNodeVm? node) => node?.Model?.Tag;
 
     private void OnSelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)

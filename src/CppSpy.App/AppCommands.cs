@@ -61,6 +61,14 @@ public static class AppCommands
     public static readonly RoutedUICommand ShowTypes = Make("Show Types", nameof(ShowTypes), Key.D2, ModifierKeys.Alt);
     public static readonly RoutedUICommand ShowStrings = Make("Show Strings", nameof(ShowStrings), Key.D3, ModifierKeys.Alt);
     public static readonly RoutedUICommand ShowBinary = Make("Show Binary", nameof(ShowBinary), Key.D4, ModifierKeys.Alt);
+    public static readonly RoutedUICommand ShowHooks = Make("Show Hooks", nameof(ShowHooks), Key.D6, ModifierKeys.Alt);
+    public static readonly RoutedUICommand HookReturn = Make("Return Value or Skip...", nameof(HookReturn));
+    public static readonly RoutedUICommand HookCustom = Make("Custom Hook (asm)...", nameof(HookCustom));
+    public static readonly RoutedUICommand HookEdit = Make("Edit Code (asm)...", nameof(HookEdit));
+    public static readonly RoutedUICommand HookLock = Make("Lock Value...", nameof(HookLock));
+    public static readonly RoutedUICommand HookDisable = Make("Disable Script", nameof(HookDisable));
+    public static readonly RoutedUICommand HookReplace = Make("Replace String...", nameof(HookReplace));
+    public static readonly RoutedUICommand RemoveSelectedHook = Make("Remove Hook", nameof(RemoveSelectedHook));
 
     public static readonly RoutedUICommand CheckForUpdates = Make("Check for updates", nameof(CheckForUpdates));
     public static readonly RoutedUICommand RemoveOldCopies = Make("Remove Older Copies of CPPSpy...", nameof(RemoveOldCopies));

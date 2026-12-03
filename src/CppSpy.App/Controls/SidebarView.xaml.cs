@@ -52,6 +52,8 @@ public partial class SidebarView : UserControl
 
     public SidebarTab Current { get; private set; } = SidebarTab.Functions;
 
+    public ExplorerNode? SelectedNode => TreeFor(Current).SelectedNode;
+
     private ExplorerTree TreeFor(SidebarTab tab) => tab switch
     {
         SidebarTab.Types => TypesTree,

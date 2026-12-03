@@ -180,6 +180,14 @@ public partial class MainWindow : Window
         Bind(AppCommands.ShowTypes, () => Sidebar.SelectTab(SidebarTab.Types), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ShowStrings, () => Sidebar.SelectTab(SidebarTab.Strings), () => HasImage);
         Bind(AppCommands.ShowBinary, () => Sidebar.SelectTab(SidebarTab.Binary), () => HasImage);
+        Bind(AppCommands.ShowHooks, () => Sidebar.SelectTab(SidebarTab.Hooks), () => _ws?.Il2Cpp is not null);
+        Bind(AppCommands.HookReturn, () => HookSelected(HookAction.Return), () => CanHookSelected(HookAction.Return));
+        Bind(AppCommands.HookCustom, () => HookSelected(HookAction.Custom), () => CanHookSelected(HookAction.Custom));
+        Bind(AppCommands.HookEdit, () => HookSelected(HookAction.Edit), () => CanHookSelected(HookAction.Edit));
+        Bind(AppCommands.HookLock, () => HookSelected(HookAction.Lock), () => CanHookSelected(HookAction.Lock));
+        Bind(AppCommands.HookDisable, () => HookSelected(HookAction.Disable), () => CanHookSelected(HookAction.Disable));
+        Bind(AppCommands.HookReplace, () => HookSelected(HookAction.Replace), () => CanHookSelected(HookAction.Replace));
+        Bind(AppCommands.RemoveSelectedHook, RemoveSelectedHook, CanRemoveSelectedHook);
         Bind(AppCommands.CheckForUpdates, async () => await CheckForUpdatesNowAsync(), () => CanCheckForUpdates);
         Bind(AppCommands.RemoveOldCopies, OfferToRemoveOldCopies);
         Bind(AppCommands.Announcements, async () => await ShowAnnouncementsNowAsync(), () => true);

@@ -132,6 +132,19 @@
                     <MenuItem Command="{x:Static local:AppCommands.ExportIda}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportGhidra}"/>
                 </MenuItem>
+                <MenuItem Header="Ho_oks">
+                    <MenuItem Command="{x:Static local:AppCommands.ShowHooks}"/>
+                    <Separator/>
+                    <MenuItem Header="Acts on the item selected in the sidebar" IsEnabled="False"/>
+                    <MenuItem Command="{x:Static local:AppCommands.HookReturn}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.HookCustom}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.HookEdit}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.HookLock}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.HookDisable}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.HookReplace}"/>
+                    <Separator/>
+                    <MenuItem Command="{x:Static local:AppCommands.RemoveSelectedHook}"/>
+                </MenuItem>
                 <MenuItem Header="_Analysis">
                     <MenuItem Command="{x:Static local:AppCommands.Cfg}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportDot}"/>
