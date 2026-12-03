@@ -10,6 +10,7 @@
                   SelectedItemChanged="OnSelectedItemChanged"
                   MouseDoubleClick="OnDoubleClick"
                   PreviewMouseLeftButtonDown="OnPreviewMouseDown"
+                  PreviewMouseRightButtonDown="OnPreviewMouseRightDown"
                   PreviewKeyDown="OnKeyDown">
             <TreeView.ItemContainerStyle>
                 <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">

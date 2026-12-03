@@ -14,6 +14,8 @@ public partial class ExplorerTree : UserControl
     private readonly List<ExplorerNodeVm> _multi = new();
     private ExplorerNodeVm? _anchor;
     private bool _quiet;
+    private ExplorerNodeVm? _menuNode;
+    private bool _menuFromMouse;
 
     public ExplorerTree()
     {
@@ -48,6 +50,8 @@ public partial class ExplorerTree : UserControl
     public void Clear() => SetRoots(Array.Empty<ExplorerNode>());
 
     private ExplorerNodeVm? Current => Tree.SelectedItem as ExplorerNodeVm;
+
+    private static object? TagOf(ExplorerNodeVm? node) => node?.Model?.Tag;
 
     private void OnSelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
@@ -96,6 +100,12 @@ public partial class ExplorerTree : UserControl
         }
     }
 
+    private void OnPreviewMouseRightDown(object sender, MouseButtonEventArgs e)
+    {
+        _menuNode = e.OriginalSource is DependencyObject dependencyObject && FindItem(dependencyObject) is { DataContext: ExplorerNodeVm viewModel } ? viewModel : null;
+        _menuFromMouse = true;
+    }
+
     private void ClearMulti()
     {
         foreach (var node in _multi) node.IsMultiSelected = false;
@@ -116,7 +126,7 @@ public partial class ExplorerTree : UserControl
 
     private List<ExplorerNode> SelectedScriptNodes()
     {
-        IEnumerable<ExplorerNodeVm> selected = _multi.Count > 0 ? _multi : Current is { } current ? new[] { current } : Array.Empty<ExplorerNodeVm>();
+        IEnumerable<ExplorerNodeVm> selected = _multi.Count > 0 ? _multi : _menuNode is { } current ? new[] { current } : Array.Empty<ExplorerNodeVm>();
         var nodes = new List<ExplorerNode>();
         foreach (var viewModel in selected)
             if (viewModel.Model is { Tag: ScriptTag } model) nodes.Add(model);
@@ -133,36 +143,39 @@ public partial class ExplorerTree : UserControl
 
     private void OnContextMenuOpened(object sender, RoutedEventArgs e)
     {
+        if (!_menuFromMouse) _menuNode = Current;
+        _menuFromMouse = false;
         var scripts = SelectedScriptNodes();
         var visibility = scripts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ExportSelectedItem.Visibility = visibility;
         ExportSeparator.Visibility = visibility;
         if (scripts.Count > 0) ExportSelectedItem.Header = $"Export Selected Script{(scripts.Count == 1 ? "" : "s")} ({scripts.Count})...";
-        FindUsagesItem.Visibility = Current is { Model.Tag: MethodTag or FieldTag or TypeTag or ScriptTag or LiteralTag or PropertyTag or EventTag } ? Visibility.Visible : Visibility.Collapsed;
-        HookItem.Visibility = Current is { Model.Tag: MethodTag or PropertyTag or FieldTag or ScriptTag or TypeTag or LiteralTag } ? Visibility.Visible : Visibility.Collapsed;
-        HookReturnItem.Visibility = Current is { Model.Tag: MethodTag } ? Visibility.Visible : Visibility.Collapsed;
+        var tag = TagOf(_menuNode);
+        FindUsagesItem.Visibility = tag is MethodTag or FieldTag or TypeTag or ScriptTag or LiteralTag or PropertyTag or EventTag ? Visibility.Visible : Visibility.Collapsed;
+        HookItem.Visibility = tag is MethodTag or PropertyTag or FieldTag or ScriptTag or TypeTag or LiteralTag ? Visibility.Visible : Visibility.Collapsed;
+        HookReturnItem.Visibility = tag is MethodTag ? Visibility.Visible : Visibility.Collapsed;
         HookCustomItem.Visibility = HookReturnItem.Visibility;
         HookEditItem.Visibility = HookReturnItem.Visibility;
-        HookLockItem.Visibility = Current is { Model.Tag: PropertyTag or FieldTag } ? Visibility.Visible : Visibility.Collapsed;
-        HookDisableItem.Visibility = Current is { Model.Tag: ScriptTag or TypeTag } ? Visibility.Visible : Visibility.Collapsed;
-        HookReplaceItem.Visibility = Current is { Model.Tag: LiteralTag } ? Visibility.Visible : Visibility.Collapsed;
-        RemoveHookItem.Visibility = Current is { Model.Tag: HookTag } ? Visibility.Visible : Visibility.Collapsed;
+        HookLockItem.Visibility = tag is PropertyTag or FieldTag ? Visibility.Visible : Visibility.Collapsed;
+        HookDisableItem.Visibility = tag is ScriptTag or TypeTag ? Visibility.Visible : Visibility.Collapsed;
+        HookReplaceItem.Visibility = tag is LiteralTag ? Visibility.Visible : Visibility.Collapsed;
+        RemoveHookItem.Visibility = tag is HookTag ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnMenuHook(object sender, RoutedEventArgs e)
     {
-        if (Current is { Model: { Tag: not null } model } && sender is MenuItem { Tag: string name } && Enum.TryParse<HookAction>(name, out var action))
+        if (_menuNode is { Model: { Tag: not null } model } && sender is MenuItem { Tag: string name } && Enum.TryParse<HookAction>(name, out var action))
             HookRequested?.Invoke(model, action);
     }
 
     private void OnMenuRemoveHook(object sender, RoutedEventArgs e)
     {
-        if (Current is { Model: { Tag: HookTag } model }) RemoveHookRequested?.Invoke(model);
+        if (_menuNode is { Model: { Tag: HookTag } model }) RemoveHookRequested?.Invoke(model);
     }
 
     private void OnMenuFindUsages(object sender, RoutedEventArgs e)
     {
-        if (Current is { Model: { Tag: not null } model }) FindUsagesRequested?.Invoke(model);
+        if (_menuNode is { Model: { Tag: not null } model }) FindUsagesRequested?.Invoke(model);
     }
 
     private void OnMenuExportSelected(object sender, RoutedEventArgs e)
@@ -173,17 +186,17 @@ public partial class ExplorerTree : UserControl
 
     private void OnMenuOpen(object sender, RoutedEventArgs e)
     {
-        if (Current is { Model: { Tag: not null } model }) NodeActivated?.Invoke(model, false);
+        if (_menuNode is { Model: { Tag: not null } model }) NodeActivated?.Invoke(model, false);
     }
 
     private void OnMenuCopyName(object sender, RoutedEventArgs e)
     {
-        if (Current is { } node) CopyText(node.Title);
+        if (_menuNode is { } node) CopyText(node.Title);
     }
 
     private void OnMenuCopyAddress(object sender, RoutedEventArgs e)
     {
-        if (Current is not { Model: { } model }) return;
+        if (_menuNode is not { Model: { } model }) return;
         string? address = model.Tag switch
         {
             Function function => "0x" + function.Addr.ToString("X"),
@@ -194,7 +207,7 @@ public partial class ExplorerTree : UserControl
 
     private void OnMenuExpand(object sender, RoutedEventArgs e)
     {
-        if (Current is not { } node) return;
+        if (_menuNode is not { } node) return;
         foreach (var child in node.Children.Take(500)) child.IsExpanded = true;
         node.IsExpanded = true;
     }
