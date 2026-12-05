@@ -197,6 +197,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.HookBlockCalls, () => HookSelected(HookAction.BlockCalls), () => CanHookSelected(HookAction.BlockCalls));
         Bind(AppCommands.HookCallbacks, () => HookSelected(HookAction.Callbacks), () => CanHookSelected(HookAction.Callbacks));
         Bind(AppCommands.RemoveSelectedHook, RemoveSelectedHook, CanRemoveSelectedHook);
+        Bind(AppCommands.HookByName, () => _ = HookMethodsByNameAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ToggleSelectedHook, () => { if (Sidebar.SelectedNode is { } node) ToggleHook(node); }, CanRemoveSelectedHook);
         Bind(AppCommands.SaveHooks, SaveHooks, () => _ws?.HookCount > 0);
         Bind(AppCommands.LoadHooks, () => _ = LoadHooksAsync(), () => _ws?.Il2Cpp is not null);

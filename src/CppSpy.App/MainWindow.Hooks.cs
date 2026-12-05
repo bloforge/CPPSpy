@@ -94,6 +94,70 @@ public partial class MainWindow
         AfterPatch($"removed hook {node.Title}");
     }
 
+    private const int PatternLimit = 500;
+    private string _lastPattern = "";
+
+    private async Task HookMethodsByNameAsync()
+    {
+        if (_ws?.Il2Cpp is not { } program) return;
+        var workspace = _ws;
+        string? text = InputDialog.Ask(this, "Hook methods by name", "Method name or pattern:", _lastPattern,
+            "* matches any text and ? one character, and case is ignored. Add the class to match it too, as in *.Player.get_Health.",
+            validate: input => NamePattern.Parse(input) is { IsOk: false } bad ? bad.Error : null);
+        if (text is null || NamePattern.Parse(text) is not { IsOk: true } parsed) return;
+        _lastPattern = text.Trim();
+        var pattern = parsed.Value!;
+        StatusState.Text = $"finding methods that match {_lastPattern}...";
+        var matches = await Task.Run(() => program.Methods
+            .Where(method => HookBuilder.IsStubbable(method) && pattern.IsMatch(pattern.Qualified ? program.TypeName(method.TypeIndex) : "", method.Name))
+            .ToList());
+        if (workspace != _ws) return;
+        if (matches.Count == 0) { StatusState.Text = $"no methods with code match {_lastPattern}"; return; }
+        if (matches.Count > PatternLimit)
+        {
+            MessageBox.Show(this, $"{matches.Count} methods match {_lastPattern}. Narrow the pattern to {PatternLimit} or fewer.", "Hook methods by name", MessageBoxButton.OK, MessageBoxImage.Information);
+            StatusState.Text = "";
+            return;
+        }
+
+        var preview = new StringBuilder($"{matches.Count} method(s) match {_lastPattern}:\n\n");
+        foreach (var method in matches.Take(25))
+            preview.AppendLine($"{program.TypeName(method.TypeIndex, full: false)}.{method.Name}  returns {program.TypeTable.Name(method.Def.ReturnType)}");
+        if (matches.Count > 25) preview.AppendLine($"and {matches.Count - 25} more");
+        preview.Append("\nEach one is hooked to return the value you type next. Methods that share code with other methods are skipped.");
+        if (MessageBox.Show(this, preview.ToString(), "Hook methods by name", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) { StatusState.Text = ""; return; }
+
+        bool allBool = matches.All(method => program.TypeTable.Name(method.Def.ReturnType) == "bool");
+        var value = InputDialog.Ask(this, "Hook methods by name", $"Make the {matches.Count} method(s) return:", allBool ? "true" : "",
+            "true/false, a number, an enum member or null. Leave empty to skip each body and return its default. Methods whose return type cannot take the value are skipped.");
+        if (value is null) { StatusState.Text = ""; return; }
+
+        int applied = 0, shared = 0;
+        var failures = new List<string>();
+        using (workspace.BeginHookBatch())
+        {
+            foreach (var method in matches)
+            {
+                if (Shared(program, method) > 1) { shared++; continue; }
+                ReplaceExisting(HookKind.Method, method.Address);
+                var plan = PlanReturn(program, method, value.Trim());
+                var result = plan.IsOk
+                    ? workspace.ApplyHook(HookKind.Method, plan.Value!.Name, plan.Value.Detail, plan.Value.Target, plan.Value.Writes, plan.Value.Key, plan.Value.Input)
+                    : Result<HookRecord>.Fail(plan.Error!);
+                if (result.IsOk) applied++;
+                else failures.Add($"{method.Name}: {result.Error}");
+            }
+        }
+        Sidebar.RefreshHooks();
+        string skipped = shared > 0 ? $", {shared} skipped because their code is shared" : "";
+        AfterPatch($"hooked {applied} of {matches.Count} method(s) matching {_lastPattern}{skipped}");
+        if (failures.Count == 0) return;
+        var report = new StringBuilder($"{applied} of {matches.Count} method(s) were hooked. These were not:\n\n");
+        foreach (string failure in failures.Take(25)) report.AppendLine(failure);
+        if (failures.Count > 25) report.AppendLine($"and {failures.Count - 25} more");
+        MessageBox.Show(this, report.ToString(), "Hook methods by name", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
     private void ToggleHook(ExplorerNode node)
     {
         if (_ws is null || node.Tag is not HookTag { Id: var id, Disabled: var disabled }) return;
@@ -402,11 +466,14 @@ public partial class MainWindow
         var keys = new HookKeys(program);
         int applied = 0;
         var failures = new List<string>();
-        foreach (var entry in loaded.Value!)
+        using (workspace.BeginHookBatch())
         {
-            var outcome = ApplyPackEntry(program, keys, entry);
-            if (outcome.IsOk) applied++;
-            else failures.Add($"{entry.Name}: {outcome.Error}");
+            foreach (var entry in loaded.Value!)
+            {
+                var outcome = ApplyPackEntry(program, keys, entry);
+                if (outcome.IsOk) applied++;
+                else failures.Add($"{entry.Name}: {outcome.Error}");
+            }
         }
         Sidebar.RefreshHooks();
         AfterPatch($"loaded {applied} of {loaded.Value!.Count} hook(s)");

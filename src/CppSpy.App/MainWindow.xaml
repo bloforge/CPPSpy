@@ -134,6 +134,7 @@
                 </MenuItem>
                 <MenuItem Header="Ho_oks">
                     <MenuItem Command="{x:Static local:AppCommands.ShowHooks}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.HookByName}"/>
                     <Separator/>
                     <MenuItem Header="Acts on the item selected in the sidebar" IsEnabled="False"/>
                     <MenuItem Command="{x:Static local:AppCommands.HookReturn}"/>
