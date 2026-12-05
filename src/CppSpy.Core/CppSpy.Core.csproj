@@ -17,4 +17,8 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.31" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="CppSpy.Core.Tests" />
+  </ItemGroup>
+
 </Project>

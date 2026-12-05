@@ -104,7 +104,7 @@ public static class HookCave
         return Result<byte[]>.Ok(output);
     }
 
-    private static Result<byte[]> Relocate(byte[] original, ulong from, ulong to)
+    internal static Result<byte[]> Relocate(byte[] original, ulong from, ulong to)
     {
         if (original.Length != EntrySize) return Result<byte[]>.Fail("saved original bytes are the wrong size");
         var output = new List<uint>();

@@ -37,9 +37,9 @@ public static class FieldLock
         return Result<List<FieldLockPatch>>.Ok(patches);
     }
 
-    private readonly record struct Accessed(int Offset, int Size, bool IsStore, bool IsFloat, int Register, bool Wide);
+    internal readonly record struct Accessed(int Offset, int Size, bool IsStore, bool IsFloat, int Register, bool Wide);
 
-    private static Accessed? Decode(uint word)
+    internal static Accessed? Decode(uint word)
     {
         bool scaled = (word & 0x3B000000) == 0x39000000;
         bool unscaled = (word & 0x3B200C00) == 0x38000000;
