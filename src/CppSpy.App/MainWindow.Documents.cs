@@ -264,6 +264,7 @@ public partial class MainWindow
             case Bookmark bookmark: NavigateTo(bookmark.Addr); break;
             case JniEntry jni: NavigateTo(jni.Addr); break;
             case Patch patch: OpenHex(patch.Offset, preview); break;
+            case HookTag hookTag when !preview: OpenHookTarget(hookTag.Id); break;
             case Symbol { PltAddr: not 0 } symbol: NavigateTo(symbol.PltAddr); break;
             case Symbol { Addr: not 0 } symbol: NavigateTo(symbol.Addr); break;
             case Symbol symbol:
