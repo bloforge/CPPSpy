@@ -139,8 +139,10 @@
                     <MenuItem Command="{x:Static local:AppCommands.HookReturn}"/>
                     <MenuItem Command="{x:Static local:AppCommands.HookCustom}"/>
                     <MenuItem Command="{x:Static local:AppCommands.HookEdit}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.HookBlockCalls}"/>
                     <MenuItem Command="{x:Static local:AppCommands.HookLock}"/>
                     <MenuItem Command="{x:Static local:AppCommands.HookDisable}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.HookCallbacks}"/>
                     <MenuItem Command="{x:Static local:AppCommands.HookReplace}"/>
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.RemoveSelectedHook}"/>

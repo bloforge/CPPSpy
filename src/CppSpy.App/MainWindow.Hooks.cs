@@ -46,6 +46,15 @@ public partial class MainWindow
             case HookAction.Replace when tag is LiteralTag literalTag:
                 ReplaceString(program, literalTag.Index);
                 break;
+            case HookAction.BlockCalls when tag is MethodTag callsTag:
+                BlockCalls(program, program.Methods[callsTag.Method]);
+                break;
+            case HookAction.Callbacks when tag is ScriptTag callbackScript:
+                DisableCallbacks(program, callbackScript.TypeDef);
+                break;
+            case HookAction.Callbacks when tag is TypeTag callbackType:
+                DisableCallbacks(program, callbackType.TypeDef);
+                break;
         }
     }
 
@@ -54,9 +63,9 @@ public partial class MainWindow
 
     private static bool HookApplies(object? tag, HookAction action) => (action, tag) switch
     {
-        (HookAction.Return or HookAction.Custom or HookAction.Edit, MethodTag) => true,
+        (HookAction.Return or HookAction.Custom or HookAction.Edit or HookAction.BlockCalls, MethodTag) => true,
         (HookAction.Lock, PropertyTag or FieldTag) => true,
-        (HookAction.Disable, ScriptTag or TypeTag) => true,
+        (HookAction.Disable or HookAction.Callbacks, ScriptTag or TypeTag) => true,
         (HookAction.Replace, LiteralTag) => true,
         _ => false,
     };
@@ -249,6 +258,71 @@ public partial class MainWindow
         return Result<HookPlan>.Ok(new HookPlan(program.Types[typeDef].Name, $"stubbed {writes.Count} of {safe.Count} methods", (ulong)typeDef, writes, new HookKeys(program).Type(typeDef), ""));
     }
 
+    private void BlockCalls(Il2CppProgram program, MethodInfo method)
+    {
+        if (!CanHook(program, method)) return;
+        string initial = _ws?.Hooks().FirstOrDefault(hook => hook.Kind == HookKind.Calls && hook.Target == method.Address) is { } existing ? existing.Input : "";
+        string hint = HookBuilder.Hint(program, method) + ". Each call is replaced by one instruction, so whole numbers must be from -65536 to 65535. Leave empty for the default. The method itself is not changed.";
+        var value = InputDialog.Ask(this, "Block calls", $"Calls to {method.Name} return:", initial, hint);
+        if (value is null) return;
+        ReplaceExisting(HookKind.Calls, method.Address);
+        var plan = PlanCalls(program, method, value.Trim());
+        if (!plan.IsOk) { MessageBox.Show(this, plan.Error, "Cannot block calls", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        CommitHook(HookKind.Calls, plan.Value!, $"blocked calls to {method.Name}: {plan.Value!.Detail}");
+    }
+
+    private Result<HookPlan> PlanCalls(Il2CppProgram program, MethodInfo method, string text)
+    {
+        if (_ws is null) return Result<HookPlan>.Fail("nothing is open");
+        if (method.Address == 0) return Result<HookPlan>.Fail($"{method.Name} has no code in this build");
+        string value = text.Length == 0 ? HookBuilder.DefaultValue(program, method) : text;
+        var word = HookBuilder.CallReplacement(program, method, value);
+        if (!word.IsOk) return Result<HookPlan>.Fail(word.Error!);
+        var (calls, tailCalls) = CallBlock.Find(_ws.Image, method.Address);
+        var free = calls.Where(address => !_ws.IsPatched(address, 4)).ToList();
+        if (free.Count == 0)
+            return Result<HookPlan>.Fail(calls.Count > 0 ? "every call to this method is already patched by another hook" : $"no direct calls to {method.Name} were found");
+        string result = value.Length == 0 ? "calls skipped" : $"calls return {value}";
+        string tails = tailCalls > 0 ? $", {tailCalls} tail call(s) left alone" : "";
+        var bytes = BitConverter.GetBytes(word.Value);
+        return Result<HookPlan>.Ok(new HookPlan(method.Name, $"{result}, {free.Count} call site(s){tails}", method.Address,
+            free.Select(address => (address, bytes)).ToList(), new HookKeys(program).Method(method), text));
+    }
+
+    private void DisableCallbacks(Il2CppProgram program, int typeDef)
+    {
+        if (_ws is null) return;
+        string initial = _ws.Hooks().FirstOrDefault(hook => hook.Kind == HookKind.Callbacks && hook.Target == (ulong)typeDef) is { } existing ? existing.Input : UnityCallbacks.PerFrame;
+        var value = InputDialog.Ask(this, "Disable Unity callbacks", $"Callbacks of {program.Types[typeDef].Name} to stop:", initial,
+            "comma-separated Unity message names, such as Update, FixedUpdate, OnTriggerEnter or Start. Each one found does nothing and returns a default.");
+        if (value is null) return;
+        ReplaceExisting(HookKind.Callbacks, (ulong)typeDef);
+        var plan = PlanCallbacks(program, typeDef, value);
+        if (!plan.IsOk) { MessageBox.Show(this, plan.Error, "Cannot disable callbacks", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        CommitHook(HookKind.Callbacks, plan.Value!, $"{program.Types[typeDef].Name}: {plan.Value!.Detail}");
+    }
+
+    private Result<HookPlan> PlanCallbacks(Il2CppProgram program, int typeDef, string text)
+    {
+        if (_ws is null) return Result<HookPlan>.Fail("nothing is open");
+        var names = UnityCallbacks.Parse(text);
+        if (!names.IsOk) return Result<HookPlan>.Fail(names.Error!);
+        var matches = program.TypeMethods(typeDef).Select(index => program.Methods[index])
+            .Where(method => names.Value!.Contains(method.Name) && HookBuilder.IsStubbable(method) && Shared(program, method) == 1).ToList();
+        var writes = new List<(ulong Address, byte[] Bytes)>();
+        var stopped = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var method in matches)
+        {
+            var bytes = HookBuilder.DefaultReturn(program, method);
+            if (!bytes.IsOk || !FitsQuiet(method, bytes.Value!.Length) || _ws.IsPatched(method.Address, bytes.Value!.Length)) continue;
+            writes.Add((method.Address, bytes.Value!));
+            stopped.Add(method.Name);
+        }
+        string normalized = UnityCallbacks.Normalize(names.Value!);
+        if (writes.Count == 0) return Result<HookPlan>.Fail($"{program.Types[typeDef].Name} has none of these callbacks with code of its own: {normalized}");
+        return Result<HookPlan>.Ok(new HookPlan(program.Types[typeDef].Name, $"stopped {string.Join(", ", stopped)}", (ulong)typeDef, writes, new HookKeys(program).Type(typeDef), normalized));
+    }
+
     private void ReplaceString(Il2CppProgram program, int index)
     {
         if (_ws is null) return;
@@ -341,6 +415,14 @@ public partial class MainWindow
             case HookKind.Script:
                 if (keys.FindType(entry.Key) is not { } typeDef) return Result<bool>.Fail("class not found in this build");
                 plan = PlanScript(program, typeDef);
+                break;
+            case HookKind.Callbacks:
+                if (keys.FindType(entry.Key) is not { } callbackType) return Result<bool>.Fail("class not found in this build");
+                plan = PlanCallbacks(program, callbackType, entry.Input);
+                break;
+            case HookKind.Calls:
+                if (keys.FindMethod(entry.Key) is not { } calledMethod) return Result<bool>.Fail("method not found in this build");
+                plan = PlanCalls(program, program.Methods[calledMethod], entry.Input);
                 break;
             case HookKind.Literal:
                 if (keys.FindLiteral(entry.Key) is not { } literal) return Result<bool>.Fail("string not found in this build");

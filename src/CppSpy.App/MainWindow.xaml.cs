@@ -193,6 +193,8 @@ public partial class MainWindow : Window
         Bind(AppCommands.HookLock, () => HookSelected(HookAction.Lock), () => CanHookSelected(HookAction.Lock));
         Bind(AppCommands.HookDisable, () => HookSelected(HookAction.Disable), () => CanHookSelected(HookAction.Disable));
         Bind(AppCommands.HookReplace, () => HookSelected(HookAction.Replace), () => CanHookSelected(HookAction.Replace));
+        Bind(AppCommands.HookBlockCalls, () => HookSelected(HookAction.BlockCalls), () => CanHookSelected(HookAction.BlockCalls));
+        Bind(AppCommands.HookCallbacks, () => HookSelected(HookAction.Callbacks), () => CanHookSelected(HookAction.Callbacks));
         Bind(AppCommands.RemoveSelectedHook, RemoveSelectedHook, CanRemoveSelectedHook);
         Bind(AppCommands.SaveHooks, SaveHooks, () => _ws?.HookCount > 0);
         Bind(AppCommands.LoadHooks, () => _ = LoadHooksAsync(), () => _ws?.Il2Cpp is not null);

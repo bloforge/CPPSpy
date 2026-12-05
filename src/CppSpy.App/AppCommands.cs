@@ -68,6 +68,8 @@ public static class AppCommands
     public static readonly RoutedUICommand HookLock = Make("Lock Value...", nameof(HookLock));
     public static readonly RoutedUICommand HookDisable = Make("Disable Script", nameof(HookDisable));
     public static readonly RoutedUICommand HookReplace = Make("Replace String...", nameof(HookReplace));
+    public static readonly RoutedUICommand HookBlockCalls = Make("Block Calls...", nameof(HookBlockCalls));
+    public static readonly RoutedUICommand HookCallbacks = Make("Disable Unity Callbacks...", nameof(HookCallbacks));
     public static readonly RoutedUICommand RemoveSelectedHook = Make("Remove Hook", nameof(RemoveSelectedHook));
     public static readonly RoutedUICommand SaveHooks = Make("Save Hooks...", nameof(SaveHooks));
     public static readonly RoutedUICommand LoadHooks = Make("Load Hooks...", nameof(LoadHooks));
