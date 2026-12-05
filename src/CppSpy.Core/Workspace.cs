@@ -435,15 +435,26 @@ public sealed class Workspace : IDisposable
 
     private void SaveCustomHooks(List<CustomHook> hooks) => Project.SetMeta(MetaCustomHooks, System.Text.Json.JsonSerializer.Serialize(hooks));
 
-    public List<HookRecord> Hooks()
+    private List<HookRecord>? _hooks;
+
+    public int HookCount => LoadHooks().Count;
+
+    public List<HookRecord> Hooks() => new(LoadHooks());
+
+    private List<HookRecord> LoadHooks()
     {
+        if (_hooks is not null) return _hooks;
         var json = Project.GetMeta(MetaHooks);
-        if (string.IsNullOrEmpty(json)) return new();
-        try { return System.Text.Json.JsonSerializer.Deserialize<List<HookRecord>>(json) ?? new(); }
-        catch (System.Text.Json.JsonException) { return new(); }
+        if (string.IsNullOrEmpty(json)) return _hooks = new();
+        try { return _hooks = System.Text.Json.JsonSerializer.Deserialize<List<HookRecord>>(json) ?? new(); }
+        catch (System.Text.Json.JsonException) { return _hooks = new(); }
     }
 
-    private void SaveHooks(List<HookRecord> hooks) => Project.SetMeta(MetaHooks, System.Text.Json.JsonSerializer.Serialize(hooks));
+    private void SaveHooks(List<HookRecord> hooks)
+    {
+        Project.SetMeta(MetaHooks, System.Text.Json.JsonSerializer.Serialize(hooks));
+        _hooks = new(hooks);
+    }
 
     public bool IsPatched(ulong address, int length) =>
         Image.VaddrToOffset(address) is { } offset && Overlaps((long)offset, length);

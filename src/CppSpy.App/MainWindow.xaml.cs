@@ -48,7 +48,13 @@ public partial class MainWindow : Window
             GlassFrameThickness = new Thickness(0),
         });
         SourceInitialized += (_, _) => MaximizedBounds.Attach(this);
-        StateChanged += (_, _) => UpdateMaximizeGlyph();
+        StateChanged += (_, _) =>
+        {
+            UpdateMaximizeGlyph();
+            if (WallpaperVideo.Visibility != Visibility.Visible) return;
+            if (WindowState == WindowState.Minimized) WallpaperVideo.Pause();
+            else WallpaperVideo.Play();
+        };
         _glassTimer.Tick += (_, _) =>
         {
             _glassTimer.Stop();
@@ -175,7 +181,7 @@ public partial class MainWindow : Window
 
         Bind(AppCommands.Console, () => ToggleConsole());
         Bind(AppCommands.RunScript, async () => await RunScriptAsync(), () => HasImage);
-        Bind(AppCommands.RevertPatches, RevertPatches, () => _ws?.Image.Patches.Count > 0 || _ws?.Hooks().Count > 0);
+        Bind(AppCommands.RevertPatches, RevertPatches, () => _ws?.Image.Patches.Count > 0 || _ws?.HookCount > 0);
         Bind(AppCommands.ShowFunctions, () => Sidebar.SelectTab(SidebarTab.Functions), () => HasImage);
         Bind(AppCommands.ShowTypes, () => Sidebar.SelectTab(SidebarTab.Types), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ShowStrings, () => Sidebar.SelectTab(SidebarTab.Strings), () => HasImage);
@@ -188,7 +194,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.HookDisable, () => HookSelected(HookAction.Disable), () => CanHookSelected(HookAction.Disable));
         Bind(AppCommands.HookReplace, () => HookSelected(HookAction.Replace), () => CanHookSelected(HookAction.Replace));
         Bind(AppCommands.RemoveSelectedHook, RemoveSelectedHook, CanRemoveSelectedHook);
-        Bind(AppCommands.SaveHooks, SaveHooks, () => _ws?.Hooks().Count > 0);
+        Bind(AppCommands.SaveHooks, SaveHooks, () => _ws?.HookCount > 0);
         Bind(AppCommands.LoadHooks, () => _ = LoadHooksAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportHookedFiles, ExportHookedFiles, () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.CheckForUpdates, async () => await CheckForUpdatesNowAsync(), () => CanCheckForUpdates);
