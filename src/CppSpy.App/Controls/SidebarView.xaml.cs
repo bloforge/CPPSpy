@@ -141,8 +141,14 @@ public partial class SidebarView : UserControl
         if (_ws is null) return;
         if (!string.IsNullOrWhiteSpace(Filter.Text)) { await ApplyFilterAsync(); return; }
         if (!_populated.Add(tab)) return;
-        if (tab == SidebarTab.Secrets) EnsureSecrets();
-        TreeFor(tab).SetRoots(Roots(tab));
+        var workspace = _ws;
+        if (tab == SidebarTab.Secrets) await EnsureSecretsAsync();
+        var secrets = _secretsCache;
+        var bookmarks = tab == SidebarTab.Binary ? workspace.Project.Bookmarks() : null;
+        var hooks = tab == SidebarTab.Hooks ? workspace.Hooks() : null;
+        var roots = await Task.Run(() => Roots(workspace, tab, secrets, bookmarks, hooks));
+        if (workspace != _ws || !_populated.Contains(tab)) return;
+        TreeFor(tab).SetRoots(roots);
     }
 
     private async void OnDeobfuscate(object sender, RoutedEventArgs e)
@@ -151,24 +157,25 @@ public partial class SidebarView : UserControl
         if (Window.GetWindow(this) is MainWindow mainWindow) await mainWindow.DeobfuscateMetadataAsync();
     }
 
-    private void EnsureSecrets()
+    private async Task EnsureSecretsAsync()
     {
         if (_secretsCache is not null || _ws is null) return;
-        _secretsCache = SecretScanner.Scan(_ws.Image);
+        var workspace = _ws;
+        var findings = await Task.Run(() => SecretScanner.Scan(workspace.Image));
+        if (workspace == _ws) _secretsCache ??= findings;
     }
 
-    private IReadOnlyList<ExplorerNode> Roots(SidebarTab tab)
+    private static IReadOnlyList<ExplorerNode> Roots(Workspace workspace, SidebarTab tab, List<SecretFinding>? secrets, List<Bookmark>? bookmarks, List<HookRecord>? hooks)
     {
-        var workspace = _ws!;
         return tab switch
         {
             SidebarTab.Types when workspace.Il2Cpp is { } program => ExplorerBuilder.Types(program),
             SidebarTab.Scripts when workspace.Il2Cpp is { } scriptsProgram => ExplorerBuilder.Scripts(scriptsProgram),
             SidebarTab.Functions => ExplorerBuilder.Functions(workspace.Image),
             SidebarTab.Strings => ExplorerBuilder.Strings(workspace.Image),
-            SidebarTab.Binary => ExplorerBuilder.Binary(workspace.Image, workspace.Project.Bookmarks()),
-            SidebarTab.Hooks => ExplorerBuilder.Hooks(workspace.Hooks()),
-            SidebarTab.Secrets when _secretsCache is not null => ExplorerBuilder.Secrets(workspace.Image, _secretsCache),
+            SidebarTab.Binary => ExplorerBuilder.Binary(workspace.Image, bookmarks!),
+            SidebarTab.Hooks => ExplorerBuilder.Hooks(hooks!),
+            SidebarTab.Secrets when secrets is not null => ExplorerBuilder.Secrets(workspace.Image, secrets),
             _ => Array.Empty<ExplorerNode>(),
         };
     }
@@ -230,7 +237,7 @@ public partial class SidebarView : UserControl
         }
 
         var workspace = _ws;
-        if (tab == SidebarTab.Secrets) EnsureSecrets();
+        if (tab == SidebarTab.Secrets) await EnsureSecretsAsync();
         var secretsCache = _secretsCache;
         var hooks = tab == SidebarTab.Hooks ? workspace.Hooks() : new List<HookRecord>();
         IReadOnlyList<ExplorerNode> results = await Task.Run(() => tab switch
