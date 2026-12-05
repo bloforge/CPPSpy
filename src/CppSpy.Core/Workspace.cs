@@ -617,6 +617,24 @@ public sealed class Workspace : IDisposable
         return Result<List<string>>.Ok(written);
     }
 
+    public Result<int> ExportFridaScript(string path)
+    {
+        ulong loadBase = Image.Segments.Where(segment => segment.Type == "LOAD").Select(segment => segment.Addr & ~0xFFFUL).DefaultIfEmpty(0UL).Min();
+        var entries = new List<(string Name, string Kind, IReadOnlyList<(ulong Rva, byte[] Bytes)> Patches)>();
+        foreach (var hook in Hooks().Where(hook => !hook.Disabled && hook.Kind is not (HookKind.Literal or HookKind.Custom)))
+        {
+            var patches = new List<(ulong Rva, byte[] Bytes)>();
+            foreach (long offset in hook.Offsets)
+                if (Image.Patches.FirstOrDefault(patch => patch.Offset == offset) is { } patch && Image.OffsetToVaddr((ulong)offset) is { } address)
+                    patches.Add((address - loadBase, patch.Replacement));
+            if (patches.Count > 0) entries.Add((hook.Name, hook.Kind.ToString().ToLowerInvariant(), patches));
+        }
+        if (entries.Count == 0) return Result<int>.Fail("no hooks can be exported; string and custom asm hooks need the exported game files");
+        string script = FridaScript.Build(Path.GetFileName(Image.Path.Split("!/")[^1]), entries);
+        try { File.WriteAllText(path, script); return Result<int>.Ok(entries.Count); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return Result<int>.Fail($"failed to write {path}: {exception.Message}"); }
+    }
+
     public void RevertAllPatches()
     {
         foreach (var patch in Image.Patches.ToList())
