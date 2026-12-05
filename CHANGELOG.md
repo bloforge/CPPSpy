@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.7 - 2026-12-05
 
 - Hooks can be turned off and on again from the Hooks tab's right-click menu or Hooks > Turn Hook On or Off. Turning a hook off puts the original bytes back and keeps the hook in the list, marked (off). Before, the only way to undo a hook was to remove it.
 - Double-clicking a hook in the Hooks tab opens the method, class, field or string it changes.
