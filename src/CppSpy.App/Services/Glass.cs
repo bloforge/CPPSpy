@@ -17,6 +17,7 @@ public static class Glass
     private static readonly HashSet<Border> Borders = new();
     private static BitmapSource? _source;
     private static bool _hooked;
+    private static bool _queued;
     private static int _version;
 
     public static void Initialize()
@@ -53,10 +54,21 @@ public static class Glass
         _version++;
         if (!_hooked)
         {
-            owner.LayoutUpdated += (_, _) => RefreshAll(owner);
+            owner.LayoutUpdated += (_, _) => QueueRefresh(owner);
             _hooked = true;
         }
         RefreshAll(owner);
+    }
+
+    private static void QueueRefresh(Window owner)
+    {
+        if (_queued) return;
+        _queued = true;
+        owner.Dispatcher.BeginInvoke(() =>
+        {
+            _queued = false;
+            RefreshAll(owner);
+        }, System.Windows.Threading.DispatcherPriority.Background);
     }
 
     private static void RefreshAll(Window owner)
