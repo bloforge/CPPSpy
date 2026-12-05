@@ -78,6 +78,7 @@ public partial class MainWindow : Window
         Sidebar.FindUsagesRequested += async node => await FindUsagesAsync(node);
         Sidebar.HookRequested += async (node, action) => await HookAsync(node, action);
         Sidebar.RemoveHookRequested += RemoveHook;
+        Sidebar.ToggleHookRequested += ToggleHook;
         XRefs.Navigate += addr => NavigateTo(addr);
         Welcome.OpenRequested += async () => await OpenBinaryDialogAsync();
         Welcome.OpenProjectRequested += async () => await OpenProjectDialogAsync();
@@ -196,6 +197,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.HookBlockCalls, () => HookSelected(HookAction.BlockCalls), () => CanHookSelected(HookAction.BlockCalls));
         Bind(AppCommands.HookCallbacks, () => HookSelected(HookAction.Callbacks), () => CanHookSelected(HookAction.Callbacks));
         Bind(AppCommands.RemoveSelectedHook, RemoveSelectedHook, CanRemoveSelectedHook);
+        Bind(AppCommands.ToggleSelectedHook, () => { if (Sidebar.SelectedNode is { } node) ToggleHook(node); }, CanRemoveSelectedHook);
         Bind(AppCommands.SaveHooks, SaveHooks, () => _ws?.HookCount > 0);
         Bind(AppCommands.LoadHooks, () => _ = LoadHooksAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportHookedFiles, ExportHookedFiles, () => _ws?.Il2Cpp is not null);

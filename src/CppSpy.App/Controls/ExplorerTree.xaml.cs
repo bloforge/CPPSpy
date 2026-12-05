@@ -29,6 +29,7 @@ public partial class ExplorerTree : UserControl
     public event Action<ExplorerNode>? FindUsagesRequested;
     public event Action<ExplorerNode, HookAction>? HookRequested;
     public event Action<ExplorerNode>? RemoveHookRequested;
+    public event Action<ExplorerNode>? ToggleHookRequested;
 
     public string EmptyMessage { get; set; } = "nothing to show";
 
@@ -165,12 +166,19 @@ public partial class ExplorerTree : UserControl
         HookCallbacksItem.Visibility = HookDisableItem.Visibility;
         HookReplaceItem.Visibility = tag is LiteralTag ? Visibility.Visible : Visibility.Collapsed;
         RemoveHookItem.Visibility = tag is HookTag ? Visibility.Visible : Visibility.Collapsed;
+        ToggleHookItem.Visibility = RemoveHookItem.Visibility;
+        ToggleHookItem.Header = tag is HookTag { Disabled: true } ? "Turn hook on" : "Turn hook off";
     }
 
     private void OnMenuHook(object sender, RoutedEventArgs e)
     {
         if (_menuNode is { Model: { Tag: not null } model } && sender is MenuItem { Tag: string name } && Enum.TryParse<HookAction>(name, out var action))
             HookRequested?.Invoke(model, action);
+    }
+
+    private void OnMenuToggleHook(object sender, RoutedEventArgs e)
+    {
+        if (_menuNode is { Model: { Tag: HookTag } model }) ToggleHookRequested?.Invoke(model);
     }
 
     private void OnMenuRemoveHook(object sender, RoutedEventArgs e)

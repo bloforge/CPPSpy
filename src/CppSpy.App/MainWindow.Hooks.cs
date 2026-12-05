@@ -94,6 +94,36 @@ public partial class MainWindow
         AfterPatch($"removed hook {node.Title}");
     }
 
+    private void ToggleHook(ExplorerNode node)
+    {
+        if (_ws is null || node.Tag is not HookTag { Id: var id, Disabled: var disabled }) return;
+        var result = _ws.SetHookEnabled(id, disabled);
+        if (!result.IsOk) { MessageBox.Show(this, result.Error, "Cannot change hook", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        Sidebar.RefreshHooks();
+        AfterPatch($"turned {node.Title} {(disabled ? "on" : "off")}");
+    }
+
+    private void OpenHookTarget(int id)
+    {
+        if (_ws?.Hooks().FirstOrDefault(hook => hook.Id == id) is not { } hook) return;
+        var program = _ws.Il2Cpp;
+        switch (hook.Kind)
+        {
+            case HookKind.Method or HookKind.Custom or HookKind.Code or HookKind.Property or HookKind.Calls:
+                NavigateTo(hook.Target);
+                break;
+            case HookKind.Script or HookKind.Callbacks:
+                OpenType((int)hook.Target);
+                break;
+            case HookKind.Field when program is not null:
+                OpenType(program.Index.FieldOwner((int)hook.Target), field: (int)hook.Target);
+                break;
+            case HookKind.Literal:
+                _ = GoToStringUseAsync((int)hook.Target);
+                break;
+        }
+    }
+
     private void ReturnHook(Il2CppProgram program, MethodInfo method)
     {
         if (!CanHook(program, method)) return;

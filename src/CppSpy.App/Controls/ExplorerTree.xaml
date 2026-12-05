@@ -41,6 +41,7 @@
                 <MenuItem x:Name="HookCallbacksItem" Header="Disable Unity callbacks..." Tag="Callbacks" Click="OnMenuHook"/>
                 <MenuItem x:Name="HookReplaceItem" Header="Replace string..." Tag="Replace" Click="OnMenuHook"/>
             </MenuItem>
+            <MenuItem x:Name="ToggleHookItem" Header="Turn hook off" Click="OnMenuToggleHook"/>
             <MenuItem x:Name="RemoveHookItem" Header="Remove hook" Click="OnMenuRemoveHook"/>
                     <Separator/>
                     <MenuItem x:Name="ExportSelectedItem" Header="Export Selected Scripts..." Click="OnMenuExportSelected"/>
