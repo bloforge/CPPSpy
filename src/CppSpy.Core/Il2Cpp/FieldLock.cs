@@ -65,7 +65,7 @@ public static class FieldLock
                 return Result<Func<Accessed, uint?>>.Ok(access => access.IsFloat ? null : Movz(access, flag ? 1 : 0));
             case Et.R4 or Et.R8:
                 if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double number)) return Result<Func<Accessed, uint?>>.Fail($"expected a number, got {value}");
-                if (FloatImmediate(number, code == Et.R8) is not { } imm8) return Result<Func<Accessed, uint?>>.Fail($"{value} cannot be loaded in one instruction; use a value like 0.5, 1, 2, 10 or 31");
+                if (HookBuilder.FloatImmediate(number, code == Et.R8) is not { } imm8) return Result<Func<Accessed, uint?>>.Fail($"{value} cannot be loaded in one instruction; use a value like 0.5, 1, 2, 10 or 31");
                 int size = code == Et.R8 ? 3 : 2;
                 return Result<Func<Accessed, uint?>>.Ok(access => access.IsFloat && access.Size == size ? 0x1E201000u | ((code == Et.R8 ? 1u : 0u) << 22) | (imm8 << 13) | (uint)access.Register : null);
             case Et.I1 or Et.U1 or Et.I2 or Et.U2 or Et.Char or Et.I4 or Et.U4 or Et.I8 or Et.U8:
@@ -93,24 +93,5 @@ public static class FieldLock
         uint wide = access.Wide ? 0x80000000u : 0;
         if (value >= 0) return 0x52800000u | wide | ((uint)value << 5) | (uint)access.Register;
         return 0x12800000u | wide | ((uint)(~value & 0xFFFF) << 5) | (uint)access.Register;
-    }
-
-    private static uint? FloatImmediate(double number, bool isDouble)
-    {
-        for (uint imm8 = 0; imm8 < 256; imm8++)
-        {
-            uint a = imm8 >> 7, b = (imm8 >> 6) & 1, cd = (imm8 >> 4) & 3, efgh = imm8 & 0xF;
-            if (isDouble)
-            {
-                ulong bits = ((ulong)a << 63) | ((ulong)(b ^ 1) << 62) | ((b == 1 ? 0xFFUL : 0) << 54) | ((ulong)cd << 52) | ((ulong)efgh << 48);
-                if (BitConverter.UInt64BitsToDouble(bits) == number) return imm8;
-            }
-            else
-            {
-                uint bits = (a << 31) | ((b ^ 1) << 30) | ((b == 1 ? 0x1Fu : 0) << 25) | (cd << 23) | (efgh << 19);
-                if (BitConverter.UInt32BitsToSingle(bits) == (float)number) return imm8;
-            }
-        }
-        return null;
     }
 }

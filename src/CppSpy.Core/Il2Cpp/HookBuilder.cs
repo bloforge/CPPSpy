@@ -6,18 +6,74 @@ public static class HookBuilder
 {
     private const uint Ret = 0xD65F03C0;
 
+    private const uint Nop = 0xD503201F;
+
+    public static Result<uint> CallReplacement(Il2CppProgram program, MethodInfo method, string value)
+    {
+        var type = program.TypeTable.Get(method.Def.ReturnType);
+        var (code, member) = Resolve(program, type, value);
+        return SingleWord(code, value, member, program.TypeTable.Name(type), type.IsValueType && !IsEnum(program, type));
+    }
+
+    internal static Result<uint> SingleWord(byte code, string value, long? member, string typeName, bool isStruct)
+    {
+        switch (code)
+        {
+            case Et.Void:
+                return value.Length == 0 ? Result<uint>.Ok(Nop) : Result<uint>.Fail("void methods have no value to return");
+            case Et.Boolean:
+                if (ParseBool(value) is not { } flag) return Result<uint>.Fail($"expected true or false, got {value}");
+                return Result<uint>.Ok(0x52800000u | (flag ? 1u << 5 : 0));
+            case Et.R4 or Et.R8:
+                if (!double.TryParse(TrimSuffix(value), NumberStyles.Float, CultureInfo.InvariantCulture, out double number)) return Result<uint>.Fail($"expected a number, got {value}");
+                if (FloatImmediate(number, code == Et.R8) is not { } imm8) return Result<uint>.Fail($"{value} cannot be loaded in one instruction; use a value like 0.5, 1, 2, 10 or 31");
+                return Result<uint>.Ok(0x1E201000u | ((code == Et.R8 ? 1u : 0u) << 22) | (imm8 << 13));
+            case Et.I1 or Et.U1 or Et.I2 or Et.U2 or Et.Char or Et.I4 or Et.U4 or Et.I8 or Et.U8 or Et.I or Et.U:
+                long integer;
+                if (member is { } named) integer = named;
+                else if (ParseInteger(value, code) is { } parsed) integer = parsed;
+                else return Result<uint>.Fail($"expected a whole number{Range(code)}, got {value}");
+                if (!InRange(integer, code)) return Result<uint>.Fail($"{value} does not fit in {typeName}{Range(code)}");
+                if (integer < -0x10000 || integer > 0xFFFF) return Result<uint>.Fail($"{value} cannot be loaded in one instruction; use a number from -65536 to 65535");
+                uint wide = code is Et.I8 or Et.U8 or Et.I or Et.U ? 0x80000000u : 0;
+                return Result<uint>.Ok(integer >= 0 ? 0x52800000u | wide | ((uint)integer << 5) : 0x12800000u | wide | ((uint)(~integer & 0xFFFF) << 5));
+            default:
+                if (isStruct) return Result<uint>.Fail($"{typeName} is a struct, so a call to it cannot be replaced by a value");
+                return value == "null" ? Result<uint>.Ok(0xAA1F03E0) : Result<uint>.Fail($"{typeName} can only return null");
+        }
+    }
+
+    internal static uint? FloatImmediate(double number, bool isDouble)
+    {
+        for (uint imm8 = 0; imm8 < 256; imm8++)
+        {
+            uint a = imm8 >> 7, b = (imm8 >> 6) & 1, cd = (imm8 >> 4) & 3, efgh = imm8 & 0xF;
+            if (isDouble)
+            {
+                ulong bits = ((ulong)a << 63) | ((ulong)(b ^ 1) << 62) | ((b == 1 ? 0xFFUL : 0) << 54) | ((ulong)cd << 52) | ((ulong)efgh << 48);
+                if (BitConverter.UInt64BitsToDouble(bits) == number) return imm8;
+            }
+            else
+            {
+                uint bits = (a << 31) | ((b ^ 1) << 30) | ((b == 1 ? 0x1Fu : 0) << 25) | (cd << 23) | (efgh << 19);
+                if (BitConverter.UInt32BitsToSingle(bits) == (float)number) return imm8;
+            }
+        }
+        return null;
+    }
+
+    private static (byte Code, long? Member) Resolve(Il2CppProgram program, TypeRef type, string value)
+    {
+        if (!IsEnum(program, type)) return (type.Code, null);
+        var constants = new Constants(program);
+        string bare = value.Contains('.') ? value[(value.LastIndexOf('.') + 1)..] : value;
+        return (constants.UnderlyingCode(type.TypeDef), constants.EnumValue(type.TypeDef, bare));
+    }
+
     public static Result<byte[]> ReturnValue(Il2CppProgram program, MethodInfo method, string value)
     {
         var type = program.TypeTable.Get(method.Def.ReturnType);
-        byte code = type.Code;
-        long? member = null;
-        if (IsEnum(program, type))
-        {
-            var constants = new Constants(program);
-            code = constants.UnderlyingCode(type.TypeDef);
-            string bare = value.Contains('.') ? value[(value.LastIndexOf('.') + 1)..] : value;
-            member = constants.EnumValue(type.TypeDef, bare);
-        }
+        var (code, member) = Resolve(program, type, value);
         var words = new List<uint>();
         switch (code)
         {
@@ -95,17 +151,17 @@ public static class HookBuilder
     private static bool IsEnum(Il2CppProgram program, TypeRef type) =>
         type.Code == Et.ValueType && type.TypeDef >= 0 && type.TypeDef < program.Types.Length && program.Types[type.TypeDef].IsEnum;
 
-    private static bool? ParseBool(string value) => value.ToLowerInvariant() switch
+    internal static bool? ParseBool(string value) => value.ToLowerInvariant() switch
     {
         "true" or "1" or "yes" or "on" => true,
         "false" or "0" or "no" or "off" => false,
         _ => null,
     };
 
-    private static string TrimSuffix(string value) =>
+    internal static string TrimSuffix(string value) =>
         value.Length > 1 && value[^1] is 'f' or 'F' or 'd' or 'D' ? value[..^1] : value;
 
-    private static long? ParseInteger(string value, byte code)
+    internal static long? ParseInteger(string value, byte code)
     {
         if (code == Et.Char && value.Length == 3 && value[0] == '\'' && value[2] == '\'') return value[1];
         bool negative = value.StartsWith('-');
@@ -119,7 +175,7 @@ public static class HookBuilder
         return long.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long number) ? number : null;
     }
 
-    private static bool InRange(long value, byte code) => code switch
+    internal static bool InRange(long value, byte code) => code switch
     {
         Et.I1 => value is >= sbyte.MinValue and <= sbyte.MaxValue,
         Et.U1 => value is >= 0 and <= byte.MaxValue,
@@ -141,7 +197,7 @@ public static class HookBuilder
         _ => "",
     };
 
-    private static IEnumerable<uint> Move(uint register, ulong value, bool wide)
+    internal static IEnumerable<uint> Move(uint register, ulong value, bool wide)
     {
         uint movz = wide ? 0xD2800000u : 0x52800000u;
         uint movk = wide ? 0xF2800000u : 0x72800000u;
