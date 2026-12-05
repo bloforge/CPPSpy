@@ -474,9 +474,9 @@ public static class ExplorerBuilder
         var nodes = new List<ExplorerNode>();
         foreach (var hook in hooks)
         {
-            string detail = $"{hook.Kind.ToString().ToLowerInvariant()}  {Preview(hook.Detail, 80)}";
+            string detail = $"{hook.Kind.ToString().ToLowerInvariant()}{(hook.Disabled ? " (off)" : "")}  {Preview(hook.Detail, 80)}";
             if (!string.IsNullOrEmpty(query) && !hook.Name.Contains(query, StringComparison.OrdinalIgnoreCase) && !detail.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
-            nodes.Add(new ExplorerNode { Kind = NodeKind.Hook, Title = hook.Name, Tag = new HookTag(hook.Id), Detail = detail });
+            nodes.Add(new ExplorerNode { Kind = NodeKind.Hook, Title = hook.Name, Tag = new HookTag(hook.Id, hook.Disabled), Detail = detail });
         }
         return nodes;
     }

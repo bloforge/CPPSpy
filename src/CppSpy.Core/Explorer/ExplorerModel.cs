@@ -15,7 +15,7 @@ public readonly record struct FieldTag(int Field);
 public readonly record struct PropertyTag(int Property, int TypeDef, int Method);
 public readonly record struct EventTag(int Event, int TypeDef, int Method);
 public readonly record struct LiteralTag(int Index);
-public readonly record struct HookTag(int Id);
+public readonly record struct HookTag(int Id, bool Disabled = false);
 
 public sealed class ExplorerNode
 {

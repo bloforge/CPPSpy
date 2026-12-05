@@ -533,9 +533,44 @@ public sealed class Workspace : IDisposable
         return Result<bool>.Ok(true);
     }
 
+    public Result<bool> SetHookEnabled(int id, bool enabled)
+    {
+        var hooks = Hooks();
+        int index = hooks.FindIndex(hook => hook.Id == id);
+        if (index < 0) return Result<bool>.Fail("that hook is already removed");
+        var hook = hooks[index];
+        if (hook.Disabled != enabled) return Result<bool>.Ok(true);
+        if (enabled)
+        {
+            var saved = hook.Saved ?? Array.Empty<byte[]>();
+            if (saved.Length != hook.Offsets.Length) return Result<bool>.Fail("the hook's saved bytes are missing; remove it and add it again");
+            for (int i = 0; i < saved.Length; i++)
+                if (Overlaps(hook.Offsets[i], saved[i].Length)) return Result<bool>.Fail($"file offset 0x{hook.Offsets[i]:X} is patched by another hook now; remove that one first");
+            for (int i = 0; i < saved.Length; i++)
+            {
+                var applied = Patcher.Apply(Image, hook.Offsets[i], saved[i]);
+                if (!applied.IsOk) return Result<bool>.Fail(applied.Error!);
+                Project.SetPatch(applied.Value!);
+            }
+            if (hook.Kind == HookKind.Literal) SetLiteral((int)hook.Target, hook.Detail);
+            hooks[index] = hook with { Disabled = false, Saved = null };
+        }
+        else
+        {
+            var saved = hook.Offsets.Select(offset => Image.Patches.FirstOrDefault(patch => patch.Offset == offset)?.Replacement ?? Array.Empty<byte>()).ToArray();
+            foreach (long offset in hook.Offsets) RevertAt(offset);
+            if (hook.Kind == HookKind.Literal) SetLiteral((int)hook.Target, null);
+            hooks[index] = hook with { Disabled = true, Saved = saved };
+        }
+        if (hook.Offsets.Length > 0) Image.XRefs = XRefBuilder.Build(Image);
+        SaveHooks(hooks);
+        return Result<bool>.Ok(true);
+    }
+
     public Result<bool> ExportPatched(string path)
     {
-        var extended = HookCave.Extend(Image, Image.Raw, CustomHooks());
+        var off = Hooks().Where(hook => hook.Kind == HookKind.Custom && hook.Disabled).Select(hook => hook.Target).ToHashSet();
+        var extended = HookCave.Extend(Image, Image.Raw, CustomHooks().Where(custom => !off.Contains(custom.Method)).ToList());
         if (!extended.IsOk) return Result<bool>.Fail(extended.Error!);
         try { File.WriteAllBytes(path, extended.Value!); return Result<bool>.Ok(true); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return Result<bool>.Fail($"failed to write {path}: {exception.Message}"); }
@@ -543,7 +578,7 @@ public sealed class Workspace : IDisposable
 
     public Result<int> SaveHookPack(string path)
     {
-        var entries = Hooks().Where(hook => hook.Key.Length > 0 && hook.Kind != HookKind.Code)
+        var entries = Hooks().Where(hook => hook.Key.Length > 0 && hook.Kind != HookKind.Code && !hook.Disabled)
             .Select(hook => new HookPackEntry(hook.Kind, hook.Key, hook.Name, hook.Input)).ToList();
         if (entries.Count == 0) return Result<int>.Fail("no hooks can be saved; edited code and hooks made before 0.8.5 are tied to this build");
         var options = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
