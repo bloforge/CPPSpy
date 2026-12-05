@@ -448,7 +448,7 @@ public sealed class Workspace : IDisposable
     public bool IsPatched(ulong address, int length) =>
         Image.VaddrToOffset(address) is { } offset && Overlaps((long)offset, length);
 
-    public Result<HookRecord> ApplyHook(HookKind kind, string name, string detail, ulong target, IReadOnlyList<(ulong Address, byte[] Bytes)> writes)
+    public Result<HookRecord> ApplyHook(HookKind kind, string name, string detail, ulong target, IReadOnlyList<(ulong Address, byte[] Bytes)> writes, string key = "", string input = "")
     {
         var planned = new List<(long Offset, byte[] Bytes)>();
         foreach (var (address, bytes) in writes)
@@ -468,13 +468,13 @@ public sealed class Workspace : IDisposable
         }
         Image.XRefs = XRefBuilder.Build(Image);
         var hooks = Hooks();
-        var record = new HookRecord(NextHookId(hooks), kind, name, detail, target, planned.Select(p => p.Offset).ToArray());
+        var record = new HookRecord(NextHookId(hooks), kind, name, detail, target, planned.Select(p => p.Offset).ToArray(), key, input);
         hooks.Add(record);
         SaveHooks(hooks);
         return Result<HookRecord>.Ok(record);
     }
 
-    public Result<HookRecord> AddCustomHook(ulong method, string name, string text)
+    public Result<HookRecord> AddCustomHook(ulong method, string name, string text, string key = "")
     {
         if (Image.ReadAt(method, HookCave.EntrySize) is not { Length: HookCave.EntrySize } original) return Result<HookRecord>.Fail($"0x{method:X} is not mapped in the file");
         var customs = CustomHooks();
@@ -482,7 +482,7 @@ public sealed class Workspace : IDisposable
         var hook = new CustomHook(slot, method, name, text, original.ToArray());
         var built = HookCave.Build(Image, hook);
         if (!built.IsOk) return Result<HookRecord>.Fail(built.Error!);
-        var applied = ApplyHook(HookKind.Custom, name, "custom asm", method, new[] { (method, built.Value!.Entry) });
+        var applied = ApplyHook(HookKind.Custom, name, "custom asm", method, new[] { (method, built.Value!.Entry) }, key, text);
         if (!applied.IsOk) return applied;
         customs.Add(hook);
         SaveCustomHooks(customs);
@@ -493,10 +493,17 @@ public sealed class Workspace : IDisposable
     {
         if (Il2Cpp is not { } program) return Result<HookRecord>.Fail("no il2cpp metadata loaded");
         if (index < 0 || index >= program.Meta.StringLiterals.Length) return Result<HookRecord>.Fail($"string literal #{index} does not exist");
-        SetLiteral(index, text);
         var hooks = Hooks();
         hooks.RemoveAll(hook => hook.Kind == HookKind.Literal && hook.Target == (ulong)index);
-        var record = new HookRecord(NextHookId(hooks), HookKind.Literal, $"string #{index}", text, (ulong)index, Array.Empty<long>());
+        string original = program.Meta.OriginalStringLiteral(index);
+        if (text == original)
+        {
+            SetLiteral(index, null);
+            SaveHooks(hooks);
+            return Result<HookRecord>.Fail("the text is the same as the original, so the replacement was removed");
+        }
+        SetLiteral(index, text);
+        var record = new HookRecord(NextHookId(hooks), HookKind.Literal, $"string #{index}", text, (ulong)index, Array.Empty<long>(), original, text);
         hooks.Add(record);
         SaveHooks(hooks);
         return Result<HookRecord>.Ok(record);
@@ -521,6 +528,47 @@ public sealed class Workspace : IDisposable
         if (!extended.IsOk) return Result<bool>.Fail(extended.Error!);
         try { File.WriteAllBytes(path, extended.Value!); return Result<bool>.Ok(true); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return Result<bool>.Fail($"failed to write {path}: {exception.Message}"); }
+    }
+
+    public Result<int> SaveHookPack(string path)
+    {
+        var entries = Hooks().Where(hook => hook.Key.Length > 0 && hook.Kind != HookKind.Code)
+            .Select(hook => new HookPackEntry(hook.Kind, hook.Key, hook.Name, hook.Input)).ToList();
+        if (entries.Count == 0) return Result<int>.Fail("no hooks can be saved; edited code and hooks made before 0.8.5 are tied to this build");
+        var options = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
+        try { File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(entries, options)); return Result<int>.Ok(entries.Count); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return Result<int>.Fail($"failed to write {path}: {exception.Message}"); }
+    }
+
+    public static Result<List<HookPackEntry>> LoadHookPack(string path)
+    {
+        try
+        {
+            var entries = System.Text.Json.JsonSerializer.Deserialize<List<HookPackEntry>>(File.ReadAllText(path));
+            if (entries is null || entries.Count == 0) return Result<List<HookPackEntry>>.Fail("the hook file is empty");
+            return Result<List<HookPackEntry>>.Ok(entries);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return Result<List<HookPackEntry>>.Fail($"cannot read {Path.GetFileName(path)}: {exception.Message}");
+        }
+    }
+
+    public Result<List<string>> ExportHookedFiles(string folder)
+    {
+        var written = new List<string>();
+        string library = Path.Combine(folder, Path.GetFileName(Image.Path.Split("!/")[^1]));
+        var so = ExportPatched(library);
+        if (!so.IsOk) return Result<List<string>>.Fail(so.Error!);
+        written.Add(library);
+        if (MetadataBytes is not null)
+        {
+            string metadata = Path.Combine(folder, "global-metadata.dat");
+            var meta = ExportMetadata(metadata);
+            if (!meta.IsOk) return Result<List<string>>.Fail(meta.Error!);
+            written.Add(metadata);
+        }
+        return Result<List<string>>.Ok(written);
     }
 
     public void RevertAllPatches()

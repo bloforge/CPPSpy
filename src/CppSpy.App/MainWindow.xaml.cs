@@ -188,6 +188,9 @@ public partial class MainWindow : Window
         Bind(AppCommands.HookDisable, () => HookSelected(HookAction.Disable), () => CanHookSelected(HookAction.Disable));
         Bind(AppCommands.HookReplace, () => HookSelected(HookAction.Replace), () => CanHookSelected(HookAction.Replace));
         Bind(AppCommands.RemoveSelectedHook, RemoveSelectedHook, CanRemoveSelectedHook);
+        Bind(AppCommands.SaveHooks, SaveHooks, () => _ws?.Hooks().Count > 0);
+        Bind(AppCommands.LoadHooks, () => _ = LoadHooksAsync(), () => _ws?.Il2Cpp is not null);
+        Bind(AppCommands.ExportHookedFiles, ExportHookedFiles, () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.CheckForUpdates, async () => await CheckForUpdatesNowAsync(), () => CanCheckForUpdates);
         Bind(AppCommands.RemoveOldCopies, OfferToRemoveOldCopies);
         Bind(AppCommands.Announcements, async () => await ShowAnnouncementsNowAsync(), () => true);

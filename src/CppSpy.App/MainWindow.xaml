@@ -144,6 +144,10 @@
                     <MenuItem Command="{x:Static local:AppCommands.HookReplace}"/>
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.RemoveSelectedHook}"/>
+                    <Separator/>
+                    <MenuItem Command="{x:Static local:AppCommands.SaveHooks}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.LoadHooks}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportHookedFiles}"/>
                 </MenuItem>
                 <MenuItem Header="_Analysis">
                     <MenuItem Command="{x:Static local:AppCommands.Cfg}"/>

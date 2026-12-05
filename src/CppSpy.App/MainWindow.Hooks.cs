@@ -1,3 +1,5 @@
+using System.IO;
+using System.Text;
 using System.Windows;
 using CppSpy.App.Controls;
 using CppSpy.App.Dialogs;
@@ -6,11 +8,14 @@ using CppSpy.Core.Analysis;
 using CppSpy.Core.Arch;
 using CppSpy.Core.Explorer;
 using CppSpy.Core.Il2Cpp;
+using Microsoft.Win32;
 
 namespace CppSpy.App;
 
 public partial class MainWindow
 {
+    private sealed record HookPlan(string Name, string Detail, ulong Target, List<(ulong Address, byte[] Bytes)> Writes, string Key, string Input);
+
     private async Task HookAsync(ExplorerNode node, HookAction action)
     {
         if (_ws?.Il2Cpp is not { } program) return;
@@ -83,30 +88,39 @@ public partial class MainWindow
     private void ReturnHook(Il2CppProgram program, MethodInfo method)
     {
         if (!CanHook(program, method)) return;
-        string returnType = program.TypeTable.Name(method.Def.ReturnType);
-        bool isVoid = returnType == "void";
-        string hint = isVoid
-            ? "leave empty to skip the method body"
-            : $"returns {returnType}: true/false, a whole number, a float or null. Leave empty to skip the body and return the default.";
-        var value = InputDialog.Ask(this, "Return value", $"Make {method.Name} return:", returnType == "bool" ? "true" : "", hint);
+        bool isVoid = program.TypeTable.Name(method.Def.ReturnType) == "void";
+        string hint = isVoid ? HookBuilder.Hint(program, method) : HookBuilder.Hint(program, method) + ". Leave empty to skip the body and return the default.";
+        string initial = _ws?.Hooks().FirstOrDefault(hook => hook.Kind == HookKind.Method && hook.Target == method.Address) is { } existing ? existing.Input
+            : program.TypeTable.Name(method.Def.ReturnType) == "bool" ? "true" : "";
+        var value = InputDialog.Ask(this, "Return value", $"Make {method.Name} return:", initial, hint);
         if (value is null) return;
-        string text = value.Trim();
-        if (isVoid && text.Length > 0) { MessageBox.Show(this, "void methods have no value to return; leave it empty to skip the body", "Cannot hook", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        ReplaceExisting(HookKind.Method, method.Address);
+        var plan = PlanReturn(program, method, value.Trim());
+        if (!plan.IsOk) { MessageBox.Show(this, plan.Error, "Cannot hook", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        CommitHook(HookKind.Method, plan.Value!, $"hooked {method.Name}");
+    }
+
+    private Result<HookPlan> PlanReturn(Il2CppProgram program, MethodInfo method, string text)
+    {
+        if (method.Address == 0) return Result<HookPlan>.Fail($"{method.Name} has no code in this build");
         var bytes = text.Length == 0 ? HookBuilder.DefaultReturn(program, method) : HookBuilder.ReturnValue(program, method, text);
-        if (!bytes.IsOk) { MessageBox.Show(this, bytes.Error, "Cannot hook", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-        if (!Fits(method, bytes.Value!.Length)) return;
+        if (!bytes.IsOk) return Result<HookPlan>.Fail(bytes.Error!);
+        if (!FitsQuiet(method, bytes.Value!.Length)) return Result<HookPlan>.Fail($"{method.Name} is too short for this hook ({bytes.Value.Length} bytes needed)");
         string detail = text.Length == 0 ? "skipped, returns the default" : $"returns {text}";
-        CommitHook(HookKind.Method, method.Name, detail, method.Address, new[] { (method.Address, bytes.Value!) }, $"hooked {method.Name}");
+        return Result<HookPlan>.Ok(new HookPlan(method.Name, detail, method.Address, new() { (method.Address, bytes.Value!) }, new HookKeys(program).Method(method), text));
     }
 
     private void CustomHookAsm(Il2CppProgram program, MethodInfo method)
     {
         if (!CanHook(program, method) || !Fits(method, HookCave.EntrySize) || _ws is null) return;
-        string? text = MultilineDialog.Ask(this, "Custom hook (asm)", $"Code that runs instead of {method.Name}:", "",
+        string initial = _ws.Hooks().FirstOrDefault(hook => hook.Kind == HookKind.Custom && hook.Target == method.Address) is { } existing ? existing.Input
+            : "stp x29, x30, [sp, #-16]!\nbl {original}\nldp x29, x30, [sp], #16\nret";
+        string? text = MultilineDialog.Ask(this, "Custom hook (asm)", $"Code that runs instead of {method.Name}:", initial,
             "bl {original} calls the original. Save x30 around that call (stp x29, x30, [sp, #-16]! and ldp x29, x30, [sp], #16). {method} is the method address. End with ret.");
         if (text is null) return;
         if (text.Trim().Length == 0) { MessageBox.Show(this, "write some code for the hook", "Cannot hook", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-        var result = _ws.AddCustomHook(method.Address, method.Name, text);
+        ReplaceExisting(HookKind.Custom, method.Address);
+        var result = _ws.AddCustomHook(method.Address, method.Name, text, new HookKeys(program).Method(method));
         if (!result.IsOk) { MessageBox.Show(this, result.Error, "Cannot hook", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
         Sidebar.RefreshHooks();
         AfterPatch($"custom hook on {method.Name}");
@@ -137,8 +151,9 @@ public partial class MainWindow
             var assembled = Arm64Body.Assemble(text, method.Address);
             if (!assembled.IsOk) { hint = assembled.Error!; continue; }
             if (assembled.Value!.Length > length) { hint = $"the code is {assembled.Value.Length} bytes; {method.Name} has {length}"; continue; }
-            CommitHook(HookKind.Code, method.Name, $"edited, {assembled.Value.Length / 4} instruction(s)", method.Address,
-                new[] { (method.Address, Arm64Body.Pad(assembled.Value, length)) }, $"edited {method.Name}");
+            var plan = new HookPlan(method.Name, $"edited, {assembled.Value.Length / 4} instruction(s)", method.Address,
+                new() { (method.Address, Arm64Body.Pad(assembled.Value, length)) }, "", text);
+            CommitHook(HookKind.Code, plan, $"edited {method.Name}");
             return;
         }
     }
@@ -148,18 +163,33 @@ public partial class MainWindow
         var property = program.Meta.Properties[tag.Property];
         int start = program.Meta.Types[tag.TypeDef].MethodStart;
         MethodInfo? getter = property.Get >= 0 ? program.Methods[start + property.Get] : null;
-        MethodInfo? setter = property.Set >= 0 ? program.Methods[start + property.Set] : null;
-        if (getter is null || !CanHook(program, getter)) return;
-        string returnType = program.TypeTable.Name(getter.Def.ReturnType);
-        var value = InputDialog.Ask(this, "Lock property", $"Always return this from {getter.Name}:", returnType == "bool" ? "true" : "", $"type {returnType}");
+        if (getter is null) { MessageBox.Show(this, "this property has no getter to lock", "Cannot lock", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+        if (!CanHook(program, getter)) return;
+        string initial = _ws?.Hooks().FirstOrDefault(hook => hook.Kind == HookKind.Property && hook.Target == getter.Address) is { } existing ? existing.Input
+            : program.TypeTable.Name(getter.Def.ReturnType) == "bool" ? "true" : "";
+        var value = InputDialog.Ask(this, "Lock property", $"Always return this from {getter.Name}:", initial, HookBuilder.Hint(program, getter));
         if (value is null) return;
-        string text = value.Trim();
+        ReplaceExisting(HookKind.Property, getter.Address);
+        var plan = PlanProperty(program, tag.TypeDef, tag.Property, value.Trim());
+        if (!plan.IsOk) { MessageBox.Show(this, plan.Error, "Cannot lock", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        CommitHook(HookKind.Property, plan.Value!, $"locked {getter.Name} to {value.Trim()}");
+    }
+
+    private Result<HookPlan> PlanProperty(Il2CppProgram program, int typeDef, int propertyIndex, string text)
+    {
+        var property = program.Meta.Properties[propertyIndex];
+        int start = program.Meta.Types[typeDef].MethodStart;
+        MethodInfo? getter = property.Get >= 0 ? program.Methods[start + property.Get] : null;
+        MethodInfo? setter = property.Set >= 0 ? program.Methods[start + property.Set] : null;
+        if (getter is null || getter.Address == 0) return Result<HookPlan>.Fail("the property has no getter with code");
         var bytes = HookBuilder.ReturnValue(program, getter, text);
-        if (!bytes.IsOk) { MessageBox.Show(this, bytes.Error, "Cannot lock", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-        if (!Fits(getter, bytes.Value!.Length)) return;
+        if (!bytes.IsOk) return Result<HookPlan>.Fail(bytes.Error!);
+        if (!FitsQuiet(getter, bytes.Value!.Length)) return Result<HookPlan>.Fail($"{getter.Name} is too short for this hook");
         var writes = new List<(ulong Address, byte[] Bytes)> { (getter.Address, bytes.Value!) };
-        if (setter is { Address: not 0 } && Shared(program, setter) == 1) writes.Add((setter.Address, BitConverter.GetBytes(0xD65F03C0u)));
-        CommitHook(HookKind.Property, getter.Name, $"always {text}", getter.Address, writes, $"locked {getter.Name} to {text}");
+        if (setter is { Address: not 0 } && setter.Address != getter.Address && Shared(program, setter) == 1 && _ws?.IsPatched(setter.Address, 4) != true)
+            writes.Add((setter.Address, BitConverter.GetBytes(0xD65F03C0u)));
+        string detail = writes.Count > 1 ? $"always {text}, setter ignored" : $"always {text}";
+        return Result<HookPlan>.Ok(new HookPlan(getter.Name, detail, getter.Address, writes, new HookKeys(program).Property(typeDef, propertyIndex), text));
     }
 
     private async Task LockFieldAsync(Il2CppProgram program, int fieldIndex)
@@ -169,13 +199,26 @@ public partial class MainWindow
         if (workspace.CurrentUsages?.HasFieldAccesses != true) await IndexFieldAccessesAsync();
         if (workspace != _ws || workspace.CurrentUsages is not { HasFieldAccesses: true } usages) return;
         string name = program.FieldDisplayName(fieldIndex);
-        var value = InputDialog.Ask(this, "Lock field", $"Always read {name} as:", "", "bool, a whole number from -65536 to 65535, a float like 0.5, or null");
+        string initial = workspace.Hooks().FirstOrDefault(hook => hook.Kind == HookKind.Field && hook.Target == (ulong)fieldIndex) is { } existing ? existing.Input : "";
+        var value = InputDialog.Ask(this, "Lock field", $"Always read {name} as:", initial, "bool, a whole number from -65536 to 65535, a float like 0.5, or null");
         if (value is null) return;
-        string text = value.Trim();
-        var plan = FieldLock.Plan(workspace.Image, program, usages, fieldIndex, text);
+        ReplaceExisting(HookKind.Field, (ulong)fieldIndex);
+        var plan = PlanField(program, usages, fieldIndex, value.Trim());
         if (!plan.IsOk) { MessageBox.Show(this, plan.Error, "Cannot lock", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-        var writes = plan.Value!.Select(patch => (patch.Address, patch.Bytes)).ToList();
-        CommitHook(HookKind.Field, name, $"always {text}", (ulong)fieldIndex, writes, $"locked {name} to {text}");
+        CommitHook(HookKind.Field, plan.Value!, $"locked {name} to {value.Trim()}");
+    }
+
+    private Result<HookPlan> PlanField(Il2CppProgram program, UsageIndex usages, int fieldIndex, string text)
+    {
+        if (_ws is null) return Result<HookPlan>.Fail("nothing is open");
+        var planned = FieldLock.Plan(_ws.Image, program, usages, fieldIndex, text);
+        if (!planned.IsOk) return Result<HookPlan>.Fail(planned.Error!);
+        var free = planned.Value!.Where(patch => !_ws.IsPatched(patch.Address, patch.Bytes.Length)).ToList();
+        if (free.Count == 0) return Result<HookPlan>.Fail("every access to this field is already patched by another hook");
+        int reads = free.Count(patch => !patch.IsWrite), writes = free.Count - reads;
+        string detail = $"always {text}, {reads} read(s) and {writes} write(s) changed";
+        return Result<HookPlan>.Ok(new HookPlan(program.FieldDisplayName(fieldIndex), detail, (ulong)fieldIndex,
+            free.Select(patch => (patch.Address, patch.Bytes)).ToList(), new HookKeys(program).Field(fieldIndex), text));
     }
 
     private void DisableScript(Il2CppProgram program, int typeDef)
@@ -186,6 +229,15 @@ public partial class MainWindow
         if (safe.Count == 0) { MessageBox.Show(this, "this class has no methods of its own to stub", "Cannot disable", MessageBoxButton.OK, MessageBoxImage.Information); return; }
         string skipped = methods.Count > safe.Count ? $"\n{methods.Count - safe.Count} method(s) share code with other classes and are left alone." : "";
         if (MessageBox.Show(this, $"Stub {safe.Count} method(s) of {program.Types[typeDef].Name} so they do nothing and return defaults?{skipped}", "Disable script", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        var plan = PlanScript(program, typeDef);
+        if (!plan.IsOk) { StatusState.Text = plan.Error!; return; }
+        CommitHook(HookKind.Script, plan.Value!, $"disabled {program.Types[typeDef].Name}: {plan.Value!.Detail}");
+    }
+
+    private Result<HookPlan> PlanScript(Il2CppProgram program, int typeDef)
+    {
+        if (_ws is null) return Result<HookPlan>.Fail("nothing is open");
+        var safe = program.TypeMethods(typeDef).Select(index => program.Methods[index]).Where(HookBuilder.IsStubbable).Where(method => Shared(program, method) == 1).ToList();
         var writes = new List<(ulong Address, byte[] Bytes)>();
         foreach (var method in safe)
         {
@@ -193,30 +245,124 @@ public partial class MainWindow
             if (!bytes.IsOk || !FitsQuiet(method, bytes.Value!.Length) || _ws.IsPatched(method.Address, bytes.Value!.Length)) continue;
             writes.Add((method.Address, bytes.Value!));
         }
-        if (writes.Count == 0) { StatusState.Text = $"nothing to disable in {program.Types[typeDef].Name}"; return; }
-        CommitHook(HookKind.Script, program.Types[typeDef].Name, $"stubbed {writes.Count} of {safe.Count} methods", (ulong)typeDef, writes,
-            $"disabled {program.Types[typeDef].Name}: stubbed {writes.Count} of {safe.Count} methods");
+        if (writes.Count == 0) return Result<HookPlan>.Fail($"nothing to disable in {program.Types[typeDef].Name}");
+        return Result<HookPlan>.Ok(new HookPlan(program.Types[typeDef].Name, $"stubbed {writes.Count} of {safe.Count} methods", (ulong)typeDef, writes, new HookKeys(program).Type(typeDef), ""));
     }
 
     private void ReplaceString(Il2CppProgram program, int index)
     {
         if (_ws is null) return;
         string current = program.Meta.GetStringLiteral(index);
-        var text = MultilineDialog.Ask(this, "Replace string", $"New text for string #{index}:", current, "Every use of this string literal shows this text instead.");
+        var text = MultilineDialog.Ask(this, "Replace string", $"New text for string #{index}:", current, "Every use of this string literal shows this text instead. Put back the original text to remove the replacement.");
         if (text is null) return;
         var result = _ws.ReplaceLiteral(index, text);
-        if (!result.IsOk) { MessageBox.Show(this, result.Error, "Cannot replace string", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
         Sidebar.RefreshHooks();
+        if (!result.IsOk) { StatusState.Text = result.Error!; return; }
         AfterPatch($"replaced string #{index}");
     }
 
-    private void CommitHook(HookKind kind, string name, string detail, ulong target, IReadOnlyList<(ulong Address, byte[] Bytes)> writes, string status)
+    private void ReplaceExisting(HookKind kind, ulong target)
+    {
+        if (_ws?.Hooks().FirstOrDefault(hook => hook.Kind == kind && hook.Target == target) is { } existing) _ws.RemoveHook(existing.Id);
+    }
+
+    private void CommitHook(HookKind kind, HookPlan plan, string status)
     {
         if (_ws is null) return;
-        var result = _ws.ApplyHook(kind, name, detail, target, writes);
+        var result = _ws.ApplyHook(kind, plan.Name, plan.Detail, plan.Target, plan.Writes, plan.Key, plan.Input);
         if (!result.IsOk) { MessageBox.Show(this, result.Error, "Cannot hook", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
         Sidebar.RefreshHooks();
         AfterPatch(status);
+    }
+
+    private void SaveHooks()
+    {
+        if (_ws is null) return;
+        var dialog = new SaveFileDialog { Title = "Save hooks", Filter = "CPPSpy hooks (*.hooks.json)|*.hooks.json|All files (*.*)|*.*", FileName = "game.hooks.json" };
+        if (dialog.ShowDialog(this) != true) return;
+        var result = _ws.SaveHookPack(dialog.FileName);
+        StatusState.Text = result.IsOk ? $"saved {result.Value} hook(s) to {Path.GetFileName(dialog.FileName)}" : result.Error!;
+    }
+
+    private async Task LoadHooksAsync()
+    {
+        if (_ws?.Il2Cpp is not { } program) return;
+        var dialog = new OpenFileDialog { Title = "Load hooks", Filter = "CPPSpy hooks (*.hooks.json)|*.hooks.json|All files (*.*)|*.*" };
+        if (dialog.ShowDialog(this) != true) return;
+        var loaded = Workspace.LoadHookPack(dialog.FileName);
+        if (!loaded.IsOk) { MessageBox.Show(this, loaded.Error, "Cannot load hooks", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        var workspace = _ws;
+        if (loaded.Value!.Any(entry => entry.Kind == HookKind.Field) && workspace.CurrentUsages?.HasFieldAccesses != true) await IndexFieldAccessesAsync();
+        if (workspace != _ws) return;
+
+        var keys = new HookKeys(program);
+        int applied = 0;
+        var failures = new List<string>();
+        foreach (var entry in loaded.Value!)
+        {
+            var outcome = ApplyPackEntry(program, keys, entry);
+            if (outcome.IsOk) applied++;
+            else failures.Add($"{entry.Name}: {outcome.Error}");
+        }
+        Sidebar.RefreshHooks();
+        AfterPatch($"loaded {applied} of {loaded.Value!.Count} hook(s)");
+        if (failures.Count == 0) return;
+        var report = new StringBuilder($"{applied} of {loaded.Value!.Count} hook(s) were applied. These were not:\n\n");
+        foreach (string failure in failures.Take(25)) report.AppendLine(failure);
+        if (failures.Count > 25) report.AppendLine($"and {failures.Count - 25} more");
+        MessageBox.Show(this, report.ToString(), "Load hooks", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private Result<bool> ApplyPackEntry(Il2CppProgram program, HookKeys keys, HookPackEntry entry)
+    {
+        if (_ws is null) return Result<bool>.Fail("nothing is open");
+        Result<HookPlan> plan;
+        switch (entry.Kind)
+        {
+            case HookKind.Method:
+                if (keys.FindMethod(entry.Key) is not { } returnMethod) return Result<bool>.Fail("method not found in this build");
+                plan = PlanReturn(program, program.Methods[returnMethod], entry.Input);
+                break;
+            case HookKind.Custom:
+                if (keys.FindMethod(entry.Key) is not { } customMethod) return Result<bool>.Fail("method not found in this build");
+                var method = program.Methods[customMethod];
+                if (method.Address == 0) return Result<bool>.Fail("the method has no code in this build");
+                var custom = _ws.AddCustomHook(method.Address, method.Name, entry.Input, entry.Key);
+                return custom.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(custom.Error!);
+            case HookKind.Property:
+                if (keys.FindProperty(entry.Key) is not { } property) return Result<bool>.Fail("property not found in this build");
+                plan = PlanProperty(program, property.TypeDef, property.Property, entry.Input);
+                break;
+            case HookKind.Field:
+                if (keys.FindField(entry.Key) is not { } field) return Result<bool>.Fail("field not found in this build");
+                if (_ws.CurrentUsages is not { HasFieldAccesses: true } usages) return Result<bool>.Fail("field reads and writes are not indexed");
+                plan = PlanField(program, usages, field, entry.Input);
+                break;
+            case HookKind.Script:
+                if (keys.FindType(entry.Key) is not { } typeDef) return Result<bool>.Fail("class not found in this build");
+                plan = PlanScript(program, typeDef);
+                break;
+            case HookKind.Literal:
+                if (keys.FindLiteral(entry.Key) is not { } literal) return Result<bool>.Fail("string not found in this build");
+                var replaced = _ws.ReplaceLiteral(literal, entry.Input);
+                return replaced.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(replaced.Error!);
+            default:
+                return Result<bool>.Fail("edited code is tied to the build it was made for");
+        }
+        if (!plan.IsOk) return Result<bool>.Fail(plan.Error!);
+        var result = _ws.ApplyHook(entry.Kind, plan.Value!.Name, plan.Value.Detail, plan.Value.Target, plan.Value.Writes, plan.Value.Key, plan.Value.Input);
+        return result.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(result.Error!);
+    }
+
+    private void ExportHookedFiles()
+    {
+        if (_ws is null) return;
+        var dialog = new OpenFolderDialog { Title = "Choose a folder for the hooked game files" };
+        if (dialog.ShowDialog(this) != true) return;
+        var result = _ws.ExportHookedFiles(dialog.FolderName);
+        StatusState.Text = result.IsOk
+            ? $"exported {string.Join(" and ", result.Value!.Select(Path.GetFileName))} with {_ws.Hooks().Count} hook(s)"
+            : result.Error!;
     }
 
     private bool CanHook(Il2CppProgram program, MethodInfo method)

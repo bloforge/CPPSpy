@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.5 - 2026-12-05
+
+- Hooks > Save Hooks... writes the project's hooks to a `.hooks.json` file, and Load Hooks... applies one to the open build. Hooks are matched by name, not address, so a hook file made for one version of a game can be loaded into an update. Methods are matched by class, name and parameter types; properties and fields by class and name; scripts by class; strings by their original text. Edited code (asm) is not saved, because it is tied to its build. Hooks that cannot be applied are listed with the reason. Hooks made before this version have no names and are not saved.
+- Hooks > Export Hooked Game Files... writes the patched library and the patched `global-metadata.dat` into one folder under their original names.
+- Return value hooks accept enum member names, such as `Idle`, and hex numbers, such as `0x10`. A number that does not fit the return type is refused. Before, it was cut off without a message. `1`/`0`, `yes`/`no` and `on`/`off` work for bools, and `1.5f` works for floats.
+- Hooking a method, property or field again shows the current value and replaces the hook. Before, it failed because the code was already patched.
+- Lock value on a field also changes unscaled loads and stores (`ldur`, `stur`), and leaves loads and stores through the stack pointer alone. Before, it could change a local variable that had the same offset as the field.
+- Lock value on a property says when its setter was also stopped. A property without a getter gives a message instead of doing nothing.
+- Replacing a string with its original text removes the replacement.
+
 ## 0.8.4 - 2026-12-05
 
 - A custom hook works on methods that start with a conditional branch (b.cond, cbz, cbnz, tbz or tbnz). Before, those methods were refused.

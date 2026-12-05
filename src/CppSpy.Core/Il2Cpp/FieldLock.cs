@@ -41,13 +41,16 @@ public static class FieldLock
 
     private static Accessed? Decode(uint word)
     {
-        if ((word & 0x3B000000) != 0x39000000) return null;
+        bool scaled = (word & 0x3B000000) == 0x39000000;
+        bool unscaled = (word & 0x3B200C00) == 0x38000000;
+        if (!scaled && !unscaled) return null;
+        if (((word >> 5) & 0x1F) == 31) return null;
         int size = (int)(word >> 30);
         bool isFloat = (word & 0x04000000) != 0;
         uint opc = (word >> 22) & 3;
         if (isFloat && opc > 1) return null;
         if (!isFloat && size == 3 && opc == 2) return null;
-        int offset = (int)((word >> 10) & 0xFFF) << size;
+        int offset = scaled ? (int)((word >> 10) & 0xFFF) << size : (int)(word << 11) >> 23;
         bool wide = size == 3 || (!isFloat && opc == 2);
         return new Accessed(offset, size, opc == 0, isFloat, (int)(word & 0x1F), wide);
     }

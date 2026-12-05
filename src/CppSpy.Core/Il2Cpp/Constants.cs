@@ -164,6 +164,20 @@ public sealed class Constants
         };
     }
 
+    public long? EnumValue(int enumTypeDef, string member)
+    {
+        var definition = _p.Meta.Types[enumTypeDef];
+        var under = new TypeRef { Code = UnderlyingCode(enumTypeDef) };
+        for (int i = 0; i < definition.FieldCount; i++)
+        {
+            int fieldIndex = definition.FieldStart + i;
+            if ((_p.FieldAttributes(fieldIndex) & 0x40) == 0 || _p.FieldDisplayName(fieldIndex) != member) continue;
+            if (TryFieldDefault(fieldIndex, out var defaultValue) && Read(under, defaultValue.DataIndex) is { } fieldValue)
+                return Convert.ToInt64(fieldValue, CultureInfo.InvariantCulture);
+        }
+        return null;
+    }
+
     private string? EnumMember(int enumTypeDef, long value)
     {
         lock (this) return EnumMemberLocked(enumTypeDef, value);
