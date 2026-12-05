@@ -152,6 +152,7 @@
                     <MenuItem Command="{x:Static local:AppCommands.SaveHooks}"/>
                     <MenuItem Command="{x:Static local:AppCommands.LoadHooks}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportHookedFiles}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportFridaScript}"/>
                 </MenuItem>
                 <MenuItem Header="_Analysis">
                     <MenuItem Command="{x:Static local:AppCommands.Cfg}"/>

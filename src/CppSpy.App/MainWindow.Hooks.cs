@@ -544,6 +544,15 @@ public partial class MainWindow
             : result.Error!;
     }
 
+    private void ExportFridaScript()
+    {
+        if (_ws is null) return;
+        var dialog = new SaveFileDialog { Title = "Export Frida script", Filter = "JavaScript (*.js)|*.js|All files (*.*)|*.*", FileName = "cppspy-hooks.js" };
+        if (dialog.ShowDialog(this) != true) return;
+        var result = _ws.ExportFridaScript(dialog.FileName);
+        StatusState.Text = result.IsOk ? $"wrote {result.Value} hook(s) to {Path.GetFileName(dialog.FileName)}" : result.Error!;
+    }
+
     private bool CanHook(Il2CppProgram program, MethodInfo method)
     {
         if (method.Address == 0) { MessageBox.Show(this, $"{method.Name} has no code in this build", "Cannot hook", MessageBoxButton.OK, MessageBoxImage.Information); return false; }

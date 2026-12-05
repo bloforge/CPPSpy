@@ -76,6 +76,7 @@ public static class AppCommands
     public static readonly RoutedUICommand SaveHooks = Make("Save Hooks...", nameof(SaveHooks));
     public static readonly RoutedUICommand LoadHooks = Make("Load Hooks...", nameof(LoadHooks));
     public static readonly RoutedUICommand ExportHookedFiles = Make("Export Hooked Game Files...", nameof(ExportHookedFiles));
+    public static readonly RoutedUICommand ExportFridaScript = Make("Export Frida Script...", nameof(ExportFridaScript));
 
     public static readonly RoutedUICommand CheckForUpdates = Make("Check for updates", nameof(CheckForUpdates));
     public static readonly RoutedUICommand RemoveOldCopies = Make("Remove Older Copies of CPPSpy...", nameof(RemoveOldCopies));
