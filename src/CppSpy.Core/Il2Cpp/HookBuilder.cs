@@ -115,18 +115,19 @@ public static class HookBuilder
         return Result<byte[]>.Ok(words.SelectMany(BitConverter.GetBytes).ToArray());
     }
 
-    public static Result<byte[]> DefaultReturn(Il2CppProgram program, MethodInfo method)
+    public static Result<byte[]> DefaultReturn(Il2CppProgram program, MethodInfo method) => ReturnValue(program, method, DefaultValue(program, method));
+
+    public static string DefaultValue(Il2CppProgram program, MethodInfo method)
     {
         var type = program.TypeTable.Get(method.Def.ReturnType);
         byte code = IsEnum(program, type) ? new Constants(program).UnderlyingCode(type.TypeDef) : type.Code;
-        string value = code switch
+        return code switch
         {
             Et.Void => "",
             Et.Boolean => "false",
             Et.R4 or Et.R8 or Et.I1 or Et.U1 or Et.I2 or Et.U2 or Et.Char or Et.I4 or Et.U4 or Et.I8 or Et.U8 or Et.I or Et.U => "0",
             _ => "null",
         };
-        return ReturnValue(program, method, value);
     }
 
     public static string Hint(Il2CppProgram program, MethodInfo method)
