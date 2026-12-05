@@ -113,8 +113,16 @@ public static class HookCave
             uint word = BinaryPrimitives.ReadUInt32LittleEndian(original.AsSpan(i * 4));
             ulong pc = from + (ulong)(i * 4);
             if (A64.IsBCond(word) || A64.IsCbzCbnz(word) || A64.IsTbzTbnz(word))
-                return Result<byte[]>.Fail($"a conditional branch at 0x{pc:X} is in the first {EntrySize} bytes, so this method cannot call the original");
-            if (A64.IsAdrp(word)) output.AddRange(LoadConstant(A64.Rd(word), A64.AdrpTarget(pc, word)));
+            {
+                ulong target = A64.BranchTarget(pc, word)!.Value;
+                if (A64.IsBCond(word) && (word & 0xF) >= 14) output.AddRange(Words(AbsoluteJump(target, link: false)));
+                else
+                {
+                    output.Add(InvertSkip(word));
+                    output.AddRange(Words(AbsoluteJump(target, link: false)));
+                }
+            }
+            else if (A64.IsAdrp(word)) output.AddRange(LoadConstant(A64.Rd(word), A64.AdrpTarget(pc, word)));
             else if (A64.IsAdr(word)) output.AddRange(LoadConstant(A64.Rd(word), A64.AdrTarget(pc, word)));
             else if (A64.IsLdrLiteral(word))
             {
@@ -133,6 +141,14 @@ public static class HookCave
         var bytes = new byte[output.Count * 4];
         for (int i = 0; i < output.Count; i++) BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(i * 4), output[i]);
         return Result<byte[]>.Ok(bytes);
+    }
+
+    private static uint InvertSkip(uint word)
+    {
+        const uint skip = 5;
+        if (A64.IsBCond(word)) return (word & ~(0x7FFFFu << 5) & ~0xFu) | (skip << 5) | ((word & 0xF) ^ 1);
+        if (A64.IsCbzCbnz(word)) return ((word & ~(0x7FFFFu << 5)) | (skip << 5)) ^ (1u << 24);
+        return ((word & ~(0x3FFFu << 5)) | (skip << 5)) ^ (1u << 24);
     }
 
     private static IEnumerable<uint> LoadConstant(int register, ulong value)

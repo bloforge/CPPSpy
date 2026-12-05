@@ -1,11 +1,14 @@
 # Changelog
 
+## 0.8.4 - 2026-12-05
+
+- A custom hook works on methods that start with a conditional branch (b.cond, cbz, cbnz, tbz or tbnz). Before, those methods were refused.
+
 ## 0.8.3 - 2026-12-03
 
 - Right-click a tree item and its menu acts on that item. Before, it acted on the item you last clicked.
 - Hook managed methods from the Functions tab, not only from the Types tab.
 - New Hooks menu. Show Hooks (Alt+6) opens the Hooks tab. The hook entries act on the item selected in the sidebar.
-- Double-click a string literal to open the first code that loads it. The status bar says how many uses there are; Find Usages lists them all.
 
 ## 0.8.2 - 2026-12-02
 
