@@ -79,46 +79,52 @@ public partial class TypeDocument : UserControl, IDocumentView
         if (IsLoaded && !_loading) Render();
     }
 
-    private void Render()
+    private int _generation;
+
+    private void Render() => _ = RenderAsync();
+
+    private async Task RenderAsync()
     {
         if (_ws.Il2Cpp is not { } program) { Code.ShowMessage("no IL2CPP metadata is attached"); return; }
-        _loading = true;
+        bool showBodies = BodyToggle.IsChecked == true;
+        bool cpp = _showCpp;
+        AnnotToggle.IsEnabled = !cpp;
+        var decompiler = _ws.Decompiler;
+        if (cpp && decompiler is null) { Code.ShowMessage("no metadata is attached"); return; }
+        var options = _ws.CSharpOptions;
+        options.Annotations = AnnotToggle.IsChecked == true;
+        var csharp = new CSharpOptions
+        {
+            Annotations = options.Annotations,
+            ShowAccessorMethods = options.ShowAccessorMethods,
+            BodyWriter = showBodies ? options.BodyWriter : null,
+        };
+        int generation = ++_generation;
+        if (showBodies) Code.ShowMessage($"Decompiling {Title}...");
         try
         {
-            bool showBodies = BodyToggle.IsChecked == true;
-            AnnotToggle.IsEnabled = !_showCpp;
-
-            SourceDoc doc;
-            if (_showCpp)
+            var doc = await Task.Run(() =>
             {
-                if (_ws.Decompiler is not { } decompiler) { Code.ShowMessage("no metadata is attached"); return; }
-                var writer = new CppWriter(program, decompiler);
-                if (showBodies) decompiler.BeginDocument(TimeSpan.FromSeconds(6));
-                try { doc = writer.WriteType(TypeDef, includeBodies: showBodies); }
-                finally { if (showBodies) decompiler.EndDocument(); }
-            }
-            else
+                if (showBodies) decompiler?.BeginDocument(TimeSpan.FromSeconds(6));
+                try { return cpp ? new CppWriter(program, decompiler!).WriteType(TypeDef, includeBodies: showBodies) : new CSharpWriter(program, csharp).WriteType(TypeDef); }
+                finally { if (showBodies) decompiler?.EndDocument(); }
+            });
+            if (generation != _generation) return;
+            _loading = true;
+            try
             {
-                var options = _ws.CSharpOptions;
-                options.Annotations = AnnotToggle.IsChecked == true;
-                var writer = new CSharpWriter(program, new CSharpOptions
-                {
-                    Annotations = options.Annotations,
-                    ShowAccessorMethods = options.ShowAccessorMethods,
-                    BodyWriter = showBodies ? options.BodyWriter : null,
-                });
-                if (showBodies) _ws.Decompiler?.BeginDocument(TimeSpan.FromSeconds(6));
-                try { doc = writer.WriteType(TypeDef); }
-                finally { if (showBodies) _ws.Decompiler?.EndDocument(); }
+                Code.SetDocument(doc);
+                var type = program.Types[TypeDef];
+                string image = type.ImageIndex >= 0 ? program.Images[type.ImageIndex].ShortName : "";
+                Info.Text = $"{program.TypeName(TypeDef, full: true)}   ·   {image}";
+                if (_pendingMethod is { } method) { _pendingMethod = null; ScrollToMethod(method); }
+                if (_pendingField is { } field) { _pendingField = null; ScrollToField(field); }
             }
-            Code.SetDocument(doc);
-
-            var type = program.Types[TypeDef];
-            string image = type.ImageIndex >= 0 ? program.Images[type.ImageIndex].ShortName : "";
-            Info.Text = $"{program.TypeName(TypeDef, full: true)}   ·   {image}";
-            if (_pendingMethod is { } method) { _pendingMethod = null; ScrollToMethod(method); }
-            if (_pendingField is { } field) { _pendingField = null; ScrollToField(field); }
+            finally { _loading = false; }
         }
-        finally { _loading = false; }
+        catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException or NullReferenceException)
+        {
+            if (generation == _generation) Code.ShowMessage($"failed to decompile {Title}: {exception.Message}");
+        }
     }
 }
