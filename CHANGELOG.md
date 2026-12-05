@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.6 - 2026-12-05
+
+- The window stays responsive while the video background plays. Every piece of text had its own drop-shadow effect, and the video made the window redraw all of them on every frame. The shadows are gone, so text over a bright background has less contrast than before. The star field is drawn once and cached.
+- Opening a class tab no longer freezes the window while the class is decompiled. Before, it could block for up to 6 seconds. The tab shows "Decompiling..." and fills in when it is done. The Pseudo C view of a function is generated in the background too.
+- Switching sidebar tabs builds the Types, Scripts, Functions, Strings and Binary trees in the background. The Secrets scan also runs in the background. Before, each one blocked the window the first time it was opened.
+- The glass buttons update once after each layout change instead of on every layout pass.
+- The menus no longer read the hook list from the project file each time they check which commands are available.
+- The video background pauses while the window is minimized.
+- Hook > Block calls... on a method replaces every direct call to it with one instruction: nothing for void methods, or a fixed return value. The method itself is not changed, so this works when its code is shared with other methods. Tail calls are left alone and counted.
+- Hook > Disable Unity callbacks... on a class stops only the Unity messages you name, such as Update, FixedUpdate or OnTriggerEnter. The default is the per-frame ones: Update, LateUpdate, FixedUpdate and OnGUI. Names that are not Unity messages are refused.
+- Both new hooks are saved in hook files and found by name when a hook file is loaded.
+- There is now a test project, `tests/CppSpy.Core.Tests`, with 52 tests for the hook encoders, the field access decoder, the trampoline relocation and the callback parser. `scripts\check.ps1` runs it.
+
 ## 0.8.5 - 2026-12-05
 
 - Hooks > Save Hooks... writes the project's hooks to a `.hooks.json` file, and Load Hooks... applies one to the open build. Hooks are matched by name, not address, so a hook file made for one version of a game can be loaded into an update. Methods are matched by class, name and parameter types; properties and fields by class and name; scripts by class; strings by their original text. Edited code (asm) is not saved, because it is tied to its build. Hooks that cannot be applied are listed with the reason. Hooks made before this version have no names and are not saved.
