@@ -28,6 +28,7 @@ public static class FieldLock
             {
                 if (image.ReadAt(address, 4) is not { Length: 4 } memory) break;
                 uint word = BitConverter.ToUInt32(memory.Span);
+                if (PairStoreWithout(word, offset) is { } single) { patches.Add(new FieldLockPatch(address, BitConverter.GetBytes(single), true)); continue; }
                 if (Decode(word) is not { } access || access.Offset != offset) continue;
                 if (access.IsStore) patches.Add(new FieldLockPatch(address, BitConverter.GetBytes(Nop), true));
                 else if (read.Value!(access) is { } replacement) patches.Add(new FieldLockPatch(address, BitConverter.GetBytes(replacement), false));
@@ -38,6 +39,37 @@ public static class FieldLock
     }
 
     internal readonly record struct Accessed(int Offset, int Size, bool IsStore, bool IsFloat, int Register, bool Wide);
+
+    internal static uint? PairStoreWithout(uint word, int fieldOffset)
+    {
+        if ((word & 0x3BC00000) != 0x29000000) return null;
+        uint opc = word >> 30;
+        bool isFloat = (word & 0x04000000) != 0;
+        int scale = (isFloat, opc) switch
+        {
+            (false, 0) => 4,
+            (false, 2) => 8,
+            (true, 0) => 4,
+            (true, 1) => 8,
+            _ => 0,
+        };
+        if (scale == 0) return null;
+        uint rn = (word >> 5) & 0x1F;
+        if (rn == 31) return null;
+        int first = ((int)(word << 10) >> 25) * scale;
+        uint keep;
+        int keepOffset;
+        if (first == fieldOffset) { keep = (word >> 10) & 0x1F; keepOffset = first + scale; }
+        else if (first + scale == fieldOffset) { keep = word & 0x1F; keepOffset = first; }
+        else return null;
+        uint size = scale == 8 ? 3u : 2u;
+        uint vector = isFloat ? 0x04000000u : 0;
+        if (keepOffset >= 0 && keepOffset % scale == 0 && keepOffset / scale <= 0xFFF)
+            return 0x39000000u | (size << 30) | vector | ((uint)(keepOffset / scale) << 10) | (rn << 5) | keep;
+        if (keepOffset is >= -256 and <= 255)
+            return 0x38000000u | (size << 30) | vector | (((uint)keepOffset & 0x1FF) << 12) | (rn << 5) | keep;
+        return null;
+    }
 
     internal static Accessed? Decode(uint word)
     {
