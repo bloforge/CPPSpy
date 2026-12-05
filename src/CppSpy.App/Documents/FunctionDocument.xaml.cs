@@ -17,7 +17,7 @@ public partial class FunctionDocument : UserControl, IDocumentView
 {
     private readonly Workspace _ws;
     private CodeView? _cs, _cpp, _pseudo;
-    private int _csGen, _cppGen;
+    private int _csGen, _cppGen, _pseudoGen;
     private DisasmView? _asm;
     private CfgView? _graph;
     private bool _loaded;
@@ -261,13 +261,26 @@ public partial class FunctionDocument : UserControl, IDocumentView
         FillPseudo();
     }
 
-    private void FillPseudo()
+    private async void FillPseudo()
     {
         if (_pseudo is null) return;
         if (Function.IsPlt) { _pseudo.SetText($"{PseudoC.Banner}\n// PLT stub: jumps to the imported function through its GOT slot."); return; }
         if (Function.Size > Lifter.MaxFunctionBytes) { _pseudo.ShowMessage($"function too large to lift ({Function.Size} bytes)"); return; }
         var prep = Analyzer.Prepare(_ws.Image, Function);
-        _pseudo.SetText(prep.IsOk ? PseudoC.Generate(_ws.Image, Function) : prep.Error!);
+        if (!prep.IsOk) { _pseudo.SetText(prep.Error!); return; }
+        int generation = ++_pseudoGen;
+        var image = _ws.Image;
+        var function = Function;
+        _pseudo.ShowMessage("Decompiling...");
+        try
+        {
+            string text = await Task.Run(() => PseudoC.Generate(image, function));
+            if (generation == _pseudoGen) _pseudo.SetText(text);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException or NullReferenceException)
+        {
+            if (generation == _pseudoGen) _pseudo.ShowMessage($"failed to decompile {function.DisplayName}: {exception.Message}");
+        }
     }
 
     private void EnsureAsm()
