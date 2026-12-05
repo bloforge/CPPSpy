@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Hooks can be turned off and on again from the Hooks tab's right-click menu or Hooks > Turn Hook On or Off. Turning a hook off puts the original bytes back and keeps the hook in the list, marked (off). Before, the only way to undo a hook was to remove it.
+- Double-clicking a hook in the Hooks tab opens the method, class, field or string it changes.
+- Field locks now handle pair stores (`stp`) that write the field and a neighbour. The store becomes a single store of the neighbour. Before, these writes were left alone, so the field could still change.
+- Hooks > Hook Methods by Name... hooks every method whose name matches a pattern with `*` and `?`, such as `get_Is*Premium*`, with one return value. It lists the matches first and refuses more than 500. Methods that share code are skipped.
+- Loading a hook file and hooking by name rebuild the cross-references once at the end instead of after every hook.
+- Hooks > Export Frida Script... writes a `.js` file that applies the hooks' bytes in the running game with Frida. String replacements and custom asm hooks are not included. The script has not been run on a device.
+
 ## 0.8.6 - 2026-12-05
 
 - The window stays responsive while the video background plays. Every piece of text had its own drop-shadow effect, and the video made the window redraw all of them on every frame. The shadows are gone, so text over a bright background has less contrast than before. The star field is drawn once and cached.
