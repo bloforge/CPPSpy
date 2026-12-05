@@ -477,7 +477,7 @@ public sealed class Workspace : IDisposable
             if (!applied.IsOk) return Result<HookRecord>.Fail(applied.Error!);
             Project.SetPatch(applied.Value!);
         }
-        Image.XRefs = XRefBuilder.Build(Image);
+        RefreshXRefs();
         var hooks = Hooks();
         var record = new HookRecord(NextHookId(hooks), kind, name, detail, target, planned.Select(p => p.Offset).ToArray(), key, input);
         hooks.Add(record);
@@ -527,7 +527,7 @@ public sealed class Workspace : IDisposable
         if (hook.Kind == HookKind.Literal) SetLiteral((int)hook.Target, null);
         if (hook.Kind == HookKind.Custom) SaveCustomHooks(CustomHooks().Where(custom => custom.Method != hook.Target).ToList());
         foreach (long offset in hook.Offsets) RevertAt(offset);
-        if (hook.Offsets.Length > 0) Image.XRefs = XRefBuilder.Build(Image);
+        if (hook.Offsets.Length > 0) RefreshXRefs();
         hooks.Remove(hook);
         SaveHooks(hooks);
         return Result<bool>.Ok(true);
@@ -562,7 +562,7 @@ public sealed class Workspace : IDisposable
             if (hook.Kind == HookKind.Literal) SetLiteral((int)hook.Target, null);
             hooks[index] = hook with { Disabled = true, Saved = saved };
         }
-        if (hook.Offsets.Length > 0) Image.XRefs = XRefBuilder.Build(Image);
+        if (hook.Offsets.Length > 0) RefreshXRefs();
         SaveHooks(hooks);
         return Result<bool>.Ok(true);
     }
@@ -639,6 +639,40 @@ public sealed class Workspace : IDisposable
 
     private bool Overlaps(long offset, int length) =>
         Image.Patches.Any(patch => patch.Offset < offset + length && offset < patch.Offset + patch.Replacement.Length);
+
+    private int _batch;
+    private bool _xrefsStale;
+
+    public IDisposable BeginHookBatch()
+    {
+        _batch++;
+        return new HookBatch(this);
+    }
+
+    private void RefreshXRefs()
+    {
+        if (_batch > 0) { _xrefsStale = true; return; }
+        Image.XRefs = XRefBuilder.Build(Image);
+    }
+
+    private void EndHookBatch()
+    {
+        if (--_batch > 0 || !_xrefsStale) return;
+        _xrefsStale = false;
+        Image.XRefs = XRefBuilder.Build(Image);
+    }
+
+    private sealed class HookBatch(Workspace workspace) : IDisposable
+    {
+        private bool _done;
+
+        public void Dispose()
+        {
+            if (_done) return;
+            _done = true;
+            workspace.EndHookBatch();
+        }
+    }
 
     private static int NextHookId(List<HookRecord> hooks) => hooks.Count == 0 ? 1 : hooks.Max(hook => hook.Id) + 1;
 
