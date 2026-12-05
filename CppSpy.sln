@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CppSpy.Core", "src\CppSpy.C
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CppSpy.App", "src\CppSpy.App\CppSpy.App.csproj", "{8A6867CE-66FB-4C77-A09F-B58932BD3707}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CppSpy.Core.Tests", "tests\CppSpy.Core.Tests\CppSpy.Core.Tests.csproj", "{C0C38DA6-258B-40E7-B9A3-F50908BD6462}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -43,6 +45,18 @@ Global
 		{8A6867CE-66FB-4C77-A09F-B58932BD3707}.Release|x64.Build.0 = Release|Any CPU
 		{8A6867CE-66FB-4C77-A09F-B58932BD3707}.Release|x86.ActiveCfg = Release|Any CPU
 		{8A6867CE-66FB-4C77-A09F-B58932BD3707}.Release|x86.Build.0 = Release|Any CPU
+		{C0C38DA6-258B-40E7-B9A3-F50908BD6462}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C0C38DA6-258B-40E7-B9A3-F50908BD6462}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C0C38DA6-258B-40E7-B9A3-F50908BD6462}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{C0C38DA6-258B-40E7-B9A3-F50908BD6462}.Debug|x64.Build.0 = Debug|Any CPU
+		{C0C38DA6-258B-40E7-B9A3-F50908BD6462}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{C0C38DA6-258B-40E7-B9A3-F50908BD6462}.Debug|x86.Build.0 = Debug|Any CPU
+		{C0C38DA6-258B-40E7-B9A3-F50908BD6462}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C0C38DA6-258B-40E7-B9A3-F50908BD6462}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C0C38DA6-258B-40E7-B9A3-F50908BD6462}.Release|x64.ActiveCfg = Release|Any CPU
+		{C0C38DA6-258B-40E7-B9A3-F50908BD6462}.Release|x64.Build.0 = Release|Any CPU
+		{C0C38DA6-258B-40E7-B9A3-F50908BD6462}.Release|x86.ActiveCfg = Release|Any CPU
+		{C0C38DA6-258B-40E7-B9A3-F50908BD6462}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
