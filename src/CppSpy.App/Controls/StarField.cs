@@ -17,6 +17,7 @@ public sealed class StarField : FrameworkElement
     public StarField()
     {
         IsHitTestVisible = false;
+        CacheMode = new BitmapCache { SnapsToDevicePixels = true };
         Tint = Colors.White;
         SizeChanged += (_, _) => InvalidateVisual();
     }
