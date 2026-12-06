@@ -1,10 +1,8 @@
 # Announcements
 
-## 2026-12-05
+## 2026-12-06
 
-CPPSpy 0.8.7 is out: https://github.com/bloforge/CPPSpy/releases/tag/v0.8.7
-Hooks can be turned off and on again without removing them.
-Double-click a hook to open what it changes.
-New: Hook Methods by Name hooks every method matching a pattern like get_Is*Premium*.
-New: Export Frida Script applies your hooks in the running game without replacing files.
-Field locks now handle pair stores, and loading hook files is faster.
+CPPSpy 0.8.8 is out: https://github.com/bloforge/CPPSpy/releases/tag/v0.8.8
+Search Everything now finds instructions in libraries of any size. Large games were skipped before.
+Instruction search also finds patched and hooked code.
+Smaller libraries build their search index with less work and memory.
