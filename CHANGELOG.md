@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.8 - 2026-12-06
+
+- Search Everything finds instructions in libraries of any size. Before, libraries with more than 24 MB of executable code were skipped, the status bar said "instruction search skipped: large library", and the Instructions filter found nothing.
+- Instructions are scanned when you search instead of being indexed after a file loads, so smaller libraries build their search index with less work and memory. Symbol, string and comment matches are listed first while the scan runs, and changing the query stops the old scan.
+- Instruction search reads the patched bytes. Before, it could still list the instructions from before a patch or hook.
+
 ## 0.8.7 - 2026-12-05
 
 - Hooks can be turned off and on again from the Hooks tab's right-click menu or Hooks > Turn Hook On or Off. Turning a hook off puts the original bytes back and keeps the hook in the list, marked (off). Before, the only way to undo a hook was to remove it.

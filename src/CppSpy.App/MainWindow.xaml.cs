@@ -293,7 +293,7 @@ public partial class MainWindow : Window
             var image = _ws!.Image;
             SetBusy(false, $"loaded: {image.Functions.Count:N0} functions, {image.Strings.Count:N0} strings, {image.XRefs.Count:N0} cross-references; building search index");
             await _ws.BuildSearchIndexAsync();
-            if (generation == _loadGeneration) StatusState.Text = _ws.Search?.InstructionsIndexed == true ? "ready" : "ready (instruction search skipped: large library)";
+            if (generation == _loadGeneration) StatusState.Text = "ready";
         }
         catch (Exception exception)
         {

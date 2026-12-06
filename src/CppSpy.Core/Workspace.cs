@@ -13,7 +13,6 @@ public sealed record WorkspacePrompts(
 public sealed class Workspace : IDisposable
 {
     public const string MetaIl2CppMetadata = "il2cpp_metadata";
-    private const long InstructionIndexLimit = 24L * 1024 * 1024;
 
     private SearchIndex? _search;
     private ScriptEngine? _scriptEngine;
@@ -357,14 +356,12 @@ public sealed class Workspace : IDisposable
         return result;
     }
 
-    public async Task BuildSearchIndexAsync(bool? includeInstructions = null)
+    public async Task BuildSearchIndexAsync()
     {
-        long execBytes = Image.Sections.Where(s => s.IsExec && s.HasFileData).Sum(s => (long)s.Size);
-        bool instructions = includeInstructions ?? execBytes <= InstructionIndexLimit;
         var index = await Task.Run(() =>
         {
             var searchIndex = new SearchIndex();
-            searchIndex.Build(Image, instructions);
+            searchIndex.Build(Image);
             return searchIndex;
         });
         _search?.Dispose();

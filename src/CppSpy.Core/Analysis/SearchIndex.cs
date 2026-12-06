@@ -1,4 +1,3 @@
-using CppSpy.Core.Arch;
 using Microsoft.Data.Sqlite;
 
 namespace CppSpy.Core.Analysis;
@@ -20,9 +19,7 @@ public sealed class SearchIndex : IDisposable
         command.ExecuteNonQuery();
     }
 
-    public bool InstructionsIndexed { get; private set; }
-
-    public void Build(BinaryImage image, bool includeInstructions = true, CancellationToken cancellationToken = default)
+    public void Build(BinaryImage image)
     {
         lock (_db)
         {
@@ -38,19 +35,6 @@ public sealed class SearchIndex : IDisposable
             foreach (var import in image.Imports) Insert(command, HitKind.Symbol, import.PltAddr, import.DisplayName);
             foreach (var detectedString in image.Strings) Insert(command, HitKind.String, detectedString.Addr, detectedString.Text);
             foreach (var (address, text) in image.Comments) Insert(command, HitKind.Comment, address, text);
-
-            if (includeInstructions)
-            {
-                foreach (var indexedFunction in image.Functions)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (indexedFunction.IsPlt || indexedFunction.Size == 0) continue;
-                    if (image.ReadAt(indexedFunction.Addr, (int)Math.Min(indexedFunction.Size, int.MaxValue)) is not { } memory) continue;
-                    foreach (var instruction in Arm64Disassembler.Disassemble(memory.Span, indexedFunction.Addr))
-                        Insert(command, HitKind.Instruction, instruction.Addr, $"{instruction.Mnemonic} {instruction.OpStr}");
-                }
-                InstructionsIndexed = true;
-            }
             transaction.Commit();
         }
     }

@@ -130,7 +130,7 @@ Renames, comments, bookmarks, and patches are kept in memory until you save a pr
 ## Search and navigation
 
 - **Go to Anything** (Ctrl+P), **Command Palette** (Ctrl+Shift+P), and **Jump to Address** (Ctrl+G).
-- **Search Everything** (Ctrl+Shift+F) searches symbols, strings, instructions, and comments. The index is built in the background after a file loads. For files with more than 24 MB of executable code, instructions are not indexed.
+- **Search Everything** (Ctrl+Shift+F) searches symbols, strings, instructions, and comments. The index of symbols, strings and comments is built in the background after a file loads. Instructions are not indexed: the code is scanned when you search, for libraries of any size, so patched instructions are found too. Other matches are listed first while the scan runs.
 - **View > Imports & Exports** (Ctrl+Shift+I) lists the imports and exports with a filter.
 
 ## Anti-cheat scan

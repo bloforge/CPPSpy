@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -16,7 +17,7 @@ public partial class SearchDialog : Window
     private readonly Workspace _ws;
     private readonly Action<ulong> _navigate;
     private readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(180) };
-    private int _generation;
+    private CancellationTokenSource _scan = new();
 
     public SearchDialog(Window owner, Workspace workspace, Action<ulong> navigate)
     {
@@ -26,7 +27,7 @@ public partial class SearchDialog : Window
         _navigate = navigate;
         _debounce.Tick += async (_, _) => { _debounce.Stop(); await RunAsync(); };
         _ws.SearchIndexed += OnIndexed;
-        Closed += (_, _) => _ws.SearchIndexed -= OnIndexed;
+        Closed += (_, _) => { _ws.SearchIndexed -= OnIndexed; _debounce.Stop(); _scan.Cancel(); };
         Loaded += (_, _) => { Query.Focus(); UpdateStatus(); };
     }
 
@@ -46,7 +47,6 @@ public partial class SearchDialog : Window
     private void UpdateStatus()
     {
         Status.Text = !_ws.SearchReady ? "building the search index..."
-            : !_ws.Search!.InstructionsIndexed ? "ready (instructions not indexed)"
             : "ready. type 3+ characters for substring search; double-click a result to jump to it";
     }
 
@@ -55,24 +55,41 @@ public partial class SearchDialog : Window
 
     private async Task RunAsync()
     {
+        _scan.Cancel();
+        _scan = new CancellationTokenSource();
+        var token = _scan.Token;
         if (_ws.Search is not { } index) { Results.ItemsSource = null; return; }
         string query = Query.Text;
         var kinds = new HashSet<HitKind>();
         if (KSymbols.IsChecked == true) kinds.Add(HitKind.Symbol);
         if (KStrings.IsChecked == true) kinds.Add(HitKind.String);
-        if (KInsns.IsChecked == true) kinds.Add(HitKind.Instruction);
         if (KComments.IsChecked == true) kinds.Add(HitKind.Comment);
-        if (kinds.Count == 0 || query.Trim().Length == 0) { Results.ItemsSource = null; UpdateStatus(); return; }
+        bool instructions = KInsns.IsChecked == true;
+        if ((kinds.Count == 0 && !instructions) || query.Trim().Length == 0) { Results.ItemsSource = null; UpdateStatus(); return; }
 
-        int generation = ++_generation;
-        var hits = await Task.Run(() => index.Search(query, kinds, MaxHits));
-        if (generation != _generation) return;
+        var hits = kinds.Count == 0 ? new List<SearchHit>() : await Task.Run(() => index.Search(query, kinds, MaxHits));
+        if (token.IsCancellationRequested) return;
 
         var image = _ws.Image;
-        Results.ItemsSource = hits.Select(hit => new SearchRow(
-            hit.Kind.ToString(), hit.Addr, hit.Addr == 0 ? "" : hit.Addr.ToString("X8"), image.Describe(hit.Addr) ?? "", hit.Text)).ToList();
-        Status.Text = hits.Count >= MaxHits ? "first 1,000 matches shown; refine the query" : $"{hits.Count:N0} match(es)";
+        var rows = new ObservableCollection<SearchRow>(hits.Select(hit => Row(image, hit)));
+        Results.ItemsSource = rows;
+        if (instructions && rows.Count < MaxHits)
+        {
+            Status.Text = $"{rows.Count:N0} match(es), searching instructions...";
+            int remaining = MaxHits - rows.Count;
+            try
+            {
+                var found = await Task.Run(() => InstructionSearch.Find(image, query, remaining, token), token);
+                if (token.IsCancellationRequested) return;
+                foreach (var hit in found) rows.Add(Row(image, hit));
+            }
+            catch (OperationCanceledException) { return; }
+        }
+        Status.Text = rows.Count >= MaxHits ? "first 1,000 matches shown; refine the query" : $"{rows.Count:N0} match(es)";
     }
+
+    private static SearchRow Row(BinaryImage image, SearchHit hit) =>
+        new(hit.Kind.ToString(), hit.Addr, hit.Addr == 0 ? "" : hit.Addr.ToString("X8"), image.Describe(hit.Addr) ?? "", hit.Text);
 
     private void OnResultDoubleClick(object sender, MouseButtonEventArgs e) => Go();
 
