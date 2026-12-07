@@ -45,6 +45,7 @@ public static class FunctionFinder
         }
 
         var covered = new Coverage(byAddress.Values.Where(f => f.Size > 0));
+        var candidates = new List<ulong>();
         foreach (var section in execSections)
         {
             if (image.ReadAt(section.Addr, (int)Math.Min(section.Size, int.MaxValue)) is not { } memory) continue;
@@ -56,11 +57,18 @@ public static class FunctionFinder
                 uint word = BinaryPrimitives.ReadUInt32LittleEndian(code[(i * 4)..]);
 
                 if (IsPrologue(code, i, words, word))
-                    AddHeuristic(byAddress, covered, instructionAddress);
+                    AddCandidate(candidates, byAddress, covered, instructionAddress);
 
                 if (A64.IsBl(word) && A64.BranchTarget(instructionAddress, word) is { } target && InAny(execSections, target))
-                    AddHeuristic(byAddress, covered, target);
+                    AddCandidate(candidates, byAddress, covered, target);
             }
+        }
+
+        candidates.Sort();
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            if (i > 0 && candidates[i] == candidates[i - 1]) continue;
+            byAddress[candidates[i]] = new Function { Addr = candidates[i], Name = CppSpy.Core.Naming.NativeNames.Unnamed(candidates[i]) };
         }
 
         var ordered = byAddress.Values.ToList();
@@ -79,10 +87,10 @@ public static class FunctionFinder
     private static bool InAny(List<Section> sections, ulong address) =>
         sections.Any(s => address >= s.Addr && address < s.Addr + s.Size);
 
-    private static void AddHeuristic(SortedDictionary<ulong, Function> byAddress, Coverage covered, ulong address)
+    private static void AddCandidate(List<ulong> candidates, SortedDictionary<ulong, Function> byAddress, Coverage covered, ulong address)
     {
         if ((address & 3) != 0 || byAddress.ContainsKey(address) || covered.Contains(address)) return;
-        byAddress[address] = new Function { Addr = address, Name = CppSpy.Core.Naming.NativeNames.Unnamed(address) };
+        candidates.Add(address);
     }
 
     private static bool IsPrologue(ReadOnlySpan<byte> code, int index, int words, uint word)
