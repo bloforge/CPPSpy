@@ -540,12 +540,16 @@ public partial class MainWindow : Window
 
     private void BuildBackgroundMenu()
     {
-        int index = ThemeMenu.Items.IndexOf(BackgroundSeparator) + 1;
-        foreach (var theme in PremadeThemes.All)
+        foreach (var group in PremadeThemes.All.GroupBy(theme => theme.Group))
         {
-            var item = new MenuItem { Header = theme.Name, Tag = theme.Name, IsCheckable = true };
-            item.Click += OnBackgroundTheme;
-            ThemeMenu.Items.Insert(index++, item);
+            var groupItem = new MenuItem { Header = group.Key };
+            foreach (var theme in group)
+            {
+                var item = new MenuItem { Header = theme.Name, Tag = theme.Name, IsCheckable = true };
+                item.Click += OnBackgroundTheme;
+                groupItem.Items.Add(item);
+            }
+            BackgroundMenu.Items.Add(groupItem);
         }
     }
 
@@ -562,7 +566,7 @@ public partial class MainWindow : Window
         var theme = PremadeThemes.Find(_settings.BackgroundTheme);
         Backdrop.Background = Brushes.Black;
         Stars.Tint = theme.StarColor;
-        foreach (var item in ThemeMenu.Items.OfType<MenuItem>().Where(i => i.Tag is string))
+        foreach (var item in BackgroundMenu.Items.OfType<MenuItem>().SelectMany(group => group.Items.OfType<MenuItem>()))
             item.IsChecked = (string)item.Tag == theme.Name;
         if (_settings.Wallpaper is not { } custom || !ApplyWallpaper(custom))
         {

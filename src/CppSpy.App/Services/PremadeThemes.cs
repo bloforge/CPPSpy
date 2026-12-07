@@ -2,7 +2,7 @@ using System.Windows.Media;
 
 namespace CppSpy.App.Services;
 
-public sealed record PremadeTheme(string Name, string Media, string Stars)
+public sealed record PremadeTheme(string Name, string Media, string Stars, string Group)
 {
     public string Source => "pack://application:,,,/Backgrounds/" + Media;
 
@@ -15,18 +15,18 @@ public static class PremadeThemes
 
     public static readonly IReadOnlyList<PremadeTheme> All = new List<PremadeTheme>
     {
-        new("Sunset", "sunset.jpg", "#FFE3B8"),
-        new("Sunset Video", "sunset-video.mp4", "#FFE3B8"),
-        new("Dusk Skyline", "city-skyline.jpg", "#FFF2C4"),
-        new("Mountains", "mountains.jpg", "#E8F4FF"),
-        new("Northern Lights", "northern-lights.jpg", "#B8FFD9"),
-        new("Ocean", "ocean.jpg", "#D8F4FF"),
-        new("Desert Forest", "forest.jpg", "#FFEFD0"),
-        new("Deep Space", "deep-space.jpg", "#FFFFFF"),
-        new("Lake at Night", "lake-night.jpg", "#FFFFFF"),
-        new("Desert Dunes", "desert.jpg", "#FFE9C7"),
-        new("Snowy Peaks", "snow.jpg", "#FFFFFF"),
-        new("Neon City", "neon-rain.jpg", "#FFB3E6"),
+        new("Sunset", "sunset.jpg", "#FFE3B8", "Sky"),
+        new("Sunset Video", "sunset-video.mp4", "#FFE3B8", "Sky"),
+        new("Dusk Skyline", "city-skyline.jpg", "#FFF2C4", "City"),
+        new("Mountains", "mountains.jpg", "#E8F4FF", "Landscape"),
+        new("Northern Lights", "northern-lights.jpg", "#B8FFD9", "Sky"),
+        new("Ocean", "ocean.jpg", "#D8F4FF", "Landscape"),
+        new("Desert Forest", "forest.jpg", "#FFEFD0", "Landscape"),
+        new("Deep Space", "deep-space.jpg", "#FFFFFF", "Sky"),
+        new("Lake at Night", "lake-night.jpg", "#FFFFFF", "Sky"),
+        new("Desert Dunes", "desert.jpg", "#FFE9C7", "Landscape"),
+        new("Snowy Peaks", "snow.jpg", "#FFFFFF", "Landscape"),
+        new("Neon City", "neon-rain.jpg", "#FFB3E6", "City"),
     };
 
     public static readonly string[] Welcome = { "Sunset Video", "Mountains", "Ocean", "Desert Forest", "Snowy Peaks", "Neon City" };

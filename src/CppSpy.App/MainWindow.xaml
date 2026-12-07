@@ -94,14 +94,17 @@
                     <MenuItem x:Name="XRefMenu" Header="Cross-references Panel" IsCheckable="True" IsChecked="True" Click="OnToggleXRefs"/>
                 </MenuItem>
                 <MenuItem x:Name="ThemeMenu" Header="_Theme">
-                    <MenuItem x:Name="ThemeSystem" Header="Follow System" IsCheckable="True" IsChecked="True" Click="OnTheme"/>
-                    <MenuItem x:Name="ThemeLight" Header="Light" IsCheckable="True" Click="OnTheme"/>
-                    <MenuItem x:Name="ThemeDark" Header="Dark" IsCheckable="True" Click="OnTheme"/>
-                    <Separator x:Name="BackgroundSeparator"/>
-                    <Separator/>
-                    <MenuItem Header="Choose Wallpaper..." Click="OnChooseWallpaper"/>
-                    <MenuItem Header="Remove Wallpaper" Click="OnRemoveWallpaper"/>
-                    <MenuItem Header="Wallpaper Options..." Click="OnWallpaperOptions"/>
+                    <MenuItem Header="_Appearance">
+                        <MenuItem x:Name="ThemeSystem" Header="Follow System" IsCheckable="True" IsChecked="True" Click="OnTheme"/>
+                        <MenuItem x:Name="ThemeLight" Header="Light" IsCheckable="True" Click="OnTheme"/>
+                        <MenuItem x:Name="ThemeDark" Header="Dark" IsCheckable="True" Click="OnTheme"/>
+                    </MenuItem>
+                    <MenuItem x:Name="BackgroundMenu" Header="_Background"/>
+                    <MenuItem Header="_Wallpaper">
+                        <MenuItem Header="Choose Wallpaper..." Click="OnChooseWallpaper"/>
+                        <MenuItem Header="Remove Wallpaper" Click="OnRemoveWallpaper"/>
+                        <MenuItem Header="Wallpaper Options..." Click="OnWallpaperOptions"/>
+                    </MenuItem>
                 </MenuItem>
                 <MenuItem Header="_Navigate">
                     <MenuItem Command="{x:Static local:AppCommands.GoToAnything}"/>
