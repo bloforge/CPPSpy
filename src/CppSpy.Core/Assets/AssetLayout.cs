@@ -28,6 +28,7 @@ public sealed record AssetValue(string Name, AssetKind Kind, string Type, object
 
 public sealed class AssetLayoutReader
 {
+    private const string PackedColor = "UnityEngine.Color32";
     public const int MaxDepth = 8;
     public const int TrailingBytesTolerance = 3;
 
@@ -83,15 +84,13 @@ public sealed class AssetLayoutReader
 
         return type.Kind switch
         {
-            AssetKind.Struct => new AssetValue(name, AssetKind.Struct, type.Name, null, ReadFieldsOf(type, depth + 1, packed)),
+            AssetKind.Struct => new AssetValue(name, AssetKind.Struct, type.Name, null, ReadFields(type, depth + 1, packed: type.Name == PackedColor)),
             AssetKind.PPtr => ReadPPtr(name, type),
-            AssetKind.Array => ReadArray(name, type, depth, packed),
+            AssetKind.Array => ReadArray(name, type, depth),
             AssetKind.String => ReadString(name, type),
             _ => ReadPrimitive(name, type, packed),
         };
     }
-
-    private List<AssetValue> ReadFieldsOf(AssetType type, int depth, bool packed) => ReadFields(type, depth, packed);
 
     private AssetValue? ReadPPtr(string name, AssetType type)
     {
@@ -100,7 +99,7 @@ public sealed class AssetLayoutReader
         return new AssetValue(name, AssetKind.PPtr, type.Name, value, null);
     }
 
-    private AssetValue? ReadArray(string name, AssetType type, int depth, bool packed)
+    private AssetValue? ReadArray(string name, AssetType type, int depth)
     {
         if (!Take(4, out var countBytes)) return null;
         uint count = ReadUInt32(countBytes);

@@ -49,6 +49,31 @@ public class MonoBehaviourReaderTests
     }
 
     [Fact]
+    public void KeepsTheAlignmentOfFieldsInsideArrayElements()
+    {
+        var element = Object("E", new AssetField("on", Bool), new AssetField("n", Int));
+        var type = Object("T", new AssetField("items", AssetType.ArrayOf(element)));
+        var data = new byte[] { 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0 };
+
+        var root = Read(type, data);
+
+        Assert.Empty(root.Notes!);
+        Assert.Equal(new object?[] { 5, 6 }, Child(root, "items").Children!.Select(item => Child(item, "n").Value));
+    }
+
+    [Fact]
+    public void ReadsALoneColor32AsFourBytes()
+    {
+        var color = AssetType.Struct("UnityEngine.Color32", new AssetField("r", Byte), new AssetField("g", Byte), new AssetField("b", Byte), new AssetField("a", Byte));
+
+        var root = Read(Object("T", new AssetField("color", color), new AssetField("n", Int)), new byte[] { 1, 2, 3, 4, 9, 0, 0, 0 });
+
+        Assert.Empty(root.Notes!);
+        Assert.Equal((byte)4, Child(Child(root, "color"), "a").Value);
+        Assert.Equal(9, Child(root, "n").Value);
+    }
+
+    [Fact]
     public void ReadsBigEndianValues()
     {
         var root = Read(Object("T", new AssetField("a", Int)), new byte[] { 0x01, 0x02, 0x03, 0x04 }, bigEndian: true);
