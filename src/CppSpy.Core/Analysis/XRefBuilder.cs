@@ -6,13 +6,13 @@ namespace CppSpy.Core.Analysis;
 public static class XRefBuilder
 {
     private const int PairWindow = 8;
-    private const int ChunksPerProcessor = 4;
+    private const int ChunkCount = 64;
 
     public static XRefIndex Build(BinaryImage image, CancellationToken cancellationToken = default)
     {
         var stringsByAddress = image.Strings.OrderBy(s => s.Addr).ToArray();
         var functions = image.Functions.OrderBy(f => f.Addr).ToArray();
-        int chunkCount = Math.Min(Math.Max(1, functions.Length), Environment.ProcessorCount * ChunksPerProcessor);
+        int chunkCount = Math.Min(Math.Max(1, functions.Length), ChunkCount);
         int chunkSize = (functions.Length + chunkCount - 1) / chunkCount;
         var parts = new XRefIndex[chunkCount];
 
@@ -26,11 +26,7 @@ public static class XRefBuilder
             parts[chunk] = part;
         });
 
-        var index = new XRefIndex();
-        foreach (var part in parts)
-            foreach (var xRef in part.FromRange(0, ulong.MaxValue)) index.Add(xRef);
-        index.Freeze();
-        return index;
+        return XRefIndex.Merge(parts);
     }
 
     private static void ScanInto(BinaryImage image, Function function, XRefIndex index, DetectedString[] stringsByAddress, CancellationToken cancellationToken)

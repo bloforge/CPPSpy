@@ -122,6 +122,86 @@ public sealed class XRefIndex
 
     public void Add(XRef xRef) => Add(xRef.Src, xRef.Dst, xRef.Kind);
 
+    internal static XRefIndex Merge(IReadOnlyList<XRefIndex> parts)
+    {
+        int total = 0;
+        foreach (var part in parts) total += part._count;
+        var index = new XRefIndex
+        {
+            _src = new ulong[total],
+            _dst = new ulong[total],
+            _kind = new byte[total],
+            _count = total,
+        };
+        int at = 0;
+        foreach (var part in parts)
+        {
+            Array.Copy(part._src, 0, index._src, at, part._count);
+            Array.Copy(part._dst, 0, index._dst, at, part._count);
+            Array.Copy(part._kind, 0, index._kind, at, part._count);
+            at += part._count;
+        }
+
+        for (int i = 1; i < total; i++)
+        {
+            if (index._src[i] >= index._src[i - 1]) continue;
+            var fallback = new XRefIndex();
+            foreach (var part in parts)
+                foreach (var xRef in part.FromRange(0, ulong.MaxValue)) fallback.Add(xRef);
+            fallback.Freeze();
+            return fallback;
+        }
+
+        var runs = parts.Where(p => p._count > 0)
+            .Select(p => (Dst: p._dstSorted, Src: p._srcOfDst, Kind: p._kindOfDst))
+            .ToArray();
+        while (runs.Length > 1)
+        {
+            var next = new (ulong[] Dst, ulong[] Src, byte[] Kind)[(runs.Length + 1) / 2];
+            var current = runs;
+            Parallel.For(0, next.Length, i =>
+            {
+                int left = 2 * i, right = left + 1;
+                next[i] = right < current.Length ? MergeByDestination(current[left], current[right]) : current[left];
+            });
+            runs = next;
+        }
+        if (runs.Length == 1)
+        {
+            index._dstSorted = runs[0].Dst;
+            index._srcOfDst = runs[0].Src;
+            index._kindOfDst = runs[0].Kind;
+        }
+        else
+        {
+            index._dstSorted = Array.Empty<ulong>();
+            index._srcOfDst = Array.Empty<ulong>();
+            index._kindOfDst = Array.Empty<byte>();
+        }
+        return index;
+    }
+
+    private static (ulong[] Dst, ulong[] Src, byte[] Kind) MergeByDestination(
+        (ulong[] Dst, ulong[] Src, byte[] Kind) left,
+        (ulong[] Dst, ulong[] Src, byte[] Kind) right)
+    {
+        int n = left.Dst.Length + right.Dst.Length;
+        var dst = new ulong[n];
+        var src = new ulong[n];
+        var kind = new byte[n];
+        int a = 0, b = 0, k = 0;
+        while (a < left.Dst.Length || b < right.Dst.Length)
+        {
+            bool takeLeft = b >= right.Dst.Length || (a < left.Dst.Length && left.Dst[a] <= right.Dst[b]);
+            var (from, at) = takeLeft ? (left, a++) : (right, b++);
+            dst[k] = from.Dst[at];
+            src[k] = from.Src[at];
+            kind[k] = from.Kind[at];
+            k++;
+        }
+        return (dst, src, kind);
+    }
+
     public void Freeze()
     {
         Array.Resize(ref _src, _count);
