@@ -57,8 +57,25 @@ public class SimdLiftTests
     {
         Lane { Vec: VarRef vec } l => registers[vec.Var.Reg][l.Index],
         FConst { Value: 0 } => 0,
+        Cvt { Kind: CvtKind.BitsToFloat } cvt => EvaluateLane(cvt.A, registers),
+        Select select => EvaluateCondition(select.Cond, registers) ? EvaluateLane(select.IfTrue, registers) : EvaluateLane(select.IfFalse, registers),
+        Const constant => unchecked((uint)constant.Value),
+        FUn { Op: FOp.Abs } abs => EvaluateLane(abs.A, registers) & 0x7FFFFFFF,
         _ => throw new InvalidOperationException($"unexpected lane {lane.GetType().Name}"),
     };
+
+    private static bool EvaluateCondition(Expr condition, Dictionary<int, uint[]> registers)
+    {
+        var cmp = Assert.IsType<Cmp>(condition);
+        float a = BitConverter.UInt32BitsToSingle(EvaluateLane(cmp.A, registers)), b = BitConverter.UInt32BitsToSingle(EvaluateLane(cmp.B, registers));
+        return cmp.Cc switch
+        {
+            Cc.Eq => a == b,
+            Cc.Ge => a >= b,
+            Cc.Gt => a > b,
+            _ => throw new InvalidOperationException($"unexpected condition {cmp.Cc}"),
+        };
+    }
 
     private static readonly Dictionary<int, uint[]> Inputs = new()
     {
@@ -85,6 +102,25 @@ public class SimdLiftTests
         AssertLifted(word);
         var result = Evaluate(word, Inputs);
         Assert.Equal(expected, result);
+    }
+
+    private static readonly Dictionary<int, uint[]> FloatInputs = new()
+    {
+        [1] = new uint[] { 0x3F800000, 0x40000000, 0xC0400000, 0x40800000 },
+        [2] = new uint[] { 0x3F800000, 0x3F800000, 0xC0000000, 0x40A00000 },
+    };
+
+    [Theory]
+    [InlineData(0x4E22E420u, "fcmeq", new uint[] { 0xFFFFFFFF, 0, 0, 0 })]
+    [InlineData(0x6E22E420u, "fcmge", new uint[] { 0xFFFFFFFF, 0xFFFFFFFF, 0, 0 })]
+    [InlineData(0x6EA2E420u, "fcmgt", new uint[] { 0, 0xFFFFFFFF, 0, 0 })]
+    [InlineData(0x6E22EC20u, "facge", new uint[] { 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0 })]
+    [InlineData(0x6EA2EC20u, "facgt", new uint[] { 0, 0xFFFFFFFF, 0xFFFFFFFF, 0 })]
+    public void FloatCompareLanesMatchTheArmManual(uint word, string mnemonic, uint[] expected)
+    {
+        Assert.Equal(mnemonic, Mnemonic(word));
+        AssertLifted(word);
+        Assert.Equal(expected, Evaluate(word, FloatInputs));
     }
 
     [Theory]

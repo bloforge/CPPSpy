@@ -65,4 +65,35 @@ public sealed partial class Lifter
         while (lanes.Count < 4) lanes.Add(new FConst(0, false));
         Emit(new Assign(V(rd), new Pack(lanes)), pc);
     }
+
+    private bool LiftCompare(ulong pc, uint word)
+    {
+        int rd = (int)(word & 0x1F), rn = (int)((word >> 5) & 0x1F), rm = (int)((word >> 16) & 0x1F);
+        bool q = ((word >> 30) & 1) != 0;
+        bool u = ((word >> 29) & 1) != 0, hi = ((word >> 23) & 1) != 0;
+        uint opcode = (word >> 11) & 0x1F;
+        bool absolute = opcode == 0b11101;
+        Cc cc;
+        if (!u && !hi && opcode == 0b11100) cc = Cc.Eq;
+        else if (u && !hi && opcode == 0b11100) cc = Cc.Ge;
+        else if (u && hi && opcode == 0b11100) cc = Cc.Gt;
+        else if (u && !hi && absolute) cc = Cc.Ge;
+        else if (u && hi && absolute) cc = Cc.Gt;
+        else return false;
+        var lanes = new List<Expr>();
+        for (int i = 0; i < (q ? 4 : 2); i++)
+        {
+            Expr a = new Lane(new VarRef(V(rn)), i), b = new Lane(new VarRef(V(rm)), i);
+            if (absolute)
+            {
+                a = new FUn(FOp.Abs, a, false);
+                b = new FUn(FOp.Abs, b, false);
+            }
+            Expr mask = new Select(new Cmp(cc, a, b, 32, true), new Const(-1, 32), new Const(0, 32));
+            lanes.Add(new Cvt(CvtKind.BitsToFloat, mask, 32, 32));
+        }
+        while (lanes.Count < 4) lanes.Add(new FConst(0, false));
+        Emit(new Assign(V(rd), new Pack(lanes)), pc);
+        return true;
+    }
 }

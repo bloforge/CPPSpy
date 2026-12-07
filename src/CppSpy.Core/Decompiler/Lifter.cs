@@ -1494,6 +1494,7 @@ public sealed partial class Lifter
                     Set(q ? new VarRef(V(rn)) : new Trunc(new VarRef(V(rn)), 64));
                     return true;
                 }
+                if (opcode is 0b11100 or 0b11101 && (size & 1) == 0) return LiftCompare(pc, word);
                 if (opcode < 0b11000 || (size & 1) != 0) return false;
                 bool hi = (size & 2) != 0;
                 Func<int, Expr>? lane = null;
