@@ -24,6 +24,7 @@
 
   <PropertyGroup Condition="'$(Configuration)'=='Release'">
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishReadyToRun>true</PublishReadyToRun>
     <DebugType>none</DebugType>
   </PropertyGroup>
 
@@ -40,6 +41,18 @@
     <Resource Include="Backgrounds\*.jpg" />
     <Resource Include="Backgrounds\*.mp4" />
     <Resource Include="Assets\icon.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PublishReadyToRunExclude Include="CppSpy.Core.dll" />
+    <PublishReadyToRunExclude Include="Microsoft.CodeAnalysis.dll" />
+    <PublishReadyToRunExclude Include="Microsoft.CodeAnalysis.CSharp.dll" />
+    <PublishReadyToRunExclude Include="Microsoft.CodeAnalysis.Scripting.dll" />
+    <PublishReadyToRunExclude Include="Microsoft.CodeAnalysis.CSharp.Scripting.dll" />
+    <PublishReadyToRunExclude Include="AsmResolver.dll" />
+    <PublishReadyToRunExclude Include="AsmResolver.DotNet.dll" />
+    <PublishReadyToRunExclude Include="AsmResolver.PE.dll" />
+    <PublishReadyToRunExclude Include="AsmResolver.PE.File.dll" />
   </ItemGroup>
 
   <Target Name="CppSpySingleExe" AfterTargets="Build" Condition="'$(_IsPublishing)' != 'true'">
