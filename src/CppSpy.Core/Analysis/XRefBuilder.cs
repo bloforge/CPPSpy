@@ -51,7 +51,7 @@ public static class XRefBuilder
             {
                 AddData(image, index, programCounter, A64.AdrTarget(programCounter, word));
             }
-            else if (A64.IsLdrLiteral(word))
+            else if (A64.IsLiteralLoad(word))
             {
                 AddData(image, index, programCounter, A64.LdrLiteralTarget(programCounter, word));
             }

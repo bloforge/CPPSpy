@@ -18,6 +18,7 @@ public static class A64
     public static bool IsLdrImm64(uint word) => (word & 0xFFC00000) == 0xF9400000;
     public static bool IsLdrImm32(uint word) => (word & 0xFFC00000) == 0xB9400000;
     public static bool IsLdrLiteral(uint word) => (word & 0xBF000000) == 0x18000000;
+    public static bool IsLiteralLoad(uint word) => (word & 0x3B000000) == 0x18000000;
     public static bool IsBtiOrHint(uint word) => (word & 0xFFFFF01F) == 0xD503201F;
 
     public static int Rd(uint word) => (int)(word & 0x1F);
