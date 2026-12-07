@@ -2,7 +2,7 @@ namespace CppSpy.Core.Assets;
 
 internal static class EtcDecoder
 {
-    private const int BlockBytes = 8;
+    internal const int BlockBytes = 8;
 
     private static readonly int[][] Modifiers =
     [
@@ -16,6 +16,18 @@ internal static class EtcDecoder
         [47, 183],
     ];
 
+    private static readonly int[][] PunchThroughModifiers =
+    [
+        [0, 8],
+        [0, 17],
+        [0, 29],
+        [0, 42],
+        [0, 60],
+        [0, 80],
+        [0, 106],
+        [0, 183],
+    ];
+
     public static Result<byte[]> Etc1ToRgba(int width, int height, ReadOnlySpan<byte> data)
     {
         long blocksX = (width + 3) / 4;
@@ -23,51 +35,69 @@ internal static class EtcDecoder
         if (width < 1 || height < 1 || data.Length < blocksX * blocksY * BlockBytes)
             return Result<byte[]>.Fail("texture data is shorter than its size");
         var rgba = new byte[(long)width * height * 4];
+        Span<byte> tile = stackalloc byte[64];
         int offset = 0;
         for (int top = 0; top < height; top += 4)
         {
             for (int left = 0; left < width; left += 4)
             {
-                DecodeBlock(data.Slice(offset, BlockBytes), rgba, width, height, left, top);
+                DecodeTile(data.Slice(offset, BlockBytes), tile, (data[offset + 3] & 2) != 0, punchThrough: false);
+                CopyTile(tile, rgba, width, height, left, top);
                 offset += BlockBytes;
             }
         }
         return Result<byte[]>.Ok(rgba);
     }
 
-    private static void DecodeBlock(ReadOnlySpan<byte> block, byte[] rgba, int width, int height, int left, int top)
+    internal static void CopyTile(ReadOnlySpan<byte> tile, byte[] rgba, int width, int height, int left, int top)
     {
-        int[,] bases = BaseColors(block);
-        int flags = block[3];
-        bool flip = (flags & 1) != 0;
-        int firstCodeword = flags >> 5;
-        int secondCodeword = (flags >> 2) & 7;
-        uint msbs = (uint)(block[4] << 8 | block[5]);
-        uint lsbs = (uint)(block[6] << 8 | block[7]);
-        for (int x = 0; x < 4; x++)
+        for (int y = 0; y < 4 && top + y < height; y++)
         {
-            for (int y = 0; y < 4; y++)
+            for (int x = 0; x < 4 && left + x < width; x++)
             {
-                int px = left + x;
-                int py = top + y;
-                if (px >= width || py >= height) continue;
-                int bit = x * 4 + y;
-                int subblock = (flip ? y : x) >= 2 ? 1 : 0;
-                int[] modifiers = Modifiers[subblock == 0 ? firstCodeword : secondCodeword];
-                int modifier = modifiers[(lsbs >> bit) & 1];
-                if (((msbs >> bit) & 1) != 0) modifier = -modifier;
-                int to = (py * width + px) * 4;
-                for (int channel = 0; channel < 3; channel++)
-                    rgba[to + channel] = (byte)Math.Clamp(bases[subblock, channel] + modifier, 0, 255);
-                rgba[to + 3] = 255;
+                tile.Slice((y * 4 + x) * 4, 4).CopyTo(rgba.AsSpan(((top + y) * width + left + x) * 4, 4));
             }
         }
     }
 
-    private static int[,] BaseColors(ReadOnlySpan<byte> block)
+    internal static int DecodeTile(ReadOnlySpan<byte> block, Span<byte> tile, bool differential, bool punchThrough)
+    {
+        int[,] bases = BaseColors(block, differential);
+        bool opaque = (block[3] & 2) != 0;
+        int[][] table = punchThrough && !opaque ? PunchThroughModifiers : Modifiers;
+        int firstCodeword = block[3] >> 5;
+        int secondCodeword = (block[3] >> 2) & 7;
+        bool flip = (block[3] & 1) != 0;
+        uint msbs = (uint)(block[4] << 8 | block[5]);
+        uint lsbs = (uint)(block[6] << 8 | block[7]);
+        int transparent = 0;
+        for (int x = 0; x < 4; x++)
+        {
+            for (int y = 0; y < 4; y++)
+            {
+                int bit = x * 4 + y;
+                int subblock = (flip ? y : x) >= 2 ? 1 : 0;
+                int lsb = (int)((lsbs >> bit) & 1);
+                int msb = (int)((msbs >> bit) & 1);
+                int modifier = table[subblock == 0 ? firstCodeword : secondCodeword][lsb];
+                if (msb != 0) modifier = -modifier;
+                int to = (y * 4 + x) * 4;
+                for (int channel = 0; channel < 3; channel++)
+                    tile[to + channel] = (byte)Math.Clamp(bases[subblock, channel] + modifier, 0, 255);
+                tile[to + 3] = 255;
+                if (punchThrough && !opaque && msb == 1 && lsb == 0)
+                {
+                    tile[to + 3] = 0;
+                    transparent |= 1 << (y * 4 + x);
+                }
+            }
+        }
+        return transparent;
+    }
+
+    private static int[,] BaseColors(ReadOnlySpan<byte> block, bool differential)
     {
         var bases = new int[2, 3];
-        bool differential = (block[3] & 2) != 0;
         for (int channel = 0; channel < 3; channel++)
         {
             int value = block[channel];
@@ -86,5 +116,5 @@ internal static class EtcDecoder
         return bases;
     }
 
-    private static int Expand5(int value) => (value << 3) | (value >> 2);
+    internal static int Expand5(int value) => (value << 3) | (value >> 2);
 }

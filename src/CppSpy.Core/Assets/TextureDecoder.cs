@@ -9,6 +9,9 @@ internal static class TextureDecoder
     private const int Bgra32Format = 14;
     private const int R8Format = 63;
     private const int Etc1Format = 34;
+    private const int Etc2RgbFormat = 45;
+    private const int Etc2Rgba1Format = 46;
+    private const int Etc2Rgba8Format = 47;
 
     private static readonly Dictionary<int, (int BytesPerPixel, int[] Source)> Layouts = new()
     {
@@ -22,7 +25,13 @@ internal static class TextureDecoder
 
     public static Result<byte[]> ToRgba(TextureInfo texture, ReadOnlySpan<byte> data)
     {
-        if (texture.Format == Etc1Format) return EtcDecoder.Etc1ToRgba(texture.Width, texture.Height, data);
+        switch (texture.Format)
+        {
+            case Etc1Format: return EtcDecoder.Etc1ToRgba(texture.Width, texture.Height, data);
+            case Etc2RgbFormat: return Etc2Decoder.Rgb(texture.Width, texture.Height, data);
+            case Etc2Rgba1Format: return Etc2Decoder.Rgba1(texture.Width, texture.Height, data);
+            case Etc2Rgba8Format: return Etc2Decoder.Rgba8(texture.Width, texture.Height, data);
+        }
         if (!Layouts.TryGetValue(texture.Format, out var layout))
             return Result<byte[]>.Fail($"{TextureFormats.Name(texture.Format)} textures cannot be decoded yet");
         long pixels = (long)texture.Width * texture.Height;
