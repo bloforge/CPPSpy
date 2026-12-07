@@ -26,6 +26,7 @@ public static class HookBuilder
                 return Result<uint>.Ok(0x52800000u | (flag ? 1u << 5 : 0));
             case Et.R4 or Et.R8:
                 if (!double.TryParse(TrimSuffix(value), NumberStyles.Float, CultureInfo.InvariantCulture, out double number)) return Result<uint>.Fail($"expected a number, got {value}");
+                if (IsPositiveZero(number)) return Result<uint>.Ok(FloatZero(code == Et.R8, 0));
                 if (FloatImmediate(number, code == Et.R8) is not { } imm8) return Result<uint>.Fail($"{value} cannot be loaded in one instruction; use a value like 0.5, 1, 2, 10 or 31");
                 return Result<uint>.Ok(0x1E201000u | ((code == Et.R8 ? 1u : 0u) << 22) | (imm8 << 13));
             case Et.I1 or Et.U1 or Et.I2 or Et.U2 or Et.Char or Et.I4 or Et.U4 or Et.I8 or Et.U8 or Et.I or Et.U:
@@ -34,13 +35,38 @@ public static class HookBuilder
                 else if (ParseInteger(value, code) is { } parsed) integer = parsed;
                 else return Result<uint>.Fail($"expected a whole number{Range(code)}, got {value}");
                 if (!InRange(integer, code)) return Result<uint>.Fail($"{value} does not fit in {typeName}{Range(code)}");
-                if (integer < -0x10000 || integer > 0xFFFF) return Result<uint>.Fail($"{value} cannot be loaded in one instruction; use a number from -65536 to 65535");
-                uint wide = code is Et.I8 or Et.U8 or Et.I or Et.U ? 0x80000000u : 0;
-                return Result<uint>.Ok(integer >= 0 ? 0x52800000u | wide | ((uint)integer << 5) : 0x12800000u | wide | ((uint)(~integer & 0xFFFF) << 5));
+                if (SingleMove(integer, code is Et.I8 or Et.U8 or Et.I or Et.U, 0) is not { } single) return Result<uint>.Fail($"{value} cannot be loaded in one instruction; use a value like 0x10000, 0x80000000 or -65537");
+                return Result<uint>.Ok(single);
             default:
                 if (isStruct) return Result<uint>.Fail($"{typeName} is a struct, so a call to it cannot be replaced by a value");
                 return value == "null" ? Result<uint>.Ok(0xAA1F03E0) : Result<uint>.Fail($"{typeName} can only return null");
         }
+    }
+
+    internal static bool IsPositiveZero(double number) => number == 0 && !double.IsNegative(number);
+
+    internal static uint FloatZero(bool isDouble, uint register) => (isDouble ? 0x9E6703E0u : 0x1E2703E0u) | register;
+
+    internal static uint? SingleMove(long value, bool wide, uint register)
+    {
+        if (!wide && value is < int.MinValue or > uint.MaxValue) return null;
+        ulong bits = wide ? (ulong)value : (uint)value;
+        ulong inverted = wide ? ~bits : ~bits & 0xFFFFFFFFUL;
+        if (value >= 0) return OnePart(0x52800000u, bits, wide, register) ?? OnePart(0x12800000u, inverted, wide, register);
+        return OnePart(0x12800000u, inverted, wide, register) ?? OnePart(0x52800000u, bits, wide, register);
+    }
+
+    private static uint? OnePart(uint opcode, ulong bits, bool wide, uint register)
+    {
+        int lone = 0, count = 0;
+        for (int part = 0; part < (wide ? 4 : 2); part++)
+        {
+            if (((bits >> (16 * part)) & 0xFFFF) == 0) continue;
+            lone = part;
+            count++;
+        }
+        if (count > 1) return null;
+        return opcode | (wide ? 0x80000000u : 0) | (uint)lone << 21 | (uint)((bits >> (16 * lone)) & 0xFFFF) << 5 | register;
     }
 
     internal static uint? FloatImmediate(double number, bool isDouble)

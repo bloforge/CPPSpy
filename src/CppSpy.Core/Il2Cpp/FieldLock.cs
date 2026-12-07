@@ -87,27 +87,29 @@ public static class FieldLock
         return new Accessed(offset, size, opc == 0, isFloat, (int)(word & 0x1F), wide);
     }
 
-    private static Result<Func<Accessed, uint?>> ReadEncoder(byte code, string value)
+    internal static Result<Func<Accessed, uint?>> ReadEncoder(byte code, string value)
     {
         value = value.Trim();
         switch (code)
         {
             case Et.Boolean:
                 if (!bool.TryParse(value, out bool flag)) return Result<Func<Accessed, uint?>>.Fail($"expected true or false, got {value}");
-                return Result<Func<Accessed, uint?>>.Ok(access => access.IsFloat ? null : Movz(access, flag ? 1 : 0));
+                return Result<Func<Accessed, uint?>>.Ok(access => access.IsFloat ? null : HookBuilder.SingleMove(flag ? 1 : 0, access.Wide, (uint)access.Register));
             case Et.R4 or Et.R8:
                 if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double number)) return Result<Func<Accessed, uint?>>.Fail($"expected a number, got {value}");
-                if (HookBuilder.FloatImmediate(number, code == Et.R8) is not { } imm8) return Result<Func<Accessed, uint?>>.Fail($"{value} cannot be loaded in one instruction; use a value like 0.5, 1, 2, 10 or 31");
                 int size = code == Et.R8 ? 3 : 2;
+                if (HookBuilder.IsPositiveZero(number)) return Result<Func<Accessed, uint?>>.Ok(access => access.IsFloat && access.Size == size ? HookBuilder.FloatZero(code == Et.R8, (uint)access.Register) : null);
+                if (HookBuilder.FloatImmediate(number, code == Et.R8) is not { } imm8) return Result<Func<Accessed, uint?>>.Fail($"{value} cannot be loaded in one instruction; use a value like 0.5, 1, 2, 10 or 31");
                 return Result<Func<Accessed, uint?>>.Ok(access => access.IsFloat && access.Size == size ? 0x1E201000u | ((code == Et.R8 ? 1u : 0u) << 22) | (imm8 << 13) | (uint)access.Register : null);
             case Et.I1 or Et.U1 or Et.I2 or Et.U2 or Et.Char or Et.I4 or Et.U4 or Et.I8 or Et.U8:
                 if (!long.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long integer)) return Result<Func<Accessed, uint?>>.Fail($"expected a whole number, got {value}");
                 var (min, max) = IntegerRange(code);
                 if (integer < min || integer > max) return Result<Func<Accessed, uint?>>.Fail($"expected a whole number from {min} to {max}, got {value}");
-                return Result<Func<Accessed, uint?>>.Ok(access => access.IsFloat ? null : Movz(access, integer));
+                if (HookBuilder.SingleMove(integer, code is Et.I8 or Et.U8, 0) is null) return Result<Func<Accessed, uint?>>.Fail($"{value} cannot be loaded in one instruction; use a value like 0x10000, 0x80000000 or -65537");
+                return Result<Func<Accessed, uint?>>.Ok(access => access.IsFloat ? null : HookBuilder.SingleMove(integer, access.Wide, (uint)access.Register));
             default:
                 if (value != "null") return Result<Func<Accessed, uint?>>.Fail("only bool, number and null locks are supported");
-                return Result<Func<Accessed, uint?>>.Ok(access => access.IsFloat ? null : Movz(access, 0));
+                return Result<Func<Accessed, uint?>>.Ok(access => access.IsFloat ? null : HookBuilder.SingleMove(0, access.Wide, (uint)access.Register));
         }
     }
 
@@ -117,13 +119,9 @@ public static class FieldLock
         Et.U1 => (0, 255),
         Et.I2 => (-32768, 32767),
         Et.U2 or Et.Char => (0, 65535),
-        _ => (-65536, 65535),
+        Et.I4 => (int.MinValue, int.MaxValue),
+        Et.U4 => (0, uint.MaxValue),
+        Et.U8 => (0, long.MaxValue),
+        _ => (long.MinValue, long.MaxValue),
     };
-
-    private static uint Movz(Accessed access, long value)
-    {
-        uint wide = access.Wide ? 0x80000000u : 0;
-        if (value >= 0) return 0x52800000u | wide | ((uint)value << 5) | (uint)access.Register;
-        return 0x12800000u | wide | ((uint)(~value & 0xFFFF) << 5) | (uint)access.Register;
-    }
 }
