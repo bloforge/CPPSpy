@@ -2,12 +2,12 @@
 
 This file describes each part of the window. For each one it says what it shows and where the data comes from. It says what a feature does not do where that matters.
 
-CPPSpy reads arm64-v8a Android `.so` files, and `.apk` and `.aab` files that contain them. The Types, Scripts, and Secrets-from-metadata features need Unity IL2CPP metadata. Without it, the Types and Scripts tabs are empty and the native features still work. See [PLATFORM.md](PLATFORM.md).
+CPPSpy reads arm64-v8a Android `.so` files, and `.apk`, `.aab`, `.xapk`, `.apks` and `.apkm` files that contain them. x86_64 libraries open for types, strings and dumps only. The Types, Scripts, and Secrets-from-metadata features need Unity IL2CPP metadata. Without it, the Types and Scripts tabs are empty and the native features still work. See [PLATFORM.md](PLATFORM.md).
 
 ## Opening a file
 
-- **File > Open Library or APK** opens a `.so`, `.apk`, or `.aab`. **Open Project** opens a `.cppspy` file. **Open Recent** keeps the last 12 paths.
-- From an archive, the app lists the `arm64-v8a` `.so` files. It opens `libil2cpp.so` by default, or the only library if there is one. If there are several and none is `libil2cpp.so`, you pick one.
+- **File > Open Library or APK** opens a `.so`, or an `.apk`, `.aab`, `.xapk`, `.apks` or `.apkm`. Split APKs and OBB files inside are searched too. **Open Project** opens a `.cppspy` file. **Open Recent** keeps the last 12 paths.
+- From an archive, the app lists the `arm64-v8a` and `x86_64` `.so` files. It opens `libil2cpp.so` by default, or the only library if there is one. If there are several to choose from, you pick one.
 - For a plain `.so`, a sibling `<file>.cppspy` is loaded if it is there.
 - For IL2CPP libraries, `global-metadata.dat` is read from the archive, from the path saved in the project, or from a nearby folder. If it is not found or cannot be read, a message says why; use **IL2CPP > Metadata > Load global-metadata.dat**.
 
@@ -88,6 +88,8 @@ The cross-references panel (View menu, on by default) shows what refers to the s
 
 Renames, comments, bookmarks, and patches are kept in memory until you save a project.
 
+Local variables in decompiled C# can be renamed: right-click one and choose **Rename Variable**, or press N. The name is saved in the project. An empty name restores the original. Parameters cannot be renamed.
+
 ## Patching
 
 - **Patch instruction** takes arm64-v8a assembly or hex bytes. A preview shows the bytes before you accept. If the text cannot be assembled, the dialog says why and does not let you accept. The assembler covers moves, arithmetic, multiply and divide, shifts, bit fields, conditional selects, branches, and loads and stores with an offset, a pre-index (`[sp, #-16]!`), a post-index (`[sp], #16`) or an unscaled offset (`ldur`, `stur`). It is not the whole instruction set.
@@ -96,7 +98,7 @@ Renames, comments, bookmarks, and patches are kept in memory until you save a pr
 - **Revert patch** on a patch in the Binary tab undoes only that patch. A patch that belongs to a hook is undone by turning the hook off.
 - Patches cannot overlap. A patch that covers bytes of another patch is refused. Patching the same range again replaces that patch and keeps the file's original bytes for the revert.
 - **Hook** in the sidebar, from the right-click menu of a method, property, field, class, script or string literal:
-  - **Return value or skip** on a method returns a fixed value: true or false, a whole number (0x hex works, and it must fit the return type), a float, an enum member name, or null. Leave the value empty to skip the body and return the default. Void methods are skipped. Running it again on a hooked method shows the current value and replaces the hook.
+  - **Return value or skip** on a method returns a fixed value: true or false, a whole number (0x hex works, and it must fit the return type), a float, an enum member name, or null. For a struct of up to four floats or doubles, such as Vector3 or Color, type the numbers in order: `1, 0.5, 0`. Leave the value empty to skip the body and return the default. Void methods are skipped. Running it again on a hooked method shows the current value and replaces the hook.
   - **Custom hook (asm)** on a method runs your arm64 assembly instead of the method. `bl {original}` calls the original method, and `{method}` is its address. Save x30 around that call and end with `ret`.
   - **Edit code (asm)** on a method opens its arm64 listing. Lines the assembler cannot write stay as `.inst 0x<hex>` words, so unchanged instructions keep their bytes. The edited code is written in place and padded with NOPs. It must fit in the method's existing bytes; use Custom hook for longer code.
   - **Lock value** on a property makes its getter always return the value and makes its setter do nothing. On a field it replaces the reads of the field and removes its writes in every method that uses the field. The field's reads and writes must be indexed first (IL2CPP > Analyze > Index Field Reads and Writes). The lock matches loads and stores by offset in those methods, so another field at the same offset in one of them is locked too. Loads and stores through the stack pointer are left alone, and unscaled loads and stores (`ldur`, `stur`) are matched too. A pair store (`stp`) that writes the field and a neighbour becomes a single store of the neighbour, so the other value is still written. On a static field, each indexed read and write is changed, and the lock is refused if one of them cannot be.
@@ -139,6 +141,21 @@ Renames, comments, bookmarks, and patches are kept in memory until you save a pr
 - **Search Everything** (Ctrl+Shift+F) searches symbols, strings, instructions, and comments. The index of symbols, strings and comments is built in the background after a file loads. Instructions are not indexed: the code is scanned when you search, for libraries of any size, so patched instructions are found too. Other matches are listed first while the scan runs.
 - **View > Panels > Imports & Exports** (Ctrl+Shift+I) lists the imports and exports with a filter.
 
+## Type hierarchy
+
+**IL2CPP > Analyze > Type Hierarchy**, or **Type Hierarchy** in the sidebar's right-click menu, opens a tree for a type or method: its base classes and interfaces, the types that derive from it or implement it, and the overrides and implementations of a method. Double-click an entry to open it.
+
+## Unity assets
+
+**IL2CPP > Analyze > Browse Unity Assets** lists the objects in the Unity asset files of the open package. If a plain library is open, you pick an asset file. It reads UnityFS bundles with LZ4 compression and serialized files of formats 17 to 22, joined if they are split.
+
+- Filter by text or by type. The text filter also matches the name of the script on an object.
+- Select an object to preview it: text assets as text, game objects with their components, scripts with their class, and the rest as hex.
+- For an object that runs a game script, the saved field values are decoded with the game's own types and shown as JSON. This needs metadata version 29 or later. If the data does not fit the type, decoding stops with a note.
+- **export selected** writes text assets as they are, decoded script objects as JSON, and the rest as raw data.
+
+Textures, sounds and meshes are not shown, LZMA bundles are refused, and nothing can be edited.
+
 ## Anti-cheat scan
 
 **IL2CPP > Analyze > Scan for Anti-Cheat Checks** finds the methods that could contain one of these signals, decompiles those, and searches the result. Declarations are searched in every type. **Cancel** in the status bar stops the scan. The signals are:
@@ -174,6 +191,7 @@ All exports ask where to write. Nothing is written without a save dialog or a fo
 | il2cpp.h (C Structs) | `il2cpp.h` | Each type as a C struct with its fields at their offsets, plus a static-fields struct. |
 | IDA Script (Python) | `il2cpp_names_ida.py` | A script that sets names, method prototypes and string-literal comments in IDA. |
 | Ghidra Script (Python) | `il2cpp_names_ghidra.py` | The same for Ghidra. |
+| rizin Script | `il2cpp_names_rizin.r2` | Names as flags and strings as comments, for rizin or radare2. Run it with `-i`. |
 | All Scripts or selected scripts | One `.cs` and one `.cpp` per script | Recovered C# and C++, with or without method bodies. |
 | Unity Scripts (Assets) | `Assets/CppSpy/Generated/`, one `.cs` per script | Recovered C# sorted into namespace folders, with an assembly definition and a syntax report. Code that could not be recovered becomes `throw new NotSupportedException(...)` so the files parse. |
 | Build report | `build-report.md` | See above. |
@@ -196,12 +214,21 @@ Right-click a method, field, type, property, event or string literal in the side
 
 **IL2CPP > Analyze > Match Methods with Another Build** opens a second build (a project, an APK or a library, with its metadata), pairs its types and methods with the open build, and shows how many matched and how. If you apply the match, names that differ are taken from the other build, and its function renames and comments are copied to the matching functions. Matches are structural, so check the ones you rely on.
 
+## Compare with another build
+
+**IL2CPP > Analyze > Compare with Another Build** opens an older build and lists what was added, removed or changed in the open one: types, methods, fields with their types and constant values, and strings. Methods are compared by their machine code, ignoring addresses that moved, and by the methods, types, strings and constants they use. Select a row to see the recovered C# of both builds side by side, or double-click to open it. A method can be listed although its C# is the same, for example because a field moved; the view says so. **Export Report** writes the list as Markdown.
+
+## Command line
+
+`CppSpy.exe dump <file> --out <folder>` opens a library or package and writes dumps without showing the window. `--formats` picks from `cs`, `json`, `header`, `ida`, `ghidra`, `rizin`, `dlls`, `strings` and `report`, `--metadata` names a `global-metadata.dat`, and `--force` replaces files that exist. The exit code is 0 for success, 1 for a failure and 2 for wrong arguments. In `cmd`, use `start /wait` to wait for it.
+
 ## Projects
 
 A project is a `.cppspy` file. It is a SQLite database with these tables: `meta`, `annotations` (comments), `renames`, `bookmarks`, and `patches`. `meta` holds the binary path, the SHA-256 of the binary, the architecture, the creation time, and the metadata path.
 
 - **Save Project** (Ctrl+S) and **Save Project As** write it. The default name is `<file>.cppspy`, next to the opened file.
 - Until you save, edits live in memory. Closing with unsaved edits asks first.
+- A saved project remembers the open function, type and script tabs. They come back when you open it, and each loads when you select it.
 - A project does not contain the binary. If the binary has moved, the app asks you to locate it.
 - If the SHA-256 of the binary differs from the project, the app warns that addresses may not line up and asks before it loads the project.
 
