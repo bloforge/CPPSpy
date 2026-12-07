@@ -1,7 +1,11 @@
+using System.IO;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using CppSpy.App.Dialogs;
+using CppSpy.Core;
 using CppSpy.Core.Assets;
 using CppSpy.Core.Il2Cpp;
 using Microsoft.Win32;
@@ -11,6 +15,8 @@ namespace CppSpy.App.Documents;
 public sealed class AssetBrowserDocument : UserControl, IDocumentView
 {
     private const string AllTypes = "all types";
+
+    private static readonly Brush ChangedRowBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xC1, 0x07));
 
     private readonly AssetCatalog _catalog;
     private readonly Func<Il2CppProgram?> _program;
@@ -28,13 +34,16 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private readonly DataGrid _grid = new();
     private readonly TextBox _preview = new();
     private readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(200) };
+    private readonly AssetEditSession _edits = new();
+    private readonly IReadOnlySet<string> _loadedPaths;
     private int _previewGeneration;
 
-    public AssetBrowserDocument(string title, AssetCatalog catalog, Func<Il2CppProgram?> program, Action<AssetRow> openHierarchy)
+    public AssetBrowserDocument(string title, AssetCatalog catalog, Func<Il2CppProgram?> program, Action<AssetRow> openHierarchy, IReadOnlySet<string> loadedPaths)
     {
         _catalog = catalog;
         _program = program;
         _openHierarchy = openHierarchy;
+        _loadedPaths = loadedPaths;
         Title = title;
         Key = $"assets:{title}";
         BuildLayout();
@@ -82,6 +91,18 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         _grid.Columns.Add(new DataGridTextColumn { Header = "script", Binding = new System.Windows.Data.Binding(nameof(AssetRow.ScriptName)), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
         _grid.Columns.Add(new DataGridTextColumn { Header = "size", Binding = new System.Windows.Data.Binding("Object.Size"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
         _grid.SelectionChanged += (_, _) => ShowPreview();
+        _grid.LoadingRow += (_, e) => MarkRow(e.Row);
+        _grid.PreviewMouseRightButtonDown += (_, e) =>
+        {
+            if (ItemsControl.ContainerFromElement(_grid, e.OriginalSource as DependencyObject) is DataGridRow row) row.IsSelected = true;
+        };
+        var menu = new ContextMenu();
+        menu.Items.Add(MenuEntry("Replace from File...", async () => await ReplaceFromFileAsync()));
+        menu.Items.Add(MenuEntry("Edit Text...", async () => await EditTextAsync()));
+        menu.Items.Add(MenuEntry("Undo Change", UndoChange));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(MenuEntry("Save Edited File...", async () => await SaveEditsAsync()));
+        _grid.ContextMenu = menu;
 
         _preview.IsReadOnly = true;
         _preview.FontFamily = new FontFamily("Consolas");
@@ -177,6 +198,117 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
             return;
         }
         _openHierarchy(row);
+    }
+
+    private static MenuItem MenuEntry(string header, Action action)
+    {
+        var item = new MenuItem { Header = header };
+        item.Click += (_, _) => action();
+        return item;
+    }
+
+    private AssetRow? SelectedRow() => _grid.SelectedItem as AssetRow;
+
+    private void MarkRow(DataGridRow row) =>
+        row.Background = row.Item is AssetRow item && _edits.IsChanged(item) ? ChangedRowBrush : Brushes.Transparent;
+
+    private void MarkRows()
+    {
+        foreach (var item in _grid.Items)
+            if (_grid.ItemContainerGenerator.ContainerFromItem(item) is DataGridRow row) MarkRow(row);
+    }
+
+    private void Changed(string status)
+    {
+        MarkRows();
+        _status.Text = $"{status}; {_edits.Count:N0} change(s), not saved";
+    }
+
+    private async Task ReplaceFromFileAsync()
+    {
+        if (SelectedRow() is not { } row)
+        {
+            _status.Text = "select an object first";
+            return;
+        }
+        var dialog = new OpenFileDialog { Title = "Choose the file to put in place of this object" };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        string path = dialog.FileName;
+        var read = await Task.Run(() => ReadBytes(path));
+        if (!read.IsOk)
+        {
+            _status.Text = read.Error!;
+            return;
+        }
+        _edits.Stage(row, read.Value!);
+        Changed($"replaced {row.Name} with {Path.GetFileName(path)}");
+    }
+
+    private static Result<byte[]> ReadBytes(string path)
+    {
+        try
+        {
+            return Result<byte[]>.Ok(File.ReadAllBytes(path));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Result<byte[]>.Fail($"cannot read {Path.GetFileName(path)}: {exception.Message}");
+        }
+    }
+
+    private async Task EditTextAsync()
+    {
+        if (SelectedRow() is not { } row)
+        {
+            _status.Text = "select an object first";
+            return;
+        }
+        if (row.TypeName != "TextAsset")
+        {
+            _status.Text = "only TextAsset objects have text to edit";
+            return;
+        }
+        var current = await Task.Run(() => row.Serialized.TextAssetBytes(row.Object));
+        if (!current.IsOk)
+        {
+            _status.Text = current.Error!;
+            return;
+        }
+        string? text = MultilineDialog.Ask(Window.GetWindow(this), "Edit text asset", $"Text of {row.Name}:",
+            Encoding.UTF8.GetString(current.Value!), "starts from the original text; saved as UTF-8");
+        if (text is null) return;
+        var encoded = AssetEditSession.EncodeText(row, Encoding.UTF8.GetBytes(text));
+        if (!encoded.IsOk)
+        {
+            _status.Text = encoded.Error!;
+            return;
+        }
+        _edits.Stage(row, encoded.Value!);
+        Changed($"text of {row.Name} changed");
+    }
+
+    private void UndoChange()
+    {
+        if (SelectedRow() is not { } row) return;
+        _status.Text = _edits.Undo(row) ? $"undid the change to {row.Name}" : "this object has no change";
+        Changed(_status.Text);
+    }
+
+    private async Task SaveEditsAsync()
+    {
+        if (_edits.Count == 0)
+        {
+            _status.Text = "no changes to save";
+            return;
+        }
+        var dialog = new OpenFolderDialog { Title = "Choose a folder for the edited file" };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        string folder = dialog.FolderName;
+        _status.Text = "saving edited file...";
+        var saved = await Task.Run(() => _edits.Save(_catalog.Bundles, folder, _loadedPaths));
+        _status.Text = saved.IsOk
+            ? $"saved {string.Join(", ", saved.Value!.Select(path => Path.GetFileName(path)))} as new file(s); the input is unchanged. A package must be re-signed, so put the file into it yourself"
+            : saved.Error!;
     }
 
     private async Task ExportBundlesAsync()

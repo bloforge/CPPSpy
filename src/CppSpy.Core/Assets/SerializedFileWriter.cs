@@ -37,7 +37,6 @@ public static class SerializedFileWriter
         {
             long relative = position - dataOffset;
             if (relative < 0 || (!wide && relative > uint.MaxValue)) return Result<byte[]>.Fail("object data does not fit the file layout");
-            if (!wide && bytes.Length > uint.MaxValue) return Result<byte[]>.Fail("object is too large for this file version");
             bytes.CopyTo(result, position);
             long entry = serialized.ObjectTableOffset + (long)index * stride;
             long offsetField = entry + 8;

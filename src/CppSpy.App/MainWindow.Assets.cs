@@ -15,9 +15,11 @@ public partial class MainWindow
         var workspace = _ws;
         List<(string Name, byte[] Bytes)> files;
         string title;
+        var loadedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (workspace.ArchivePath is { } archivePath)
         {
             title = Path.GetFileName(archivePath);
+            loadedPaths.Add(Path.GetFullPath(archivePath));
             SetBusy(true, "reading unity assets...");
             var loaded = await Task.Run(() => ReadArchiveAssets(archivePath));
             if (workspace != _ws) return;
@@ -49,6 +51,8 @@ public partial class MainWindow
                 return;
             }
             files = loaded.Value!;
+            string folder = Path.GetDirectoryName(dialog.FileName) ?? "";
+            foreach (var file in files) loadedPaths.Add(Path.GetFullPath(Path.Combine(folder, file.Name)));
         }
 
         SetBusy(true, "reading unity assets...");
@@ -62,7 +66,7 @@ public partial class MainWindow
         }
         OpenDoc($"assets:{title}", () =>
         {
-            var doc = new AssetBrowserDocument(title, catalog, () => workspace.Il2Cpp, OpenHierarchy);
+            var doc = new AssetBrowserDocument(title, catalog, () => workspace.Il2Cpp, OpenHierarchy, loadedPaths);
             return (doc, doc.Title);
         }, preview: false);
     }
