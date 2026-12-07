@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Scan for Anti-Cheat Checks is much faster on large games. It now finds the methods that call a relevant API or use a relevant string first, and decompiles only those, on all but one CPU core. Before, it decompiled every method of every class on one core, which could take many minutes, and after 10 minutes it skipped the methods that were left.
+- The anti-cheat scan can be cancelled from the status bar.
+
 ## 0.8.9 - 2026-12-07
 
 - Patch instruction, Edit code (asm) and custom asm hooks accept `csel`, `cset`, `csetm`, `csinc`, `csinv`, `csneg`, `mul`, `madd`, `msub`, `udiv`, `sdiv`, `lsl`, `lsr`, `asr`, `ubfx`, `sbfx`, `sxtw`, `neg`, `mvn` and `tst`, and the condition names `hs` and `lo`. Before, these were refused, and the Edit code listing showed them as `.inst` words.

@@ -136,7 +136,7 @@ Renames, comments, bookmarks, and patches are kept in memory until you save a pr
 
 ## Anti-cheat scan
 
-**IL2CPP > Scan for Anti-Cheat Checks** decompiles the types and searches the result for these signals:
+**IL2CPP > Scan for Anti-Cheat Checks** finds the methods that could contain one of these signals, decompiles those, and searches the result. Declarations are searched in every type. **Cancel** in the status bar stops the scan. The signals are:
 
 - quitting the process, such as `Application.Quit`
 - file and folder checks for tools such as Frida, BepInEx, or Game Guardian
