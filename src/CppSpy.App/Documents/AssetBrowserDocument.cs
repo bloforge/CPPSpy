@@ -22,6 +22,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private readonly TextBox _filter = new() { Width = 240, Margin = new Thickness(0, 0, 8, 0) };
     private readonly ComboBox _type = new() { Width = 180, Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _export = new() { Content = "export selected...", Padding = new Thickness(8, 2, 8, 2) };
+    private readonly Button _exportPng = new() { Content = "export textures as png...", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 8, 0) };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
     private readonly DataGrid _grid = new();
     private readonly TextBox _preview = new();
@@ -54,11 +55,13 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         DockPanel.SetDock(_hierarchy, Dock.Left);
         DockPanel.SetDock(_references, Dock.Left);
         DockPanel.SetDock(_export, Dock.Right);
+        DockPanel.SetDock(_exportPng, Dock.Right);
         toolbar.Children.Add(_filter);
         toolbar.Children.Add(_type);
         toolbar.Children.Add(_hierarchy);
         toolbar.Children.Add(_references);
         toolbar.Children.Add(_export);
+        toolbar.Children.Add(_exportPng);
         toolbar.Children.Add(_status);
 
         _type.Items.Add(AllTypes);
@@ -105,6 +108,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         _references.Click += async (_, _) => await ToggleReferencesAsync();
         _export.Click += async (_, _) => await ExportSelectedAsync();
         _debounce.Tick += (_, _) => { _debounce.Stop(); ResetReferences(); ApplyFilter(); };
+        _exportPng.Click += async (_, _) => await ExportTexturesAsPngAsync();
     }
 
     private void ApplyFilter()
@@ -186,5 +190,21 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         var program = _program();
         var result = await Task.Run(() => AssetExporter.ExportAll(rows, folder, program));
         _status.Text = result.IsOk ? $"exported {result.Value:N0} object(s)" : result.Error!;
+    }
+
+    private async Task ExportTexturesAsPngAsync()
+    {
+        var rows = _grid.SelectedItems.Cast<AssetRow>().Where(r => r.TypeName == "Texture2D").ToList();
+        if (rows.Count == 0)
+        {
+            _status.Text = "select one or more Texture2D objects to export as png";
+            return;
+        }
+        var dialog = new OpenFolderDialog { Title = "Choose a folder for the png files" };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        string folder = dialog.FolderName;
+        _status.Text = $"exporting {rows.Count:N0} texture(s) as png...";
+        var result = await Task.Run(() => TextureExporter.ExportAll(rows, folder));
+        _status.Text = result.IsOk ? $"exported {result.Value:N0} texture(s) as png" : result.Error!;
     }
 }

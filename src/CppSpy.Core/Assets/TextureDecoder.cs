@@ -1,0 +1,40 @@
+namespace CppSpy.Core.Assets;
+
+internal static class TextureDecoder
+{
+    private const int Alpha8Format = 1;
+    private const int Rgb24Format = 3;
+    private const int Rgba32Format = 4;
+    private const int Argb32Format = 5;
+    private const int Bgra32Format = 14;
+    private const int R8Format = 63;
+
+    private static readonly Dictionary<int, (int BytesPerPixel, int[] Source)> Layouts = new()
+    {
+        [Alpha8Format] = (1, [-1, -1, -1, 0]),
+        [Rgb24Format] = (3, [0, 1, 2, -1]),
+        [Rgba32Format] = (4, [0, 1, 2, 3]),
+        [Argb32Format] = (4, [1, 2, 3, 0]),
+        [Bgra32Format] = (4, [2, 1, 0, 3]),
+        [R8Format] = (1, [0, 0, 0, -1]),
+    };
+
+    public static Result<byte[]> ToRgba(TextureInfo texture, ReadOnlySpan<byte> data)
+    {
+        if (!Layouts.TryGetValue(texture.Format, out var layout))
+            return Result<byte[]>.Fail($"{TextureFormats.Name(texture.Format)} textures cannot be decoded yet");
+        long pixels = (long)texture.Width * texture.Height;
+        if (pixels > int.MaxValue / 4 || data.Length < pixels * layout.BytesPerPixel)
+            return Result<byte[]>.Fail("texture data is shorter than its size");
+        var rgba = new byte[pixels * 4];
+        int[] source = layout.Source;
+        for (int pixel = 0; pixel < pixels; pixel++)
+        {
+            int from = pixel * layout.BytesPerPixel;
+            int to = pixel * 4;
+            for (int channel = 0; channel < 4; channel++)
+                rgba[to + channel] = source[channel] < 0 ? (byte)255 : data[from + source[channel]];
+        }
+        return Result<byte[]>.Ok(rgba);
+    }
+}
