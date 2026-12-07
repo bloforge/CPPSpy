@@ -52,6 +52,7 @@ internal static class NativeStringReferenceScanner
         Span<bool> scalar = stackalloc bool[31];
         Span<ulong> callStrings = stackalloc ulong[ArgumentRegisterCount];
         writtenAt.Fill(int.MinValue);
+        int nextExpiry = 0;
 
         for (int i = 0; i < code.Length / 4; i++)
         {
@@ -59,12 +60,18 @@ internal static class NativeStringReferenceScanner
             ulong pc = function.Addr + (ulong)i * 4;
             uint word = BinaryPrimitives.ReadUInt32LittleEndian(code[(i * 4)..]);
 
-            for (int register = 0; register < known.Length; register++)
+            if (i >= nextExpiry)
             {
-                if (known[register] && i - writtenAt[register] > MaxValueAge)
+                nextExpiry = i + MaxValueAge + 1;
+                for (int register = 0; register < known.Length; register++)
                 {
-                    known[register] = false;
-                    scalar[register] = false;
+                    if (!known[register]) continue;
+                    if (i - writtenAt[register] > MaxValueAge)
+                    {
+                        known[register] = false;
+                        scalar[register] = false;
+                    }
+                    else nextExpiry = Math.Min(nextExpiry, writtenAt[register] + MaxValueAge + 1);
                 }
             }
 

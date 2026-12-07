@@ -127,7 +127,7 @@ public sealed class Workspace : IDisposable
 
     private static async Task<Result<Workspace>> OpenBinaryAsync(string path, WorkspacePrompts prompts, CancellationToken cancellationToken, IProgress<string>? progress)
     {
-        var loaded = await Task.Run(() => Analyzer.LoadAndAnalyze(path, CppFiltDemangler.TryCreate(), cancellationToken, progress), cancellationToken);
+        var loaded = await Task.Run(() => Analyzer.LoadAndAnalyze(path, CppFiltDemangler.TryCreate(), cancellationToken, progress, buildXRefs: false), cancellationToken);
         if (!loaded.IsOk) return Result<Workspace>.Fail(loaded.Error!);
         var image = loaded.Value!;
 
@@ -149,14 +149,16 @@ public sealed class Workspace : IDisposable
             entry = prompts.ChooseEntry?.Invoke(libraries);
             if (entry is null) return Result<Workspace>.Fail("cancelled");
         }
-        var libraryRead = archive.Read(entry);
+        progress?.Report($"reading {Path.GetFileName(entry)}");
+        var libraryRead = await Task.Run(() => archive.Read(entry), cancellationToken);
         if (!libraryRead.IsOk) return Result<Workspace>.Fail(libraryRead.Error!);
         byte[] libraryBytes = libraryRead.Value!;
         string? metaEntry = Il2CppLocator.LooksLikeIl2CppName(entry) ? archive.MetadataEntry() : null;
         byte[]? metadataBytes = null;
         if (metaEntry is not null)
         {
-            var metadataRead = archive.Read(metaEntry);
+            string metadataName = metaEntry;
+            var metadataRead = await Task.Run(() => archive.Read(metadataName), cancellationToken);
             if (metadataRead.IsOk) metadataBytes = metadataRead.Value;
             else { progress?.Report(metadataRead.Error!); metaEntry = null; }
         }
@@ -165,7 +167,7 @@ public sealed class Workspace : IDisposable
         var loaded = await Task.Run(() =>
         {
             var result = ElfLoader.Load(libraryBytes, display);
-            if (result.IsOk) Analyzer.Run(result.Value!, CppFiltDemangler.TryCreate(), cancellationToken, progress);
+            if (result.IsOk) Analyzer.Run(result.Value!, CppFiltDemangler.TryCreate(), cancellationToken, progress, buildXRefs: false);
             return result;
         }, cancellationToken);
         if (!loaded.IsOk) return Result<Workspace>.Fail(loaded.Error!);
@@ -224,7 +226,7 @@ public sealed class Workspace : IDisposable
             binary = located;
         }
 
-        var loaded = await Task.Run(() => Analyzer.LoadAndAnalyze(binary, CppFiltDemangler.TryCreate(), cancellationToken, progress), cancellationToken);
+        var loaded = await Task.Run(() => Analyzer.LoadAndAnalyze(binary, CppFiltDemangler.TryCreate(), cancellationToken, progress, buildXRefs: false), cancellationToken);
         if (!loaded.IsOk) { project.Dispose(); return Result<Workspace>.Fail(loaded.Error!); }
         var image = loaded.Value!;
 
@@ -247,7 +249,7 @@ public sealed class Workspace : IDisposable
             string? remembered = project.GetMeta(MetaIl2CppMetadata);
             if (archiveMetadata is not null)
             {
-                var attached = await workspace.AttachMetadataAsync(archiveMetadata, archiveMetadataName ?? "global-metadata.dat", cancellationToken, progress);
+                var attached = await workspace.AttachAsync(archiveMetadata, archiveMetadataName ?? "global-metadata.dat", false, cancellationToken, progress);
                 if (!attached.IsOk)
                 {
                     workspace.MetadataPath = archiveMetadataName ?? "global-metadata.dat";
@@ -255,29 +257,35 @@ public sealed class Workspace : IDisposable
                 }
             }
             else if (remembered is not null && File.Exists(remembered))
-                workspace.MetadataError = (await workspace.AttachMetadataFileAsync(remembered, cancellationToken, progress)).Error;
+                workspace.MetadataError = (await workspace.AttachFileAsync(remembered, false, cancellationToken, progress)).Error;
             else if (!image.Path.Contains("!/") && Il2CppLocator.FindMetadata(image.Path) is { } found)
-                workspace.MetadataError = (await workspace.AttachMetadataFileAsync(found, cancellationToken, progress)).Error;
+                workspace.MetadataError = (await workspace.AttachFileAsync(found, false, cancellationToken, progress)).Error;
         }
 
         project.ApplyTo(image);
-        if (image.Patches.Count > 0) image.XRefs = XRefBuilder.Build(image);
+        await Task.Run(() => Analyzer.BuildXRefs(image, cancellationToken, progress), cancellationToken);
         workspace._edited = false;
         return Result<Workspace>.Ok(workspace);
     }
 
-    public Task<Result<ApplyStats>> AttachMetadataFileAsync(string path, CancellationToken cancellationToken = default, IProgress<string>? progress = null)
+    public Task<Result<ApplyStats>> AttachMetadataFileAsync(string path, CancellationToken cancellationToken = default, IProgress<string>? progress = null) =>
+        AttachFileAsync(path, true, cancellationToken, progress);
+
+    private async Task<Result<ApplyStats>> AttachFileAsync(string path, bool buildXRefs, CancellationToken cancellationToken, IProgress<string>? progress)
     {
         byte[] data;
-        try { data = File.ReadAllBytes(path); }
+        try { data = await File.ReadAllBytesAsync(path, cancellationToken); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return Task.FromResult(Result<ApplyStats>.Fail($"failed to read '{path}': {exception.Message}"));
+            return Result<ApplyStats>.Fail($"failed to read '{path}': {exception.Message}");
         }
-        return AttachMetadataAsync(data, path, cancellationToken, progress);
+        return await AttachAsync(data, path, buildXRefs, cancellationToken, progress);
     }
 
-    public async Task<Result<ApplyStats>> AttachMetadataAsync(byte[] data, string displayPath, CancellationToken cancellationToken = default, IProgress<string>? progress = null)
+    public Task<Result<ApplyStats>> AttachMetadataAsync(byte[] data, string displayPath, CancellationToken cancellationToken = default, IProgress<string>? progress = null) =>
+        AttachAsync(data, displayPath, true, cancellationToken, progress);
+
+    private async Task<Result<ApplyStats>> AttachAsync(byte[] data, string displayPath, bool buildXRefs, CancellationToken cancellationToken, IProgress<string>? progress)
     {
         var result = await Task.Run(() =>
         {
@@ -291,11 +299,7 @@ public sealed class Workspace : IDisposable
             if (!program.IsOk) return Result<ApplyStats>.Fail(program.Error!);
             progress?.Report("Naming managed methods...");
             var stats = Il2CppApplier.Apply(Image, program.Value!);
-            if (stats.FunctionsCreated > 0)
-            {
-                progress?.Report("Rebuilding cross-references...");
-                Image.XRefs = XRefBuilder.Build(Image, cancellationToken);
-            }
+            if (stats.FunctionsCreated > 0 && buildXRefs) Analyzer.BuildXRefs(Image, cancellationToken, progress);
             return Result<ApplyStats>.Ok(stats);
         }, cancellationToken);
 

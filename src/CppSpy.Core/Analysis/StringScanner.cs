@@ -8,12 +8,16 @@ public static class StringScanner
 
     public static List<DetectedString> Scan(BinaryImage image, int minLength = DefaultMinLength)
     {
-        var found = new List<DetectedString>();
-        foreach (var (start, end) in DataRanges(image))
+        var ranges = DataRanges(image).ToList();
+        var parts = new List<DetectedString>[ranges.Count * 2];
+        Parallel.For(0, parts.Length, i =>
         {
-            ScanUtf8(image, start, end, minLength, found);
-            ScanUtf16(image, start, end, minLength, found);
-        }
+            var part = parts[i] = new List<DetectedString>();
+            var (start, end) = ranges[i / 2];
+            if (i % 2 == 0) ScanUtf8(image, start, end, minLength, part);
+            else ScanUtf16(image, start, end, minLength, part);
+        });
+        var found = parts.SelectMany(part => part).ToList();
         found.Sort((a, b) => a.Offset.CompareTo(b.Offset));
         return found;
     }
