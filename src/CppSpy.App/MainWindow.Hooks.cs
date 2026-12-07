@@ -487,6 +487,18 @@ public partial class MainWindow
     private Result<bool> ApplyPackEntry(Il2CppProgram program, HookKeys keys, HookPackEntry entry)
     {
         if (_ws is null) return Result<bool>.Fail("nothing is open");
+        var previous = entry.Key.Length == 0 || entry.Kind is HookKind.Code ? null : _ws.Hooks().FirstOrDefault(hook => hook.Kind == entry.Kind && hook.Key == entry.Key);
+        if (previous is not null) _ws.RemoveHook(previous.Id);
+        var result = ApplyNewPackEntry(program, keys, entry);
+        if (result.IsOk || previous is null) return result;
+        var restored = ApplyNewPackEntry(program, keys, new HookPackEntry(previous.Kind, previous.Key, previous.Name, previous.Input));
+        if (restored.IsOk && previous.Disabled && _ws.Hooks().FirstOrDefault(hook => hook.Kind == previous.Kind && hook.Key == previous.Key) is { } back) _ws.SetHookEnabled(back.Id, false);
+        return Result<bool>.Fail(restored.IsOk ? $"{result.Error}; the earlier hook was put back" : $"{result.Error}; the earlier hook could not be put back: {restored.Error}");
+    }
+
+    private Result<bool> ApplyNewPackEntry(Il2CppProgram program, HookKeys keys, HookPackEntry entry)
+    {
+        if (_ws is null) return Result<bool>.Fail("nothing is open");
         Result<HookPlan> plan;
         switch (entry.Kind)
         {
