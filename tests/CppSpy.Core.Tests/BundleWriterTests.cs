@@ -56,9 +56,8 @@ public class BundleWriterTests
         Be(expected, 160, 8);
         Be(expected, 86, 4);
         Be(expected, 86, 4);
-        Be(expected, 0x80, 4);
+        Be(expected, 0x40, 4);
         while (expected.Count < 64) expected.Add(0);
-        expected.AddRange(Bytes("ABCDEFGHxy"));
         var info = new List<byte>();
         info.AddRange(new byte[16]);
         Be(info, 1, 4);
@@ -75,6 +74,7 @@ public class BundleWriterTests
         Be(info, 4, 4);
         info.AddRange(Text("b.txt"));
         expected.AddRange(info);
+        expected.AddRange(Bytes("ABCDEFGHxy"));
 
         var result = BundleWriter.Replace(UnityBundle.Open(BuildTwoEntries()).Value!, new Dictionary<int, byte[]> { [1] = Bytes("xy") });
 

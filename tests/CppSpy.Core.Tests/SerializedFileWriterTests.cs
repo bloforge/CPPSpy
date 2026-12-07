@@ -138,8 +138,8 @@ public class SerializedFileWriterTests
         long fileSize = patch.Length;
         var fileSizeBytes = new List<byte>();
         Put(fileSizeBytes, fileSize, 4, true);
-        fileSizeBytes.CopyTo(patch, 4);
-        if (version >= 22)
+        if (version < 22) fileSizeBytes.CopyTo(patch, 4);
+        else
         {
             var wide = new List<byte>();
             Put(wide, fileSize, 8, true);

@@ -31,6 +31,7 @@ public static class SerializedFileWriter
             placements.Add((i, position, bytes));
         }
 
+        if (end > Array.MaxLength) return Result<byte[]>.Fail("the edited file would be too large");
         var result = new byte[end];
         file.CopyTo(result, 0);
         foreach (var (index, position, bytes) in placements)
@@ -45,9 +46,8 @@ public static class SerializedFileWriter
             WriteField(result, sizeField, bytes.Length, 4, big);
         }
 
-        if (end <= uint.MaxValue) WriteField(result, 4, end, 4, big: true);
-        else if (!wide) return Result<byte[]>.Fail("file is too large for this file version");
         if (wide) WriteField(result, 24, end, 8, big: true);
+        else WriteField(result, 4, end, 4, big: true);
         return Result<byte[]>.Ok(result);
     }
 

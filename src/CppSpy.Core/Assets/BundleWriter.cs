@@ -5,7 +5,7 @@ namespace CppSpy.Core.Assets;
 
 public static class BundleWriter
 {
-    private const uint BlockInfoAtEnd = 0x80;
+    private const uint InfoAndDirectoryCombined = 0x40;
     private const int BlockAlign = 16;
     private const int FormatAlignedFrom = 7;
 
@@ -28,7 +28,7 @@ public static class BundleWriter
         }
 
         long dataSize = contents.Sum(content => (long)content.Length);
-        if (dataSize > uint.MaxValue) return Result<byte[]>.Fail("bundle is too large to write");
+        if (dataSize > Array.MaxLength - 1024 * 1024) return Result<byte[]>.Fail("bundle is too large to write");
 
         var info = BlockInfo(bundle.Entries, contents, dataSize);
         var output = new List<byte>();
@@ -40,11 +40,11 @@ public static class BundleWriter
         PutBigEndian(output, 0, 8);
         PutBigEndian(output, info.Length, 4);
         PutBigEndian(output, info.Length, 4);
-        PutBigEndian(output, BlockInfoAtEnd, 4);
+        PutBigEndian(output, InfoAndDirectoryCombined, 4);
         if (bundle.FormatVersion >= FormatAlignedFrom)
             while (output.Count % BlockAlign != 0) output.Add(0);
-        foreach (var content in contents) output.AddRange(content);
         output.AddRange(info);
+        foreach (var content in contents) output.AddRange(content);
         PutBigEndian(output, output.Count, 8, totalSizeAt);
         return Result<byte[]>.Ok(output.ToArray());
     }

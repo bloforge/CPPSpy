@@ -213,11 +213,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private void MarkRow(DataGridRow row) =>
         row.Background = row.Item is AssetRow item && _edits.IsChanged(item) ? ChangedRowBrush : Brushes.Transparent;
 
-    private void MarkRows()
-    {
-        foreach (var item in _grid.Items)
-            if (_grid.ItemContainerGenerator.ContainerFromItem(item) is DataGridRow row) MarkRow(row);
-    }
+    private void MarkRows() => _grid.Items.Refresh();
 
     private void Changed(string status)
     {

@@ -1,3 +1,5 @@
+using CppSpy.Core.Il2Cpp;
+
 namespace CppSpy.Core.Assets;
 
 public sealed class AssetEditSession
@@ -32,6 +34,7 @@ public sealed class AssetEditSession
         var entryKeys = EntryKeys(bundles);
         var bundleEntries = new Dictionary<int, Dictionary<int, byte[]>>();
         var planned = new List<(string Path, byte[] Bytes)>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (serialized, (file, objects)) in groups)
         {
             var rewritten = SerializedFileWriter.Replace(serialized.RawBytes, objects);
@@ -43,7 +46,7 @@ public sealed class AssetEditSession
             }
             else
             {
-                planned.Add((Path.Combine(folder, EditedName(file)), rewritten.Value!));
+                planned.Add((Path.Combine(folder, ModuleFileName.Pick(EditedName(file), names)), rewritten.Value!));
             }
         }
 
@@ -51,7 +54,7 @@ public sealed class AssetEditSession
         {
             var rewritten = BundleWriter.Replace(bundles[bundleIndex].Bundle, entries);
             if (!rewritten.IsOk) return Result<IReadOnlyList<string>>.Fail(rewritten.Error!);
-            planned.Add((Path.Combine(folder, EditedName(bundles[bundleIndex].Name)), rewritten.Value!));
+            planned.Add((Path.Combine(folder, ModuleFileName.Pick(EditedName(bundles[bundleIndex].Name), names)), rewritten.Value!));
         }
 
         foreach (var (path, _) in planned)
