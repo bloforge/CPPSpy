@@ -124,6 +124,7 @@
                     <MenuItem Command="{x:Static local:AppCommands.ExportBuildReport}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportMethodDump}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportIrDump}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportPseudoC}"/>
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportAllScripts}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportUnityScripts}"/>
