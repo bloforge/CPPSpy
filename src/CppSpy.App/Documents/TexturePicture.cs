@@ -9,7 +9,7 @@ public static class TexturePicture
 {
     public const int MaxPreviewSide = 8192;
 
-    public static Result<BitmapSource> Create(AssetRow row, IReadOnlyDictionary<string, byte[]> streams)
+    public static Result<BitmapSource> Create(AssetRow row, IReadOnlyDictionary<string, StreamSource> streams)
     {
         var image = TextureImage.Decode(row, streams, MaxPreviewSide);
         if (!image.IsOk) return Result<BitmapSource>.Fail(image.Error!);

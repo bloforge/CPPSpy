@@ -4,7 +4,7 @@ public sealed record DecodedTexture(int Width, int Height, byte[] Rgba);
 
 public static class TextureImage
 {
-    public static Result<DecodedTexture> Decode(AssetRow row, IReadOnlyDictionary<string, byte[]>? streams, int maxSide)
+    public static Result<DecodedTexture> Decode(AssetRow row, IReadOnlyDictionary<string, StreamSource>? streams, int maxSide)
     {
         if (row.TypeName != "Texture2D") return Result<DecodedTexture>.Fail("only Texture2D objects can be decoded");
         var bytes = row.Serialized.ObjectBytes(row.Object);
@@ -19,11 +19,11 @@ public static class TextureImage
         int length = texture.DataSize;
         if (texture.IsStreamed)
         {
-            var stream = StreamFor(texture, streams);
-            if (!stream.IsOk) return Result<DecodedTexture>.Fail(stream.Error!);
-            source = stream.Value!;
-            offset = (int)texture.StreamOffset;
-            length = (int)texture.StreamSize;
+            var pixels = StreamPixels(texture, streams);
+            if (!pixels.IsOk) return Result<DecodedTexture>.Fail(pixels.Error!);
+            source = pixels.Value!;
+            offset = 0;
+            length = source.Length;
         }
         var rgba = TextureDecoder.ToRgba(texture, source.AsSpan(offset, length));
         if (!rgba.IsOk) return Result<DecodedTexture>.Fail(rgba.Error!);
@@ -45,13 +45,14 @@ public static class TextureImage
         }
     }
 
-    private static Result<byte[]> StreamFor(TextureInfo texture, IReadOnlyDictionary<string, byte[]>? streams)
+    private static Result<byte[]> StreamPixels(TextureInfo texture, IReadOnlyDictionary<string, StreamSource>? streams)
     {
         string fileName = Path.GetFileName(texture.StreamPath);
         if (streams is null || !streams.TryGetValue(fileName, out var stream))
             return Result<byte[]>.Fail($"texture pixels are in {fileName}, which is not loaded");
         if (texture.StreamOffset > stream.Length || texture.StreamSize > stream.Length - texture.StreamOffset)
             return Result<byte[]>.Fail($"{fileName} is shorter than the texture data");
-        return Result<byte[]>.Ok(stream);
+        if (texture.StreamSize > int.MaxValue) return Result<byte[]>.Fail($"texture data in {fileName} is too large to read");
+        return stream.ReadRange(texture.StreamOffset, (int)texture.StreamSize);
     }
 }

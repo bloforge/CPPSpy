@@ -176,6 +176,40 @@ public sealed class ApkArchive : IDisposable
         }
     }
 
+    public long? EntryLength(string entryName) => Find(entryName)?.Length;
+
+    public Result<byte[]> ReadRange(string entryName, long offset, int count)
+    {
+        var entry = Find(entryName);
+        if (entry is null) return Result<byte[]>.Fail($"'{entryName}' not found in {PathDisplay.Mask(Path)}");
+        if (offset < 0 || count < 0 || offset > entry.Length || count > entry.Length - offset)
+            return Result<byte[]>.Fail($"the range asked for is outside '{entryName}'");
+        try
+        {
+            using var stream = entry.Open();
+            var scratch = new byte[81920];
+            for (long skipped = 0; skipped < offset;)
+            {
+                int chunk = stream.Read(scratch, 0, (int)Math.Min(scratch.Length, offset - skipped));
+                if (chunk <= 0) return Result<byte[]>.Fail($"'{entryName}' ended early in {PathDisplay.Mask(Path)}");
+                skipped += chunk;
+            }
+            var buffer = new byte[count];
+            int bytesRead = 0;
+            while (bytesRead < count)
+            {
+                int read = stream.Read(buffer, bytesRead, count - bytesRead);
+                if (read <= 0) return Result<byte[]>.Fail($"'{entryName}' ended early in {PathDisplay.Mask(Path)}");
+                bytesRead += read;
+            }
+            return Result<byte[]>.Ok(buffer);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException)
+        {
+            return Result<byte[]>.Fail($"failed to read '{entryName}' from {PathDisplay.Mask(Path)}: {exception.Message}");
+        }
+    }
+
     public void Dispose()
     {
         _zip.Dispose();

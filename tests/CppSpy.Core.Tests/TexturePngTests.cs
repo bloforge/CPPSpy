@@ -10,7 +10,7 @@ public class TexturePngTests
     private static TextureInfo Texture(int format, int width, int height, int size) =>
         new("t", width, height, format, 1, 1, size, 0, string.Empty, 0, 0);
 
-    private static byte[] Inflate(byte[] zlib)
+    internal static byte[] Inflate(byte[] zlib)
     {
         using var input = new MemoryStream(zlib);
         using var inflater = new ZLibStream(input, CompressionMode.Decompress);
@@ -19,7 +19,7 @@ public class TexturePngTests
         return output.ToArray();
     }
 
-    private static byte[] FirstIdatData(byte[] png)
+    internal static byte[] FirstIdatData(byte[] png)
     {
         int length = (int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(33, 4));
         Assert.Equal("IDAT", System.Text.Encoding.ASCII.GetString(png, 37, 4));
@@ -132,7 +132,7 @@ public class TexturePngTests
         }
     }
 
-    private static byte[] StreamedTextureFile() =>
+    internal static byte[] StreamedTextureFile() =>
         BuildSerialized(17, [(28, false)], [(7, 0, new Writer().Prefixed("tex").I32(0).Byte(0).Byte(0).Pad4()
             .I32(2).I32(1).I32(8).I32(0).I32(4).I32(1).Byte(1).Byte(0).Byte(0).Byte(0).Pad4()
             .I32(0).I32(1).I32(2)

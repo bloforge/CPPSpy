@@ -24,7 +24,7 @@ public partial class MainWindow
         if (_ws is null) return null;
         var workspace = _ws;
         if (_loadedAssets is { } cached && cached.Workspace == workspace) return cached;
-        List<(string Name, byte[] Bytes)> files;
+        AssetInputs inputs;
         string title;
         var loadedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (workspace.ArchivePath is { } archivePath)
@@ -39,8 +39,8 @@ public partial class MainWindow
                 SetBusy(false, loaded.Error!);
                 return null;
             }
-            files = loaded.Value!;
-            if (files.Count == 0)
+            inputs = loaded.Value!;
+            if (inputs.Files.Count == 0)
             {
                 SetBusy(false, $"no unity asset files in {PathDisplay.Mask(archivePath)}");
                 return null;
@@ -61,13 +61,13 @@ public partial class MainWindow
                 StatusState.Text = loaded.Error!;
                 return null;
             }
-            files = loaded.Value!;
+            inputs = loaded.Value!;
             string folder = Path.GetDirectoryName(dialog.FileName) ?? "";
-            foreach (var file in files) loadedPaths.Add(Path.GetFullPath(Path.Combine(folder, file.Name)));
+            foreach (var file in inputs.Files) loadedPaths.Add(Path.GetFullPath(Path.Combine(folder, file.Name)));
         }
 
         SetBusy(true, "reading unity assets...");
-        var catalog = await Task.Run(() => AssetCatalog.Load(files));
+        var catalog = await Task.Run(() => AssetCatalog.Load(inputs.Files, inputs.Streams));
         if (workspace != _ws) return null;
         SetBusy(false, $"read {catalog.Rows.Count:N0} object(s) from {title}");
         if (catalog.Rows.Count == 0)
@@ -101,36 +101,73 @@ public partial class MainWindow
         }, preview: false);
     }
 
-    private static Result<List<(string Name, byte[] Bytes)>> ReadArchiveAssets(string archivePath)
+    private sealed record AssetInputs(List<(string Name, byte[] Bytes)> Files, List<StreamSource> Streams);
+
+    private static Result<AssetInputs> ReadArchiveAssets(string archivePath)
     {
         var opened = ApkArchive.Open(archivePath);
-        if (!opened.IsOk) return Result<List<(string Name, byte[] Bytes)>>.Fail(opened.Error!);
+        if (!opened.IsOk) return Result<AssetInputs>.Fail(opened.Error!);
         using var archive = opened.Value!;
         var files = new List<(string, byte[])>();
-        foreach (var name in archive.AllFileNames().Where(name => AssetCatalog.IsAssetName(name) || AssetCatalog.IsStreamName(name)))
+        var streams = new List<StreamSource>();
+        foreach (var name in archive.AllFileNames())
         {
-            var read = archive.Read(name);
-            if (read.IsOk) files.Add((name, read.Value!));
+            if (AssetCatalog.IsStreamName(name))
+            {
+                string entry = name;
+                streams.Add(new StreamSource(Path.GetFileName(entry), archive.EntryLength(entry) ?? 0, (offset, count) => ReadArchiveRange(archivePath, entry, offset, count)));
+            }
+            else if (AssetCatalog.IsAssetName(name))
+            {
+                var read = archive.Read(name);
+                if (read.IsOk) files.Add((name, read.Value!));
+            }
         }
-        return Result<List<(string Name, byte[] Bytes)>>.Ok(files);
+        return Result<AssetInputs>.Ok(new AssetInputs(files, streams));
     }
 
-    private static Result<List<(string Name, byte[] Bytes)>> ReadFileAssets(string path)
+    private static Result<byte[]> ReadArchiveRange(string archivePath, string entry, long offset, int count)
+    {
+        var opened = ApkArchive.Open(archivePath);
+        if (!opened.IsOk) return Result<byte[]>.Fail(opened.Error!);
+        using var archive = opened.Value!;
+        return archive.ReadRange(entry, offset, count);
+    }
+
+    private static Result<AssetInputs> ReadFileAssets(string path)
     {
         string? stem = path.EndsWith(".split0", StringComparison.OrdinalIgnoreCase) ? path[..^".split0".Length] : null;
         var paths = new List<string> { path };
         if (stem is not null)
             for (int index = 1; File.Exists($"{stem}.split{index}"); index++) paths.Add($"{stem}.split{index}");
-        string scripts = Path.Combine(Path.GetDirectoryName(path) ?? "", "globalgamemanagers.assets");
+        string folder = Path.GetDirectoryName(path) ?? "";
+        string scripts = Path.Combine(folder, "globalgamemanagers.assets");
         if (File.Exists(scripts) && !paths.Contains(scripts, StringComparer.OrdinalIgnoreCase)) paths.Add(scripts);
-        paths.AddRange(Directory.EnumerateFiles(Path.GetDirectoryName(path) ?? "", "*.resS"));
+        var streams = Directory.EnumerateFiles(folder, "*.resS").Select(file => new StreamSource(Path.GetFileName(file), new FileInfo(file).Length, (offset, count) => ReadFileRange(file, offset, count))).ToList();
         try
         {
-            return Result<List<(string Name, byte[] Bytes)>>.Ok(paths.Select(file => (Path.GetFileName(file), File.ReadAllBytes(file))).ToList());
+            var files = paths.Select(file => (Path.GetFileName(file), File.ReadAllBytes(file))).ToList();
+            return Result<AssetInputs>.Ok(new AssetInputs(files, streams));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return Result<List<(string Name, byte[] Bytes)>>.Fail($"cannot read {Path.GetFileName(path)}: {exception.Message}");
+            return Result<AssetInputs>.Fail($"cannot read {Path.GetFileName(path)}: {exception.Message}");
+        }
+    }
+
+    private static Result<byte[]> ReadFileRange(string file, long offset, int count)
+    {
+        try
+        {
+            using var stream = File.OpenRead(file);
+            stream.Seek(offset, SeekOrigin.Begin);
+            var buffer = new byte[count];
+            stream.ReadExactly(buffer);
+            return Result<byte[]>.Ok(buffer);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Result<byte[]>.Fail($"cannot read {Path.GetFileName(file)}: {exception.Message}");
         }
     }
 }

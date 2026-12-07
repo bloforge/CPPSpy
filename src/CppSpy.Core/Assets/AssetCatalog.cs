@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace CppSpy.Core.Assets;
 
-public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<string> Skipped, IReadOnlyDictionary<string, byte[]> Streams, IReadOnlyList<(string Name, UnityBundle Bundle)> Bundles)
+public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<string> Skipped, IReadOnlyDictionary<string, StreamSource> Streams, IReadOnlyList<(string Name, UnityBundle Bundle)> Bundles)
 {
     private static readonly Regex AssetNamePattern = new(
         @"(\.assets|\.sharedassets\d*|\.unity3d|\.bundle|\.split\d+|globalgamemanagers(\.assets)?|level\d+)$",
@@ -16,18 +16,20 @@ public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<st
 
     public static bool IsStreamName(string name) => Path.GetFileName(name).EndsWith(".resS", StringComparison.OrdinalIgnoreCase);
 
-    public static AssetCatalog Load(IEnumerable<(string Name, byte[] Bytes)> files)
+    public static AssetCatalog Load(IEnumerable<(string Name, byte[] Bytes)> files, IEnumerable<StreamSource>? streamSources = null)
     {
         var rows = new List<AssetRow>();
         var skipped = new List<string>();
         var bundles = new List<(string Name, UnityBundle Bundle)>();
-        var streams = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        var streams = new Dictionary<string, StreamSource>(StringComparer.OrdinalIgnoreCase);
         var assets = new List<(string Name, byte[] Bytes)>();
         foreach (var file in files)
         {
-            if (IsStreamName(file.Name)) streams.TryAdd(Path.GetFileName(file.Name), file.Bytes);
+            if (IsStreamName(file.Name)) streams.TryAdd(Path.GetFileName(file.Name), StreamSource.FromBytes(Path.GetFileName(file.Name), file.Bytes));
             else assets.Add(file);
         }
+        foreach (var source in streamSources ?? [])
+            if (IsStreamName(source.Name)) streams.TryAdd(Path.GetFileName(source.Name), source);
         foreach (var (name, bytes) in JoinSplits(assets))
         {
             if (bytes.AsSpan().StartsWith(BundleSignature)) AddBundle(name, bytes, rows, skipped, bundles);
