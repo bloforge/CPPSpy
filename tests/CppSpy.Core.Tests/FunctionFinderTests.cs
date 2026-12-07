@@ -40,6 +40,24 @@ public class FunctionFinderTests
         Assert.Equal(new[] { (Base, 24UL), (Base + 24, 24UL) }, Spans(Image(words)));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void ChunkBoundaryDoesNotChangeFoundFunctions(int chunkWords)
+    {
+        var words = Nops(12);
+        words[0] = StpFpLr;
+        words[2] = 0x94000004;
+
+        var found = FunctionFinder.Find(Image(words), chunkWords).Select(f => (f.Addr, f.Size)).ToArray();
+
+        Assert.Equal(new[] { (Base, 24UL), (Base + 24, 24UL) }, found);
+    }
+
     [Fact]
     public void CandidateThatIsAlsoBranchTargetIsListedOnce()
     {
