@@ -253,12 +253,13 @@ public static class MetadataParser
             return result;
         }
 
-        var types = Read(H.TypeDefinitions, legacy ? 92 : 88, typeCursor =>
+        bool hasElementType = version < 35;
+        var types = Read(H.TypeDefinitions, legacy ? 92 : hasElementType ? 88 : 84, typeCursor =>
         {
             int name = typeCursor.I32(), namespaceIndex = typeCursor.I32(), byval = typeCursor.I32();
             if (legacy) typeCursor.I32();
             return new TypeDef(
-                name, namespaceIndex, byval, typeCursor.I32(), typeCursor.I32(), typeCursor.I32(), typeCursor.I32(), typeCursor.U32(),
+                name, namespaceIndex, byval, typeCursor.I32(), typeCursor.I32(), hasElementType ? typeCursor.I32() : -1, typeCursor.I32(), typeCursor.U32(),
                 typeCursor.I32(), typeCursor.I32(), typeCursor.I32(), typeCursor.I32(), typeCursor.I32(), typeCursor.I32(), typeCursor.I32(), typeCursor.I32(),
                 typeCursor.U16(), typeCursor.U16(), typeCursor.U16(), typeCursor.U16(), typeCursor.U16(), typeCursor.U16(), typeCursor.U16(), typeCursor.U16(),
                 typeCursor.U32(), typeCursor.U32());
