@@ -4,6 +4,17 @@
 
 - Scan for Anti-Cheat Checks is much faster on large games. It now finds the methods that call a relevant API or use a relevant string first, and decompiles only those, on all but one CPU core. Before, it decompiled every method of every class on one core, which could take many minutes, and after 10 minutes it skipped the methods that were left.
 - The anti-cheat scan can be cancelled from the status bar.
+- IL2CPP > Find in Decompiled Code... searches the recovered C# of every method and lists up to 1,000 matching lines. Double-click one to open the method. Methods with more than 256 KB of code are skipped. Before, only the open view could be searched.
+- Edit > Undo and Edit > Redo (Ctrl+Z and Ctrl+Y) step through the last 100 renames, comments and bookmarks. Before, each had to be changed back by hand.
+- Analysis > Call Graph lists the callers and callees of the current function, two levels each way. Analysis > Export Call Graph as DOT... writes it as a Graphviz file. Calls through interfaces and virtual methods are not listed.
+- Lock value works on static fields. Before, they were refused. A read that the decompiler moved elsewhere can be missed.
+- Block calls on a void method also stops tail calls, by turning each jump to the method into a return. Before, the method still ran for those.
+- Hooks > Check Hook File... reports which hooks in a file would apply to the open build, and why the others would not, without changing the project.
+- Right-click a patch in the Binary tab and choose Revert patch to undo only that patch. Before, the only way was Revert All Patches, which also cleared every hook and string edit.
+- IL2CPP > Export Pseudo C (all functions)... writes the pseudo C of every function to one file.
+- Pseudo C sorts the string list once per file. Before, it sorted it again for every function.
+- IL2CPP > Export String Literals (CSV)... writes every string literal with its number of uses and its first use.
+- Tools > Export Secrets Report... saves every secret finding with its location and full text. Before, the Secrets tab showed only a short preview.
 
 ## 0.8.9 - 2026-12-07
 
