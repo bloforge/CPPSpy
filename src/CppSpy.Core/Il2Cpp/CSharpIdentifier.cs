@@ -13,4 +13,17 @@ internal static class CSharpIdentifier
     };
 
     public static string Escape(string name) => ReservedKeywords.Contains(name) ? "@" + name : name;
+
+    public static string Legal(string name)
+    {
+        if (name.Length == 0) return "_";
+        var builder = new System.Text.StringBuilder(name.Length + 1);
+        if (!IsIdentifierStart(name[0]) && IsIdentifierPart(name[0])) builder.Append('_');
+        foreach (char character in name) builder.Append(IsIdentifierPart(character) ? character : '_');
+        return Escape(builder.ToString());
+    }
+
+    private static bool IsIdentifierStart(char character) => char.IsLetter(character) || character == '_';
+
+    private static bool IsIdentifierPart(char character) => char.IsLetterOrDigit(character) || character == '_';
 }

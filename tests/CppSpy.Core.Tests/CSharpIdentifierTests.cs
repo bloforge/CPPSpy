@@ -52,4 +52,40 @@ public class CSharpIdentifierTests
         Assert.NotEmpty(CSharpSourceValidator.Validate($"class C {{ public int {keyword}; }}"));
         Assert.Empty(CSharpSourceValidator.Validate($"class C {{ public int {CSharpIdentifier.Escape(keyword)}; }}"));
     }
+
+    [Theory]
+    [InlineData("<Health>k__BackingField", "_Health_k__BackingField")]
+    [InlineData("<>c", "__c")]
+    [InlineData("<Module>", "_Module_")]
+    [InlineData("<Start>d__3", "_Start_d__3")]
+    [InlineData("System.Collections", "System_Collections")]
+    [InlineData("Item-2", "Item_2")]
+    [InlineData("1abc", "_1abc")]
+    [InlineData("event", "@event")]
+    [InlineData("class", "@class")]
+    [InlineData("ok_name", "ok_name")]
+    [InlineData("", "_")]
+    public void LegalMapsInvalidNamesToIdentifiers(string name, string expected)
+    {
+        Assert.Equal(expected, CSharpIdentifier.Legal(name));
+    }
+
+    [Theory]
+    [InlineData("<Health>k__BackingField")]
+    [InlineData("<>c")]
+    [InlineData("<Module>")]
+    [InlineData("<Start>d__3")]
+    [InlineData("1abc")]
+    [InlineData("Item-2")]
+    [InlineData("event")]
+    public void LegalNameParsesAsDeclaration(string name)
+    {
+        Assert.Empty(CSharpSourceValidator.Validate($"class C {{ public int {CSharpIdentifier.Legal(name)}; public void M() {{ _ = {CSharpIdentifier.Legal(name)}; }} }}"));
+    }
+
+    [Fact]
+    public void RawCompilerGeneratedNameDoesNotParse()
+    {
+        Assert.NotEmpty(CSharpSourceValidator.Validate("class C { public int <Health>k__BackingField; }"));
+    }
 }
