@@ -147,14 +147,21 @@ Local variables in decompiled C# can be renamed: right-click one and choose **Re
 
 ## Unity assets
 
-**IL2CPP > Analyze > Browse Unity Assets** lists the objects in the Unity asset files of the open package. If a plain library is open, you pick an asset file. It reads UnityFS bundles with LZ4 compression and serialized files of formats 17 to 22, joined if they are split.
+**IL2CPP > Analyze > Browse Unity Assets** lists the objects in the Unity asset files of the open package. If a plain library is open, you pick an asset file. It reads UnityFS bundles with LZ4 or LZMA compression and serialized files of formats 17 to 22, joined if they are split.
 
 - Filter by text or by type. The text filter also matches the name of the script on an object.
-- Select an object to preview it: text assets as text, game objects with their components, scripts with their class, and the rest as hex.
+- Select an object to preview it: text assets as text, textures as pictures, sounds with their length and format, game objects with their components, transforms with their position, and scripts with their class. Other objects show their values if the file holds Unity's type information, and hex if not.
 - For an object that runs a game script, the saved field values are decoded with the game's own types and shown as JSON. This needs metadata version 29 or later. If the data does not fit the type, decoding stops with a note.
-- **export selected** writes text assets as they are, decoded script objects as JSON, and the rest as raw data.
+- **hierarchy** opens the game objects of the selected object's file as a tree. **references** lists the objects in the same file that refer to it.
+- **export** writes the selected objects as pictures (PNG), sounds (WAV or FSB), models (OBJ) and fonts, as JSON, or as raw data. It can also write every file in the bundles.
+- Right-click an object to replace it with a file, edit a text asset, edit the saved values of a script, or open its class. **Save Edited File** writes a new copy and leaves the original alone. Put the copy into the package and sign it with another tool.
+- Right-click a class in the sidebar and choose **Find Assets That Use This** to list its objects.
 
-Textures, sounds and meshes are not shown, LZMA bundles are refused, and nothing can be edited.
+Crunched textures, HDR ASTC blocks, compressed meshes and meshes from before Unity 2018 are not decoded. Edited files have not been tested in a game.
+
+## Android manifest
+
+**File > Show Android Manifest** shows the manifest of an APK as XML, and **Export Android Manifest** saves it. **Show Manifest Summary** lists the package, versions, permissions and components.
 
 ## Anti-cheat scan
 
