@@ -1103,6 +1103,8 @@ public sealed class Lifter
             return true;
         }
 
+        if (LiftAtomic(pc, word)) return true;
+
         if ((word & 0x3B000000) == 0x39000000 || (word & 0x3B000000) == 0x38000000)
         {
             uint size = word >> 30;
@@ -1194,6 +1196,73 @@ public sealed class Lifter
         }
         return false;
     }
+
+    private bool LiftAtomic(ulong pc, uint word)
+    {
+        if ((word & 0x3FA07C00) == 0x08007C00) return LiftExclusive(pc, word);
+        if ((word & 0x3F200C00) == 0x38200000) return LiftAtomicUpdate(pc, word);
+        if ((word & 0x3FA0FC00) == 0x08A07C00) return LiftCompareAndSwap(pc, word);
+        return false;
+    }
+
+    private bool LiftExclusive(ulong pc, uint word)
+    {
+        uint size = word >> 30;
+        bool wide = size == 3;
+        int rs = (int)((word >> 16) & 0x1F), rt = (int)(word & 0x1F), rn = (int)((word >> 5) & 0x1F);
+        if (((word >> 22) & 1) != 0)
+        {
+            WriteInt(pc, rt, wide, new Load(Address(rn, 0), 1 << (int)size));
+            return true;
+        }
+        Emit(new StoreStmt(Address(rn, 0), ReadInt(rt, wide), 1 << (int)size), pc);
+        WriteInt(pc, rs, false, Zero(32));
+        return true;
+    }
+
+    private bool LiftAtomicUpdate(ulong pc, uint word)
+    {
+        uint opc = (word >> 12) & 7;
+        bool swap = ((word >> 15) & 1) != 0;
+        if (swap ? opc != 0 : opc > 3) return false;
+        uint size = word >> 30;
+        int bytes = 1 << (int)size, bits = bytes * 8;
+        int rs = (int)((word >> 16) & 0x1F), rt = (int)(word & 0x1F), rn = (int)((word >> 5) & 0x1F);
+        var old = NewTemp();
+        old.Bits = bits;
+        Emit(new Assign(old, new Load(Address(rn, 0), bytes)), pc);
+        var current = new VarRef(old);
+        var operand = Low(ReadInt(rs, size == 3), bits);
+        Expr updated = swap ? operand : opc switch
+        {
+            0 => new Bin(BinOp.Add, current, operand, bits),
+            1 => new Bin(BinOp.And, current, new Un(UnOp.Not, operand, bits), bits),
+            2 => new Bin(BinOp.Xor, current, operand, bits),
+            _ => new Bin(BinOp.Or, current, operand, bits),
+        };
+        Emit(new StoreStmt(Address(rn, 0), updated, bytes), pc);
+        WriteInt(pc, rt, size == 3, new VarRef(old));
+        return true;
+    }
+
+    private bool LiftCompareAndSwap(ulong pc, uint word)
+    {
+        uint size = word >> 30;
+        int bytes = 1 << (int)size, bits = bytes * 8;
+        int rs = (int)((word >> 16) & 0x1F), rt = (int)(word & 0x1F), rn = (int)((word >> 5) & 0x1F);
+        var old = NewTemp();
+        old.Bits = bits;
+        Emit(new Assign(old, new Load(Address(rn, 0), bytes)), pc);
+        var current = new VarRef(old);
+        var expected = Low(ReadInt(rs, size == 3), bits);
+        var replacement = Low(ReadInt(rt, size == 3), bits);
+        var selected = new Select(new Cmp(Cc.Eq, current, expected, bits), replacement, current);
+        Emit(new StoreStmt(Address(rn, 0), selected, bytes), pc);
+        WriteInt(pc, rs, size == 3, current);
+        return true;
+    }
+
+    private static Expr Low(Expr value, int bits) => value.Bits == bits ? value : new Trunc(value, bits);
 
     private static Expr LaneConstant(uint bits)
     {
