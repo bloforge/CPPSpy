@@ -302,8 +302,11 @@ public partial class MainWindow : Window
 
             var image = _ws!.Image;
             SetBusy(false, $"loaded: {image.Functions.Count:N0} functions, {image.Strings.Count:N0} strings, {image.XRefs.Count:N0} cross-references; building search index");
+            if (_ws.NeedsMetadata)
+                MessageBox.Show(this, _ws.MetadataProblem(), "No IL2CPP metadata", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (generation != _loadGeneration) return;
             await _ws.BuildSearchIndexAsync();
-            if (generation == _loadGeneration) StatusState.Text = "ready";
+            if (generation == _loadGeneration) StatusState.Text = _ws.NeedsMetadata ? "ready (no metadata, so no names or C# view)" : "ready";
         }
         catch (Exception exception)
         {
@@ -340,17 +343,14 @@ public partial class MainWindow : Window
         UpdateProjectStatus();
         UpdateIl2CppStatus();
         Sidebar.Attach(workspace);
-        MetaBanner.Visibility = workspace.NeedsMetadata && !_bannerDismissed ? Visibility.Visible : Visibility.Collapsed;
+        MetaBanner.Visibility = workspace.NeedsMetadata ? Visibility.Visible : Visibility.Collapsed;
         if (workspace.MetadataRecovery is { Recovered: true } && Environment.GetEnvironmentVariable("CPPSPY_SHOT") is null)
             Dispatcher.BeginInvoke(ShowRecoveryNotice, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         ThemeBus.Update(this);
     }
 
-    private bool _bannerDismissed;
-
     private void OnDismissBanner(object sender, RoutedEventArgs e)
     {
-        _bannerDismissed = true;
         MetaBanner.Visibility = Visibility.Collapsed;
     }
 

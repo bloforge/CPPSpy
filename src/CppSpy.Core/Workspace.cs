@@ -36,6 +36,18 @@ public sealed class Workspace : IDisposable
 
     public MetadataRecoveryReport? MetadataRecovery { get; private set; }
 
+    public string? MetadataError { get; private set; }
+
+    public string MetadataProblem()
+    {
+        string cause = MetadataError is { } error ? $"global-metadata.dat could not be used: {error}"
+            : EncryptedData.Size(Image) is > 0 and var size ? $"No readable global-metadata.dat was found, and the library holds {size / 1048576.0:N1} MB of data that looks encrypted. The game was probably protected, and its metadata is hidden or encrypted."
+            : ArchivePath is not null ? "This package has no global-metadata.dat."
+            : "No global-metadata.dat was found next to this library.";
+        return cause + "\n\nClass, method and field names and the C# view are not available without it. Functions, assembly and native strings still work." +
+               "\n\nIf you have the global-metadata.dat of this exact build, use IL2CPP > Metadata > Load global-metadata.dat. CPPSpy does not decrypt protected files.";
+    }
+
     public bool NeedsMetadata => Il2CppLocator.LooksLikeIl2Cpp(Image) && Image.Il2Cpp is null;
 
     public Il2CppProgram? Il2Cpp => Image.Il2Cpp;
@@ -233,9 +245,9 @@ public sealed class Workspace : IDisposable
                 }
             }
             else if (remembered is not null && File.Exists(remembered))
-                await workspace.AttachMetadataFileAsync(remembered, cancellationToken, progress);
+                workspace.MetadataError = (await workspace.AttachMetadataFileAsync(remembered, cancellationToken, progress)).Error;
             else if (!image.Path.Contains("!/") && Il2CppLocator.FindMetadata(image.Path) is { } found)
-                await workspace.AttachMetadataFileAsync(found, cancellationToken, progress);
+                workspace.MetadataError = (await workspace.AttachMetadataFileAsync(found, cancellationToken, progress)).Error;
         }
 
         project.ApplyTo(image);
