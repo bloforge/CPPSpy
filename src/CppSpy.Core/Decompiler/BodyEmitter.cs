@@ -526,7 +526,7 @@ public sealed class BodyEmitter
         if (signature.IsStatic) WriteTypeRef(_m.ClassType(signature.DeclaringType).Ref!);
         else WriteExpr(StripAddress(callExpr.Args[0]), 15);
         _sb.Write(".");
-        _sb.Ref(CSharpIdentifier.Legal(member), RefKind.Method, methodIndex);
+        _sb.Ref(Identifier(member), RefKind.Method, methodIndex);
     }
 
     private CsType TypeOfVar(Var variable) => _ctx.Types.TryGetValue(variable, out var knownType) && knownType.IsKnown ? knownType : variable.Type;
@@ -676,6 +676,8 @@ public sealed class BodyEmitter
 
     [ThreadStatic] private static Func<CallExpr, int?>? _operatorLookup;
 
+    private string Identifier(string name) => _cpp ? name : CSharpIdentifier.Written(name, _compileSafe);
+
     private void WriteExpr(Expr expression, int minPrec)
     {
         DecompileBudget.Check();
@@ -724,7 +726,7 @@ public sealed class BodyEmitter
                 {
                     int owner = _p.Index.FieldOwner(staticField.FieldIndex);
                     if (owner >= 0) { WriteTypeRef(_m.ClassType(owner).Ref!); _sb.Write("."); }
-                    _sb.Ref(CSharpIdentifier.Legal(FieldName(staticField.FieldIndex)), RefKind.Field, staticField.FieldIndex);
+                    _sb.Ref(Identifier(FieldName(staticField.FieldIndex)), RefKind.Field, staticField.FieldIndex);
                     break;
                 }
             case ArrayElem arrayElem: WriteExpr(arrayElem.Array, PrecPrimary); _sb.Write("["); WriteExpr(Simplify.Fold(arrayElem.Index), 0); _sb.Write("]"); break;
@@ -748,7 +750,7 @@ public sealed class BodyEmitter
             case ClassOf classOf: _sb.Write("typeof("); WriteTypeIndex(classOf.TypeIndex); _sb.Write(")"); break;
             case TypeObjOf typeObjOf: _sb.Write("typeof("); WriteTypeIndex(typeObjOf.TypeIndex); _sb.Write(")"); break;
             case MethodInfoOf methodInfoOf:
-                if (!_compileSafe) { _sb.Write("/* method */ "); _sb.Ref(CSharpIdentifier.Legal(_p.Names.Method(methodInfoOf.MethodIndex)), RefKind.Method, methodInfoOf.MethodIndex); }
+                if (!_compileSafe) { _sb.Write("/* method */ "); _sb.Ref(Identifier(_p.Names.Method(methodInfoOf.MethodIndex)), RefKind.Method, methodInfoOf.MethodIndex); }
                 else WriteUnsupportedExpression("method metadata handle");
                 break;
             case MethodSpecOf:
@@ -1130,7 +1132,7 @@ public sealed class BodyEmitter
     {
         WriteExpr(fieldAccess.Object, PrecPrimary);
         _sb.Write(".");
-        _sb.Ref(CSharpIdentifier.Legal(FieldName(fieldAccess.FieldIndex)), RefKind.Field, fieldAccess.FieldIndex);
+        _sb.Ref(Identifier(FieldName(fieldAccess.FieldIndex)), RefKind.Field, fieldAccess.FieldIndex);
     }
 
     private void WriteTypeIndex(int typeIndex)
@@ -1153,7 +1155,7 @@ public sealed class BodyEmitter
             if (target is Const { Value: 0 } or NullConst) WriteTypeRef(_m.ClassType(method.TypeIndex).Ref!);
             else WriteExpr(target, PrecPrimary);
             _sb.Write(".");
-            _sb.Ref(CSharpIdentifier.Legal(_p.Names.Method(methodInfoOf.MethodIndex)), RefKind.Method, methodInfoOf.MethodIndex);
+            _sb.Ref(Identifier(_p.Names.Method(methodInfoOf.MethodIndex)), RefKind.Method, methodInfoOf.MethodIndex);
             _sb.Write(")");
             return;
         }
@@ -1334,11 +1336,11 @@ public sealed class BodyEmitter
 
         if (!signature.IsStatic && args.Count == 1 && name.StartsWith("get_", StringComparison.Ordinal) && signature.Params.Length == 0)
         {
-            WriteExpr(StripAddress(args[0]), PrecPrimary); _sb.Write("."); _sb.Ref(CSharpIdentifier.Legal(name[4..]), RefKind.Method, methodIndex); return;
+            WriteExpr(StripAddress(args[0]), PrecPrimary); _sb.Write("."); _sb.Ref(Identifier(name[4..]), RefKind.Method, methodIndex); return;
         }
         if (signature.IsStatic && args.Count == 0 && name.StartsWith("get_", StringComparison.Ordinal))
         {
-            WriteTypeRef(_m.ClassType(signature.DeclaringType).Ref!); _sb.Write("."); _sb.Ref(CSharpIdentifier.Legal(name[4..]), RefKind.Method, methodIndex); return;
+            WriteTypeRef(_m.ClassType(signature.DeclaringType).Ref!); _sb.Write("."); _sb.Ref(Identifier(name[4..]), RefKind.Method, methodIndex); return;
         }
         if (!signature.IsStatic && args.Count == 2 && name == "get_Item") { WriteExpr(StripAddress(args[0]), PrecPrimary); _sb.Write("["); WriteExpr(args[1], 0); _sb.Write("]"); return; }
         if (signature.IsStatic && args.Count == 2 && signature.Params.Length == 2 && BinaryOperator(name) is { } operatorText)
@@ -1358,7 +1360,7 @@ public sealed class BodyEmitter
             _sb.Write(".");
             first = 1;
         }
-        _sb.Ref(CSharpIdentifier.Legal(_p.Names.Method(methodIndex)), RefKind.Method, methodIndex);
+        _sb.Ref(Identifier(_p.Names.Method(methodIndex)), RefKind.Method, methodIndex);
         if (genericInstance is { MethodArgs.Length: > 0 })
         {
             _sb.Write("<");

@@ -14,6 +14,13 @@ internal static class CSharpIdentifier
 
     public static string Escape(string name) => ReservedKeywords.Contains(name) ? "@" + name : name;
 
+    public static string Written(string name, bool mustParse)
+    {
+        if (!mustParse) return Escape(name);
+        bool isExplicitInterfaceMember = name.Contains('.') && name[0] is not ('.' or '<');
+        return isExplicitInterfaceMember ? name : Legal(name);
+    }
+
     public static string Legal(string name)
     {
         if (name.Length == 0) return "_";

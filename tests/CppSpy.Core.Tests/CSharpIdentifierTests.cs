@@ -88,4 +88,12 @@ public class CSharpIdentifierTests
     {
         Assert.NotEmpty(CSharpSourceValidator.Validate("class C { public int <Health>k__BackingField; }"));
     }
+
+    [Theory]
+    [InlineData("<Health>k__BackingField", false, "<Health>k__BackingField")]
+    [InlineData("<Health>k__BackingField", true, "_Health_k__BackingField")]
+    [InlineData("System.IDisposable.Dispose", true, "System.IDisposable.Dispose")]
+    [InlineData("System.Collections.Generic.IEnumerable<T>.GetEnumerator", true, "System.Collections.Generic.IEnumerable<T>.GetEnumerator")]
+    [InlineData("event", false, "@event")]
+    public void KeepsRealNamesUnlessTheOutputMustParse(string name, bool mustParse, string expected) => Assert.Equal(expected, CSharpIdentifier.Written(name, mustParse));
 }
