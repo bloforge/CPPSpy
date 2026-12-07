@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- Patch instruction, Edit code (asm) and custom asm hooks accept `csel`, `cset`, `csetm`, `csinc`, `csinv`, `csneg`, `mul`, `madd`, `msub`, `udiv`, `sdiv`, `lsl`, `lsr`, `asr`, `ubfx`, `sbfx`, `sxtw`, `neg`, `mvn` and `tst`, and the condition names `hs` and `lo`. Before, these were refused, and the Edit code listing showed them as `.inst` words.
+- They also accept post-index and pre-index loads and stores, such as `ldr x30, [sp], #16` and `str x0, [sp, #-16]!`, and the unscaled `ldur`, `stur`, `ldurb`, `sturb`, `ldurh` and `sturh`. Before, a post-index operand was ignored without an error, so `ldr x30, [sp], #16` was written as `ldr x30, [sp]`.
+- `ldrb`, `strb`, `ldrh` and `strh` refuse an x register, and loads and stores with extra operands are refused. Before, both were accepted.
+- Block calls and Lock value accept whole numbers that one instruction can load, such as 0x10000, 0x80000000 or -65537, and 0 for floats. Before, they refused whole numbers outside -65536 to 65535 and refused 0 for floats.
+- Custom asm hooks keep `ldrsw` and float or vector literal loads working when they are in the first 16 bytes of the hooked method. Before, those loads were copied unchanged and read the wrong address.
+- Load Hooks replaces a hook the project already has for the same target. Before, each of those entries failed with "already patched". If the new value cannot be applied, the earlier hook is put back and the report says so.
+- A hook file with an entry that is not a hook is refused with a message that names the file, and an entry with missing fields fails with its own reason. Before, both could crash Load Hooks.
+- Patch instruction and Patch bytes refuse a range that overlaps a patch already in the file. Before, the overlapping patch was written anyway, and Revert All Patches could leave bytes of the earlier patch in the file. Patching the same range again still replaces that patch.
+- Decompiled code shows exclusive and atomic instructions (`ldxr`, `stxr`, `ldaxr`, `stlxr`, `ldadd`, `ldclr`, `ldeor`, `ldset`, `swp` and `cas`) as memory reads, writes and compares. Before, each was shown as inline assembly. A store-exclusive is treated as always succeeding. Exclusive pairs and the min and max atomics are still shown as assembly.
+- The decompiler no longer turns a 64-bit left shift into a 32-bit shift when the amount is 32 or more or is not a constant. Before, a shift by 40 that was read as 32 bits was written as a shift by 8, which gives a different value.
+- C# output writes member and parameter names that are C# keywords, such as `event` or `default`, with an `@` in front. Before, they were written bare, so the C# dump and the Unity Scripts (Assets) export had syntax errors for them. Calls to a method with such a name are still written without the `@`.
+- Damaged default values and attribute data in `global-metadata.dat` are left out of the C# output. Before, they could stop it with an error.
+- Export DLLs replaces path characters and Windows-reserved names in the file names, and gives repeated names a `_2` suffix. Before, the name in the metadata was used as it was, so a name with a drive letter or `..` could write outside the folder you chose, and two modules with the same name overwrote each other.
+- Cross-references include `ldrsw`, `prfm` and float or vector loads from the literal pool. Before, only the 32- and 64-bit integer loads were listed.
+- The update check no longer offers a release older than the running build. Before, a build newer than the latest release was offered that older release as an update.
+
 ## 0.8.8 - 2026-12-06
 
 - Search Everything finds instructions in libraries of any size. Before, libraries with more than 24 MB of executable code were skipped, the status bar said "instruction search skipped: large library", and the Instructions filter found nothing.
