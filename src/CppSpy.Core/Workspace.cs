@@ -587,9 +587,15 @@ public sealed class Workspace : IDisposable
     {
         try
         {
-            var entries = System.Text.Json.JsonSerializer.Deserialize<List<HookPackEntry>>(File.ReadAllText(path));
+            var entries = System.Text.Json.JsonSerializer.Deserialize<List<HookPackEntry?>>(File.ReadAllText(path));
             if (entries is null || entries.Count == 0) return Result<List<HookPackEntry>>.Fail("the hook file is empty");
-            return Result<List<HookPackEntry>>.Ok(entries);
+            var hooks = new List<HookPackEntry>(entries.Count);
+            foreach (var entry in entries)
+            {
+                if (entry is null) return Result<List<HookPackEntry>>.Fail($"{Path.GetFileName(path)} has an entry that is not a hook");
+                hooks.Add(entry with { Key = entry.Key ?? "", Name = entry.Name ?? "", Input = entry.Input ?? "" });
+            }
+            return Result<List<HookPackEntry>>.Ok(hooks);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
