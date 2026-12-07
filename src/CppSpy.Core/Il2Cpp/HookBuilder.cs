@@ -131,7 +131,11 @@ public static class HookBuilder
                 words.AddRange(Move(0, (ulong)integer, wide: code is Et.I8 or Et.U8 or Et.I or Et.U));
                 break;
             case Et.ValueType or Et.GenericInst when type.IsValueType:
-                return Result<byte[]>.Fail($"{program.TypeTable.Name(type)} is a struct; only skip is safe for it when the method returns void");
+                if (Components(program, type) is not { } components) return Result<byte[]>.Fail($"{program.TypeTable.Name(type)} is a struct; only skip is safe for it when the method returns void");
+                var floats = StructWords(components, value, program.TypeTable.Name(type));
+                if (!floats.IsOk) return Result<byte[]>.Fail(floats.Error!);
+                words.AddRange(floats.Value!);
+                break;
             default:
                 if (value != "null") return Result<byte[]>.Fail($"{program.TypeTable.Name(type)} can only return null");
                 words.Add(0xAA1F03E0);
@@ -146,6 +150,7 @@ public static class HookBuilder
     public static string DefaultValue(Il2CppProgram program, MethodInfo method)
     {
         var type = program.TypeTable.Get(method.Def.ReturnType);
+        if (Components(program, type) is { } components) return string.Join(", ", Enumerable.Repeat("0", components.Count));
         byte code = IsEnum(program, type) ? new Constants(program).UnderlyingCode(type.TypeDef) : type.Code;
         return code switch
         {
@@ -167,6 +172,7 @@ public static class HookBuilder
             Et.Boolean => "returns bool: true or false",
             Et.R4 or Et.R8 => $"returns {name}: a number such as 1.5",
             Et.I1 or Et.U1 or Et.I2 or Et.U2 or Et.Char or Et.I4 or Et.U4 or Et.I8 or Et.U8 or Et.I or Et.U => $"returns {name}: a whole number{Range(type.Code)}, 0x hex is fine",
+            _ when Components(program, type) is { } components => $"returns {name}: {components.Count} numbers in field order, such as {DefaultValue(program, method)}",
             _ when type.IsValueType => $"returns {name}, a struct: it cannot be hooked to a value",
             _ => $"returns {name}: only null",
         };
@@ -174,6 +180,38 @@ public static class HookBuilder
 
     public static bool IsStubbable(MethodInfo method) =>
         method.Address != 0 && method.Name is not ".ctor" and not ".cctor";
+
+    private static IReadOnlyList<byte>? Components(Il2CppProgram program, TypeRef type)
+    {
+        if (type.Code != Et.ValueType || type.TypeDef < 0 || type.TypeDef >= program.Meta.Types.Length) return null;
+        var fields = program.TypeFields(type.TypeDef)
+            .Select(index => (Code: program.TypeTable.Get(program.Meta.Fields[index].TypeIndex).Code, IsStatic: (program.FieldAttributes(index) & 0x10) != 0))
+            .ToList();
+        return HfaComponents(fields);
+    }
+
+    internal static IReadOnlyList<byte>? HfaComponents(IReadOnlyList<(byte Code, bool IsStatic)> fields)
+    {
+        var instance = fields.Where(field => !field.IsStatic).Select(field => field.Code).ToList();
+        if (instance.Count is 0 or > 4 || instance[0] is not (Et.R4 or Et.R8)) return null;
+        return instance.All(code => code == instance[0]) ? instance : null;
+    }
+
+    internal static Result<List<uint>> StructWords(IReadOnlyList<byte> components, string value, string typeName)
+    {
+        var parts = value.Split(',', StringSplitOptions.TrimEntries);
+        if (parts.Length != components.Count) return Result<List<uint>>.Fail($"{typeName} needs {components.Count} numbers separated by commas, got {value}");
+        var words = new List<uint>();
+        for (int index = 0; index < parts.Length; index++)
+        {
+            bool isDouble = components[index] == Et.R8;
+            if (!double.TryParse(TrimSuffix(parts[index]), NumberStyles.Float, CultureInfo.InvariantCulture, out double number)) return Result<List<uint>>.Fail($"expected a number, got {parts[index]}");
+            ulong bits = isDouble ? BitConverter.DoubleToUInt64Bits(number) : BitConverter.SingleToUInt32Bits((float)number);
+            words.AddRange(Move(9, bits, wide: isDouble));
+            words.Add((isDouble ? 0x9E670000u : 0x1E270000u) | (9u << 5) | (uint)index);
+        }
+        return Result<List<uint>>.Ok(words);
+    }
 
     private static bool IsEnum(Il2CppProgram program, TypeRef type) =>
         type.Code == Et.ValueType && type.TypeDef >= 0 && type.TypeDef < program.Types.Length && program.Types[type.TypeDef].IsEnum;
