@@ -12,6 +12,12 @@ internal static class TextureDecoder
     private const int Etc2RgbFormat = 45;
     private const int Etc2Rgba1Format = 46;
     private const int Etc2Rgba8Format = 47;
+    private const int Argb4444Format = 2;
+    private const int Rgb565Format = 7;
+    private const int Dxt1Format = 10;
+    private const int Dxt5Format = 12;
+    private const int Rgba4444Format = 13;
+    private const int RgbaHalfFormat = 17;
 
     private static readonly Dictionary<int, (int BytesPerPixel, int[] Source)> Layouts = new()
     {
@@ -39,6 +45,12 @@ internal static class TextureDecoder
             case Etc2RgbFormat: return Etc2Decoder.Rgb(texture.Width, texture.Height, data);
             case Etc2Rgba1Format: return Etc2Decoder.Rgba1(texture.Width, texture.Height, data);
             case Etc2Rgba8Format: return Etc2Decoder.Rgba8(texture.Width, texture.Height, data);
+            case Rgb565Format: return PackedDecoder.Rgb565(texture.Width, texture.Height, data);
+            case Argb4444Format: return PackedDecoder.Argb4444(texture.Width, texture.Height, data);
+            case Rgba4444Format: return PackedDecoder.Rgba4444(texture.Width, texture.Height, data);
+            case RgbaHalfFormat: return PackedDecoder.RgbaHalf(texture.Width, texture.Height, data);
+            case Dxt1Format: return DxtDecoder.Dxt1(texture.Width, texture.Height, data);
+            case Dxt5Format: return DxtDecoder.Dxt5(texture.Width, texture.Height, data);
         }
         if (AstcBlockSize(texture.Format) is { } block) return AstcDecoder.Decode(texture.Width, texture.Height, block, block, data);
         if (!Layouts.TryGetValue(texture.Format, out var layout))
