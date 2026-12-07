@@ -1,6 +1,6 @@
 namespace CppSpy.Core.Assets;
 
-public sealed record SerializedObject(long PathId, int ClassId, long Offset, long Size);
+public sealed record SerializedObject(long PathId, int ClassId, long Offset, long Size, int TypeIndex = -1);
 
 public sealed record ScriptReference(int FileId, long PathId);
 
@@ -16,15 +16,14 @@ public sealed class SerializedFile
     private const int MonoScriptClassId = 115;
     private const int TextAssetClassId = 49;
     private const int GameObjectClassId = 1;
-    private const uint TypeTreeMagic = 0x7474686d;
-    private const int TypeTreeNodeSize = 24;
     private static readonly HashSet<int> NamedClassIds = [21, 28, 43, 49, 74, 83, 89, 90, 115, 128, 213];
 
     private readonly byte[] _data;
     private readonly Dictionary<long, SerializedObject> _byPathId;
+    private readonly IReadOnlyList<TypeTree?> _typeTrees;
 
     private SerializedFile(uint version, bool bigEndian, string unityVersion, byte[] data, IReadOnlyList<SerializedObject> objects,
-        IReadOnlyList<ScriptReference> scriptTypes, IReadOnlyList<string> externals)
+        IReadOnlyList<ScriptReference> scriptTypes, IReadOnlyList<string> externals, IReadOnlyList<TypeTree?> typeTrees)
     {
         Version = version;
         BigEndian = bigEndian;
@@ -33,9 +32,12 @@ public sealed class SerializedFile
         Objects = objects;
         ScriptTypes = scriptTypes;
         Externals = externals;
+        _typeTrees = typeTrees;
         _byPathId = new Dictionary<long, SerializedObject>();
         foreach (var obj in objects) _byPathId.TryAdd(obj.PathId, obj);
     }
+
+    private sealed record TypeRecord(int ClassId, TypeTree? Tree);
 
     public uint Version { get; }
 
@@ -54,6 +56,9 @@ public sealed class SerializedFile
     internal long ObjectTableOffset { get; private init; }
 
     internal byte[] RawBytes => _data;
+
+    public TypeTree? TypeTreeOf(SerializedObject obj) =>
+        (uint)obj.TypeIndex < (uint)_typeTrees.Count ? _typeTrees[obj.TypeIndex] : null;
 
     public static byte[] JoinSplitParts(IReadOnlyList<byte[]> parts)
     {
@@ -258,15 +263,15 @@ public sealed class SerializedFile
         if (version >= 20) SkipTypes(metadata, version, typeTreeEnabled, isRef: true);
         if (version >= 5) metadata.ReadNullTerminated();
 
-        return new SerializedFile(version, bigEndian, unityVersion, data, objects, scriptTypes, externals) { ObjectTableOffset = objectTableOffset };
+        return new SerializedFile(version, bigEndian, unityVersion, data, objects, scriptTypes, externals, types.Select(type => type.Tree).ToList()) { ObjectTableOffset = objectTableOffset };
     }
 
-    private static List<int> ReadTypes(ByteCursor cursor, uint version, bool typeTreeEnabled)
+    private static List<TypeRecord> ReadTypes(ByteCursor cursor, uint version, bool typeTreeEnabled)
     {
         int count = CheckedCount(cursor, cursor.ReadInt32(), 4);
-        var classIds = new List<int>(count);
-        for (int i = 0; i < count; i++) classIds.Add(ReadTypeRecord(cursor, version, typeTreeEnabled, isRef: false));
-        return classIds;
+        var types = new List<TypeRecord>(count);
+        for (int i = 0; i < count; i++) types.Add(ReadTypeRecord(cursor, version, typeTreeEnabled, isRef: false));
+        return types;
     }
 
     private static void SkipTypes(ByteCursor cursor, uint version, bool typeTreeEnabled, bool isRef)
@@ -275,7 +280,7 @@ public sealed class SerializedFile
         for (int i = 0; i < count; i++) ReadTypeRecord(cursor, version, typeTreeEnabled, isRef);
     }
 
-    private static int ReadTypeRecord(ByteCursor cursor, uint version, bool typeTreeEnabled, bool isRef)
+    private static TypeRecord ReadTypeRecord(ByteCursor cursor, uint version, bool typeTreeEnabled, bool isRef)
     {
         int classId = cursor.ReadInt32();
         if (version >= 16) cursor.ReadBool();
@@ -284,51 +289,27 @@ public sealed class SerializedFile
         if ((version < 17 && classId < 0) || (version >= 17 && classId == MonoBehaviourClassId) || (isRef && scriptTypeIndex != 0xFFFF))
             cursor.Skip(16);
         cursor.Skip(16);
-        if (typeTreeEnabled) SkipTypeTree(cursor, version, isRef);
-        return classId;
+        var tree = typeTreeEnabled ? ReadTypeTree(cursor, version, isRef) : null;
+        return new TypeRecord(classId, tree);
     }
 
-    private static void SkipTypeTree(ByteCursor cursor, uint version, bool isRef)
+    private static TypeTree ReadTypeTree(ByteCursor cursor, uint version, bool isRef)
     {
-        if (version >= 23)
-        {
-            cursor.Skip(16);
-            if (cursor.ReadInt32() != 0) SkipTypeTreeBlob(cursor, version);
-        }
-        else
-        {
-            SkipTypeTreeBlob(cursor, version);
-        }
-
-        if (version < 21) return;
+        var tree = TypeTreeReader.Read(cursor, version);
+        if (version < 21) return tree;
         if (!isRef)
         {
             int dependencies = CheckedCount(cursor, cursor.ReadInt32(), 4);
             cursor.Skip((long)dependencies * 4);
-            return;
+            return tree;
         }
         cursor.ReadNullTerminated();
         cursor.ReadNullTerminated();
         cursor.ReadNullTerminated();
+        return tree;
     }
 
-    private static void SkipTypeTreeBlob(ByteCursor cursor, uint version)
-    {
-        if (version >= 23)
-        {
-            if (cursor.ReadUInt32() != TypeTreeMagic) throw new AssetFormatException("type tree header is missing");
-            cursor.ReadUInt32();
-        }
-        int nodeCount = cursor.ReadInt32();
-        int stringBufferSize = cursor.ReadInt32();
-        if (nodeCount < 0 || stringBufferSize < 0) throw new AssetFormatException("type tree size is out of range");
-        int nodeSize = TypeTreeNodeSize + (version >= 18 ? 8 : 0);
-        if ((long)nodeCount * nodeSize > cursor.Remaining) throw new AssetFormatException("type tree node count is out of range");
-        cursor.Skip((long)nodeCount * nodeSize);
-        cursor.Skip(stringBufferSize);
-    }
-
-    private static List<SerializedObject> ReadObjects(ByteCursor cursor, uint version, List<int> types, long dataOffset, long fileSize)
+    private static List<SerializedObject> ReadObjects(ByteCursor cursor, uint version, List<TypeRecord> types, long dataOffset, long fileSize)
     {
         int count = CheckedCount(cursor, cursor.ReadInt32(), 4);
         cursor.Align4();
@@ -344,19 +325,19 @@ public sealed class SerializedFile
             if (version <= 16) cursor.ReadUInt16();
             if (version is >= 15 and <= 16) cursor.ReadByte();
 
-            int classId = version >= 16 ? ResolveType(types, typeIdOrIndex) : typeIdOrIndex;
+            int typeIndex = ResolveTypeIndex(types, typeIdOrIndex);
             long absolute = dataOffset + byteOffset;
             if (byteOffset < 0 || absolute < 0 || absolute > fileSize || byteSize > fileSize - absolute)
                 throw new AssetFormatException($"object {pathId} points past the end of the file");
-            objects.Add(new SerializedObject(pathId, classId, absolute, byteSize));
+            objects.Add(new SerializedObject(pathId, types[typeIndex].ClassId, absolute, byteSize, typeIndex));
         }
         return objects;
     }
 
-    private static int ResolveType(List<int> types, int index)
+    private static int ResolveTypeIndex(List<TypeRecord> types, int index)
     {
         if ((uint)index >= (uint)types.Count) throw new AssetFormatException("object type index is out of range");
-        return types[index];
+        return index;
     }
 
     private static List<ScriptReference> ReadScriptTypes(ByteCursor cursor)
