@@ -50,6 +50,7 @@ internal sealed class DummyDllBuilder
     private const string CallAnalysisNamespace = "Cpp2ILInjected.CallAnalysis";
 
     private readonly Il2CppProgram _p;
+    private readonly Constants _constants;
     private readonly IReadOnlyDictionary<int, MethodCalls>? _callAnalysis;
     private readonly int _attributeType;
     private readonly int _systemType;
@@ -66,6 +67,7 @@ internal sealed class DummyDllBuilder
     public DummyDllBuilder(Il2CppProgram program, IReadOnlyDictionary<int, MethodCalls>? callAnalysis)
     {
         _p = program;
+        _constants = new Constants(program);
         _callAnalysis = callAnalysis;
         _attributeType = Array.FindIndex(program.Types, type => type.ImageIndex >= 0 && type.DeclaringIndex < 0 && type.Namespace == "System" && type.RawName == "Attribute");
         _systemType = Array.FindIndex(program.Types, type => type.ImageIndex >= 0 && type.DeclaringIndex < 0 && type.Namespace == "System" && type.RawName == "Type");
@@ -173,6 +175,7 @@ internal sealed class DummyDllBuilder
             var fieldDefinition = new FieldDefinition(_p.FieldDisplayName(fieldIndex), (FieldAttributes)_p.FieldAttributes(fieldIndex), signature);
             definition.Fields.Add(fieldDefinition);
             _fields[fieldIndex] = fieldDefinition;
+            AddFieldConstant(fieldIndex, fieldDefinition);
         }
 
         foreach (int methodIndex in _p.TypeMethods(typeIndex))
@@ -206,7 +209,10 @@ internal sealed class DummyDllBuilder
         for (int i = 0; i < def.ParameterCount; i++)
         {
             var parameter = _p.Meta.Parameters[def.ParameterStart + i];
-            definition.ParameterDefinitions.Add(new ParameterDefinition((ushort)(i + 1), _p.Meta.GetString(parameter.NameIndex), (ParameterAttributes)0));
+            var constant = ParameterConstant(def.ParameterStart + i);
+            var parameterDefinition = new ParameterDefinition((ushort)(i + 1), _p.Meta.GetString(parameter.NameIndex), constant is null ? 0 : (ParameterAttributes)0x1000);
+            parameterDefinition.Constant = constant;
+            definition.ParameterDefinitions.Add(parameterDefinition);
         }
 
         _methods[methodIndex] = definition;
@@ -221,6 +227,20 @@ internal sealed class DummyDllBuilder
         }
 
         return definition;
+    }
+
+    private void AddFieldConstant(int fieldIndex, FieldDefinition definition)
+    {
+        if (!_constants.TryFieldDefault(fieldIndex, out var defaultValue)) return;
+        var type = _p.TypeTable.Get(_p.Meta.Fields[fieldIndex].TypeIndex);
+        definition.Constant = DllConstants.FromValue(_constants.Read(type, defaultValue.DataIndex));
+    }
+
+    private Constant? ParameterConstant(int parameterIndex)
+    {
+        if (!_constants.TryParamDefault(parameterIndex, out var defaultValue) || (_p.ParamAttrs(parameterIndex) & 0x1000) == 0) return null;
+        var type = _p.TypeTable.Get(_p.Meta.Parameters[parameterIndex].TypeIndex);
+        return DllConstants.FromValue(_constants.Read(type, defaultValue.DataIndex));
     }
 
     private void AddCallAnalysisAttributes(ModuleDefinition module, int methodIndex, MethodDefinition definition)
