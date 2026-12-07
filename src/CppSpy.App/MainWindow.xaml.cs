@@ -207,6 +207,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.ToggleSelectedHook, () => { if (Sidebar.SelectedNode is { } node) ToggleHook(node); }, CanRemoveSelectedHook);
         Bind(AppCommands.SaveHooks, SaveHooks, () => _ws?.HookCount > 0);
         Bind(AppCommands.LoadHooks, () => _ = LoadHooksAsync(), () => _ws?.Il2Cpp is not null);
+        Bind(AppCommands.CheckHooks, CheckHookFile, () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportHookedFiles, ExportHookedFiles, () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportFridaScript, ExportFridaScript, () => _ws?.HookCount > 0);
         Bind(AppCommands.CheckForUpdates, async () => await CheckForUpdatesNowAsync(), () => CanCheckForUpdates);

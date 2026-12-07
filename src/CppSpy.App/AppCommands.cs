@@ -80,6 +80,7 @@ public static class AppCommands
     public static readonly RoutedUICommand ToggleSelectedHook = Make("Turn Hook On or Off", nameof(ToggleSelectedHook));
     public static readonly RoutedUICommand SaveHooks = Make("Save Hooks...", nameof(SaveHooks));
     public static readonly RoutedUICommand LoadHooks = Make("Load Hooks...", nameof(LoadHooks));
+    public static readonly RoutedUICommand CheckHooks = Make("Check Hook File...", nameof(CheckHooks));
     public static readonly RoutedUICommand ExportHookedFiles = Make("Export Hooked Game Files...", nameof(ExportHookedFiles));
     public static readonly RoutedUICommand ExportFridaScript = Make("Export Frida Script...", nameof(ExportFridaScript));
 

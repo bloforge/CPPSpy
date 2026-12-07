@@ -155,6 +155,7 @@
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.SaveHooks}"/>
                     <MenuItem Command="{x:Static local:AppCommands.LoadHooks}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.CheckHooks}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportHookedFiles}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportFridaScript}"/>
                 </MenuItem>
