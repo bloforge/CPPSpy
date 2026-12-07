@@ -6,7 +6,7 @@ namespace CppSpy.Core;
 
 public static class ElfLoader
 {
-    private const ushort EM_AARCH64 = 183;
+    private const ushort EM_AARCH64 = 183, EM_X86_64 = 62;
     private const int SHN_XINDEX = 0xFFFF;
     private const ulong SHF_ALLOC = 2, SHF_EXECINSTR = 4;
     private const uint SHT_SYMTAB = 2, SHT_RELA = 4, SHT_DYNAMIC = 6, SHT_NOBITS = 8, SHT_DYNSYM = 11,
@@ -16,6 +16,7 @@ public static class ElfLoader
                        DT_RELRSZ = 35, DT_RELR = 36, DT_ANDROID_RELA = 0x60000011, DT_ANDROID_RELASZ = 0x60000012,
                        DT_ANDROID_RELR = 0x6fffe000, DT_ANDROID_RELRSZ = 0x6fffe001;
     private const uint R_AARCH64_ABS64 = 257, R_AARCH64_GLOB_DAT = 1025, R_AARCH64_JUMP_SLOT = 1026, R_AARCH64_RELATIVE = 1027;
+    private const uint R_X86_64_64 = 1, R_X86_64_GLOB_DAT = 6, R_X86_64_JUMP_SLOT = 7, R_X86_64_RELATIVE = 8;
     private const int MaxSymbols = 2_000_000;
 
     public static Result<BinaryImage> Load(string path)
@@ -45,8 +46,9 @@ public static class ElfLoader
         if (raw[4] != 2) return Result<BinaryImage>.Fail("only 64-bit ELF files are supported");
         if (raw[5] != 1) return Result<BinaryImage>.Fail("only little-endian ELF files are supported");
         ushort machine = U16(raw, 0x12);
-        if (machine != EM_AARCH64)
-            return Result<BinaryImage>.Fail($"not an arm64-v8a library (e_machine={machine}, expected 183)");
+        if (machine is not (EM_AARCH64 or EM_X86_64))
+            return Result<BinaryImage>.Fail($"not an arm64-v8a or x86_64 library (e_machine={machine}, expected 183 or 62)");
+        string arch = machine == EM_X86_64 ? "x86_64" : "arm64-v8a";
 
         ulong programHeaderOffset = U64(raw, 0x20), sectionHeaderOffset = U64(raw, 0x28);
         int programHeaderEntrySize = U16(raw, 0x36), programHeaderCount = U16(raw, 0x38);
@@ -69,7 +71,7 @@ public static class ElfLoader
         var dynamicInfo = Optional(warnings, "dynamic segment", null, () => ParseDynamicSegment(raw, segments));
         var dynamicSymbols = Optional(warnings, "dynamic symbols", new List<RawSym>(), () => ReadDynamicSymbols(raw, rawSections, segments, dynamicInfo));
         var (versionLibrary, versionSymbols) = Optional(warnings, "symbol versions", (new Dictionary<ushort, string>(), Array.Empty<ushort>()), () => ReadVersionInfo(raw, rawSections));
-        var (relocations, gotSlotToSymbol) = ReadRelocations(raw, rawSections, segments, dynamicInfo, dynamicSymbols, warnings);
+        var (relocations, gotSlotToSymbol) = ReadRelocations(raw, rawSections, segments, dynamicInfo, dynamicSymbols, warnings, machine);
         var (imports, exports, defined, gotSlots) = BuildSymbols(dynamicSymbols, versionSymbols, versionLibrary, gotSlotToSymbol);
         Optional(warnings, "static symbols", 0, () => { AddStaticSymbols(raw, rawSections, defined); return 0; });
         var (libraries, soname) = Optional(warnings, "needed libraries", (new List<string>(), (string?)null), () => ReadLibraries(raw, rawSections, segments, dynamicInfo));
@@ -79,6 +81,7 @@ public static class ElfLoader
         return Result<BinaryImage>.Ok(new BinaryImage
         {
             Path = path,
+            Arch = arch,
             BaseAddr = baseAddress,
             SoName = soname,
             Sections = sections,
@@ -285,7 +288,7 @@ public static class ElfLoader
     }
 
     private static (RelocationTable Relocations, Dictionary<ulong, int> GotSlotToSym) ReadRelocations(
-        byte[] raw, List<RawSection> rawSections, List<Segment> segments, DynamicInfo? dynamicInfo, List<RawSym> dynamicSymbols, List<string> warnings)
+        byte[] raw, List<RawSection> rawSections, List<Segment> segments, DynamicInfo? dynamicInfo, List<RawSym> dynamicSymbols, List<string> warnings, ushort machine)
     {
         var gotSlotToSymbol = new Dictionary<ulong, int>();
         var relocationSlots = new List<ulong>();
@@ -297,19 +300,19 @@ public static class ElfLoader
         {
             if (rawSection.Type != SHT_RELA) continue;
             sawRelaSection = true;
-            Table("relocation section", () => ProcessRelocations(raw, rawSection.Offset, rawSection.Size / 24, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol));
+            Table("relocation section", () => ProcessRelocations(raw, rawSection.Offset, rawSection.Size / 24, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol, machine));
         }
         if (!sawRelaSection && dynamicInfo is { } dynamicData)
         {
             if (dynamicData.RelaVaddr != 0 && VaddrToFileOffset(segments, dynamicData.RelaVaddr) is { } relocationOffset)
-                Table("DT_RELA", () => ProcessRelocations(raw, relocationOffset, dynamicData.RelaSize / 24, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol));
+                Table("DT_RELA", () => ProcessRelocations(raw, relocationOffset, dynamicData.RelaSize / 24, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol, machine));
             if (dynamicData.JmpRelVaddr != 0 && VaddrToFileOffset(segments, dynamicData.JmpRelVaddr) is { } jumpRelocationOffset)
-                Table("DT_JMPREL", () => ProcessRelocations(raw, jumpRelocationOffset, dynamicData.PltRelSize / 24, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol));
+                Table("DT_JMPREL", () => ProcessRelocations(raw, jumpRelocationOffset, dynamicData.PltRelSize / 24, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol, machine));
         }
         if (dynamicInfo is { } packedData)
         {
             if (packedData.AndroidRelaVaddr != 0 && VaddrToFileOffset(segments, packedData.AndroidRelaVaddr) is { } packedOffset)
-                Table("packed relocations", () => ProcessPackedRelocations(raw, packedOffset, packedData.AndroidRelaSize, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol));
+                Table("packed relocations", () => ProcessPackedRelocations(raw, packedOffset, packedData.AndroidRelaSize, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol, machine));
             if (packedData.RelrVaddr != 0 && VaddrToFileOffset(segments, packedData.RelrVaddr) is { } relrOffset)
                 Table("RELR relocations", () => ProcessRelr(raw, segments, relrOffset, packedData.RelrSize, relocationSlots, relocationValues));
         }
@@ -510,20 +513,20 @@ public static class ElfLoader
     }
 
     private static void ProcessRelocations(byte[] raw, ulong offset, ulong count, List<RawSym> dynamicSymbols,
-        List<ulong> relocationSlots, List<ulong> relocationValues, Dictionary<ulong, int> gotSlotToSymbol)
+        List<ulong> relocationSlots, List<ulong> relocationValues, Dictionary<ulong, int> gotSlotToSymbol, ushort machine)
     {
         if (count > 20_000_000) throw new InvalidDataException($"implausible relocation count: {count}");
         for (ulong i = 0; i < count; i++)
         {
             int entryOffset = Checked(offset + i * 24, 24, raw.Length);
-            AddRelocation(U64(raw, entryOffset), U64(raw, entryOffset + 8), U64(raw, entryOffset + 16), dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol);
+            AddRelocation(U64(raw, entryOffset), U64(raw, entryOffset + 8), U64(raw, entryOffset + 16), dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol, machine);
         }
     }
 
     private static void AddRelocation(ulong slotOffset, ulong info, ulong addend, List<RawSym> dynamicSymbols,
-        List<ulong> relocationSlots, List<ulong> relocationValues, Dictionary<ulong, int> gotSlotToSymbol)
+        List<ulong> relocationSlots, List<ulong> relocationValues, Dictionary<ulong, int> gotSlotToSymbol, ushort machine)
     {
-        uint type = (uint)(info & 0xFFFFFFFF);
+        uint type = NormalizeRelocationType(machine, (uint)(info & 0xFFFFFFFF));
         int symbolIndex = (int)(info >> 32);
 
         if (type == R_AARCH64_RELATIVE)
@@ -542,8 +545,17 @@ public static class ElfLoader
             gotSlotToSymbol.TryAdd(slotOffset, symbolIndex);
     }
 
+    private static uint NormalizeRelocationType(ushort machine, uint type) => machine != EM_X86_64 ? type : type switch
+    {
+        R_X86_64_64 => R_AARCH64_ABS64,
+        R_X86_64_GLOB_DAT => R_AARCH64_GLOB_DAT,
+        R_X86_64_JUMP_SLOT => R_AARCH64_JUMP_SLOT,
+        R_X86_64_RELATIVE => R_AARCH64_RELATIVE,
+        _ => type,
+    };
+
     private static void ProcessPackedRelocations(byte[] raw, ulong offset, ulong size, List<RawSym> dynamicSymbols,
-        List<ulong> relocationSlots, List<ulong> relocationValues, Dictionary<ulong, int> gotSlotToSymbol)
+        List<ulong> relocationSlots, List<ulong> relocationValues, Dictionary<ulong, int> gotSlotToSymbol, ushort machine)
     {
         if (size < 4) return;
         int position = Checked(offset, 4, raw.Length);
@@ -574,7 +586,7 @@ public static class ElfLoader
                 slot += groupedByOffsetDelta ? groupOffsetDelta : ReadSleb(raw, ref position, end);
                 if (!groupedByInfo) info = ReadSleb(raw, ref position, end);
                 if (hasAddend && !groupedByAddend) addend += ReadSleb(raw, ref position, end);
-                AddRelocation((ulong)slot, (ulong)info, (ulong)addend, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol);
+                AddRelocation((ulong)slot, (ulong)info, (ulong)addend, dynamicSymbols, relocationSlots, relocationValues, gotSlotToSymbol, machine);
             }
             done += groupSize;
         }
