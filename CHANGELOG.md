@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Opening an IL2CPP game whose metadata is missing, unusable or hidden by a protector shows a message that says why names and the C# view are not available. Before, the status bar only said "ready", and once the metadata banner had been dismissed it stayed hidden for every file opened after it.
+- Libraries with most of their section table removed, as some protectors do, have all their data read. Before, a few leftover sections were taken for the whole table, so most strings were missing and the IL2CPP tables could not be found.
+- Large blocks of encrypted data in such a library are named `.encrypted` and are not searched for strings.
+
 ## 0.9.0 - 2026-12-07
 
 - The Theme, IL2CPP, Hooks, View and Help menus are grouped into submenus, such as IL2CPP > Metadata, Analyze and Export. Before, each listed every command at once, and IL2CPP showed more than 20.
