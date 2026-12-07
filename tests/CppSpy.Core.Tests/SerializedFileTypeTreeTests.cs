@@ -127,6 +127,52 @@ public class SerializedFileTypeTreeTests
         }
     }
 
+    [Fact]
+    public void NamesAnObjectFromItsTreeMName()
+    {
+        var payload = new byte[] { 0x02, 0x00, 0x00, 0x00, 0x68, 0x69, 0x00, 0x00, 0x2A, 0x00, 0x00, 0x00 };
+        var file = Open(BuildFile(17, treeEnabled: true, NamedBlob(), classId: 25, payload: payload));
+
+        Assert.Equal("hi", file.ObjectName(Assert.Single(file.Objects)));
+    }
+
+    [Fact]
+    public void LeavesTheNameEmptyWhenTheTreeHasNoMName()
+    {
+        var file = Open(BuildFile(17, treeEnabled: true, StructBlob(17), classId: 25));
+
+        Assert.Equal(string.Empty, file.ObjectName(Assert.Single(file.Objects)));
+    }
+
+    private static byte[] NamedBlob()
+    {
+        var names = new[] { "m_Name", "Array", "size", "data", "m_Value" };
+        var buffer = new List<byte>();
+        var offsets = new Dictionary<string, uint>();
+        foreach (var name in names)
+        {
+            offsets[name] = (uint)buffer.Count;
+            buffer.AddRange(Encoding.ASCII.GetBytes(name + "\0"));
+        }
+        var nodes = new (int Level, uint Type, string Name, int Size, uint Meta)[]
+        {
+            (0, CommonFlag | 874, "m_Name", 12, 0),
+            (1, CommonFlag | 840, "m_Name", -1, 0),
+            (2, CommonFlag | 49, "Array", -1, 0x4000),
+            (3, CommonFlag | 222, "size", 4, 0),
+            (3, CommonFlag | 81, "data", 1, 0),
+            (1, CommonFlag | 222, "m_Value", 4, 0),
+        };
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write(nodes.Length);
+        writer.Write(buffer.Count);
+        foreach (var node in nodes) WriteNode(writer, 17, (byte)node.Level, node.Type, offsets[node.Name], node.Size, node.Meta);
+        writer.Write(buffer.ToArray());
+        writer.Flush();
+        return stream.ToArray();
+    }
+
     private static SerializedFile Open(byte[] data)
     {
         var opened = SerializedFile.Open(data);

@@ -11,11 +11,21 @@ internal sealed class TreeValueReader
     private readonly ByteCursor _cursor;
     private readonly List<string> _notes = [];
     private bool _stopped;
+    private bool _nameOnly;
+    private AssetValue? _name;
 
     private TreeValueReader(IReadOnlyList<TypeTreeNode> nodes, ByteCursor cursor)
     {
         _nodes = nodes;
         _cursor = cursor;
+    }
+
+    public static string? ReadName(TypeTree tree, ByteCursor cursor)
+    {
+        if (tree.Nodes.Count == 0) return null;
+        var reader = new TreeValueReader(tree.Nodes, cursor) { _nameOnly = true };
+        reader.ReadNode(0, 1);
+        return reader._name?.Value as string;
     }
 
     public static Result<AssetValue> Read(TypeTree tree, byte[] data, bool bigEndian)
@@ -147,6 +157,11 @@ internal sealed class TreeValueReader
             if (_stopped) break;
             var value = ReadNode(child, depth + 1);
             if (value is not null) values.Add(value);
+            if (_nameOnly && depth == 1 && value is { Name: "m_Name", Kind: AssetKind.String })
+            {
+                _name = value;
+                _stopped = true;
+            }
         }
         Align(HasFlag(node));
         if (node.Type.StartsWith("PPtr<", StringComparison.Ordinal))

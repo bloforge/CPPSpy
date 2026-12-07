@@ -157,6 +157,9 @@ public sealed class SerializedFile
         }
     }
 
+    private string? TreeName(SerializedObject obj) =>
+        TypeTreeOf(obj) is { } tree ? TreeValueReader.ReadName(tree, ObjectCursor(obj)) : null;
+
     public MonoScriptInfo? MonoScriptAt(long pathId) => _byPathId.TryGetValue(pathId, out var target) ? MonoScript(target) : null;
 
     public Result<IReadOnlyList<string>> ComponentNames(SerializedObject obj)
@@ -195,7 +198,7 @@ public sealed class SerializedFile
                 cursor.Skip(12);
                 return cursor.ReadLengthPrefixedString();
             }
-            return NamedClassIds.Contains(obj.ClassId) ? cursor.ReadLengthPrefixedString() : string.Empty;
+            return NamedClassIds.Contains(obj.ClassId) ? cursor.ReadLengthPrefixedString() : TreeName(obj) ?? string.Empty;
         }
         catch (AssetFormatException)
         {
