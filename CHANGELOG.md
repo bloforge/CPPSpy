@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 - 2026-12-07
 
 - Scan for Anti-Cheat Checks no longer gets stuck near the end. A method that takes more than 10 seconds to decompile is skipped and listed in the results, the status bar shows which class is being checked, and Cancel works at once. Before, one very large method could run without end.
 - Find in Decompiled Code and Index Field Reads and Writes skip such methods too, and type and script views show a note in place of their code. Opening the method on its own still decompiles it without a limit.
