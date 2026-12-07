@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using CppSpy.Core.Il2Cpp;
 
@@ -8,7 +7,9 @@ public sealed class MethodDecompiler
 {
     private sealed record Cached(LoweringContext? Ctx, List<Node>? Nodes, string? Error);
 
-    private readonly ConcurrentDictionary<int, Lazy<Cached>> _cache = new();
+    private const int MaxCachedMethods = 256;
+
+    private readonly BoundedCache<int, Lazy<Cached>> _cache = new(MaxCachedMethods);
     private readonly Lazy<DecompilerEnvironment> _env;
     private readonly Lazy<MethodLifter> _lifter;
     [ThreadStatic] private static long _deadlineTicks;
@@ -35,7 +36,11 @@ public sealed class MethodDecompiler
 
     public void EndDocument() { _deadlineTicks = 0; _maxBytes = 0; }
 
-    public void Invalidate() => _cache.Clear();
+    public void Invalidate()
+    {
+        _cache.Clear();
+        _nativeCache.Clear();
+    }
 
     private bool OverBudget() => _deadlineTicks != 0 && Stopwatch.GetTimestamp() > _deadlineTicks;
 
@@ -106,7 +111,7 @@ public sealed class MethodDecompiler
         {
             ulong size = Program.Image.FunctionAt(method.Address)?.Size ?? 0;
             if (size > (ulong)(_maxBytes > 0 ? _maxBytes : MaxBytesInTypeView)) { Stub(builder, $"method is large ({size:N0} bytes of code); open it on its own to decompile it", compileSafe); return true; }
-            if (OverBudget() && !_cache.ContainsKey(method.Index)) { Stub(builder, "decompilation time budget for this view was used up; open the method on its own", compileSafe); return true; }
+            if (OverBudget() && !_cache.Contains(method.Index)) { Stub(builder, "decompilation time budget for this view was used up; open the method on its own", compileSafe); return true; }
         }
 
         var cached = Get(method.Index);
@@ -174,7 +179,7 @@ public sealed class MethodDecompiler
         }
     }
 
-    private readonly ConcurrentDictionary<ulong, Lazy<Cached>> _nativeCache = new();
+    private readonly BoundedCache<ulong, Lazy<Cached>> _nativeCache = new(MaxCachedMethods);
 
     public bool WriteNative(Function function, SourceBuilder builder, CSharpWriter? writer) => WriteNativeCore(function, builder, writer, cpp: false);
 
