@@ -16,6 +16,9 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private readonly Func<Il2CppProgram?> _program;
     private readonly Action<AssetRow> _openHierarchy;
     private readonly Button _hierarchy = new() { Content = "hierarchy", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(8, 2, 8, 2) };
+    private readonly Button _references = new() { Content = "references", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(8, 2, 8, 2) };
+    private IReadOnlyList<AssetRow>? _referenceRows;
+    private int _referenceGeneration;
     private readonly TextBox _filter = new() { Width = 240, Margin = new Thickness(0, 0, 8, 0) };
     private readonly ComboBox _type = new() { Width = 180, Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _export = new() { Content = "export selected...", Padding = new Thickness(8, 2, 8, 2) };
@@ -49,10 +52,12 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         DockPanel.SetDock(_filter, Dock.Left);
         DockPanel.SetDock(_type, Dock.Left);
         DockPanel.SetDock(_hierarchy, Dock.Left);
+        DockPanel.SetDock(_references, Dock.Left);
         DockPanel.SetDock(_export, Dock.Right);
         toolbar.Children.Add(_filter);
         toolbar.Children.Add(_type);
         toolbar.Children.Add(_hierarchy);
+        toolbar.Children.Add(_references);
         toolbar.Children.Add(_export);
         toolbar.Children.Add(_status);
 
@@ -95,16 +100,17 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         Content = layout;
 
         _filter.TextChanged += (_, _) => { _debounce.Stop(); _debounce.Start(); };
-        _type.SelectionChanged += (_, _) => ApplyFilter();
+        _type.SelectionChanged += (_, _) => { ResetReferences(); ApplyFilter(); };
         _hierarchy.Click += (_, _) => OpenSelectedHierarchy();
+        _references.Click += async (_, _) => await ToggleReferencesAsync();
         _export.Click += async (_, _) => await ExportSelectedAsync();
-        _debounce.Tick += (_, _) => { _debounce.Stop(); ApplyFilter(); };
+        _debounce.Tick += (_, _) => { _debounce.Stop(); ResetReferences(); ApplyFilter(); };
     }
 
     private void ApplyFilter()
     {
         string? typeName = _type.SelectedItem is string selected && selected != AllTypes ? selected : null;
-        var shown = AssetCatalog.Filter(_catalog.Rows, _filter.Text, typeName);
+        var shown = _referenceRows ?? AssetCatalog.Filter(_catalog.Rows, _filter.Text, typeName);
         _grid.ItemsSource = shown;
         _status.Text = $"{shown.Count:N0} of {_catalog.Rows.Count:N0} objects" +
                        (_catalog.Skipped.Count > 0 ? $"; {_catalog.Skipped.Count:N0} file(s) could not be read" : string.Empty);
@@ -122,6 +128,37 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         var program = _program();
         string text = await Task.Run(() => AssetPreview.Describe(row, program));
         if (generation == _previewGeneration) _preview.Text = text;
+    }
+
+    private void ResetReferences()
+    {
+        _referenceRows = null;
+        _references.Content = "references";
+    }
+
+    private async Task ToggleReferencesAsync()
+    {
+        if (_referenceRows is not null)
+        {
+            ResetReferences();
+            ApplyFilter();
+            return;
+        }
+        if (_grid.SelectedItem is not AssetRow row)
+        {
+            _status.Text = "select an object to find what refers to it";
+            return;
+        }
+        int generation = ++_referenceGeneration;
+        _status.Text = "finding references...";
+        var file = row.Serialized;
+        long pathId = row.Object.PathId;
+        var referrers = await Task.Run(() => ObjectReferences.Referrers(file, pathId).ToHashSet());
+        if (generation != _referenceGeneration) return;
+        _referenceRows = _catalog.Rows.Where(r => ReferenceEquals(r.Serialized, file) && referrers.Contains(r.Object)).ToList();
+        _references.Content = "all objects";
+        _grid.ItemsSource = _referenceRows;
+        _status.Text = $"{_referenceRows.Count:N0} object(s) refer to path id {pathId}";
     }
 
     private void OpenSelectedHierarchy()
