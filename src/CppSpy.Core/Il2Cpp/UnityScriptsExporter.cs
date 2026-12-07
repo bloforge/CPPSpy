@@ -37,13 +37,14 @@ public static class UnityScriptsExporter
             return Result<UnityScriptsExportResult>.Fail($"failed to create Unity script folder: {exception.Message}");
         }
 
-        var writer = new CSharpWriter(program, new CSharpOptions
+        CodeTextIndex.PrepareNames(program);
+        var options = new CSharpOptions
         {
             Annotations = true,
             ShowAccessorMethods = false,
             CompileSafe = true,
             BodyWriter = includeBodies ? (method, builder, sourceWriter) => decompiler.WriteBody(method, builder, sourceWriter) : null,
-        });
+        };
 
         var errors = new List<string>();
         var syntaxIssues = new List<CSharpSyntaxIssue>();
@@ -66,46 +67,40 @@ public static class UnityScriptsExporter
             roots.Add(root);
         }
 
-        decompiler.BeginDocument(TimeSpan.FromMinutes(10), maxBytes: 256 * 1024);
-        try
-        {
-            int done = 0;
-            foreach (int typeDef in roots)
+        var budget = new ExportBudget();
+        var targets = roots.Select(typeDef => (TypeDef: typeDef, Relative: RelativePath(program, typeDef, usedPaths))).ToList();
+        OrderedParallel.Run(targets.Count, () => new CSharpWriter(program, options), (writer, i) =>
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                done++;
+                var (typeDef, relative) = targets[i];
+                decompiler.BeginDocument(budget.Remaining, maxBytes: 256 * 1024, cancellationToken);
                 try
                 {
-                    var type = program.Types[typeDef];
-                    string namespacePath = NamespacePath(type.Namespace);
-                    string directory = namespacePath.Length == 0 ? outputFolder : Path.Combine(outputFolder, namespacePath);
-                    Directory.CreateDirectory(directory);
-
-                    string fileName = SafeSegment(TypeTable.StripArity(program.Names.Type(typeDef)));
-                    string relative = Path.Combine(namespacePath, fileName + ".cs");
-                    relative = UniquePath(usedPaths, relative);
                     string filePath = Path.Combine(outputFolder, relative);
                     Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
 
                     var source = writer.WriteType(typeDef);
-                    syntaxIssues.AddRange(CSharpSourceValidator.Validate(source.Text, relative.Replace(Path.DirectorySeparatorChar, '/')));
+                    string shown = relative.Replace(Path.DirectorySeparatorChar, '/');
+                    var issues = CSharpSourceValidator.Validate(source.Text, shown).ToList();
                     File.WriteAllText(filePath, source.Text, Utf8NoBom);
-                    exportedFiles.Add(relative.Replace(Path.DirectorySeparatorChar, '/'));
+                    return (File: (string?)shown, Issues: issues, Error: (string?)null);
                 }
                 catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException
                                                    or IndexOutOfRangeException or NullReferenceException or IOException
                                                    or UnauthorizedAccessException or NotSupportedException)
                 {
-                    errors.Add($"{program.TypeName(typeDef, full: true)}: {exception.Message}");
+                    return (File: (string?)null, Issues: new List<CSharpSyntaxIssue>(), Error: (string?)$"{program.TypeName(typeDef, full: true)}: {exception.Message}");
                 }
-
-                if (done % 25 == 0) progress?.Report($"Exporting Unity scripts... {done:N0} / {roots.Count:N0}");
-            }
-        }
-        finally
-        {
-            decompiler.EndDocument();
-        }
+                finally
+                {
+                    decompiler.EndDocument();
+                }
+            }, (i, result) =>
+            {
+                syntaxIssues.AddRange(result.Issues);
+                if (result.File is not null) exportedFiles.Add(result.File);
+                if (result.Error is not null) errors.Add(result.Error);
+                if ((i + 1) % 25 == 0) progress?.Report($"Exporting Unity scripts... {i + 1:N0} / {targets.Count:N0}");
+            }, cancellationToken);
 
         try
         {
@@ -122,6 +117,9 @@ public static class UnityScriptsExporter
         return Result<UnityScriptsExportResult>.Ok(
             new UnityScriptsExportResult(outputFolder, exportedFiles.Count, errors, syntaxIssues));
     }
+
+    private static string RelativePath(Il2CppProgram program, int typeDef, HashSet<string> used) =>
+        UniquePath(used, Path.Combine(NamespacePath(program.Types[typeDef].Namespace), SafeSegment(TypeTable.StripArity(program.Names.Type(typeDef))) + ".cs"));
 
     private static string NamespacePath(string namespaceName)
     {

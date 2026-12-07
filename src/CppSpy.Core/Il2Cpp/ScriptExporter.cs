@@ -16,43 +16,45 @@ public static class ScriptExporter
         try { Directory.CreateDirectory(destFolder); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException) { return Result<ScriptExportResult>.Fail($"failed to create {destFolder}: {exception.Message}"); }
 
-        var csWriter = new CSharpWriter(program, new CSharpOptions
+        CodeTextIndex.PrepareNames(program);
+        var options = new CSharpOptions
         {
             Annotations = true,
             ShowAccessorMethods = true,
             BodyWriter = includeBodies ? (m, sb, w) => decompiler.WriteBody(m, sb, w) : null,
-        });
-        var cppWriter = new CppWriter(program, decompiler);
+        };
 
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var errors = new List<string>();
-        int processed = 0, exported = 0;
-        decompiler.BeginDocument(TimeSpan.FromMinutes(10), maxBytes: 256 * 1024);
-        try
-        {
-            foreach (int typeDef in typeDefs)
+        int exported = 0;
+        var baseNames = typeDefs.Select(typeDef => UniqueName(used, FileNameFor(program, typeDef))).ToList();
+        var budget = new ExportBudget();
+        OrderedParallel.Run(typeDefs.Count, () => (CSharp: new CSharpWriter(program, options), Cpp: new CppWriter(program, decompiler)), (writers, i) =>
             {
-                ct.ThrowIfCancellationRequested();
-                processed++;
-                string baseName = UniqueName(used, FileNameFor(program, typeDef));
+                int typeDef = typeDefs[i];
+                string baseName = baseNames[i];
+                decompiler.BeginDocument(budget.Remaining, maxBytes: 256 * 1024, ct);
                 try
                 {
-                    var csharpSource = csWriter.WriteType(typeDef);
+                    var csharpSource = writers.CSharp.WriteType(typeDef);
                     File.WriteAllText(Path.Combine(destFolder, baseName + ".cs"), csharpSource.Text, Utf8NoBom);
 
-                    var cppSource = cppWriter.WriteType(typeDef, includeBodies);
+                    var cppSource = writers.Cpp.WriteType(typeDef, includeBodies);
                     File.WriteAllText(Path.Combine(destFolder, baseName + ".cpp"), cppSource.Text, Utf8NoBom);
-                    exported++;
+                    return null;
                 }
                 catch (Exception caughtException) when (caughtException is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException
                                                or NullReferenceException or IOException or UnauthorizedAccessException)
                 {
-                    errors.Add($"{program.TypeName(typeDef, full: true)}: {caughtException.Message}");
+                    return $"{program.TypeName(typeDef, full: true)}: {caughtException.Message}";
                 }
-                if (processed % 25 == 0) progress?.Report($"Exporting scripts... {processed:N0} / {typeDefs.Count:N0}");
-            }
-        }
-        finally { decompiler.EndDocument(); }
+                finally { decompiler.EndDocument(); }
+            }, (int i, string? error) =>
+            {
+                if (error is null) exported++;
+                else errors.Add(error);
+                if ((i + 1) % 25 == 0) progress?.Report($"Exporting scripts... {i + 1:N0} / {typeDefs.Count:N0}");
+            }, ct);
         return Result<ScriptExportResult>.Ok(new ScriptExportResult(exported, errors));
     }
 

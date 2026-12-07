@@ -55,7 +55,7 @@ public static class CodeTextIndex
         finally { decompiler.EndDocument(); }
     }
 
-    private static void PrepareNames(Il2CppProgram program)
+    internal static void PrepareNames(Il2CppProgram program)
     {
         for (int typeDef = 0; typeDef < program.Types.Length; typeDef++) program.Names.Type(typeDef);
         for (int method = 0; method < program.Methods.Length; method++) program.Names.Method(method);
