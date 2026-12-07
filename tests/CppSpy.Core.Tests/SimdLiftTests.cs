@@ -175,6 +175,64 @@ public class SimdLiftTests
     }
 
     [Theory]
+    [InlineData(0x4C407820u, "ld1", 4)]
+    [InlineData(0x0C407820u, "ld1", 2)]
+    public void LoadStructureReadsConsecutiveWords(uint word, string mnemonic, int lanes)
+    {
+        Assert.Equal(mnemonic, Mnemonic(word));
+        AssertLifted(word);
+        var assign = Lift(word, Ret).Blocks.SelectMany(block => block.Stmts).OfType<Assign>().Single(a => a.Dst.Class == RegClass.Float);
+        var pack = Assert.IsType<Pack>(assign.Value);
+        Assert.Equal(4, pack.Lanes.Count);
+        for (int i = 0; i < lanes; i++)
+        {
+            var load = Assert.IsType<Load>(pack.Lanes[i]);
+            Assert.Equal(4, load.Bytes);
+            Assert.True(load.IsFloat);
+            AssertAddress(load.Addr, 4 * i);
+        }
+        for (int i = lanes; i < 4; i++) Assert.Equal(new FConst(0, false), pack.Lanes[i]);
+    }
+
+    [Theory]
+    [InlineData(0x4C007820u, "st1", 4)]
+    [InlineData(0x0C007820u, "st1", 2)]
+    public void StoreStructureWritesConsecutiveWords(uint word, string mnemonic, int lanes)
+    {
+        Assert.Equal(mnemonic, Mnemonic(word));
+        AssertLifted(word);
+        var stores = Lift(word, Ret).Blocks.SelectMany(block => block.Stmts).OfType<StoreStmt>().ToList();
+        Assert.Equal(lanes, stores.Count);
+        for (int i = 0; i < lanes; i++)
+        {
+            Assert.Equal(4, stores[i].Bytes);
+            var lane = Assert.IsType<Lane>(stores[i].Value);
+            Assert.Equal(i, lane.Index);
+            AssertAddress(stores[i].Address, 4 * i);
+        }
+    }
+
+    private static void AssertAddress(Expr address, int offset)
+    {
+        if (offset == 0)
+        {
+            AssertBaseRegister(address);
+            return;
+        }
+        var add = Assert.IsType<Bin>(address);
+        Assert.Equal(BinOp.Add, add.Op);
+        AssertBaseRegister(add.A);
+        Assert.Equal(offset, Assert.IsType<Const>(add.B).Value);
+    }
+
+    private static void AssertBaseRegister(Expr address)
+    {
+        var reference = Assert.IsType<VarRef>(address);
+        Assert.Equal(RegClass.Int, reference.Var.Class);
+        Assert.Equal(1, reference.Var.Reg);
+    }
+
+    [Theory]
     [InlineData(0x6E022020u, "ext", new uint[] { 0x2, 0x3, 0x4, 0xA1 })]
     [InlineData(0x6E026020u, "ext", new uint[] { 0x4, 0xA1, 0xA2, 0xA3 })]
     [InlineData(0x2E022020u, "ext", new uint[] { 0x2, 0xA1, 0, 0 })]

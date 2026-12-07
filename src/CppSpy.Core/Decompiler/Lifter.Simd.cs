@@ -159,4 +159,22 @@ public sealed partial class Lifter
     private static Expr LogicBin(BinOp op, Expr a, Expr b) => new Bin(op, a, b, 32);
 
     private static Expr LogicNot(Expr a) => new Un(UnOp.Not, a, 32);
+
+    private bool LiftStructure(ulong pc, uint word)
+    {
+        if (((word >> 12) & 0xF) != 0b0111 || ((word >> 16) & 0x3F) != 0 || ((word >> 23) & 1) != 0 || ((word >> 10) & 3) != 2) return false;
+        bool load = ((word >> 22) & 1) != 0, q = ((word >> 30) & 1) != 0;
+        int rt = (int)(word & 0x1F), rn = (int)((word >> 5) & 0x1F);
+        int lanes = q ? 4 : 2;
+        if (load)
+        {
+            var values = new List<Expr>();
+            for (int i = 0; i < lanes; i++) values.Add(new Load(Address(rn, 4 * i), 4, false, true));
+            while (values.Count < 4) values.Add(new FConst(0, false));
+            Emit(new Assign(V(rt), new Pack(values)), pc);
+            return true;
+        }
+        for (int i = 0; i < lanes; i++) Emit(new StoreStmt(Address(rn, 4 * i), new Lane(new VarRef(V(rt)), i), 4, true), pc);
+        return true;
+    }
 }
