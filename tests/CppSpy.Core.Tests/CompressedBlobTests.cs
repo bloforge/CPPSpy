@@ -76,4 +76,41 @@ public class CompressedBlobTests
         int position = 1;
         Assert.False(Constants.TryCompressedUInt32(new byte[] { 0x03 }, ref position, out _));
     }
+
+    [Fact]
+    public void ReadsConstructorTable()
+    {
+        using var reader = new BinaryReader(new MemoryStream(new byte[] { 0x02, 0x10, 0x00, 0x00, 0x00, 0x21, 0x00, 0x00, 0x00 }));
+        Assert.True(CustomAttributeAnalyzer.TryReadConstructors(reader, out uint[] constructors));
+        Assert.Equal(new uint[] { 0x10, 0x21 }, constructors);
+    }
+
+    [Fact]
+    public void EmptyConstructorTableIsAccepted()
+    {
+        using var reader = new BinaryReader(new MemoryStream(new byte[] { 0x00 }));
+        Assert.True(CustomAttributeAnalyzer.TryReadConstructors(reader, out uint[] constructors));
+        Assert.Empty(constructors);
+    }
+
+    [Fact]
+    public void ConstructorTableOneByteShortIsRefused()
+    {
+        using var reader = new BinaryReader(new MemoryStream(new byte[] { 0x01, 0x10, 0x00, 0x00 }));
+        Assert.False(CustomAttributeAnalyzer.TryReadConstructors(reader, out _));
+    }
+
+    [Fact]
+    public void CountLargerThanBlobIsRefused()
+    {
+        using var reader = new BinaryReader(new MemoryStream(new byte[] { 0x7F }));
+        Assert.False(CustomAttributeAnalyzer.TryReadConstructors(reader, out _));
+    }
+
+    [Fact]
+    public void TruncatedHeaderIsRefused()
+    {
+        using var reader = new BinaryReader(new MemoryStream(new byte[] { 0x80 }));
+        Assert.False(CustomAttributeAnalyzer.TryReadConstructors(reader, out _));
+    }
 }

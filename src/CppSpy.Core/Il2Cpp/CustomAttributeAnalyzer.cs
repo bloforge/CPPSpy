@@ -25,11 +25,7 @@ public sealed class CustomAttributeAnalyzer
 
         using var stream = new MemoryStream(_p.Meta.Data, blob.Start, blob.End - blob.Start, writable: false);
         using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
-        uint count = ReadCompressedUint(reader);
-        if (count > (blob.End - blob.Start) / 4) return [];
-
-        var constructors = new uint[count];
-        for (int i = 0; i < count; i++) constructors[i] = reader.ReadUInt32();
+        if (!TryReadConstructors(reader, out uint[] constructors)) return [];
 
         var lines = new List<string>();
         bool readable = true;
@@ -218,6 +214,23 @@ public sealed class CustomAttributeAnalyzer
     }
 
     private string TypeName(int typeDef) => _p.Names.OverrideType(typeDef) ?? _p.Types[typeDef].Name;
+
+    internal static bool TryReadConstructors(BinaryReader reader, out uint[] constructors)
+    {
+        constructors = [];
+        try
+        {
+            uint count = ReadCompressedUint(reader);
+            if (count > (reader.BaseStream.Length - reader.BaseStream.Position) / 4) return false;
+            constructors = new uint[count];
+            for (int i = 0; i < count; i++) constructors[i] = reader.ReadUInt32();
+            return true;
+        }
+        catch (Exception exception) when (exception is EndOfStreamException)
+        {
+            return false;
+        }
+    }
 
     private static uint ReadCompressedUint(BinaryReader reader)
     {
