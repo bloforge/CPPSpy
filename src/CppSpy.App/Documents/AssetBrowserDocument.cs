@@ -23,6 +23,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private readonly ComboBox _type = new() { Width = 180, Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _export = new() { Content = "export selected...", Padding = new Thickness(8, 2, 8, 2) };
     private readonly Button _exportPng = new() { Content = "export textures as png...", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 8, 0) };
+    private readonly Button _exportBundles = new() { Content = "export bundle files...", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 8, 0) };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
     private readonly DataGrid _grid = new();
     private readonly TextBox _preview = new();
@@ -56,12 +57,14 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         DockPanel.SetDock(_references, Dock.Left);
         DockPanel.SetDock(_export, Dock.Right);
         DockPanel.SetDock(_exportPng, Dock.Right);
+        DockPanel.SetDock(_exportBundles, Dock.Right);
         toolbar.Children.Add(_filter);
         toolbar.Children.Add(_type);
         toolbar.Children.Add(_hierarchy);
         toolbar.Children.Add(_references);
         toolbar.Children.Add(_export);
         toolbar.Children.Add(_exportPng);
+        toolbar.Children.Add(_exportBundles);
         toolbar.Children.Add(_status);
 
         _type.Items.Add(AllTypes);
@@ -109,6 +112,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         _export.Click += async (_, _) => await ExportSelectedAsync();
         _debounce.Tick += (_, _) => { _debounce.Stop(); ResetReferences(); ApplyFilter(); };
         _exportPng.Click += async (_, _) => await ExportTexturesAsPngAsync();
+        _exportBundles.Click += async (_, _) => await ExportBundlesAsync();
     }
 
     private void ApplyFilter()
@@ -173,6 +177,21 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
             return;
         }
         _openHierarchy(row);
+    }
+
+    private async Task ExportBundlesAsync()
+    {
+        if (_catalog.Bundles.Count == 0)
+        {
+            _status.Text = "no bundles in this file";
+            return;
+        }
+        var dialog = new OpenFolderDialog { Title = "Choose a folder for the bundle files" };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        string folder = dialog.FolderName;
+        _status.Text = "exporting bundle files...";
+        var result = await Task.Run(() => BundleExporter.ExportAll(_catalog.Bundles, folder));
+        _status.Text = result.IsOk ? $"exported {result.Value:N0} bundle file(s)" : result.Error!;
     }
 
     private async Task ExportSelectedAsync()
