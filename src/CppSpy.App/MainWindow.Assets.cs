@@ -9,10 +9,21 @@ namespace CppSpy.App;
 
 public partial class MainWindow
 {
+    private sealed record LoadedAssets(Workspace Workspace, AssetCatalog Catalog, string Title, IReadOnlySet<string> Paths);
+
+    private LoadedAssets? _loadedAssets;
+
     private async Task BrowseUnityAssetsAsync()
     {
-        if (_ws is null) return;
+        if (await LoadAssetsAsync() is not { } loaded) return;
+        OpenAssetBrowser(loaded, null);
+    }
+
+    private async Task<LoadedAssets?> LoadAssetsAsync()
+    {
+        if (_ws is null) return null;
         var workspace = _ws;
+        if (_loadedAssets is { } cached && cached.Workspace == workspace) return cached;
         List<(string Name, byte[] Bytes)> files;
         string title;
         var loadedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -22,17 +33,17 @@ public partial class MainWindow
             loadedPaths.Add(Path.GetFullPath(archivePath));
             SetBusy(true, "reading unity assets...");
             var loaded = await Task.Run(() => ReadArchiveAssets(archivePath));
-            if (workspace != _ws) return;
+            if (workspace != _ws) return null;
             if (!loaded.IsOk)
             {
                 SetBusy(false, loaded.Error!);
-                return;
+                return null;
             }
             files = loaded.Value!;
             if (files.Count == 0)
             {
                 SetBusy(false, $"no unity asset files in {PathDisplay.Mask(archivePath)}");
-                return;
+                return null;
             }
         }
         else
@@ -42,13 +53,13 @@ public partial class MainWindow
                 Title = "Choose a Unity asset file",
                 Filter = "Unity asset files|*.assets;*.sharedAssets*;*.unity3d;*.bundle;*.split0;globalgamemanagers*;level*|All files (*.*)|*.*",
             };
-            if (dialog.ShowDialog(this) != true) return;
+            if (dialog.ShowDialog(this) != true) return null;
             title = Path.GetFileName(dialog.FileName);
             var loaded = await Task.Run(() => ReadFileAssets(dialog.FileName));
             if (!loaded.IsOk)
             {
                 StatusState.Text = loaded.Error!;
-                return;
+                return null;
             }
             files = loaded.Value!;
             string folder = Path.GetDirectoryName(dialog.FileName) ?? "";
@@ -57,16 +68,26 @@ public partial class MainWindow
 
         SetBusy(true, "reading unity assets...");
         var catalog = await Task.Run(() => AssetCatalog.Load(files));
-        if (workspace != _ws) return;
+        if (workspace != _ws) return null;
         SetBusy(false, $"read {catalog.Rows.Count:N0} object(s) from {title}");
         if (catalog.Rows.Count == 0)
         {
             StatusState.Text = catalog.Skipped.Count > 0 ? catalog.Skipped[0] : $"no objects in {title}";
-            return;
+            return null;
         }
-        OpenDoc($"assets:{title}", () =>
+        var result = new LoadedAssets(workspace, catalog, title, loadedPaths);
+        if (workspace.ArchivePath is not null) _loadedAssets = result;
+        return result;
+    }
+
+    private void OpenAssetBrowser(LoadedAssets loaded, MonoScriptInfo? script)
+    {
+        var (workspace, catalog, title, _) = loaded;
+        string key = script is null ? $"assets:{title}" : $"assets:{title}:{script.Namespace}.{script.ClassName}";
+        OpenDoc(key, () =>
         {
-            var doc = new AssetBrowserDocument(title, catalog, () => workspace.Il2Cpp, OpenHierarchy, loadedPaths);
+            var doc = new AssetBrowserDocument(title, catalog, () => workspace.Il2Cpp, OpenHierarchy, loaded.Paths, script);
+            doc.OpenClassRequested += OpenClassOfScript;
             return (doc, doc.Title);
         }, preview: false);
     }

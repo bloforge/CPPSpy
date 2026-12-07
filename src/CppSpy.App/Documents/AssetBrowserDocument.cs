@@ -25,6 +25,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private readonly Button _references = new() { Content = "references", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(8, 2, 8, 2) };
     private IReadOnlyList<AssetRow>? _referenceRows;
     private int _referenceGeneration;
+    private readonly IReadOnlyList<AssetRow> _source;
     private readonly TextBox _filter = new() { Width = 240, Margin = new Thickness(0, 0, 8, 0) };
     private readonly ComboBox _type = new() { Width = 180, Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _export = new() { Content = "export selected...", Padding = new Thickness(8, 2, 8, 2) };
@@ -39,22 +40,25 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private readonly IReadOnlySet<string> _loadedPaths;
     private int _previewGeneration;
 
-    public AssetBrowserDocument(string title, AssetCatalog catalog, Func<Il2CppProgram?> program, Action<AssetRow> openHierarchy, IReadOnlySet<string> loadedPaths)
+    public AssetBrowserDocument(string title, AssetCatalog catalog, Func<Il2CppProgram?> program, Action<AssetRow> openHierarchy, IReadOnlySet<string> loadedPaths, MonoScriptInfo? script = null)
     {
         _catalog = catalog;
         _program = program;
         _openHierarchy = openHierarchy;
         _loadedPaths = loadedPaths;
-        Title = title;
-        Key = $"assets:{title}";
+        _source = script is null ? catalog.Rows : ScriptLinks.RowsOf(catalog.Rows, script);
+        Title = script is null ? title : $"{script.ClassName} assets";
+        Key = script is null ? $"assets:{title}" : $"assets:{title}:{script.Namespace}.{script.ClassName}";
         BuildLayout();
-        _grid.ItemsSource = catalog.Rows;
+        _grid.ItemsSource = _source;
         ApplyFilter();
     }
 
     public string Key { get; }
 
     public string Title { get; }
+
+    public event Action<MonoScriptInfo>? OpenClassRequested;
 
     public void RefreshContent() { }
 
@@ -99,7 +103,11 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         {
             if (ItemsControl.ContainerFromElement(_grid, e.OriginalSource as DependencyObject) is DataGridRow row) row.IsSelected = true;
         };
+        var openClass = MenuEntry("Open Class", () => { if (SelectedRow() is { } selected && ScriptLinks.ScriptOfRow(selected) is { } selectedScript) OpenClassRequested?.Invoke(selectedScript); });
         var menu = new ContextMenu();
+        menu.Opened += (_, _) => openClass.IsEnabled = SelectedRow() is { } selected && ScriptLinks.ScriptOfRow(selected) is not null;
+        menu.Items.Add(openClass);
+        menu.Items.Add(new Separator());
         menu.Items.Add(MenuEntry("Replace from File...", async () => await ReplaceFromFileAsync()));
         menu.Items.Add(MenuEntry("Edit Text...", async () => await EditTextAsync()));
         menu.Items.Add(MenuEntry("Edit Script Values...", async () => await EditScriptValuesAsync()));
@@ -144,9 +152,9 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private void ApplyFilter()
     {
         string? typeName = _type.SelectedItem is string selected && selected != AllTypes ? selected : null;
-        var shown = _referenceRows ?? AssetCatalog.Filter(_catalog.Rows, _filter.Text, typeName);
+        var shown = _referenceRows ?? AssetCatalog.Filter(_source, _filter.Text, typeName);
         _grid.ItemsSource = shown;
-        _status.Text = $"{shown.Count:N0} of {_catalog.Rows.Count:N0} objects" +
+        _status.Text = $"{shown.Count:N0} of {_source.Count:N0} objects" +
                        (_catalog.Skipped.Count > 0 ? $"; {_catalog.Skipped.Count:N0} file(s) could not be read" : string.Empty);
     }
 
@@ -189,7 +197,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         long pathId = row.Object.PathId;
         var referrers = await Task.Run(() => ObjectReferences.Referrers(file, pathId).ToHashSet());
         if (generation != _referenceGeneration) return;
-        _referenceRows = _catalog.Rows.Where(r => ReferenceEquals(r.Serialized, file) && referrers.Contains(r.Object)).ToList();
+        _referenceRows = _source.Where(r => ReferenceEquals(r.Serialized, file) && referrers.Contains(r.Object)).ToList();
         _references.Content = "all objects";
         _grid.ItemsSource = _referenceRows;
         _status.Text = $"{_referenceRows.Count:N0} object(s) refer to path id {pathId}";

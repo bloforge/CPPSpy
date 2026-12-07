@@ -77,6 +77,7 @@ public partial class MainWindow : Window
         Sidebar.ExportScriptsRequested += async nodes => await ExportSelectedScriptsAsync(nodes);
         Sidebar.FindUsagesRequested += async node => await FindUsagesAsync(node);
         Sidebar.HierarchyRequested += async node => await ShowTypeHierarchyAsync(HierarchyRoot(node.Tag));
+        Sidebar.FindAssetsRequested += async node => await FindAssetsForTypeAsync(node.Tag);
         Sidebar.HookRequested += async (node, action) => await HookAsync(node, action);
         Sidebar.RemoveHookRequested += RemoveHook;
         Sidebar.ToggleHookRequested += ToggleHook;

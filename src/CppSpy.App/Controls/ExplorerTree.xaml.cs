@@ -28,6 +28,7 @@ public partial class ExplorerTree : UserControl
     public event Action<IReadOnlyList<ExplorerNode>>? ExportScriptsRequested;
     public event Action<ExplorerNode>? FindUsagesRequested;
     public event Action<ExplorerNode>? HierarchyRequested;
+    public event Action<ExplorerNode>? FindAssetsRequested;
     public event Action<ExplorerNode, HookAction>? HookRequested;
     public event Action<ExplorerNode>? RemoveHookRequested;
     public event Action<ExplorerNode>? ToggleHookRequested;
@@ -159,6 +160,7 @@ public partial class ExplorerTree : UserControl
         bool managedMethod = tag is MethodTag or Function { Il2CppMethod: >= 0 };
         FindUsagesItem.Visibility = tag is MethodTag or FieldTag or TypeTag or ScriptTag or LiteralTag or PropertyTag or EventTag ? Visibility.Visible : Visibility.Collapsed;
         HierarchyItem.Visibility = tag is MethodTag or TypeTag or ScriptTag ? Visibility.Visible : Visibility.Collapsed;
+        FindAssetsItem.Visibility = tag is TypeTag or ScriptTag ? Visibility.Visible : Visibility.Collapsed;
         HookItem.Visibility = managedMethod || tag is PropertyTag or FieldTag or ScriptTag or TypeTag or LiteralTag ? Visibility.Visible : Visibility.Collapsed;
         HookReturnItem.Visibility = managedMethod ? Visibility.Visible : Visibility.Collapsed;
         HookCustomItem.Visibility = HookReturnItem.Visibility;
@@ -193,6 +195,11 @@ public partial class ExplorerTree : UserControl
     private void OnMenuRevertPatch(object sender, RoutedEventArgs e)
     {
         if (_menuNode is { Model: { Tag: Patch } model }) RevertPatchRequested?.Invoke(model);
+    }
+
+    private void OnMenuFindAssets(object sender, RoutedEventArgs e)
+    {
+        if (_menuNode is { Model: { Tag: not null } model }) FindAssetsRequested?.Invoke(model);
     }
 
     private void OnMenuHierarchy(object sender, RoutedEventArgs e)
