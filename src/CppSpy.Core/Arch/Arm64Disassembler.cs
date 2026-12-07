@@ -44,6 +44,7 @@ public static class Arm64Disassembler
 
     public static Result<IReadOnlyList<Instruction>> DisassembleRange(BinaryImage image, ulong address, int size)
     {
+        if (ArchGate.Refusal(image, "disassembly") is { } refusal) return Result<IReadOnlyList<Instruction>>.Fail(refusal);
         if (image.ReadAt(address, size) is not { } memory)
             return Result<IReadOnlyList<Instruction>>.Fail($"address 0x{address:X} is not mapped in the file");
         return Result<IReadOnlyList<Instruction>>.Ok(Disassemble(memory.Span, address));

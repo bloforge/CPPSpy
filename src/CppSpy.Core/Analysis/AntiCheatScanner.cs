@@ -1,3 +1,4 @@
+using CppSpy.Core.Arch;
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using CppSpy.Core.Decompiler;
@@ -42,6 +43,7 @@ public static class AntiCheatScanner
     public static List<AntiCheatFinding> Scan(Il2CppProgram program, MethodDecompiler decompiler, IReadOnlyList<int> typeDefs,
         IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
+        ArchGate.Require(program.Image, "anti-cheat scan");
         var options = new ParallelOptions { CancellationToken = cancellationToken, MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) };
         var candidates = AntiCheatCandidates.Find(program, decompiler, options);
         using var writers = new ThreadLocal<CSharpWriter>(() => new CSharpWriter(program, new CSharpOptions

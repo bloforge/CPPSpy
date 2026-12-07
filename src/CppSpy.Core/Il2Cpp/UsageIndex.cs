@@ -1,3 +1,4 @@
+using CppSpy.Core.Arch;
 using System.Collections.Concurrent;
 using CppSpy.Core.Decompiler;
 
@@ -71,6 +72,7 @@ public sealed class UsageIndex
 
     public void ScanFieldAccesses(MethodDecompiler decompiler, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
+        ArchGate.Require(_program.Image, "field access scan");
         var lifter = new MethodLifter(decompiler.Environment);
         var methods = _program.Methods.Where(m => m.Address != 0).GroupBy(m => m.Address).Select(g => g.First().Index).ToList();
         var found = new ConcurrentBag<(int Field, Use Use)>();

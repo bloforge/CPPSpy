@@ -14,6 +14,7 @@ public static class InstructionSearch
 
     public static List<SearchHit> Find(BinaryImage image, string query, int limit = 500, CancellationToken cancellationToken = default)
     {
+        ArchGate.Require(image, "instruction search");
         query = query.Trim();
         var hits = new List<SearchHit>();
         if (query.Length == 0 || limit <= 0) return hits;

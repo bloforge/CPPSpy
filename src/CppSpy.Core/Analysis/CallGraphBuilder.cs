@@ -1,3 +1,4 @@
+using CppSpy.Core.Arch;
 using System.Text;
 
 namespace CppSpy.Core.Analysis;
@@ -12,6 +13,7 @@ public static class CallGraphBuilder
 {
     public static CallGraphResult Build(BinaryImage image, Function root, int depth = 2, int maxNodes = 300)
     {
+        ArchGate.Require(image, "call graph");
         return Walk(root.Addr, root.DisplayName, depth, maxNodes,
             address => Callees(image, address),
             address => Callers(image, address),

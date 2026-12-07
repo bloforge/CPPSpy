@@ -9,6 +9,7 @@ public static class JumpTableResolver
 
     public static void Resolve(BinaryImage image, Function function)
     {
+        if (!image.IsArm64) return;
         function.JumpTables.Clear();
         var instructions = function.Instructions;
         var words = instructions.Select(WordOf).ToArray();

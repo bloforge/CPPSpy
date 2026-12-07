@@ -13,6 +13,7 @@ public static class PseudoC
 
     public static string Generate(BinaryImage image, Function function)
     {
+        if (ArchGate.Refusal(image, "pseudocode") is { } refusal) return refusal;
         if (function.Instructions.Count == 0)
             return $"{Banner}\n// (function not disassembled)";
         var generator = new Generator(image, function);

@@ -228,6 +228,7 @@ public sealed class BinaryImage
 {
     public required string Path { get; init; }
     public string Arch { get; init; } = "arm64-v8a";
+    public bool IsArm64 => Arch == "arm64-v8a";
     public ulong BaseAddr { get; init; }
     public string? SoName { get; init; }
     public required IReadOnlyList<Section> Sections { get; init; }

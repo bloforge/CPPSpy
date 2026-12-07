@@ -8,7 +8,7 @@ public class ElfMachineTests
 {
     private const ulong Slot = 0x1000, Addend = 0x2000;
 
-    private static byte[] MakeElf(ushort machine, uint relocationType)
+    internal static byte[] MakeElf(ushort machine, uint relocationType)
     {
         var raw = new byte[272];
         raw[0] = 0x7F; raw[1] = (byte)'E'; raw[2] = (byte)'L'; raw[3] = (byte)'F';

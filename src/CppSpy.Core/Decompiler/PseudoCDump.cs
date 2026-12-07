@@ -1,3 +1,4 @@
+using CppSpy.Core.Arch;
 using CppSpy.Core.Analysis;
 
 namespace CppSpy.Core.Decompiler;
@@ -6,15 +7,19 @@ public static class PseudoCDump
 {
     private const int ReportEvery = 500;
 
-    public static List<Function> Targets(BinaryImage image) =>
-        image.Functions
+    public static List<Function> Targets(BinaryImage image)
+    {
+        ArchGate.Require(image, "pseudocode dump");
+        return image.Functions
             .Where(function => !function.IsPlt && function.Size > 0)
             .OrderBy(function => function.Addr)
             .ToList();
+    }
 
     public static void Write(BinaryImage image, IReadOnlyList<Function> functions, TextWriter writer,
                              IProgress<string>? progress, CancellationToken cancellationToken)
     {
+        ArchGate.Require(image, "pseudocode dump");
         writer.Write(PseudoC.Banner + "\n\n");
         for (int done = 0; done < functions.Count; done++)
         {

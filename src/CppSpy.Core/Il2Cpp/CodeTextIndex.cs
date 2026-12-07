@@ -1,3 +1,4 @@
+using CppSpy.Core.Arch;
 using CppSpy.Core.Decompiler;
 
 namespace CppSpy.Core.Il2Cpp;
@@ -13,6 +14,7 @@ public static class CodeTextIndex
 
     public static CodeTextSearch Search(MethodDecompiler decompiler, string query, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
+        ArchGate.Require(decompiler.Program.Image, "code search");
         var program = decompiler.Program;
         var own = new MethodDecompiler(program);
         PrepareNames(program);

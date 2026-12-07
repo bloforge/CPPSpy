@@ -8,4 +8,9 @@ public static class ArchGate
 
     public static string? Refusal(BinaryImage image, string what) =>
         IsArm64(image) ? null : $"{what} needs arm64-v8a code, and this library is {image.Arch}";
+
+    public static void Require(BinaryImage image, string what)
+    {
+        if (Refusal(image, what) is { } refusal) throw new NotSupportedException(refusal);
+    }
 }

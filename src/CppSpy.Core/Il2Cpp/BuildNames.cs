@@ -16,6 +16,7 @@ internal sealed class BuildNames
 
     public ulong Fingerprint(int methodIndex)
     {
+        if (!_program.Image.IsArm64) return 0;
         ulong address = _program.Methods[methodIndex].Address;
         ulong size = _program.Image.FunctionAt(address)?.Size ?? 0;
         if (size == 0 || _program.Image.ReadAt(address, (int)Math.Min(size, int.MaxValue)) is not { } code) return 0;
