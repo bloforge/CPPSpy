@@ -1,70 +1,88 @@
+using System.Text;
 using CppSpy.Core.Il2Cpp;
 
 namespace CppSpy.Core.Assets;
 
 public static class AssetExporter
 {
-    public static Result<byte[]> Bytes(AssetRow row) => row.TypeName switch
-    {
-        "TextAsset" => row.Serialized.TextAssetBytes(row.Object),
-        "Font" => FontBytes(row),
-        _ => row.Serialized.ObjectBytes(row.Object),
-    };
+    private sealed record Output(byte[] Bytes, string Extension);
 
-    private static Result<byte[]> FontBytes(AssetRow row)
-    {
-        var raw = row.Serialized.ObjectBytes(row.Object);
-        return raw.IsOk ? FontFile.Extract(raw.Value!) : raw;
-    }
+    private static readonly UTF8Encoding Utf8 = new(false);
 
-    public static string FileNameFor(AssetRow row, ISet<string> used, bool json = false, byte[]? data = null)
+    public static bool CanConvert(AssetRow row) => row.TypeName is "Texture2D" or "AudioClip" or "Mesh" or "Font" or "TextAsset";
+
+    public static string FileNameFor(AssetRow row, ISet<string> used, string extension = ".bin")
     {
         string stem = !string.IsNullOrWhiteSpace(row.Name) ? row.Name : row.ScriptName.Length > 0 ? row.ScriptName : row.TypeName;
-        string extension = json ? ".json" : row.TypeName == "TextAsset" ? ".bytes" : row.TypeName == "Font" && data is not null ? FontFile.Extension(data) : ".bin";
         return ModuleFileName.Pick($"{stem}_{row.Object.PathId}{extension}", used);
     }
 
-    public static Result<int> ExportJson(IReadOnlyList<AssetRow> rows, string folder)
-    {
-        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
-        int written = 0;
-        foreach (var row in rows)
+    public static Result<int> ExportJson(IReadOnlyList<AssetRow> rows, string folder) =>
+        WriteAll(rows, folder, row => Text(TreeObjectReader.Json(row.Serialized, row.Object), ".json"));
+
+    public static Result<int> ExportAll(IReadOnlyList<AssetRow> rows, string folder, Il2CppProgram? program = null) =>
+        WriteAll(rows, folder, row =>
         {
-            var json = TreeObjectReader.Json(row.Serialized, row.Object);
-            if (!json.IsOk) return Result<int>.Fail(json.Error!);
-            string name = FileNameFor(row, used, json: true);
-            string target = Path.GetFullPath(Path.Combine(folder, name));
-            if (!string.Equals(Path.GetDirectoryName(target), root, StringComparison.OrdinalIgnoreCase)) return Result<int>.Fail("export name would leave the folder");
-            try
-            {
-                File.WriteAllText(target, json.Value!, new System.Text.UTF8Encoding(false));
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                return Result<int>.Fail($"cannot write {name}: {exception.Message}");
-            }
-            written++;
+            if (row.TypeName == "TextAsset") return Wrap(row.Serialized.TextAssetBytes(row.Object), ".bytes");
+            if (row.Script is null && !AssetPreview.DecodesFromTree(row)) return Wrap(row.Serialized.ObjectBytes(row.Object), ".bin");
+            var values = AssetPreview.ScriptValues(row, program);
+            return values.IsOk ? Text(values, ".json") : Wrap(row.Serialized.ObjectBytes(row.Object), ".bin");
+        });
+
+    public static Result<int> ExportConverted(IReadOnlyList<AssetRow> rows, string folder, IReadOnlyDictionary<string, StreamSource> streams) =>
+        WriteAll(rows, folder, row => Convert(row, streams));
+
+    private static Result<Output> Convert(AssetRow row, IReadOnlyDictionary<string, StreamSource> streams)
+    {
+        switch (row.TypeName)
+        {
+            case "Texture2D":
+                return Wrap(TextureExporter.Png(row, streams), ".png");
+            case "TextAsset":
+                return Wrap(row.Serialized.TextAssetBytes(row.Object), ".bytes");
+            case "Mesh":
+                var mesh = MeshReader.Read(row.Serialized, row.Object, streams);
+                return mesh.IsOk ? Text(Result<string>.Ok(MeshObj.Write(mesh.Value!)), ".obj") : Result<Output>.Fail(mesh.Error!);
+            case "AudioClip":
+                var clip = AudioClipReader.Read(row.Serialized, row.Object);
+                if (!clip.IsOk) return Result<Output>.Fail(clip.Error!);
+                var sound = AudioClipReader.ToExport(clip.Value!, streams);
+                return sound.IsOk ? Result<Output>.Ok(new Output(sound.Value!.Bytes, sound.Value.Extension)) : Result<Output>.Fail(sound.Error!);
+            case "Font":
+                var raw = row.Serialized.ObjectBytes(row.Object);
+                var font = raw.IsOk ? FontFile.Extract(raw.Value!) : raw;
+                return font.IsOk ? Wrap(font, FontFile.Extension(font.Value!)) : Result<Output>.Fail(font.Error!);
+            default:
+                return Result<Output>.Fail($"{row.TypeName} objects cannot be converted");
         }
-        return Result<int>.Ok(written);
     }
 
-    public static Result<int> ExportAll(IReadOnlyList<AssetRow> rows, string folder, Il2CppProgram? program = null)
+    private static Result<Output> Wrap(Result<byte[]> bytes, string extension) =>
+        bytes.IsOk ? Result<Output>.Ok(new Output(bytes.Value!, extension)) : Result<Output>.Fail(bytes.Error!);
+
+    private static Result<Output> Text(Result<string> text, string extension) =>
+        text.IsOk ? Result<Output>.Ok(new Output(Utf8.GetBytes(text.Value!), extension)) : Result<Output>.Fail(text.Error!);
+
+    private static Result<int> WriteAll(IReadOnlyList<AssetRow> rows, string folder, Func<AssetRow, Result<Output>> make)
     {
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        string? failure = null;
         int written = 0;
         foreach (var row in rows)
         {
-            var values = row.Script is null && !AssetPreview.DecodesFromTree(row) ? null : AssetPreview.ScriptValues(row, program).Value;
-            var bytes = values is null ? Bytes(row) : Result<byte[]>.Ok(System.Text.Encoding.UTF8.GetBytes(values));
-            if (!bytes.IsOk) return Result<int>.Fail(bytes.Error!);
-            string name = FileNameFor(row, used, values is not null, bytes.Value);
+            var output = make(row);
+            if (!output.IsOk)
+            {
+                failure ??= output.Error;
+                continue;
+            }
+            string name = FileNameFor(row, used, output.Value!.Extension);
             string target = Path.GetFullPath(Path.Combine(folder, name));
             if (!string.Equals(Path.GetDirectoryName(target), root, StringComparison.OrdinalIgnoreCase)) return Result<int>.Fail("export name would leave the folder");
             try
             {
-                File.WriteAllBytes(target, bytes.Value!);
+                File.WriteAllBytes(target, output.Value.Bytes);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
@@ -72,6 +90,6 @@ public static class AssetExporter
             }
             written++;
         }
-        return Result<int>.Ok(written);
+        return written == 0 && failure is not null ? Result<int>.Fail(failure) : Result<int>.Ok(written);
     }
 }

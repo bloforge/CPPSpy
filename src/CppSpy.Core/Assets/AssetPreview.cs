@@ -23,6 +23,7 @@ public static class AssetPreview
             "Transform" or "RectTransform" => DescribeTransform(file, obj),
             "MonoBehaviour" => DescribeBehaviour(row, program),
             "Texture2D" => DescribeTexture(row),
+            "AudioClip" => DescribeSound(file, obj),
             _ => DescribeUnknown(file, obj),
         };
     }
@@ -78,6 +79,16 @@ public static class AssetPreview
             : $"inline, {texture.DataSize:N0} bytes";
         return $"name: {texture.Name}\nsize: {texture.Width} x {texture.Height}\nformat: {TextureFormats.Name(texture.Format)}\n" +
                $"mip levels: {texture.MipCount}\nimages: {texture.ImageCount}\ndata: {data}";
+    }
+
+    private static string DescribeSound(SerializedFile file, SerializedObject obj)
+    {
+        var read = AudioClipReader.Read(file, obj);
+        if (!read.IsOk) return read.Error!;
+        var clip = read.Value!;
+        string length = clip.Length.ToString("0.##", CultureInfo.InvariantCulture);
+        return $"name: {clip.Name}\nlength: {length} seconds\nchannels: {clip.Channels}\nfrequency: {clip.Frequency:N0} Hz\ndata: {clip.Size:N0} bytes" +
+               (clip.Source.Length > 0 ? $" in {clip.Source}" : "");
     }
 
     private static string DescribeScript(MonoScriptInfo? script) =>

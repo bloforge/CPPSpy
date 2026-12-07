@@ -32,7 +32,7 @@ public class AssetCatalogTests
     [Fact]
     public void ExportNameCannotLeaveTheFolder()
     {
-        string name = AssetExporter.FileNameFor(Row("../../evil", "TextAsset", 7), new HashSet<string>());
+        string name = AssetExporter.FileNameFor(Row("../../evil", "TextAsset", 7), new HashSet<string>(), ".bytes");
 
         Assert.Equal(".._.._evil_7.bytes", name);
         Assert.Equal(name, Path.GetFileName(name));

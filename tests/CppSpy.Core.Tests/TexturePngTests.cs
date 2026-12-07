@@ -118,7 +118,7 @@ public class TexturePngTests
         try
         {
             var row = catalog.Rows.Single();
-            var result = TextureExporter.ExportAll([row], folder);
+            var result = AssetExporter.ExportConverted([row], folder, catalog.Streams);
 
             Assert.True(result.IsOk, result.Error);
             Assert.Equal(1, result.Value);
