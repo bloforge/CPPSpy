@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace CppSpy.Core.Assets;
 
-public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<string> Skipped)
+public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<string> Skipped, IReadOnlyDictionary<string, byte[]> Streams)
 {
     private static readonly Regex AssetNamePattern = new(
         @"(\.assets|\.sharedassets\d*|\.unity3d|\.bundle|\.split\d+|globalgamemanagers(\.assets)?|level\d+)$",
@@ -14,16 +14,25 @@ public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<st
 
     public static bool IsAssetName(string name) => AssetNamePattern.IsMatch(Path.GetFileName(name));
 
+    public static bool IsStreamName(string name) => Path.GetFileName(name).EndsWith(".resS", StringComparison.OrdinalIgnoreCase);
+
     public static AssetCatalog Load(IEnumerable<(string Name, byte[] Bytes)> files)
     {
         var rows = new List<AssetRow>();
         var skipped = new List<string>();
-        foreach (var (name, bytes) in JoinSplits(files))
+        var streams = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        var assets = new List<(string Name, byte[] Bytes)>();
+        foreach (var file in files)
+        {
+            if (IsStreamName(file.Name)) streams.TryAdd(Path.GetFileName(file.Name), file.Bytes);
+            else assets.Add(file);
+        }
+        foreach (var (name, bytes) in JoinSplits(assets))
         {
             if (bytes.AsSpan().StartsWith(BundleSignature)) AddBundle(name, bytes, rows, skipped);
             else AddSerialized(name, bytes, rows, skipped, reportFailure: true);
         }
-        return new AssetCatalog(ResolveScripts(rows), skipped);
+        return new AssetCatalog(ResolveScripts(rows), skipped, streams);
     }
 
     internal static IEnumerable<(string Name, byte[] Bytes)> JoinSplits(IEnumerable<(string Name, byte[] Bytes)> files)

@@ -82,7 +82,7 @@ public partial class MainWindow
         if (!opened.IsOk) return Result<List<(string Name, byte[] Bytes)>>.Fail(opened.Error!);
         using var archive = opened.Value!;
         var files = new List<(string, byte[])>();
-        foreach (var name in archive.AllFileNames().Where(AssetCatalog.IsAssetName))
+        foreach (var name in archive.AllFileNames().Where(name => AssetCatalog.IsAssetName(name) || AssetCatalog.IsStreamName(name)))
         {
             var read = archive.Read(name);
             if (read.IsOk) files.Add((name, read.Value!));
@@ -98,6 +98,7 @@ public partial class MainWindow
             for (int index = 1; File.Exists($"{stem}.split{index}"); index++) paths.Add($"{stem}.split{index}");
         string scripts = Path.Combine(Path.GetDirectoryName(path) ?? "", "globalgamemanagers.assets");
         if (File.Exists(scripts) && !paths.Contains(scripts, StringComparer.OrdinalIgnoreCase)) paths.Add(scripts);
+        paths.AddRange(Directory.EnumerateFiles(Path.GetDirectoryName(path) ?? "", "*.resS"));
         try
         {
             return Result<List<(string Name, byte[] Bytes)>>.Ok(paths.Select(file => (Path.GetFileName(file), File.ReadAllBytes(file))).ToList());

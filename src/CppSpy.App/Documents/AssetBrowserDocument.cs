@@ -204,7 +204,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
         string folder = dialog.FolderName;
         _status.Text = $"exporting {rows.Count:N0} texture(s) as png...";
-        var result = await Task.Run(() => TextureExporter.ExportAll(rows, folder));
+        var result = await Task.Run(() => TextureExporter.ExportAll(rows, folder, _catalog.Streams));
         _status.Text = result.IsOk ? $"exported {result.Value:N0} texture(s) as png" : result.Error!;
     }
 }

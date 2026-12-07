@@ -131,4 +131,41 @@ public class TexturePngTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    private static byte[] StreamedTextureFile() =>
+        BuildSerialized(17, [(28, false)], [(7, 0, new Writer().Prefixed("tex").I32(0).Byte(0).Byte(0).Pad4()
+            .I32(2).I32(1).I32(8).I32(0).I32(4).I32(1).Byte(1).Byte(0).Byte(0).Byte(0).Pad4()
+            .I32(0).I32(1).I32(2)
+            .I32(1).I32(0).I32(0).I32(1).I32(1).I32(1)
+            .I32(0).I32(1).I32(0).I32(0).I64(4).U32(8).Prefixed("archive:/CAB-1/CAB-1.resS").ToArray())]);
+
+    [Fact]
+    public void StreamedTexturePixelsComeFromTheResFile()
+    {
+        byte[] resS = [9, 9, 9, 9, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 9, 9];
+        var catalog = AssetCatalog.Load([("level0", StreamedTextureFile()), ("CAB-1.resS", resS)]);
+
+        Assert.Single(catalog.Rows);
+        Assert.True(catalog.Streams.ContainsKey("CAB-1.resS"));
+        var png = TextureExporter.Png(catalog.Rows[0], catalog.Streams);
+
+        Assert.True(png.IsOk, png.Error);
+        Assert.Equal([0, 1, 2, 3, 4, 5, 6, 7, 8], Inflate(FirstIdatData(png.Value!)));
+    }
+
+    [Fact]
+    public void StreamedTextureNamesTheMissingResFile()
+    {
+        var catalog = AssetCatalog.Load([("level0", StreamedTextureFile())]);
+
+        Assert.Equal("texture pixels are in CAB-1.resS, which is not loaded", TextureExporter.Png(catalog.Rows[0], catalog.Streams).Error);
+    }
+
+    [Fact]
+    public void StreamedTextureRefusesAResFileThatIsTooShort()
+    {
+        var catalog = AssetCatalog.Load([("level0", StreamedTextureFile()), ("CAB-1.resS", [9, 9, 9])]);
+
+        Assert.Equal("CAB-1.resS is shorter than the texture data", TextureExporter.Png(catalog.Rows[0], catalog.Streams).Error);
+    }
 }
