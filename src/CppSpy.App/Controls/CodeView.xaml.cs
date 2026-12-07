@@ -33,6 +33,7 @@ public partial class CodeView : UserControl
         Editor.TextArea.TextView.MouseLeave += (_, _) => SetHover(null);
         Editor.TextArea.PreviewMouseLeftButtonDown += OnMouseDown;
         Editor.TextArea.PreviewKeyDown += OnKeyDown;
+        Editor.PreviewMouseRightButtonDown += OnPreviewRightDown;
         PreviewKeyUp += (_, e) => { if (e.Key is Key.LeftCtrl or Key.RightCtrl) SetHover(null); };
 
         ThemeBus.Changed += ApplyTheme;
@@ -41,6 +42,7 @@ public partial class CodeView : UserControl
     }
 
     public event Action<CodeRef>? RefActivated;
+    public event Action<CodeRef, IReadOnlyList<string>>? VariableRenameRequested;
 
     public Func<CodeRef, string?>? TooltipProvider { get; set; }
 
@@ -104,8 +106,9 @@ public partial class CodeView : UserControl
     {
         var reference = RefAtMouse(e);
         bool control = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
-        SetHover(control ? reference : null);
-        Editor.TextArea.TextView.Cursor = control && reference is not null ? Cursors.Hand : Cursors.IBeam;
+        bool navigable = reference is { Kind: not RefKind.Variable };
+        SetHover(control && navigable ? reference : null);
+        Editor.TextArea.TextView.Cursor = control && navigable ? Cursors.Hand : Cursors.IBeam;
         Editor.TextArea.TextView.ToolTip = reference is { } hoveredReference ? TooltipProvider?.Invoke(hoveredReference) : null;
     }
 
@@ -119,7 +122,7 @@ public partial class CodeView : UserControl
     private void OnMouseDown(object sender, MouseButtonEventArgs e)
     {
         if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
-        if (RefAtMouse(e) is { } reference)
+        if (RefAtMouse(e) is { Kind: not RefKind.Variable } reference)
         {
             e.Handled = true;
             RefActivated?.Invoke(reference);
@@ -133,9 +136,37 @@ public partial class CodeView : UserControl
             e.Handled = true;
             RefActivated?.Invoke(reference);
         }
+        else if (e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.None && _doc?.RefAt(Editor.CaretOffset) is { Kind: RefKind.Variable } variable)
+        {
+            e.Handled = true;
+            RequestRename(variable);
+        }
         else if (e.Key == Key.OemPlus && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { CodeFontSize += 1; e.Handled = true; }
         else if (e.Key == Key.OemMinus && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { CodeFontSize -= 1; e.Handled = true; }
         else if (e.Key == Key.D0 && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { CodeFontSize = 13; e.Handled = true; }
+    }
+
+    private void OnPreviewRightDown(object sender, MouseButtonEventArgs e)
+    {
+        if (RefAtMouse(e) is not { Kind: RefKind.Variable } reference)
+        {
+            Editor.ContextMenu = null;
+            return;
+        }
+        var item = new MenuItem { Header = "Rename Variable..." };
+        item.Click += (_, _) => RequestRename(reference);
+        Editor.ContextMenu = new ContextMenu { Items = { item } };
+    }
+
+    private void RequestRename(CodeRef reference)
+    {
+        if (_doc is null || reference.Id < 0) return;
+        var names = _doc.Refs
+            .Where(other => other.Kind == RefKind.Variable && other.Id == reference.Id)
+            .Select(other => _doc.Text.Substring(other.Start, other.Length))
+            .Distinct()
+            .ToList();
+        VariableRenameRequested?.Invoke(reference, names);
     }
 
     private void OnWheel(object sender, MouseWheelEventArgs e)
@@ -247,7 +278,7 @@ public partial class CodeView : UserControl
             {
                 RefKind.Type => Palette.DarkType,
                 RefKind.Method or RefKind.GenericMethod => Palette.DarkMethod,
-                RefKind.Field or RefKind.Property => Palette.DarkField,
+                RefKind.Field or RefKind.Property or RefKind.Variable => Palette.DarkField,
                 RefKind.Event => Palette.DarkEvent,
                 _ => Palette.DarkAddress,
             }
@@ -255,7 +286,7 @@ public partial class CodeView : UserControl
             {
                 RefKind.Type => Palette.LightType,
                 RefKind.Method or RefKind.GenericMethod => Palette.LightMethod,
-                RefKind.Field or RefKind.Property => Palette.LightField,
+                RefKind.Field or RefKind.Property or RefKind.Variable => Palette.LightField,
                 RefKind.Event => Palette.LightEvent,
                 _ => Palette.LightAddress,
             };

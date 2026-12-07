@@ -28,6 +28,7 @@ public partial class ScriptDocument : UserControl, IDocumentView
         {
             view.TooltipProvider = r => RefInfo.Describe(_ws, r);
             view.RefActivated += r => RefActivated?.Invoke(r);
+            view.VariableRenameRequested += (r, names) => VariableRenameRequested?.Invoke(r, names);
             view.CodeFontSize = 13;
         }
         _loaded = true;
@@ -42,6 +43,7 @@ public partial class ScriptDocument : UserControl, IDocumentView
     private string ScriptName => TypeTable.StripArity(_ws.Il2Cpp!.Names.Type(TypeDef));
 
     public event Action<CodeRef>? RefActivated;
+    public event Action<CodeRef, IReadOnlyList<string>>? VariableRenameRequested;
 
     public double CodeFontSize
     {

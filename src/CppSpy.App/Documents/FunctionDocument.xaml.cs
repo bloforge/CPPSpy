@@ -57,6 +57,7 @@ public partial class FunctionDocument : UserControl, IDocumentView
     public event Action<ulong>? Navigate;
     public event Action<DisasmAction, InstructionRow?>? ActionRequested;
     public event Action<CodeRef>? RefActivated;
+    public event Action<CodeRef, IReadOnlyList<string>>? VariableRenameRequested;
 
     public InstructionRow? SelectedRow => _asm?.Selected;
 
@@ -188,6 +189,7 @@ public partial class FunctionDocument : UserControl, IDocumentView
         _cs = new CodeView { Syntax = "C#" };
         _cs.TooltipProvider = r => RefInfo.Describe(_ws, r);
         _cs.RefActivated += r => RefActivated?.Invoke(r);
+        _cs.VariableRenameRequested += (r, names) => VariableRenameRequested?.Invoke(r, names);
         FillCSharp();
     }
 
@@ -225,6 +227,7 @@ public partial class FunctionDocument : UserControl, IDocumentView
         _cpp = new CodeView { Syntax = "C++" };
         _cpp.TooltipProvider = r => RefInfo.Describe(_ws, r);
         _cpp.RefActivated += r => RefActivated?.Invoke(r);
+        _cpp.VariableRenameRequested += (r, names) => VariableRenameRequested?.Invoke(r, names);
         FillCpp();
     }
 

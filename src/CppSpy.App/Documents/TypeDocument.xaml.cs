@@ -23,6 +23,7 @@ public partial class TypeDocument : UserControl, IDocumentView
         TypeDef = typeDef;
         Code.TooltipProvider = r => RefInfo.Describe(_ws, r);
         Code.RefActivated += r => RefActivated?.Invoke(r);
+        Code.VariableRenameRequested += (r, names) => VariableRenameRequested?.Invoke(r, names);
         Code.CodeFontSize = 13;
         BodyToggle.IsChecked = _showBodies;
         AnnotToggle.IsChecked = _showAnnotations;
@@ -36,6 +37,7 @@ public partial class TypeDocument : UserControl, IDocumentView
     public string Title => _ws.Il2Cpp!.TypeName(TypeDef, full: false);
 
     public event Action<CodeRef>? RefActivated;
+    public event Action<CodeRef, IReadOnlyList<string>>? VariableRenameRequested;
 
     public double CodeFontSize { get => Code.CodeFontSize; set => Code.CodeFontSize = value; }
 

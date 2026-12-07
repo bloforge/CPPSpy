@@ -224,6 +224,7 @@ public partial class MainWindow
         doc.Navigate += a => NavigateTo(a);
         doc.ActionRequested += (act, row) => HandleAction(doc, act, row);
         doc.RefActivated += HandleRef;
+        doc.VariableRenameRequested += RenameVariable;
         return (doc, doc.Title);
     }
 
@@ -231,6 +232,7 @@ public partial class MainWindow
     {
         var doc = new TypeDocument(workspace, typeDef);
         doc.RefActivated += HandleRef;
+        doc.VariableRenameRequested += RenameVariable;
         return (doc, doc.Title);
     }
 
@@ -238,6 +240,7 @@ public partial class MainWindow
     {
         var doc = new ScriptDocument(workspace, typeDef);
         doc.RefActivated += HandleRef;
+        doc.VariableRenameRequested += RenameVariable;
         return (doc, doc.Title);
     }
 
