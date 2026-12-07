@@ -18,7 +18,7 @@ public static class MeshReader
     private const int FormatUNorm16 = 4;
     private const int FormatSNorm16 = 5;
 
-    public static Result<MeshData> Read(SerializedFile file, SerializedObject obj, IReadOnlyDictionary<string, byte[]> streams)
+    public static Result<MeshData> Read(SerializedFile file, SerializedObject obj, IReadOnlyDictionary<string, StreamSource> streams)
     {
         if (obj.ClassId != MeshClassId) return Result<MeshData>.Fail("object is not a Mesh");
         var (major, minor) = UnityVersion(file.UnityVersion);
@@ -35,7 +35,7 @@ public static class MeshReader
             : (0, 0);
     }
 
-    internal static Result<MeshData> ParseFields(byte[] objectBytes, bool bigEndian, (int Major, int Minor) unity, IReadOnlyDictionary<string, byte[]> streams)
+    internal static Result<MeshData> ParseFields(byte[] objectBytes, bool bigEndian, (int Major, int Minor) unity, IReadOnlyDictionary<string, StreamSource> streams)
     {
         try
         {
@@ -62,7 +62,7 @@ public static class MeshReader
             var indices = ReadIndices(indexBytes, use16Bit);
             if (use16Bit) c.Align4();
             uint vertexCount = c.ReadUInt32();
-            var channels = ReadChannels(c);
+            var channels = ReadChannels(c, unity.Major);
             byte[] vertexData = c.ReadBytes(Count(c, 1));
             c.Align4();
             SkipCompressedMesh(c);
@@ -90,7 +90,7 @@ public static class MeshReader
             if (compression != 0) return Result<MeshData>.Fail($"compressed mesh {name} is not supported (compression {compression})");
             if (path.Length > 0 && vertexCount > 0)
             {
-                var streamed = StreamBytes(path, streamOffset, streamSize, streams);
+                var streamed = StreamSource.Read(streams, path, streamOffset, streamSize, "mesh");
                 if (!streamed.IsOk) return Result<MeshData>.Fail(streamed.Error!);
                 vertexData = streamed.Value!;
             }
@@ -133,7 +133,7 @@ public static class MeshReader
         c.Skip(4L * Count(c, 4));
     }
 
-    private static List<(byte Stream, byte Offset, byte Format, byte Dimension)> ReadChannels(ByteCursor c)
+    private static List<(byte Stream, byte Offset, byte Format, byte Dimension)> ReadChannels(ByteCursor c, int unityMajor)
     {
         int count = Count(c, 4);
         var channels = new List<(byte, byte, byte, byte)>(count);
@@ -142,6 +142,7 @@ public static class MeshReader
             byte stream = c.ReadByte();
             byte offset = c.ReadByte();
             byte format = c.ReadByte();
+            if (unityMajor < 2019 && format > FormatUNorm8) format--;
             byte dimension = (byte)(c.ReadByte() & 0xF);
             channels.Add((stream, offset, format, dimension));
         }
@@ -162,6 +163,7 @@ public static class MeshReader
         c.ReadUInt32();
         c.Skip(8);
         c.Skip(Count(c, 1));
+        c.Align4();
         c.ReadByte();
         c.Align4();
     }
@@ -170,6 +172,7 @@ public static class MeshReader
     {
         c.ReadUInt32();
         c.Skip(Count(c, 1));
+        c.Align4();
         c.ReadByte();
         c.Align4();
     }
@@ -183,17 +186,10 @@ public static class MeshReader
         return indices;
     }
 
-    private static Result<byte[]> StreamBytes(string path, long offset, long size, IReadOnlyDictionary<string, byte[]> streams)
-    {
-        string name = Path.GetFileName(path);
-        if (!streams.TryGetValue(name, out var data)) return Result<byte[]>.Fail($"stream {name} is not in the loaded files");
-        if (offset < 0 || size < 0 || offset + size > data.Length) return Result<byte[]>.Fail("mesh data is out of range of its stream");
-        return Result<byte[]>.Ok(data.AsSpan((int)offset, (int)size).ToArray());
-    }
-
     private static Result<MeshData> DecodeVertices(string name, int vertexCount, List<(byte Stream, byte Offset, byte Format, byte Dimension)> channels, byte[] data,
         List<(uint FirstByte, uint IndexCount, int Topology, uint BaseVertex)> subMeshes, uint[] indices, bool use16Bit)
     {
+        if (vertexCount > data.Length) return Result<MeshData>.Fail("mesh vertex data is out of range");
         if (vertexCount <= 0) return Result<MeshData>.Fail($"mesh {name} has no vertices");
         if (!channels.Any(channel => channel.Dimension > 0)) return Result<MeshData>.Fail($"mesh {name} has no vertex channels");
         int streamCount = channels.Max(channel => channel.Stream) + 1;
@@ -217,16 +213,17 @@ public static class MeshReader
             if (channel.Dimension == 0 || chn is not (VertexChannel or NormalChannel or Uv0Channel)) continue;
             int size = ComponentSize(channel.Format);
             if (!IsFloatFormat(channel.Format)) return Result<MeshData>.Fail($"mesh {name} channel {chn} format {channel.Format} is not supported");
-            int dimension = channel.Dimension;
-            var target = new float[vertexCount * dimension];
+            int kept = chn == Uv0Channel ? 2 : 3;
+            if (channel.Dimension < kept) return Result<MeshData>.Fail($"mesh {name} channel {chn} has {channel.Dimension} components");
+            var target = new float[vertexCount * kept];
             for (int v = 0; v < vertexCount; v++)
             {
                 long at = streamBase[channel.Stream] + channel.Offset + streamStride[channel.Stream] * v;
-                for (int d = 0; d < dimension; d++)
+                for (int d = 0; d < kept; d++)
                 {
                     long component = at + (long)d * size;
                     if (component < 0 || component + size > data.Length) return Result<MeshData>.Fail("mesh vertex data is out of range");
-                    target[v * dimension + d] = ReadComponent(data, component, channel.Format);
+                    target[v * kept + d] = ReadComponent(data, component, channel.Format);
                 }
             }
             if (chn == VertexChannel) vertices = target;
@@ -278,6 +275,8 @@ public static class MeshReader
         FormatSNorm16 => 2,
         FormatUNorm8 => 1,
         FormatSNorm8 => 1,
+        6 or 7 => 1,
+        8 or 9 => 2,
         _ => 4,
     };
 

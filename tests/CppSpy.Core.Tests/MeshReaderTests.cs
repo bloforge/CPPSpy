@@ -14,7 +14,7 @@ public class MeshReaderTests
     {
         var bytes = MeshBytes(2019, 4);
 
-        var result = MeshReader.ParseFields(bytes, false, (2019, 4), new Dictionary<string, byte[]>());
+        var result = MeshReader.ParseFields(bytes, false, (2019, 4), new Dictionary<string, StreamSource>());
 
         Assert.True(result.IsOk, result.Error);
         var mesh = result.Value!;
@@ -30,7 +30,7 @@ public class MeshReaderTests
     [Fact]
     public void WritesLeftHandedPositionsAsObjWithFlippedWinding()
     {
-        var mesh = MeshReader.ParseFields(MeshBytes(2019, 4), false, (2019, 4), new Dictionary<string, byte[]>()).Value!;
+        var mesh = MeshReader.ParseFields(MeshBytes(2019, 4), false, (2019, 4), new Dictionary<string, StreamSource>()).Value!;
 
         string obj = MeshObj.Write(mesh);
 
@@ -51,7 +51,7 @@ public class MeshReaderTests
     {
         var bytes = MeshBytes(2018, 2);
 
-        var mesh = MeshReader.ParseFields(bytes, false, (2018, 2), new Dictionary<string, byte[]>()).Value!;
+        var mesh = MeshReader.ParseFields(bytes, false, (2018, 2), new Dictionary<string, StreamSource>()).Value!;
 
         Assert.Equal(Positions, mesh.Vertices);
     }
@@ -60,7 +60,7 @@ public class MeshReaderTests
     public void ReadsVertexDataFromTheStreamWhenThePathIsSet()
     {
         var vertices = Floats(Positions[..3].Concat(Uvs[..2]).Concat(Positions[3..6]).Concat(Uvs[2..4]).Concat(Positions[6..9]).Concat(Uvs[4..6]).ToArray());
-        var streams = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase) { ["CAB-9.resS"] = [0xAA, 0xAA, .. vertices] };
+        var streams = new Dictionary<string, StreamSource>(StringComparer.OrdinalIgnoreCase) { ["CAB-9.resS"] = StreamSource.FromBytes("CAB-9.resS", [0xAA, 0xAA, .. vertices]) };
         var bytes = MeshBytes(2019, 4, path: "archive:/CAB-9/CAB-9.resS", streamOffset: 2, streamSize: vertices.Length, inlineVertices: false);
 
         var mesh = MeshReader.ParseFields(bytes, false, (2019, 4), streams);
@@ -71,9 +71,28 @@ public class MeshReaderTests
     }
 
     [Fact]
+    public void ExtraComponentsOfAChannelAreDropped()
+    {
+        var mesh = MeshReader.ParseFields(MeshBytes(2019, 4, uvChannel: [0, 12, 2, 4]), false, (2019, 4), new Dictionary<string, StreamSource>());
+
+        Assert.Equal(6, MeshUvLength(mesh));
+    }
+
+    [Fact]
+    public void Unity2018FormatsAreOneHigher()
+    {
+        var mesh = MeshReader.ParseFields(MeshBytes(2018, 2, uvChannel: [0, 12, 5, 4]), false, (2018, 2), new Dictionary<string, StreamSource>());
+
+        Assert.True(mesh.IsOk, mesh.Error);
+        Assert.Equal(Positions, mesh.Value!.Vertices);
+    }
+
+    private static int MeshUvLength(Result<MeshReader.MeshData> mesh) => mesh.IsOk ? mesh.Value!.Uv!.Length : -1;
+
+    [Fact]
     public void RefusesCompressedMeshes()
     {
-        var result = MeshReader.ParseFields(MeshBytes(2019, 4, compression: 4), false, (2019, 4), new Dictionary<string, byte[]>());
+        var result = MeshReader.ParseFields(MeshBytes(2019, 4, compression: 4), false, (2019, 4), new Dictionary<string, StreamSource>());
 
         Assert.Equal("compressed mesh Tri is not supported (compression 4)", result.Error);
     }
@@ -83,7 +102,7 @@ public class MeshReaderTests
     {
         var bytes = MeshBytes(2019, 4, path: "archive:/CAB-1/CAB-1.resS", streamOffset: 0, streamSize: 60, inlineVertices: false);
 
-        Assert.Equal("stream CAB-1.resS is not in the loaded files", MeshReader.ParseFields(bytes, false, (2019, 4), new Dictionary<string, byte[]>()).Error);
+        Assert.Equal("stream CAB-1.resS is not in the loaded files", MeshReader.ParseFields(bytes, false, (2019, 4), new Dictionary<string, StreamSource>()).Error);
     }
 
     [Theory]
@@ -96,7 +115,7 @@ public class MeshReaderTests
         Assert.Equal((major, minor), MeshReader.UnityVersion(version));
     }
 
-    private static byte[] MeshBytes(int major, int minor, byte compression = 0, string path = "", long streamOffset = 0, long streamSize = 0, bool inlineVertices = true)
+    private static byte[] MeshBytes(int major, int minor, byte compression = 0, byte[]? uvChannel = null, string path = "", long streamOffset = 0, long streamSize = 0, bool inlineVertices = true)
     {
         var bytes = new List<byte>();
         bytes.AddRange(Text("Tri"));
@@ -125,7 +144,7 @@ public class MeshReaderTests
         bytes.AddRange([0, 0, 0, 0]);
         bytes.AddRange([0, 0, 0, 0]);
         bytes.AddRange([0, 0, 0, 0]);
-        bytes.AddRange([0, 12, 0, 2]);
+        bytes.AddRange(uvChannel ?? [0, 12, 0, 2]);
         if (inlineVertices)
         {
             bytes.AddRange(Int32(60));

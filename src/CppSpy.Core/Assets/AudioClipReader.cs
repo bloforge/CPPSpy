@@ -54,16 +54,13 @@ public static class AudioClipReader
         }
     }
 
-    public static Result<byte[]> Payload(Info info, IReadOnlyDictionary<string, byte[]> streams)
+    public static Result<byte[]> Payload(Info info, IReadOnlyDictionary<string, StreamSource> streams)
     {
         if (info.Inline is { } inline) return Result<byte[]>.Ok(inline);
-        string stream = Path.GetFileName(info.Source);
-        if (!streams.TryGetValue(stream, out var data)) return Result<byte[]>.Fail($"stream {stream} is not in the loaded files");
-        if (info.Offset < 0 || info.Size < 0 || info.Offset + info.Size > data.Length) return Result<byte[]>.Fail("audio data is out of range of its stream");
-        return Result<byte[]>.Ok(data.AsSpan((int)info.Offset, (int)info.Size).ToArray());
+        return StreamSource.Read(streams, info.Source, info.Offset, info.Size, "audio");
     }
 
-    public static Result<Export> ToExport(Info info, IReadOnlyDictionary<string, byte[]> streams)
+    public static Result<Export> ToExport(Info info, IReadOnlyDictionary<string, StreamSource> streams)
     {
         var payload = Payload(info, streams);
         if (!payload.IsOk) return Result<Export>.Fail(payload.Error!);

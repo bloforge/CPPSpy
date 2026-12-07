@@ -102,12 +102,12 @@ public class AudioClipTests
     {
         byte[] clip = Clip(source: "archive:/CAB-1/CAB-1.resS", offset: 2, size: 4, compression: 0, streamOrInline: []);
         var info = AudioClipReader.ParseFields(clip, false).Value!;
-        var streams = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase) { ["cab-1.ress"] = [9, 9, 1, 2, 3, 4, 9] };
+        var streams = new Dictionary<string, StreamSource>(StringComparer.OrdinalIgnoreCase) { ["cab-1.ress"] = StreamSource.FromBytes("cab-1.ress", [9, 9, 1, 2, 3, 4, 9]) };
 
         var payload = AudioClipReader.Payload(info, streams);
 
         Assert.Equal(new byte[] { 1, 2, 3, 4 }, payload.Value);
-        Assert.Equal("stream CAB-1.resS is not in the loaded files", AudioClipReader.Payload(info, new Dictionary<string, byte[]>()).Error);
+        Assert.Equal("stream CAB-1.resS is not in the loaded files", AudioClipReader.Payload(info, new Dictionary<string, StreamSource>()).Error);
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public class AudioClipTests
     {
         byte[] clip = Clip(source: "archive:/CAB-1/CAB-1.resS", offset: 5, size: 4, compression: 0, streamOrInline: []);
         var info = AudioClipReader.ParseFields(clip, false).Value!;
-        var streams = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase) { ["CAB-1.resS"] = new byte[6] };
+        var streams = new Dictionary<string, StreamSource>(StringComparer.OrdinalIgnoreCase) { ["CAB-1.resS"] = StreamSource.FromBytes("CAB-1.resS", new byte[6]) };
 
         Assert.Equal("audio data is out of range of its stream", AudioClipReader.Payload(info, streams).Error);
     }
@@ -126,7 +126,7 @@ public class AudioClipTests
         byte[] clip = Clip(source: "", offset: 0, size: 8, compression: 0, streamOrInline: [1, 2, 3, 4, 5, 6, 7, 8]);
         var info = AudioClipReader.ParseFields(clip, false).Value!;
 
-        var export = AudioClipReader.ToExport(info, new Dictionary<string, byte[]>()).Value!;
+        var export = AudioClipReader.ToExport(info, new Dictionary<string, StreamSource>()).Value!;
 
         Assert.Equal(".wav", export.Extension);
         Assert.Null(export.Note);
@@ -140,7 +140,7 @@ public class AudioClipTests
         byte[] bank = Bank(version: 1, mode: 2, sampleHeaders: [SampleHeader(false, 8, 2, 0, 4)], data: Enumerable.Range(0, 16).Select(i => (byte)i).ToArray());
         byte[] clip = Clip(source: "archive:/CAB-2/CAB-2.resS", offset: 0, size: bank.Length, compression: 0, streamOrInline: []);
         var info = AudioClipReader.ParseFields(clip, false).Value!;
-        var streams = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase) { ["CAB-2.resS"] = bank };
+        var streams = new Dictionary<string, StreamSource>(StringComparer.OrdinalIgnoreCase) { ["CAB-2.resS"] = StreamSource.FromBytes("CAB-2.resS", bank) };
 
         var export = AudioClipReader.ToExport(info, streams).Value!;
 
@@ -155,7 +155,7 @@ public class AudioClipTests
         byte[] bank = Bank(version: 1, mode: 15, sampleHeaders: [SampleHeader(false, 8, 2, 0, 4)], data: new byte[16]);
         byte[] clip = Clip(source: "archive:/CAB-3/CAB-3.resS", offset: 0, size: bank.Length, compression: 1, streamOrInline: []);
         var info = AudioClipReader.ParseFields(clip, false).Value!;
-        var streams = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase) { ["CAB-3.resS"] = bank };
+        var streams = new Dictionary<string, StreamSource>(StringComparer.OrdinalIgnoreCase) { ["CAB-3.resS"] = StreamSource.FromBytes("CAB-3.resS", bank) };
 
         var export = AudioClipReader.ToExport(info, streams).Value!;
 
