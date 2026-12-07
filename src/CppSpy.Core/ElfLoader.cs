@@ -53,10 +53,10 @@ public static class ElfLoader
         int sectionHeaderEntrySize = U16(raw, 0x3A), sectionHeaderCount = U16(raw, 0x3C), sectionNameIndex = U16(raw, 0x3E);
 
         var warnings = new List<string>();
-        var segments = ParseSegments(raw, programHeaderOffset, programHeaderEntrySize, programHeaderCount);
+        var segments = ParseSegments(raw, programHeaderOffset, programHeaderEntrySize, programHeaderCount, warnings);
         if (!segments.Any(s => s.Type == "LOAD")) return Result<BinaryImage>.Fail($"{path} has no loadable segments");
         var rawSections = Optional(warnings, "section headers", new List<RawSection>(),
-            () => ParseSectionHeaders(raw, sectionHeaderOffset, sectionHeaderEntrySize, sectionHeaderCount));
+            () => ParseSectionHeaders(raw, sectionHeaderOffset, sectionHeaderEntrySize, sectionHeaderCount, warnings));
         if (sectionNameIndex == SHN_XINDEX && rawSections.Count > 0) sectionNameIndex = (int)rawSections[0].Link;
         if (rawSections.Count > 0 && FirstForgedSection(raw, rawSections, segments) is { } forged)
         {
@@ -120,14 +120,25 @@ public static class ElfLoader
         return null;
     }
 
-    private static List<Segment> ParseSegments(byte[] raw, ulong programHeaderOffset, int programHeaderEntrySize, int programHeaderCount)
+    private static List<Segment> ParseSegments(byte[] raw, ulong programHeaderOffset, int programHeaderEntrySize, int programHeaderCount, List<string> warnings)
     {
         var segments = new List<Segment>();
         if (programHeaderOffset == 0 || programHeaderCount == 0) return segments;
         if (programHeaderEntrySize < 56) throw new InvalidDataException($"program header entry too small: {programHeaderEntrySize} bytes");
+        if (programHeaderOffset > (ulong)raw.Length)
+        {
+            warnings.Add("program header table is past end of file");
+            return segments;
+        }
         for (int i = 0; i < programHeaderCount; i++)
         {
-            int entryOffset = Checked(programHeaderOffset + (ulong)i * (ulong)programHeaderEntrySize, 56, raw.Length);
+            ulong entry = programHeaderOffset + (ulong)i * (ulong)programHeaderEntrySize;
+            if (entry > (ulong)raw.Length - 56)
+            {
+                warnings.Add($"program header table is cut: kept {i} of {programHeaderCount} entries");
+                break;
+            }
+            int entryOffset = (int)entry;
             uint type = U32(raw, entryOffset), flags = U32(raw, entryOffset + 4);
             segments.Add(new Segment(
                 SegmentTypeName(type), U64(raw, entryOffset + 16), U64(raw, entryOffset + 8),
@@ -136,22 +147,42 @@ public static class ElfLoader
         return segments;
     }
 
-    private static List<RawSection> ParseSectionHeaders(byte[] raw, ulong sectionHeaderOffset, int sectionHeaderEntrySize, int sectionHeaderCount)
+    private static List<RawSection> ParseSectionHeaders(byte[] raw, ulong sectionHeaderOffset, int sectionHeaderEntrySize, int sectionHeaderCount, List<string> warnings)
     {
         var rawSections = new List<RawSection>();
         if (sectionHeaderOffset == 0) return rawSections;
         if (sectionHeaderEntrySize < 64) throw new InvalidDataException($"section header entry too small: {sectionHeaderEntrySize} bytes");
+        if (sectionHeaderOffset > (ulong)raw.Length)
+        {
+            warnings.Add("section header table is past end of file");
+            return rawSections;
+        }
         ulong count = (ulong)sectionHeaderCount;
         if (count == 0) count = U64(raw, Checked(sectionHeaderOffset, 64, raw.Length) + 32);
         if (count > 65_536) throw new InvalidDataException($"implausible section count: {count}");
+        int trimmed = 0;
         for (ulong i = 0; i < count; i++)
         {
-            int entryOffset = Checked(sectionHeaderOffset + i * (ulong)sectionHeaderEntrySize, 64, raw.Length);
-            rawSections.Add(new RawSection(
+            ulong entry = sectionHeaderOffset + i * (ulong)sectionHeaderEntrySize;
+            if (entry > (ulong)raw.Length - 64)
+            {
+                warnings.Add($"section header table is cut: kept {i} of {count} entries");
+                break;
+            }
+            int entryOffset = (int)entry;
+            var rawSection = new RawSection(
                 NameOff: U32(raw, entryOffset), Type: U32(raw, entryOffset + 4), Flags: U64(raw, entryOffset + 8),
                 Addr: U64(raw, entryOffset + 16), Offset: U64(raw, entryOffset + 24), Size: U64(raw, entryOffset + 32),
-                Link: U32(raw, entryOffset + 40), Info: U32(raw, entryOffset + 44)));
+                Link: U32(raw, entryOffset + 40), Info: U32(raw, entryOffset + 44));
+            if (rawSection.Type != SHT_NOBITS && rawSection.Size > 0 &&
+                (rawSection.Offset > (ulong)raw.Length || rawSection.Size > (ulong)raw.Length - rawSection.Offset))
+            {
+                trimmed++;
+                rawSection = rawSection with { Size = rawSection.Offset > (ulong)raw.Length ? 0 : (ulong)raw.Length - rawSection.Offset };
+            }
+            rawSections.Add(rawSection);
         }
+        if (trimmed > 0) warnings.Add($"{trimmed} section(s) run past end of file and were trimmed");
         return rawSections;
     }
 
@@ -379,6 +410,8 @@ public static class ElfLoader
     private static List<RawSym> ReadSymbols(byte[] raw, ulong symtabOffset, ulong count, ulong strtabOffset, ulong strtabSize)
     {
         if (count > MaxSymbols) throw new InvalidDataException($"implausible symbol count: {count}");
+        if (symtabOffset > (ulong)raw.Length) return new List<RawSym>();
+        count = Math.Min(count, ((ulong)raw.Length - symtabOffset) / 24);
         var symbols = new List<RawSym>((int)count);
         for (ulong i = 0; i < count; i++)
         {
