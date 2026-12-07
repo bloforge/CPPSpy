@@ -170,6 +170,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.MatchBuild, async () => await MatchBuildAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);
         Bind(AppCommands.ExportHeader, async () => await ExportTextAsync("il2cpp.h", "il2cpp.h", "C header (*.h)|*.h", headerSource => HeaderExporter.Write(headerSource.Il2Cpp!, headerSource.Decompiler!.Environment.Model)), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportBuildReport, () => ExportBuildReport(), () => _ws?.Il2Cpp is not null);
+        Bind(AppCommands.ExportSecretsReport, async () => await ExportSecretsReportAsync(), () => _ws is not null);
         Bind(AppCommands.ExportMethodDump, () => ExportMethodDump(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportIrDump, async () => await ExportIrDumpAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);
         Bind(AppCommands.ExportDump, async () => await ExportDumpAsync(), () => _ws?.Il2Cpp is not null);

@@ -57,6 +57,7 @@ public static class AppCommands
     public static readonly RoutedUICommand Console = Make("Console", nameof(Console), Key.OemTilde, ModifierKeys.Control);
     public static readonly RoutedUICommand RunScript = Make("Run Script...", nameof(RunScript));
     public static readonly RoutedUICommand RevertPatches = Make("Revert All Patches", nameof(RevertPatches));
+    public static readonly RoutedUICommand ExportSecretsReport = Make("Export Secrets Report...", nameof(ExportSecretsReport));
     public static readonly RoutedUICommand ShowFunctions = Make("Show Functions", nameof(ShowFunctions), Key.D1, ModifierKeys.Alt);
     public static readonly RoutedUICommand ShowTypes = Make("Show Types", nameof(ShowTypes), Key.D2, ModifierKeys.Alt);
     public static readonly RoutedUICommand ShowStrings = Make("Show Strings", nameof(ShowStrings), Key.D3, ModifierKeys.Alt);

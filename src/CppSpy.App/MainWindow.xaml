@@ -161,6 +161,7 @@
                 <MenuItem Header="_Tools">
                     <MenuItem Command="{x:Static local:AppCommands.ExportPatched}"/>
                     <MenuItem Command="{x:Static local:AppCommands.RevertPatches}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportSecretsReport}"/>
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.RunScript}"/>
                 </MenuItem>
