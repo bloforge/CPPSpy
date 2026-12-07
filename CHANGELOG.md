@@ -36,7 +36,11 @@
 - After a patch, only the visible tab is rendered again, and the others when you open them. Before, every open tab was rendered at once.
 - The Pseudo C view and the folding marks in code views are worked out in the background. Before, opening a large function or type could freeze the window.
 - The decompiler keeps the last 1,024 managed methods and the last 1,024 native functions in memory. Before, it kept every one you opened.
-- Opening a large library is faster. On 100 MB of synthetic code, cross-references took 2.0 seconds instead of 10.3, strings 1.6 instead of 3.0, finding functions 4 or less instead of 15 or more, and the search index, which is built in the background, 47 instead of 69.
+- Opening a large library is faster. On 100 MB of synthetic code, cross-references took 2.0 seconds instead of 10.3, strings 1.6 instead of 3.0, and finding functions 4 or less instead of 15 or more. Cross-references are built once when a file opens, instead of up to three times, and packages are unpacked without freezing the window.
+- Search is ready almost at once. On the same code, its index took 69 seconds to build in the background. Exact matches are listed first, then names that start with the text, then shorter ones.
+- Adding, removing or turning off a hook or patch only scans the code it changed. Before, the whole library was scanned each time, with the window frozen.
+- The C# dump and both script exports use all processor cores.
+- The window's own code is compiled ahead of time so that CPPSpy starts faster. The download is about 6 MB larger.
 
 ## 0.9.0 - 2026-12-07
 
