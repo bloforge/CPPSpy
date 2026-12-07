@@ -68,6 +68,7 @@
                     <MenuItem Command="ApplicationCommands.Open" Header="_Open Library or APK..."/>
                     <MenuItem Command="{x:Static local:AppCommands.OpenProject}"/>
                     <MenuItem x:Name="RecentMenu" Header="Open _Recent"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ShowManifest}"/>
                     <Separator/>
                     <MenuItem Command="ApplicationCommands.Save" Header="_Save Project"/>
                     <MenuItem Command="ApplicationCommands.SaveAs" Header="Save Project _As..."/>

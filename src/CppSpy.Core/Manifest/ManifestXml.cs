@@ -1,0 +1,80 @@
+using System.IO;
+using System.Text;
+using System.Xml;
+using CppSpy.Core.Il2Cpp;
+
+namespace CppSpy.Core.Manifest;
+
+public static class ManifestXml
+{
+    public const string ManifestEntry = "AndroidManifest.xml";
+    public const string BundleManifestEntry = "base/manifest/AndroidManifest.xml";
+    private static readonly byte[] BinaryXmlStart = [0x03, 0x00, 0x08, 0x00];
+
+    public static Result<string> Format(byte[] axml)
+    {
+        var decoded = AxmlDecoder.Decode(axml);
+        if (!decoded.IsOk) return Result<string>.Fail(decoded.Error!);
+        return Write(decoded.Value!);
+    }
+
+    public static Result<string> FromArchive(string archivePath)
+    {
+        var opened = ApkArchive.Open(archivePath);
+        if (!opened.IsOk) return Result<string>.Fail(opened.Error!);
+        using var archive = opened.Value!;
+        var names = archive.FileNames();
+        string? entry = names.Contains(ManifestEntry) ? ManifestEntry : names.Contains(BundleManifestEntry) ? BundleManifestEntry : null;
+        if (entry is null) return Result<string>.Fail($"no {ManifestEntry} in {PathDisplay.Mask(archivePath)}");
+        var read = archive.Read(entry);
+        if (!read.IsOk) return Result<string>.Fail(read.Error!);
+        var bytes = read.Value!;
+        if (!bytes.AsSpan().StartsWith(BinaryXmlStart)) return Result<string>.Fail($"{entry} is not binary xml, so it cannot be shown");
+        return Format(bytes);
+    }
+
+    private static Result<string> Write(AxmlDocument document)
+    {
+        var settings = new XmlWriterSettings
+        {
+            Indent = true,
+            IndentChars = "    ",
+            NewLineChars = "\n",
+            Encoding = new UTF8Encoding(false),
+        };
+        using var stream = new MemoryStream();
+        try
+        {
+            using (var writer = XmlWriter.Create(stream, settings))
+            {
+                writer.WriteStartDocument();
+                WriteElement(writer, document.Root, document.Namespaces);
+                writer.WriteEndDocument();
+            }
+            return Result<string>.Ok(Encoding.UTF8.GetString(stream.ToArray()));
+        }
+        catch (ArgumentException)
+        {
+            return Result<string>.Fail("manifest has characters that XML cannot hold");
+        }
+    }
+
+    private static void WriteElement(XmlWriter writer, AxmlElement element, IReadOnlyList<AxmlNamespace>? namespaces)
+    {
+        writer.WriteStartElement(element.Name);
+        if (namespaces is not null)
+            foreach (var declared in namespaces)
+            {
+                if (declared.Prefix.Length == 0) writer.WriteAttributeString("xmlns", declared.Uri);
+                else writer.WriteAttributeString("xmlns", declared.Prefix, null, declared.Uri);
+            }
+        foreach (var attribute in element.Attributes)
+        {
+            if (attribute.Prefix.Length == 0) writer.WriteAttributeString(attribute.Name, attribute.Value);
+            else writer.WriteAttributeString(attribute.Prefix, attribute.Name, attribute.Namespace, attribute.Value);
+        }
+        if (element.Text.Length > 0) writer.WriteString(element.Text);
+        foreach (var child in element.Children) WriteElement(writer, child, null);
+        writer.WriteEndElement();
+    }
+}
