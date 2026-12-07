@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using CppSpy.Core.Il2Cpp;
 
@@ -7,6 +8,7 @@ public static class AssetPreview
 {
     private const int MaxTextChars = 65536;
     private const int MaxHexBytes = 4096;
+    private const int MaxChildLines = 50;
 
     public static string Describe(AssetRow row, Il2CppProgram? program = null)
     {
@@ -17,6 +19,7 @@ public static class AssetPreview
             "TextAsset" => DescribeText(file.TextAssetBytes(obj)),
             "MonoScript" => DescribeScript(file.MonoScript(obj)),
             "GameObject" => DescribeGameObject(file, obj),
+            "Transform" or "RectTransform" => DescribeTransform(file, obj),
             "MonoBehaviour" => DescribeBehaviour(row, program),
             _ => HexDump(file.ObjectBytes(obj).Value ?? [], MaxHexBytes),
         };
@@ -66,6 +69,42 @@ public static class AssetPreview
         if (!components.IsOk) return $"name: {name}\n{components.Error}";
         return $"name: {name}\ncomponents:\n" + string.Join('\n', components.Value!.Select(c => "  " + c));
     }
+
+    private static string DescribeTransform(SerializedFile file, SerializedObject obj)
+    {
+        var bytes = file.ObjectBytes(obj);
+        if (!bytes.IsOk) return bytes.Error!;
+        var info = TransformInfo.Read(bytes.Value!, file.BigEndian);
+        if (!info.IsOk) return info.Error!;
+        var transform = info.Value!;
+        var lines = new List<string>
+        {
+            $"game object: {GameObjectNameOf(file, transform.GameObject)}",
+            $"local position: {FormatVector(transform.LocalPosition.X, transform.LocalPosition.Y, transform.LocalPosition.Z)}",
+            $"local rotation: {FormatVector(transform.LocalRotation.X, transform.LocalRotation.Y, transform.LocalRotation.Z, transform.LocalRotation.W)}",
+            $"local scale: {FormatVector(transform.LocalScale.X, transform.LocalScale.Y, transform.LocalScale.Z)}",
+            "parent: " + (transform.Father.PathId == 0 ? "none (root)" : TransformNameOf(file, transform.Father)),
+            $"children: {transform.Children.Count:N0}",
+        };
+        lines.AddRange(transform.Children.Take(MaxChildLines).Select(child => "  " + TransformNameOf(file, child)));
+        if (transform.Children.Count > MaxChildLines) lines.Add($"  ... {transform.Children.Count - MaxChildLines:N0} more");
+        return string.Join('\n', lines);
+    }
+
+    private static string TransformNameOf(SerializedFile file, ObjectPointer pointer)
+    {
+        if (!file.ObjectsByPathId.TryGetValue(pointer.PathId, out var target)) return $"missing transform {pointer.PathId}";
+        var bytes = file.ObjectBytes(target);
+        if (!bytes.IsOk) return $"missing transform {pointer.PathId}";
+        var info = TransformInfo.Read(bytes.Value!, file.BigEndian);
+        return info.IsOk ? GameObjectNameOf(file, info.Value!.GameObject) : $"missing transform {pointer.PathId}";
+    }
+
+    private static string GameObjectNameOf(SerializedFile file, ObjectPointer pointer) =>
+        file.ObjectsByPathId.TryGetValue(pointer.PathId, out var target) ? file.ObjectName(target) : $"missing game object {pointer.PathId}";
+
+    private static string FormatVector(params float[] values) =>
+        string.Join(", ", values.Select(value => value.ToString("0.###", CultureInfo.InvariantCulture)));
 
     public static Result<string> ScriptValues(AssetRow row, Il2CppProgram? program)
     {

@@ -45,6 +45,8 @@ public sealed class SerializedFile
 
     public IReadOnlyList<SerializedObject> Objects { get; }
 
+    public IReadOnlyDictionary<long, SerializedObject> ObjectsByPathId => _byPathId;
+
     public IReadOnlyList<ScriptReference> ScriptTypes { get; }
 
     public IReadOnlyList<string> Externals { get; }
