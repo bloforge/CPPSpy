@@ -1,0 +1,37 @@
+using CppSpy.Core.Decompiler;
+
+namespace CppSpy.Core.Tests;
+
+public class SimplifyTests
+{
+    private static readonly Expr Source = new Load(new Const(0x1000), 8);
+    private static readonly Expr Amount = new Load(new Const(0x2000), 4);
+
+    [Fact]
+    public void ShiftByConstantAtLeastTheTruncateWidthIsNotNarrowed()
+    {
+        Expr shifted = new Trunc(new Bin(BinOp.Shl, Source, new Const(40, 32), 64), 32);
+        Assert.Equal(shifted, Simplify.Fold(shifted));
+    }
+
+    [Fact]
+    public void ShiftByVariableAmountIsNotNarrowed()
+    {
+        Expr shifted = new Trunc(new Bin(BinOp.Shl, Source, Amount, 64), 32);
+        Assert.Equal(shifted, Simplify.Fold(shifted));
+    }
+
+    [Fact]
+    public void ShiftByConstantBelowTheTruncateWidthIsNarrowed()
+    {
+        Expr shifted = new Trunc(new Bin(BinOp.Shl, Source, new Const(8, 32), 64), 32);
+        Assert.Equal(new Bin(BinOp.Shl, Source, new Const(8, 32), 32), Simplify.Fold(shifted));
+    }
+
+    [Fact]
+    public void AdditionStillNarrowsUnderTruncate()
+    {
+        Expr sum = new Trunc(new Bin(BinOp.Add, Source, new Const(1, 64), 64), 32);
+        Assert.Equal(new Bin(BinOp.Add, Source, new Const(1, 64), 32), Simplify.Fold(sum));
+    }
+}

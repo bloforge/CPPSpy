@@ -66,8 +66,10 @@ public static class Simplify
             case VarRef { Var.Class: RegClass.Float } narrowVariable when narrowVariable.Var.Bits < truncate.Width: return narrowVariable;
             case Ext extend when truncate.Width <= extend.FromBits: return truncate.Width == extend.A.Bits ? extend.A : new Trunc(extend.A, truncate.Width);
             case Ext exactExtend when truncate.Width == 32 && exactExtend.FromBits == 32 && exactExtend.A.Bits == 32: return exactExtend.A;
-            case Bin { Op: BinOp.Add or BinOp.Sub or BinOp.Mul or BinOp.And or BinOp.Or or BinOp.Xor or BinOp.Shl } widerBinary when widerBinary.Width > truncate.Width:
+            case Bin { Op: BinOp.Add or BinOp.Sub or BinOp.Mul or BinOp.And or BinOp.Or or BinOp.Xor } widerBinary when widerBinary.Width > truncate.Width:
                 return new Bin(widerBinary.Op, widerBinary.A, widerBinary.B, truncate.Width);
+            case Bin { Op: BinOp.Shl, B: Const shiftAmount } shiftBinary when shiftBinary.Width > truncate.Width && shiftAmount.Value >= 0 && shiftAmount.Value < truncate.Width:
+                return new Bin(BinOp.Shl, shiftBinary.A, shiftAmount, truncate.Width);
             case Bin sameBinary when sameBinary.Width == truncate.Width: return sameBinary;
             case Un { Op: UnOp.Neg or UnOp.Not } unary when unary.Width > truncate.Width: return new Un(unary.Op, unary.A, truncate.Width);
             case Load exactLoad when exactLoad.Bytes * 8 == truncate.Width && !exactLoad.IsFloat: return exactLoad;
