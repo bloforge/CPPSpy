@@ -15,7 +15,7 @@
 
 CPPSpy opens arm64-v8a Android shared objects (`.so`) and the `.apk` and `.aab` packages that contain them. It reads the Unity IL2CPP metadata next to the library and shows the game's functions, types and scripts as navigable source, with the disassembly, a best-effort C-like pseudocode lift and a recovered C# view one click away. It runs on Windows.
 
-> **Status:** early. Pseudocode and recovered C# are best-effort readings of machine code, not the original source. Read the [limits](#limits) before you rely on them.
+> **Status:** stable. Pseudocode and recovered C# are best-effort readings of machine code, not the original source. Read the [limits](#limits) before you rely on them.
 
 Everything stays on your machine. CPPSpy has no account and no telemetry. Its only network requests are an optional update check and an optional announcements check, which you can turn off under Help.
 
