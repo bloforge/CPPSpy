@@ -50,7 +50,7 @@ Every build leaves one `CppSpy.exe` in `src\CppSpy.App\bin\<configuration>\net10
 - **Find Usages.** Right-click a method, field, type or string literal to list the code that calls, reads, writes or references it. Field reads and writes need a one-time scan (IL2CPP > Analyze > Index Field Reads and Writes).
 - **Match with another build.** IL2CPP > Analyze > Match Methods with Another Build pairs the types and methods of an older build with this one, then carries over names, function renames and comments.
 - **Compare builds.** IL2CPP > Analyze > Compare with Another Build lists what changed between two versions of a game, with the code side by side.
-- **Unity assets.** Browse and export the objects in a game's asset files, with the saved values of its own scripts decoded.
+- **Unity assets.** Browse, export and edit the objects in a game's asset files: textures, sounds, models, fonts, text and the saved values of the game's own scripts.
 - **Command line.** `CppSpy.exe dump <file> --out <folder>` writes dumps without opening the window.
 - **Export.** C# dump (`dump.cs`), Il2CppDumper-style `script.json`, an `il2cpp.h` of C structs, IDA and Ghidra scripts that apply names, signatures and string comments, recovered scripts as C# and C++ or as C# for a Unity project's Assets folder, and a Markdown build report.
 - **Projects.** Renames, comments, bookmarks and patches are stored in a `.cppspy` SQLite project next to the binary.
