@@ -12,30 +12,41 @@ public static class CallGraphBuilder
 {
     public static CallGraphResult Build(BinaryImage image, Function root, int depth = 2, int maxNodes = 300)
     {
-        var nodes = new Dictionary<ulong, CallGraphNode> { [root.Addr] = new CallGraphNode(root.Addr, root.DisplayName, 0) };
+        return Walk(root.Addr, root.DisplayName, depth, maxNodes,
+            address => Callees(image, address),
+            address => Callers(image, address),
+            address => image.FunctionAt(address)?.DisplayName ?? CppSpy.Core.Naming.NativeNames.Unnamed(address));
+    }
+
+    internal static CallGraphResult Walk(ulong root, string rootName, int depth, int maxNodes,
+        Func<ulong, IEnumerable<ulong>> callees, Func<ulong, IEnumerable<ulong>> callers, Func<ulong, string> nameOf)
+    {
+        var nodes = new Dictionary<ulong, CallGraphNode> { [root] = new CallGraphNode(root, rootName, 0) };
         var edges = new HashSet<CallGraphEdge>();
 
-        Expand(image, new[] { root.Addr }, depth, maxNodes, nodes, edges, forward: true);
-        Expand(image, new[] { root.Addr }, depth, maxNodes, nodes, edges, forward: false);
+        Expand(new[] { root }, depth, maxNodes, nodes, edges, callees, nameOf, forward: true);
+        Expand(new[] { root }, depth, maxNodes, nodes, edges, callers, nameOf, forward: false);
 
         return new CallGraphResult(nodes.Values.OrderBy(n => n.Depth).ThenBy(n => n.Addr).ToList(), edges.ToList());
     }
 
-    private static void Expand(BinaryImage image, IReadOnlyList<ulong> frontier, int depth, int maxNodes,
-        Dictionary<ulong, CallGraphNode> nodes, HashSet<CallGraphEdge> edges, bool forward)
+    private static void Expand(IReadOnlyList<ulong> frontier, int depth, int maxNodes, Dictionary<ulong, CallGraphNode> nodes,
+        HashSet<CallGraphEdge> edges, Func<ulong, IEnumerable<ulong>> step, Func<ulong, string> nameOf, bool forward)
     {
-        for (int level = 1; level <= depth && nodes.Count < maxNodes; level++)
+        for (int level = 1; level <= depth && frontier.Count > 0; level++)
         {
             var next = new List<ulong>();
             foreach (ulong address in frontier)
             {
-                foreach (ulong other in forward ? Callees(image, address) : Callers(image, address))
+                foreach (ulong other in step(address))
                 {
+                    if (!nodes.ContainsKey(other))
+                    {
+                        if (nodes.Count >= maxNodes) continue;
+                        nodes[other] = new CallGraphNode(other, nameOf(other), forward ? level : -level);
+                        next.Add(other);
+                    }
                     edges.Add(forward ? new CallGraphEdge(address, other) : new CallGraphEdge(other, address));
-                    if (nodes.ContainsKey(other) || nodes.Count >= maxNodes) continue;
-                    string name = image.FunctionAt(other)?.DisplayName ?? CppSpy.Core.Naming.NativeNames.Unnamed(other);
-                    nodes[other] = new CallGraphNode(other, name, forward ? level : -level);
-                    next.Add(other);
                 }
             }
             frontier = next;
