@@ -146,7 +146,7 @@ public sealed class UnityBundle
             case 3:
                 return Lz4Decoder.Decompress(compressed, (int)decompressedSize);
             case 1:
-                throw new AssetFormatException("lzma bundles are not supported yet");
+                return LzmaDecoder.Decompress(compressed, (int)decompressedSize);
             default:
                 throw new AssetFormatException("bundle uses an unknown compression");
         }

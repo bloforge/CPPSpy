@@ -79,11 +79,28 @@ public class UnityAssetReaderTests
     }
 
     [Fact]
-    public void LzmaBundleIsRefusedWithAMessage()
+    public void LzmaBundleBlockAndInfoAreDecoded()
     {
-        byte[] info = new Writer().Zeros(16).I32(1).U32(5).U32(5).U16(1).I32(0).ToArray();
+        byte[] payload = Convert.FromHexString("5d0000800000341949ee8de9148a6aa5d6bc1ac5e96783ffffd1c70000");
+        byte[] info = Convert.FromHexString("5d00008000000066da6798561d6cf9e8db6641839c20366278f15aa83c732cdfffe4a10000");
         byte[] file = new Writer().Str("UnityFS").U32(7).Str("5.x.x").Str("2020.3.0f1").I64(0)
-            .U32((uint)info.Length).U32((uint)info.Length).U32(0x41).Pad16().Raw(info).Raw(new byte[5]).ToArray();
+            .U32((uint)info.Length).U32(60).U32(0x41).Pad16().Raw(info).Raw(payload).ToArray();
+
+        var bundle = UnityBundle.Open(file);
+
+        Assert.True(bundle.IsOk);
+        Assert.Equal("x.txt", bundle.Value!.Entries[0].Name);
+        Assert.Equal("hello lzma hello lzma hello lzma"u8.ToArray(), bundle.Value.Read(0).Value);
+    }
+
+    [Fact]
+    public void LzmaBlockWithBadPropertiesIsRefused()
+    {
+        byte[] info = Convert.FromHexString("5d00008000000066da6798561d6cf9e8db6641839c20366278f15aa83c732cdfffe4a10000");
+        byte[] payload = Convert.FromHexString("5d0000800000341949ee8de9148a6aa5d6bc1ac5e96783ffffd1c70000");
+        payload[0] = 0xE1;
+        byte[] file = new Writer().Str("UnityFS").U32(7).Str("5.x.x").Str("2020.3.0f1").I64(0)
+            .U32((uint)info.Length).U32(60).U32(0x41).Pad16().Raw(info).Raw(payload).ToArray();
 
         var bundle = UnityBundle.Open(file);
 
