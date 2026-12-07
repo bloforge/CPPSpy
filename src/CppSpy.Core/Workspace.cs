@@ -145,7 +145,7 @@ public sealed class Workspace : IDisposable
         if (entry is null)
         {
             var libraries = archive.NativeLibraries();
-            if (libraries.Count == 0) return Result<Workspace>.Fail($"no arm64-v8a native libraries in {archivePath}");
+            if (libraries.Count == 0) return Result<Workspace>.Fail($"no arm64-v8a or x86_64 native libraries in {archivePath}");
             entry = prompts.ChooseEntry?.Invoke(libraries);
             if (entry is null) return Result<Workspace>.Fail("cancelled");
         }
