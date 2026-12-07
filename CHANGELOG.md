@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The Theme, IL2CPP, Hooks, View and Help menus are grouped into submenus, such as IL2CPP > Metadata, Analyze and Export. Before, each listed every command at once, and IL2CPP showed more than 20.
 - Scan for Anti-Cheat Checks is much faster on large games. It now finds the methods that call a relevant API or use a relevant string first, and decompiles only those, on all but one CPU core. Before, it decompiled every method of every class on one core, which could take many minutes, and after 10 minutes it skipped the methods that were left.
 - The anti-cheat scan can be cancelled from the status bar.
 - IL2CPP > Find in Decompiled Code... searches the recovered C# of every method and lists up to 1,000 matching lines. Double-click one to open the method. Methods with more than 256 KB of code are skipped. Before, only the open view could be searched.

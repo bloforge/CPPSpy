@@ -47,12 +47,12 @@ Every build leaves one `CppSpy.exe` in `src\CppSpy.App\bin\<configuration>\net10
 - **Anti-cheat and secret scans.** Looks for kill-switch, root, emulator and debugger checks, and for hardcoded webhooks, keys and private key material. Both are heuristics, so read each hit.
 - **Console.** A C# REPL (Roslyn) against the open binary. Tools > Run Script runs a `.csx`; see [examples/](examples/).
 - **Patching.** Assemble new arm64-v8a code with the built-in offline assembler, or type hex, preview old and new bytes, and apply. Patches live in the project. Your original file is never written unless you export a patched copy.
-- **Find Usages.** Right-click a method, field, type or string literal to list the code that calls, reads, writes or references it. Field reads and writes need a one-time scan (IL2CPP > Index Field Reads and Writes).
-- **Match with another build.** IL2CPP > Match Methods with Another Build pairs the types and methods of an older build with this one, then carries over names, function renames and comments.
+- **Find Usages.** Right-click a method, field, type or string literal to list the code that calls, reads, writes or references it. Field reads and writes need a one-time scan (IL2CPP > Analyze > Index Field Reads and Writes).
+- **Match with another build.** IL2CPP > Analyze > Match Methods with Another Build pairs the types and methods of an older build with this one, then carries over names, function renames and comments.
 - **Export.** C# dump (`dump.cs`), Il2CppDumper-style `script.json`, an `il2cpp.h` of C structs, IDA and Ghidra scripts that apply names, signatures and string comments, recovered scripts as C# and C++ or as C# for a Unity project's Assets folder, and a Markdown build report.
 - **Projects.** Renames, comments, bookmarks and patches are stored in a `.cppspy` SQLite project next to the binary.
 - **Updates.** On start, CPPSpy checks GitHub for a newer release and offers it with its update log. You can turn the check off under Help.
-- **Announcements.** While CPPSpy is open, it checks the project's `docs/Announcements.md` about every 10 seconds and shows a popup when it changes. Help > Announcements... shows it on demand. You can turn the watch off under Help.
+- **Announcements.** While CPPSpy is open, it checks the project's `docs/Announcements.md` about every 10 seconds and shows a popup when it changes. Help > Announcements > Announcements... shows it on demand. You can turn the watch off under Help.
 
 ## Keyboard
 
