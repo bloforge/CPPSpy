@@ -4,13 +4,23 @@ namespace CppSpy.Core.Assets;
 
 public static class AssetExporter
 {
-    public static Result<byte[]> Bytes(AssetRow row) =>
-        row.TypeName == "TextAsset" ? row.Serialized.TextAssetBytes(row.Object) : row.Serialized.ObjectBytes(row.Object);
+    public static Result<byte[]> Bytes(AssetRow row) => row.TypeName switch
+    {
+        "TextAsset" => row.Serialized.TextAssetBytes(row.Object),
+        "Font" => FontBytes(row),
+        _ => row.Serialized.ObjectBytes(row.Object),
+    };
 
-    public static string FileNameFor(AssetRow row, ISet<string> used, bool json = false)
+    private static Result<byte[]> FontBytes(AssetRow row)
+    {
+        var raw = row.Serialized.ObjectBytes(row.Object);
+        return raw.IsOk ? FontFile.Extract(raw.Value!) : raw;
+    }
+
+    public static string FileNameFor(AssetRow row, ISet<string> used, bool json = false, byte[]? data = null)
     {
         string stem = !string.IsNullOrWhiteSpace(row.Name) ? row.Name : row.ScriptName.Length > 0 ? row.ScriptName : row.TypeName;
-        string extension = json ? ".json" : row.TypeName == "TextAsset" ? ".bytes" : ".bin";
+        string extension = json ? ".json" : row.TypeName == "TextAsset" ? ".bytes" : row.TypeName == "Font" && data is not null ? FontFile.Extension(data) : ".bin";
         return ModuleFileName.Pick($"{stem}_{row.Object.PathId}{extension}", used);
     }
 
@@ -49,7 +59,7 @@ public static class AssetExporter
             var values = row.Script is null && !AssetPreview.DecodesFromTree(row) ? null : AssetPreview.ScriptValues(row, program).Value;
             var bytes = values is null ? Bytes(row) : Result<byte[]>.Ok(System.Text.Encoding.UTF8.GetBytes(values));
             if (!bytes.IsOk) return Result<int>.Fail(bytes.Error!);
-            string name = FileNameFor(row, used, values is not null);
+            string name = FileNameFor(row, used, values is not null, bytes.Value);
             string target = Path.GetFullPath(Path.Combine(folder, name));
             if (!string.Equals(Path.GetDirectoryName(target), root, StringComparison.OrdinalIgnoreCase)) return Result<int>.Fail("export name would leave the folder");
             try
