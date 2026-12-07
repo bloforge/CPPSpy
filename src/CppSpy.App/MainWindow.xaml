@@ -162,24 +162,33 @@
                     <MenuItem Command="{x:Static local:AppCommands.ShowHooks}"/>
                     <MenuItem Command="{x:Static local:AppCommands.HookByName}"/>
                     <Separator/>
-                    <MenuItem Header="Acts on the item selected in the sidebar" IsEnabled="False"/>
-                    <MenuItem Command="{x:Static local:AppCommands.HookReturn}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.HookCustom}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.HookEdit}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.HookBlockCalls}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.HookLock}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.HookDisable}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.HookCallbacks}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.HookReplace}"/>
+                    <MenuItem Header="_Hook Selected Item">
+                        <MenuItem Command="{x:Static local:AppCommands.HookReturn}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.HookCustom}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.HookEdit}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.HookBlockCalls}"/>
+                        <Separator/>
+                        <MenuItem Command="{x:Static local:AppCommands.HookLock}"/>
+                        <Separator/>
+                        <MenuItem Command="{x:Static local:AppCommands.HookDisable}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.HookCallbacks}"/>
+                        <Separator/>
+                        <MenuItem Command="{x:Static local:AppCommands.HookReplace}"/>
+                    </MenuItem>
+                    <MenuItem Header="_Selected Hook">
+                        <MenuItem Command="{x:Static local:AppCommands.ToggleSelectedHook}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.RemoveSelectedHook}"/>
+                    </MenuItem>
                     <Separator/>
-                    <MenuItem Command="{x:Static local:AppCommands.ToggleSelectedHook}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.RemoveSelectedHook}"/>
-                    <Separator/>
-                    <MenuItem Command="{x:Static local:AppCommands.SaveHooks}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.LoadHooks}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.CheckHooks}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportHookedFiles}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportFridaScript}"/>
+                    <MenuItem Header="Hook _Files">
+                        <MenuItem Command="{x:Static local:AppCommands.SaveHooks}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.LoadHooks}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.CheckHooks}"/>
+                    </MenuItem>
+                    <MenuItem Header="_Export">
+                        <MenuItem Command="{x:Static local:AppCommands.ExportHookedFiles}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.ExportFridaScript}"/>
+                    </MenuItem>
                 </MenuItem>
                 <MenuItem Header="_Analysis">
                     <MenuItem Command="{x:Static local:AppCommands.Cfg}"/>
