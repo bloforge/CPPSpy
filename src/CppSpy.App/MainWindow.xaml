@@ -70,6 +70,7 @@
                     <MenuItem x:Name="RecentMenu" Header="Open _Recent"/>
                     <MenuItem Command="{x:Static local:AppCommands.ShowManifest}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportManifest}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ShowManifestSummary}"/>
                     <Separator/>
                     <MenuItem Command="ApplicationCommands.Save" Header="_Save Project"/>
                     <MenuItem Command="ApplicationCommands.SaveAs" Header="Save Project _As..."/>

@@ -51,18 +51,41 @@ public partial class MainWindow
         if (workspace != _ws) return;
         SetBusy(false, xml.IsOk ? "read AndroidManifest.xml" : xml.Error!);
         if (!xml.IsOk) return;
-        OpenDoc($"manifest:{archivePath}", () =>
+        OpenManifestText($"manifest:{archivePath}", $"AndroidManifest.xml ({PathDisplay.Mask(archivePath)})", xml.Value!);
+    }
+
+    private async Task ShowManifestSummaryAsync()
+    {
+        if (_ws is null || _ws.ArchivePath is not { } archivePath) return;
+        var workspace = _ws;
+        SetBusy(true, "reading android manifest...");
+        var summary = await Task.Run(() => ReadSummary(archivePath));
+        if (workspace != _ws) return;
+        SetBusy(false, summary.IsOk ? "read AndroidManifest.xml" : summary.Error!);
+        if (!summary.IsOk) return;
+        OpenManifestText($"manifest-summary:{archivePath}", $"Manifest summary ({PathDisplay.Mask(archivePath)})", summary.Value!);
+    }
+
+    private static Result<string> ReadSummary(string archivePath)
+    {
+        var bytes = ManifestXml.ReadBinary(archivePath);
+        return bytes.IsOk ? ManifestSummary.Describe(bytes.Value!) : Result<string>.Fail(bytes.Error!);
+    }
+
+    private void OpenManifestText(string key, string title, string text)
+    {
+        OpenDoc(key, () =>
         {
             var view = new TextBox
             {
-                Text = xml.Value!,
+                Text = text,
                 IsReadOnly = true,
                 FontFamily = new FontFamily("Consolas"),
                 TextWrapping = TextWrapping.NoWrap,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             };
-            return (view, $"AndroidManifest.xml ({PathDisplay.Mask(archivePath)})");
+            return (view, title);
         }, preview: false);
     }
 }

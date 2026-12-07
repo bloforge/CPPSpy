@@ -20,17 +20,23 @@ public static class ManifestXml
 
     public static Result<string> FromArchive(string archivePath)
     {
+        var bytes = ReadBinary(archivePath);
+        return bytes.IsOk ? Format(bytes.Value!) : Result<string>.Fail(bytes.Error!);
+    }
+
+    public static Result<byte[]> ReadBinary(string archivePath)
+    {
         var opened = ApkArchive.Open(archivePath);
-        if (!opened.IsOk) return Result<string>.Fail(opened.Error!);
+        if (!opened.IsOk) return Result<byte[]>.Fail(opened.Error!);
         using var archive = opened.Value!;
         var names = archive.FileNames();
         string? entry = names.Contains(ManifestEntry) ? ManifestEntry : names.Contains(BundleManifestEntry) ? BundleManifestEntry : null;
-        if (entry is null) return Result<string>.Fail($"no {ManifestEntry} in {PathDisplay.Mask(archivePath)}");
+        if (entry is null) return Result<byte[]>.Fail($"no {ManifestEntry} in {PathDisplay.Mask(archivePath)}");
         var read = archive.Read(entry);
-        if (!read.IsOk) return Result<string>.Fail(read.Error!);
+        if (!read.IsOk) return Result<byte[]>.Fail(read.Error!);
         var bytes = read.Value!;
-        if (!bytes.AsSpan().StartsWith(BinaryXmlStart)) return Result<string>.Fail($"{entry} is not binary xml, so it cannot be shown");
-        return Format(bytes);
+        if (!bytes.AsSpan().StartsWith(BinaryXmlStart)) return Result<byte[]>.Fail($"{entry} is not binary xml, so it cannot be shown");
+        return Result<byte[]>.Ok(bytes);
     }
 
     private static Result<string> Write(AxmlDocument document)
