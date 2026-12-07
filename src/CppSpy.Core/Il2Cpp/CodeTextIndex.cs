@@ -16,7 +16,7 @@ public static class CodeTextIndex
     {
         ArchGate.Require(decompiler.Program.Image, "code search");
         var program = decompiler.Program;
-        var own = new MethodDecompiler(program);
+        var own = decompiler.Separate();
         PrepareNames(program);
         using var writers = new ThreadLocal<CSharpWriter>(() => new CSharpWriter(program, new CSharpOptions { BodyWriter = (method, builder, csharp) => own.WriteBody(method, builder, csharp) }));
         var methods = program.Methods.Where(m => m.Address != 0).GroupBy(m => m.Address).Select(g => g.First().Index).ToList();
@@ -27,7 +27,7 @@ public static class CodeTextIndex
         {
             int first = start;
             var found = new List<CodeTextHit>?[Math.Min(BatchSize, methods.Count - start)];
-            Parallel.For(0, found.Length, options, i => found[i] = SearchMethod(own, writers.Value!, methods[first + i], query));
+            Parallel.For(0, found.Length, options, i => found[i] = SearchMethod(own, writers.Value!, methods[first + i], query, cancellationToken));
             foreach (var list in found)
             {
                 if (list is null) failed++;
@@ -40,9 +40,9 @@ public static class CodeTextIndex
         return new CodeTextSearch(hits, scanned, failed, hits.Count >= MaxHits);
     }
 
-    private static List<CodeTextHit>? SearchMethod(MethodDecompiler decompiler, CSharpWriter writer, int methodIndex, string query)
+    private static List<CodeTextHit>? SearchMethod(MethodDecompiler decompiler, CSharpWriter writer, int methodIndex, string query, CancellationToken cancellationToken)
     {
-        decompiler.BeginDocument(TimeSpan.FromMinutes(1), maxBytes: 256 * 1024);
+        decompiler.BeginDocument(TimeSpan.FromMinutes(1), maxBytes: 256 * 1024, cancellationToken);
         try
         {
             string text = writer.WriteMethod(methodIndex).Text;
