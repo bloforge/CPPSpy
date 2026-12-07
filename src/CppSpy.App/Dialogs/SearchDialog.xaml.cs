@@ -64,7 +64,7 @@ public partial class SearchDialog : Window
         if (KSymbols.IsChecked == true) kinds.Add(HitKind.Symbol);
         if (KStrings.IsChecked == true) kinds.Add(HitKind.String);
         if (KComments.IsChecked == true) kinds.Add(HitKind.Comment);
-        bool instructions = KInsns.IsChecked == true;
+        bool instructions = KInsns.IsChecked == true && _ws.Image.IsArm64;
         if ((kinds.Count == 0 && !instructions) || query.Trim().Length == 0) { Results.ItemsSource = null; UpdateStatus(); return; }
 
         var hits = kinds.Count == 0 ? new List<SearchHit>() : await Task.Run(() => index.Search(query, kinds, MaxHits));
