@@ -31,6 +31,8 @@ public static class AppCommands
     public static readonly RoutedUICommand ExportCallGraph = Make("Export Call Graph as DOT...", nameof(ExportCallGraph));
     public static readonly RoutedUICommand Symbols = Make("Imports & Exports", nameof(Symbols), Key.I, ModifierKeys.Control | ModifierKeys.Shift);
     public static readonly RoutedUICommand Rename = Make("Rename Function...", nameof(Rename));
+    public static readonly RoutedUICommand Undo = Make("Undo", nameof(Undo), Key.Z, ModifierKeys.Control);
+    public static readonly RoutedUICommand Redo = Make("Redo", nameof(Redo), Key.Y, ModifierKeys.Control);
 
     public static readonly RoutedUICommand LoadMetadata = Make("Load global-metadata.dat...", nameof(LoadMetadata), Key.M, ModifierKeys.Control | ModifierKeys.Shift);
     public static readonly RoutedUICommand SaveRepairedMetadata = Make("Save Repaired global-metadata.dat...", nameof(SaveRepairedMetadata));

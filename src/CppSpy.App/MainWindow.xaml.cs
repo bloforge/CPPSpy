@@ -152,6 +152,8 @@ public partial class MainWindow : Window
         Bind(AppCommands.Back, () => GoBack(), () => _history.CanGoBack);
         Bind(AppCommands.Forward, () => GoForward(), () => _history.CanGoForward);
         Bind(AppCommands.FocusNavigator, () => Sidebar.FocusFilter());
+        Bind(AppCommands.Undo, UndoEdit, CanUndoEdit);
+        Bind(AppCommands.Redo, RedoEdit, CanRedoEdit);
 
         Bind(AppCommands.Cfg, () => { if (CurrentFunctionDocument() is { } d) d.ShowView("graph"); }, () => CurrentFunctionDocument() is not null);
         Bind(AppCommands.ExportDot, () => ExportDot(), () => CurrentFunction() is not null);

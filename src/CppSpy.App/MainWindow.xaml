@@ -75,6 +75,10 @@
                     <MenuItem Command="{x:Static local:AppCommands.CloseTab}"/>
                     <MenuItem Header="E_xit" Click="OnExit"/>
                 </MenuItem>
+                <MenuItem Header="_Edit">
+                    <MenuItem Command="{x:Static local:AppCommands.Undo}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.Redo}"/>
+                </MenuItem>
                 <MenuItem Header="_View">
                     <MenuItem Command="{x:Static local:AppCommands.Back}"/>
                     <MenuItem Command="{x:Static local:AppCommands.Forward}"/>

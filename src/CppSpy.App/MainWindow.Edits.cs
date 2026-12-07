@@ -22,8 +22,7 @@ public partial class MainWindow
                     string? text = InputDialog.Ask(this, "Comment", $"Comment for 0x{row.Addr:X}  ({row.AsmText})", existing,
                                                    "Leave empty to remove the comment.");
                     if (text is null) return;
-                    _ws.SetComment(row.Addr, text);
-                    foreach (var document in FunctionDocuments) document.RefreshAnnotations();
+                    ChangeComment(row.Addr, text);
                     break;
                 }
             case DisasmAction.Rename:
@@ -32,9 +31,7 @@ public partial class MainWindow
             case DisasmAction.Bookmark when row is not null:
                 {
                     string label = $"{function.DisplayName}{(row.Addr == function.Addr ? "" : $"+0x{row.Addr - function.Addr:X}")}";
-                    bool added = _ws.ToggleBookmark(row.Addr, label);
-                    foreach (var functionDocument in FunctionDocuments) functionDocument.RefreshAnnotations();
-                    Sidebar.RefreshBinary();
+                    bool added = ToggleBookmarkUndoable(row.Addr, label);
                     StatusState.Text = added ? $"bookmarked 0x{row.Addr:X}" : $"removed bookmark at 0x{row.Addr:X}";
                     break;
                 }
@@ -63,11 +60,7 @@ public partial class MainWindow
         string? name = InputDialog.Ask(this, "Rename function", $"New name for {function.Name}", function.UserName ?? function.DisplayName,
                                        "Leave empty to restore the original name.");
         if (name is null) return;
-        _ws.RenameFunction(function, name);
-
-        if (_tabs.TryGetValue($"fn:{function.Addr:X}", out var tab) && tab.Content is FunctionDocument functionDoc) tab.Title.Text = functionDoc.Title;
-        foreach (var document in FunctionDocuments) document.RefreshHeader();
-        Sidebar.RefreshActive();
+        ChangeName(function, name);
         StatusState.Text = $"renamed to {function.DisplayName}";
     }
 
