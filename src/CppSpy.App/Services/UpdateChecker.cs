@@ -82,6 +82,7 @@ public static class UpdateChecker
             }
         }
         if (exeUrl is null || sumsUrl is null) return null;
+        if (ReleaseVersion.IsOlder(tag, LocalVersion)) return null;
 
         string sums = await Http.GetStringAsync(sumsUrl, token).ConfigureAwait(false);
         if (ReadHash(sums, ExeAsset) is not { } expected) return null;
