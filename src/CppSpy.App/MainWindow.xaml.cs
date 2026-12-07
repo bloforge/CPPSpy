@@ -226,7 +226,7 @@ public partial class MainWindow : Window
         var dialog = new OpenFileDialog
         {
             Title = "Open arm64-v8a library or Android package",
-            Filter = "Libraries and packages (*.so;*.apk;*.aab)|*.so;*.apk;*.aab|CPPSpy projects (*.cppspy)|*.cppspy|All files (*.*)|*.*",
+            Filter = "Libraries and packages (*.so;*.apk;*.aab;*.xapk;*.apks;*.apkm)|*.so;*.apk;*.aab;*.xapk;*.apks;*.apkm|CPPSpy projects (*.cppspy)|*.cppspy|All files (*.*)|*.*",
             InitialDirectory = _settings.LastFolder is { } lastFolder && Directory.Exists(lastFolder) ? lastFolder : null,
         };
         if (dialog.ShowDialog(this) == true) await OpenPathAsync(dialog.FileName);

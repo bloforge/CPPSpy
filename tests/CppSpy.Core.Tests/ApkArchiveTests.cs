@@ -1,0 +1,132 @@
+using System.IO.Compression;
+using CppSpy.Core.Il2Cpp;
+
+namespace CppSpy.Core.Tests;
+
+public class ApkArchiveTests
+{
+    private static readonly byte[] Il2CppBytes = "il2cpp-library"u8.ToArray();
+    private static readonly byte[] MetadataBytes = "metadata-bytes"u8.ToArray();
+
+    private static byte[] Zip(params (string Name, byte[] Data)[] entries)
+    {
+        using var memory = new MemoryStream();
+        using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
+            foreach (var (name, data) in entries)
+            {
+                using var stream = zip.CreateEntry(name).Open();
+                stream.Write(data);
+            }
+        return memory.ToArray();
+    }
+
+    private static byte[] SplitBundle() =>
+        Zip(
+            ("base.apk", Zip(("AndroidManifest.xml", "manifest"u8.ToArray()))),
+            ("config.arm64_v8a.apk", Zip(
+                ("lib/arm64-v8a/libil2cpp.so", Il2CppBytes),
+                ("assets/bin/Data/Managed/Metadata/global-metadata.dat", MetadataBytes))));
+
+    private static string WriteTemp(byte[] bytes, string extension)
+    {
+        string directory = Directory.CreateTempSubdirectory("cppspy-apk").FullName;
+        string path = Path.Combine(directory, "game" + extension);
+        File.WriteAllBytes(path, bytes);
+        return path;
+    }
+
+    [Theory]
+    [InlineData("game.xapk", true)]
+    [InlineData("game.apks", true)]
+    [InlineData("game.apkm", true)]
+    [InlineData("game.APK", true)]
+    [InlineData("game.so", false)]
+    [InlineData("game.obb", false)]
+    public void BundleExtensionsAreArchives(string path, bool expected) =>
+        Assert.Equal(expected, ApkArchive.IsArchivePath(path));
+
+    [Fact]
+    public void NativeLibrariesIncludeSplitApkEntriesWithContainerPrefix()
+    {
+        string path = WriteTemp(SplitBundle(), ".xapk");
+        using var archive = ApkArchive.Open(path).Value!;
+
+        Assert.Equal(new[] { "config.arm64_v8a.apk/lib/arm64-v8a/libil2cpp.so" }, archive.NativeLibraries());
+        Assert.Equal("config.arm64_v8a.apk/lib/arm64-v8a/libil2cpp.so", archive.DefaultLibrary());
+    }
+
+    [Fact]
+    public void ReadReturnsNestedLibraryBytes()
+    {
+        string path = WriteTemp(SplitBundle(), ".apks");
+        using var archive = ApkArchive.Open(path).Value!;
+
+        var read = archive.Read("config.arm64_v8a.apk/lib/arm64-v8a/libil2cpp.so");
+        Assert.True(read.IsOk);
+        Assert.Equal(Il2CppBytes, read.Value);
+    }
+
+    [Fact]
+    public void MetadataEntryFindsNestedMetadata()
+    {
+        string path = WriteTemp(SplitBundle(), ".apkm");
+        using var archive = ApkArchive.Open(path).Value!;
+
+        string? entry = archive.MetadataEntry();
+        Assert.Equal("config.arm64_v8a.apk/assets/bin/Data/Managed/Metadata/global-metadata.dat", entry);
+        Assert.Equal(MetadataBytes, archive.Read(entry!).Value);
+    }
+
+    [Fact]
+    public void TwoIl2CppLibrariesNeedAChoice()
+    {
+        byte[] bundle = Zip(
+            ("split_config.arm64_v8a.apk", Zip(("lib/arm64-v8a/libil2cpp.so", Il2CppBytes))),
+            ("split_config.x86_64.apk", Zip(("lib/x86_64/libil2cpp.so", Il2CppBytes))));
+        string path = WriteTemp(bundle, ".xapk");
+        using var archive = ApkArchive.Open(path).Value!;
+
+        Assert.Equal(2, archive.NativeLibraries().Count);
+        Assert.Null(archive.DefaultLibrary());
+    }
+
+    [Fact]
+    public void X86LibraryIsListedForTheElmGate()
+    {
+        string path = WriteTemp(Zip(("lib/x86_64/libil2cpp.so", Il2CppBytes)), ".apk");
+        using var archive = ApkArchive.Open(path).Value!;
+
+        Assert.Equal(new[] { "lib/x86_64/libil2cpp.so" }, archive.NativeLibraries());
+    }
+
+    [Fact]
+    public void CorruptNestedContainerIsSkippedWithAFailure()
+    {
+        byte[] bundle = Zip(
+            ("broken.apk", "not a zip file at all"u8.ToArray()),
+            ("config.arm64_v8a.apk", Zip(("lib/arm64-v8a/libil2cpp.so", Il2CppBytes))));
+        string path = WriteTemp(bundle, ".xapk");
+        using var archive = ApkArchive.Open(path).Value!;
+
+        Assert.Equal(new[] { "config.arm64_v8a.apk/lib/arm64-v8a/libil2cpp.so" }, archive.NativeLibraries());
+        Assert.False(archive.Read("broken.apk/lib/arm64-v8a/libil2cpp.so").IsOk);
+    }
+
+    [Fact]
+    public void MissingNestedEntryFails()
+    {
+        string path = WriteTemp(SplitBundle(), ".xapk");
+        using var archive = ApkArchive.Open(path).Value!;
+
+        Assert.False(archive.Read("config.arm64_v8a.apk/lib/arm64-v8a/libmissing.so").IsOk);
+        Assert.False(archive.Read("nothere.apk/lib/arm64-v8a/libil2cpp.so").IsOk);
+    }
+
+    [Fact]
+    public void OpenFailsForBytesThatAreNotAZip()
+    {
+        string path = WriteTemp("plain text"u8.ToArray(), ".xapk");
+
+        Assert.False(ApkArchive.Open(path).IsOk);
+    }
+}

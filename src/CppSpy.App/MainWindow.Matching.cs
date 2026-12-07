@@ -15,7 +15,7 @@ public partial class MainWindow
         var dialog = new OpenFileDialog
         {
             Title = "Choose the other build (a CPPSpy project, an APK or a libil2cpp.so)",
-            Filter = "CPPSpy project, APK or library|*.cppspy;*.apk;*.aab;*.xapk;*.apks;*.so|All files (*.*)|*.*",
+            Filter = "CPPSpy project, APK or library|*.cppspy;*.apk;*.aab;*.xapk;*.apks;*.apkm;*.so|All files (*.*)|*.*",
             InitialDirectory = _settings.LastFolder,
         };
         if (dialog.ShowDialog(this) != true) return;

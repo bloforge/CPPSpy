@@ -33,7 +33,9 @@ public static class Il2CppLocator
 
 public sealed class ApkArchive : IDisposable
 {
+    private const long MaxContainerBytes = 1L << 30;
     private readonly ZipArchive _zip;
+    private readonly Dictionary<string, ZipArchive?> _containers = new(StringComparer.Ordinal);
 
     private ApkArchive(ZipArchive zip, string path)
     {
@@ -43,9 +45,16 @@ public sealed class ApkArchive : IDisposable
 
     public string Path { get; }
 
-    public static bool IsArchivePath(string path) =>
-        path.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".aab", StringComparison.OrdinalIgnoreCase) ||
-        path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+    public static bool IsArchivePath(string path) => HasSuffix(path, ".apk", ".aab", ".zip", ".xapk", ".apks", ".apkm");
+
+    private static bool IsContainerName(string name) => HasSuffix(name, ".apk", ".aab", ".zip", ".obb");
+
+    private static bool IsNativeLibrary(string name) =>
+        name.EndsWith(".so", StringComparison.OrdinalIgnoreCase) &&
+        (name.Contains("arm64-v8a", StringComparison.OrdinalIgnoreCase) || name.Contains("x86_64", StringComparison.OrdinalIgnoreCase));
+
+    private static bool HasSuffix(string name, params string[] suffixes) =>
+        suffixes.Any(suffix => name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
 
     public static Result<ApkArchive> Open(string path)
     {
@@ -56,23 +65,86 @@ public sealed class ApkArchive : IDisposable
         }
     }
 
-    public IReadOnlyList<string> NativeLibraries() =>
-        _zip.Entries.Select(e => e.FullName)
-            .Where(n => n.EndsWith(".so", StringComparison.OrdinalIgnoreCase) && n.Contains("arm64-v8a", StringComparison.OrdinalIgnoreCase))
-            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+    public IReadOnlyList<string> NativeLibraries()
+    {
+        var libraries = _zip.Entries.Select(e => e.FullName).Where(IsNativeLibrary).ToList();
+        foreach (var container in ContainerNames())
+        {
+            var nested = OpenContainer(container);
+            if (nested is null) continue;
+            libraries.AddRange(nested.Entries.Select(e => container + "/" + e.FullName).Where(IsNativeLibrary));
+        }
+        return libraries.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+    }
 
     public string? DefaultLibrary()
     {
-        var libs = NativeLibraries();
-        return libs.FirstOrDefault(l => l.EndsWith("libil2cpp.so", StringComparison.OrdinalIgnoreCase)) ?? (libs.Count == 1 ? libs[0] : null);
+        var libraries = NativeLibraries();
+        var il2cpp = libraries.Where(l => l.EndsWith("libil2cpp.so", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (il2cpp.Count == 1) return il2cpp[0];
+        return il2cpp.Count == 0 && libraries.Count == 1 ? libraries[0] : null;
     }
 
-    public string? MetadataEntry() =>
-        _zip.Entries.Select(e => e.FullName).FirstOrDefault(n => n.EndsWith("Metadata/global-metadata.dat", StringComparison.OrdinalIgnoreCase));
+    public string? MetadataEntry()
+    {
+        const string suffix = "Metadata/global-metadata.dat";
+        var direct = _zip.Entries.Select(e => e.FullName).FirstOrDefault(n => n.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+        if (direct is not null) return direct;
+        foreach (var container in ContainerNames())
+        {
+            var nested = OpenContainer(container);
+            var found = nested?.Entries.Select(e => e.FullName).FirstOrDefault(n => n.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+            if (found is not null) return container + "/" + found;
+        }
+        return null;
+    }
+
+    private IEnumerable<string> ContainerNames() =>
+        _zip.Entries.Select(e => e.FullName).Where(IsContainerName).ToList();
+
+    private ZipArchiveEntry? Find(string entryName)
+    {
+        var direct = _zip.GetEntry(entryName);
+        if (direct is not null) return direct;
+        for (int slash = entryName.IndexOf('/'); slash > 0; slash = entryName.IndexOf('/', slash + 1))
+        {
+            string container = entryName[..slash];
+            if (!IsContainerName(container)) continue;
+            var nested = OpenContainer(container)?.GetEntry(entryName[(slash + 1)..]);
+            if (nested is not null) return nested;
+        }
+        return null;
+    }
+
+    private ZipArchive? OpenContainer(string container)
+    {
+        if (_containers.TryGetValue(container, out var cached)) return cached;
+        ZipArchive? opened = null;
+        var entry = _zip.GetEntry(container);
+        if (entry is not null && entry.Length <= MaxContainerBytes) opened = OpenNested(entry);
+        _containers[container] = opened;
+        return opened;
+    }
+
+    private static ZipArchive? OpenNested(ZipArchiveEntry entry)
+    {
+        var buffer = new MemoryStream((int)entry.Length);
+        try
+        {
+            using (var stream = entry.Open()) stream.CopyTo(buffer);
+            buffer.Position = 0;
+            return new ZipArchive(buffer, ZipArchiveMode.Read);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException)
+        {
+            buffer.Dispose();
+            return null;
+        }
+    }
 
     public Result<byte[]> Read(string entryName)
     {
-        var entry = _zip.GetEntry(entryName);
+        var entry = Find(entryName);
         if (entry is null) return Result<byte[]>.Fail($"'{entryName}' not found in {PathDisplay.Mask(Path)}");
         if (entry.Length > Array.MaxLength) return Result<byte[]>.Fail($"'{entryName}' is too large to load ({entry.Length:N0} bytes)");
         try
@@ -94,5 +166,9 @@ public sealed class ApkArchive : IDisposable
         }
     }
 
-    public void Dispose() => _zip.Dispose();
+    public void Dispose()
+    {
+        _zip.Dispose();
+        foreach (var nested in _containers.Values) nested?.Dispose();
+    }
 }
