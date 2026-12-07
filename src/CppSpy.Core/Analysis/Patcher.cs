@@ -4,8 +4,15 @@ namespace CppSpy.Core.Analysis;
 
 public static class Patcher
 {
-    public static Result<Patch> Apply(BinaryImage image, long offset, byte[] bytes) =>
-        ApplyRaw(image, offset, bytes, record: true);
+    public static Result<Patch> Apply(BinaryImage image, long offset, byte[] bytes)
+    {
+        if (bytes.Length > 0 && image.Patches.FirstOrDefault(patch => Overlaps(patch, offset, bytes.Length) && (patch.Offset != offset || patch.Replacement.Length != bytes.Length)) is { } other)
+            return Result<Patch>.Fail($"patch at file offset 0x{offset:X} overlaps the patch at 0x{other.Offset:X}; revert all patches first");
+        return ApplyRaw(image, offset, bytes, record: true);
+    }
+
+    private static bool Overlaps(Patch patch, long offset, int length) =>
+        patch.Offset < offset + length && offset < patch.Offset + patch.Replacement.Length;
 
     internal static Result<Patch> ApplyRaw(BinaryImage image, long offset, byte[] bytes, bool record)
     {
