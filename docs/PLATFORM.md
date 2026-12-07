@@ -27,19 +27,19 @@ Windows on ARM is not a target. The release exe is `win-x64` only.
 
 | Input | Supported |
 |---|---|
-| ELF shared object (`.so`) | 64-bit, little-endian, arm64-v8a only. |
-| `.apk` and `.aab` | The `arm64-v8a` `.so` files inside are listed. `libil2cpp.so` is opened by default. If there are several libraries and none is `libil2cpp.so`, you choose one. |
-| Unity IL2CPP | `global-metadata.dat` versions 24.2 to 39. Versions 24 to 26 (Unity 2019 and 2020.1) and 28 load but are untested against a real build. Version 39 is partial. Metadata 24.0 and 24.1 (Unity 2018) are rejected. |
+| ELF shared object (`.so`) | 64-bit, little-endian, arm64-v8a. x86_64 libraries open for types, strings and dumps only. |
+| `.apk`, `.aab`, `.xapk`, `.apks` and `.apkm` | The `arm64-v8a` and `x86_64` `.so` files inside are listed, split APKs and OBB files included. `libil2cpp.so` is opened by default. If there are several to choose from, you choose one. |
+| Unity IL2CPP | `global-metadata.dat` versions 24.2 to 39 and 104 to 107. Versions 24 to 26 (Unity 2019 and 2020.1), 28, 35 to 38 and 104 to 107 load but are untested against a real build. Version 39 is partial. Version 108 is refused. Metadata 24.0 and 24.1 (Unity 2018) are rejected. |
 | Project files | `.cppspy`, made by CPPSpy. |
 
 The metadata is read from the archive, from the folder of the library, or from a file you pick.
 
 ## What is not supported
 
-- **Other architectures.** ELF files for ARM 32-bit, x86, x86_64, and other machines are rejected with the message "unsupported architecture".
+- **Other architectures.** ELF files for ARM 32-bit, x86 and other machines are rejected. x86_64 libraries open, but nothing that needs machine code works on them.
 - **32-bit and big-endian ELF files.** Rejected.
 - **Other platforms.** Windows PE, macOS Mach-O, and iOS binaries are not ELF and are rejected.
-- **A `.so` from `armeabi-v7a`, `x86`, or `x86_64` folders** inside an archive. Only `arm64-v8a` entries are listed.
+- **A `.so` from `armeabi-v7a` or `x86` folders** inside an archive. Only `arm64-v8a` and `x86_64` entries are listed.
 - **Encrypted metadata.** If `global-metadata.dat` does not have the standard header, the app says it may be encrypted. It repairs some obfuscation (see [FEATURES.md](FEATURES.md)) but does not decrypt.
 - **Code virtualization.** The decompiler works on arm64-v8a machine code. It does not undo code that a protector has turned into a custom virtual machine.
 - **Other metadata versions.** See the table above.
