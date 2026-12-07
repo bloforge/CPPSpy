@@ -286,12 +286,31 @@ public partial class MainWindow
         var workspace = _ws;
         SetBusy(true, "Scanning for anti-cheat checks...");
         var progress = new Progress<string>(status => { if (workspace == _ws) StatusState.Text = status; });
-        var findings = workspace.Decompiler is { } decompiler
-            ? await Task.Run(() => AntiCheatScanner.Scan(program, decompiler, typeDefs, progress))
-            : new List<AntiCheatFinding>();
-        if (workspace != _ws) return;
-        SetBusy(false, $"Anti-cheat scan: {findings.Count:N0} finding(s)");
-        OpenAntiCheatResults(program, findings);
+        using var cancel = new CancellationTokenSource();
+        _irDumpCancel = cancel;
+        CancelBusy.Visibility = Visibility.Visible;
+        try
+        {
+            var findings = workspace.Decompiler is { } decompiler
+                ? await Task.Run(() => AntiCheatScanner.Scan(program, decompiler, typeDefs, progress, cancel.Token))
+                : new List<AntiCheatFinding>();
+            if (workspace != _ws) return;
+            SetBusy(false, $"Anti-cheat scan: {findings.Count:N0} finding(s)");
+            OpenAntiCheatResults(program, findings);
+        }
+        catch (OperationCanceledException)
+        {
+            SetBusy(false, "anti-cheat scan cancelled");
+        }
+        catch (AggregateException exception)
+        {
+            SetBusy(false, "anti-cheat scan failed: " + (exception.InnerException ?? exception).Message);
+        }
+        finally
+        {
+            _irDumpCancel = null;
+            CancelBusy.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void OpenAntiCheatResults(Il2CppProgram program, List<AntiCheatFinding> findings)

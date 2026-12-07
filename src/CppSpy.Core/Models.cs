@@ -205,6 +205,14 @@ public sealed class RelocationTable
         return true;
     }
 
+    public List<ulong> SlotsOf(IReadOnlySet<ulong> targets)
+    {
+        var slots = new List<ulong>();
+        for (int i = 0; i < _values.Length; i++)
+            if (targets.Contains(_values[i])) slots.Add(_offsets[i]);
+        return slots;
+    }
+
     private static bool IsSorted(ulong[] values)
     {
         for (int i = 1; i < values.Length; i++) if (values[i] < values[i - 1]) return false;
