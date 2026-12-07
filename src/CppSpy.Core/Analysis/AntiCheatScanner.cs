@@ -40,33 +40,40 @@ public static class AntiCheatScanner
     private static readonly Regex OverlayPattern =
         new(@"\bcanDrawOverlays\b|\bSYSTEM_ALERT_WINDOW\b|\bisAccessibilityServiceEnabled\b", RegexOptions.Compiled);
 
-    public static List<AntiCheatFinding> Scan(Il2CppProgram program, MethodDecompiler decompiler, IReadOnlyList<int> typeDefs,
+    public static AntiCheatScan Scan(Il2CppProgram program, MethodDecompiler decompiler, IReadOnlyList<int> typeDefs,
         IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
         ArchGate.Require(program.Image, "anti-cheat scan");
         var options = new ParallelOptions { CancellationToken = cancellationToken, MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) };
         var candidates = AntiCheatCandidates.Find(program, decompiler, options);
+        var own = decompiler.Separate();
         using var writers = new ThreadLocal<CSharpWriter>(() => new CSharpWriter(program, new CSharpOptions
         {
             Annotations = false,
             ShowAccessorMethods = true,
-            BodyWriter = (method, builder, sourceWriter) => candidates.Contains(method) && decompiler.WriteBody(method, builder, sourceWriter),
+            BodyWriter = (method, builder, sourceWriter) => candidates.Contains(method) && own.WriteBody(method, builder, sourceWriter),
         }));
         var results = new List<AntiCheatFinding>[typeDefs.Count];
         int done = 0;
+        var running = new ConcurrentDictionary<int, bool>();
+        using var ticker = new Timer(_ => progress?.Report(Status(program, done, typeDefs.Count, running.Keys)), null, 2000, 2000);
         Parallel.ForEach(Partitioner.Create(Enumerable.Range(0, typeDefs.Count), EnumerablePartitionerOptions.NoBuffering), options, i =>
         {
-            results[i] = ScanType(typeDefs[i], writers.Value!, decompiler);
-            int count = Interlocked.Increment(ref done);
-            if (count % 250 == 0) progress?.Report($"Scanning for anti-cheat checks... {count:N0} / {typeDefs.Count:N0}");
+            running.TryAdd(typeDefs[i], true);
+            results[i] = ScanType(typeDefs[i], writers.Value!, own, cancellationToken);
+            running.TryRemove(typeDefs[i], out bool _);
+            Interlocked.Increment(ref done);
         });
-        return results.SelectMany(findings => findings).ToList();
+        return new AntiCheatScan(results.SelectMany(findings => findings).ToList(), own.SlowMethods.Order().ToList());
     }
 
-    private static List<AntiCheatFinding> ScanType(int typeDef, CSharpWriter writer, MethodDecompiler decompiler)
+    private static string Status(Il2CppProgram program, int done, int total, ICollection<int> running) =>
+        $"Scanning for anti-cheat checks... {done:N0} / {total:N0}, working on {string.Join(", ", running.Take(2).Select(type => program.TypeName(type, full: false)))}";
+
+    private static List<AntiCheatFinding> ScanType(int typeDef, CSharpWriter writer, MethodDecompiler decompiler, CancellationToken cancellationToken)
     {
         var findings = new List<AntiCheatFinding>();
-        decompiler.BeginDocument(TimeSpan.FromMinutes(1), maxBytes: 256 * 1024);
+        decompiler.BeginDocument(TimeSpan.FromSeconds(30), maxBytes: 256 * 1024, cancellationToken);
         try { ScanDoc(typeDef, writer.WriteType(typeDef), findings); }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException or NullReferenceException)
         {

@@ -291,12 +291,12 @@ public partial class MainWindow
         CancelBusy.Visibility = Visibility.Visible;
         try
         {
-            var findings = workspace.Decompiler is { } decompiler
+            var scan = workspace.Decompiler is { } decompiler
                 ? await Task.Run(() => AntiCheatScanner.Scan(program, decompiler, typeDefs, progress, cancel.Token))
-                : new List<AntiCheatFinding>();
+                : new AntiCheatScan([], []);
             if (workspace != _ws) return;
-            SetBusy(false, $"Anti-cheat scan: {findings.Count:N0} finding(s)");
-            OpenAntiCheatResults(program, findings);
+            SetBusy(false, $"Anti-cheat scan: {scan.Findings.Count:N0} finding(s)" + (scan.SkippedMethods.Count > 0 ? $", {scan.SkippedMethods.Count:N0} method(s) took too long and were skipped" : ""));
+            OpenAntiCheatResults(program, scan);
         }
         catch (OperationCanceledException)
         {
@@ -313,14 +313,14 @@ public partial class MainWindow
         }
     }
 
-    private void OpenAntiCheatResults(Il2CppProgram program, List<AntiCheatFinding> findings)
+    private void OpenAntiCheatResults(Il2CppProgram program, AntiCheatScan scan)
     {
         if (_tabs.TryGetValue("anticheat", out var stale)) { Tabs.Items.Remove(stale.Tab); _tabs.Remove("anticheat"); }
         OpenDoc("anticheat", () =>
         {
-            var view = new AntiCheatResultsView(program, findings);
+            var view = new AntiCheatResultsView(program, scan);
             view.NavigateToMethod += mi => OpenMethod(mi);
-            return (view, $"Anti-Cheat Scan ({findings.Count})");
+            return (view, $"Anti-Cheat Scan ({scan.Findings.Count})");
         }, preview: false);
     }
 
