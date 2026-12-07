@@ -61,6 +61,10 @@ public class SimdLiftTests
         Select select => EvaluateCondition(select.Cond, registers) ? EvaluateLane(select.IfTrue, registers) : EvaluateLane(select.IfFalse, registers),
         Const constant => unchecked((uint)constant.Value),
         Cvt { Kind: CvtKind.FloatToBits } bits => EvaluateLane(bits.A, registers),
+        Bin { Op: BinOp.And } and => EvaluateLane(and.A, registers) & EvaluateLane(and.B, registers),
+        Bin { Op: BinOp.Or } or => EvaluateLane(or.A, registers) | EvaluateLane(or.B, registers),
+        Bin { Op: BinOp.Xor } xor => EvaluateLane(xor.A, registers) ^ EvaluateLane(xor.B, registers),
+        Un { Op: UnOp.Not } not => ~EvaluateLane(not.A, registers),
         Cvt { Kind: CvtKind.FloatToSInt } toSigned => unchecked((uint)(int)BitConverter.UInt32BitsToSingle(EvaluateLane(toSigned.A, registers))),
         Cvt { Kind: CvtKind.FloatToUInt } toUnsigned => (uint)BitConverter.UInt32BitsToSingle(EvaluateLane(toUnsigned.A, registers)),
         Cvt { Kind: CvtKind.SIntToFloat } fromSigned => BitConverter.SingleToUInt32Bits((int)EvaluateLane(fromSigned.A, registers)),
@@ -145,6 +149,29 @@ public class SimdLiftTests
         AssertLifted(word);
         var inputs = new Dictionary<int, uint[]> { [1] = new[] { a0, a1, a2, a3 } };
         Assert.Equal(expected, Evaluate(word, inputs));
+    }
+
+    private static readonly Dictionary<int, uint[]> LogicInputs = new()
+    {
+        [0] = new uint[] { 0xF0F0F0F0, 0x0F0F0F0F, 0xFFFF0000, 0x00000000 },
+        [1] = new uint[] { 0xFF00FF00, 0x12345678, 0xAAAAAAAA, 0x55555555 },
+        [2] = new uint[] { 0x0FF00FF0, 0x0000FFFF, 0x55555555, 0x00000000 },
+    };
+
+    [Theory]
+    [InlineData(0x4E221C20u, "and", new uint[] { 0x0F000F00, 0x00005678, 0, 0 })]
+    [InlineData(0x4E621C20u, "bic", new uint[] { 0xF000F000, 0x12340000, 0xAAAAAAAA, 0x55555555 })]
+    [InlineData(0x4EA21C20u, "orr", new uint[] { 0xFFF0FFF0, 0x1234FFFF, 0xFFFFFFFF, 0x55555555 })]
+    [InlineData(0x4EE21C20u, "orn", new uint[] { 0xFF0FFF0F, 0xFFFF5678, 0xAAAAAAAA, 0xFFFFFFFF })]
+    [InlineData(0x6E221C20u, "eor", new uint[] { 0xF0F0F0F0, 0x1234A987, 0xFFFFFFFF, 0x55555555 })]
+    [InlineData(0x6E621C20u, "bsl", new uint[] { 0xFF00FF00, 0x0204F6F8, 0xAAAA5555, 0 })]
+    [InlineData(0x6EA21C20u, "bit", new uint[] { 0xFF00FF00, 0x0F0F5678, 0xAAAA0000, 0 })]
+    [InlineData(0x6EE21C20u, "bif", new uint[] { 0xF0F0F0F0, 0x12340F0F, 0xFFFFAAAA, 0x55555555 })]
+    public void VectorLogicLanesMatchTheArmManual(uint word, string mnemonic, uint[] expected)
+    {
+        Assert.Equal(mnemonic, Mnemonic(word));
+        AssertLifted(word);
+        Assert.Equal(expected, Evaluate(word, LogicInputs));
     }
 
     [Theory]

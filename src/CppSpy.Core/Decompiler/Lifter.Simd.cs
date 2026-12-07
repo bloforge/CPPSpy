@@ -125,4 +125,38 @@ public sealed partial class Lifter
         Emit(new Assign(V(rd), new Pack(lanes)), pc);
         return true;
     }
+
+    private bool LiftVectorLogic(ulong pc, uint word)
+    {
+        int rd = (int)(word & 0x1F), rn = (int)((word >> 5) & 0x1F), rm = (int)((word >> 16) & 0x1F);
+        bool q = ((word >> 30) & 1) != 0;
+        bool u = ((word >> 29) & 1) != 0;
+        uint size = (word >> 22) & 3;
+        var lanes = new List<Expr>();
+        for (int i = 0; i < (q ? 4 : 2); i++)
+        {
+            Expr n = Bits(new Lane(new VarRef(V(rn)), i)), m = Bits(new Lane(new VarRef(V(rm)), i)), d = Bits(new Lane(new VarRef(V(rd)), i));
+            Expr value = (u, size) switch
+            {
+                (false, 0) => LogicBin(BinOp.And, n, m),
+                (false, 1) => LogicBin(BinOp.And, n, LogicNot(m)),
+                (false, 2) => LogicBin(BinOp.Or, n, m),
+                (false, 3) => LogicBin(BinOp.Or, n, LogicNot(m)),
+                (true, 0) => LogicBin(BinOp.Xor, n, m),
+                (true, 1) => LogicBin(BinOp.Or, LogicBin(BinOp.And, d, n), LogicBin(BinOp.And, LogicNot(d), m)),
+                (true, 2) => LogicBin(BinOp.Xor, d, LogicBin(BinOp.And, LogicBin(BinOp.Xor, d, n), m)),
+                _ => LogicBin(BinOp.Xor, d, LogicBin(BinOp.And, LogicBin(BinOp.Xor, d, n), LogicNot(m))),
+            };
+            lanes.Add(new Cvt(CvtKind.BitsToFloat, value, 32, 32));
+        }
+        while (lanes.Count < 4) lanes.Add(new FConst(0, false));
+        Emit(new Assign(V(rd), new Pack(lanes)), pc);
+        return true;
+    }
+
+    private static Expr Bits(Expr lane) => new Cvt(CvtKind.FloatToBits, lane, 32, 32);
+
+    private static Expr LogicBin(BinOp op, Expr a, Expr b) => new Bin(op, a, b, 32);
+
+    private static Expr LogicNot(Expr a) => new Un(UnOp.Not, a, 32);
 }
