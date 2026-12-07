@@ -10,7 +10,14 @@
 - Libraries with most of their section table removed, as some protectors do, have all their data read. Before, a few leftover sections were taken for the whole table, so most strings were missing and the IL2CPP tables could not be found.
 - Large blocks of encrypted data in such a library are named `.encrypted` and are not searched for strings.
 - IL2CPP > Analyze > Compare with Another Build... opens an older build and lists the types, methods, fields and strings that were added, removed or changed. Select one to see the code of both builds side by side. Code that only moved is not listed. The list can be exported as a report.
-- IL2CPP > Analyze > Browse Unity Assets... lists the objects in a game's Unity asset files, with a filter, a preview and an export. For an object that runs a game script, the saved field values are decoded with the game's own types and can be exported as JSON. This needs metadata version 29 or later. Textures are not shown, LZMA bundles are refused, and assets cannot be edited.
+- IL2CPP > Analyze > Browse Unity Assets... lists the objects in a game's Unity asset files, with a filter, a preview and an export. For an object that runs a game script, the saved field values are decoded with the game's own types and can be exported as JSON. This needs metadata version 29 or later, unless the file holds Unity's type information. Bundles can use LZ4 or LZMA compression.
+- The asset browser shows textures as pictures. It reads uncompressed, 16-bit, ETC, ETC2, ASTC, DXT1 and DXT5 textures. Crunched textures and HDR ASTC blocks are not decoded.
+- The asset browser exports textures as PNG, sounds as WAV, meshes as OBJ and fonts as TTF, OTF or TTC. Sounds in Vorbis and other compressed formats are written as FSB files, which other tools can play. Compressed meshes, and meshes from before Unity 2018, are skipped. All the files in a bundle can be exported too.
+- Asset files that hold Unity's type information show the values of almost any object, and export them as JSON.
+- Assets can be edited from the right-click menu of the asset browser: replace an object with a file, edit a text asset or edit the saved values of a script. Save Edited File... writes a new copy and leaves the original alone. The copy has to be put into the package and signed with another tool. It has not been tested in a game.
+- The asset browser shows the game objects of a file as a tree, the position, rotation and scale of each one, and which objects in the same file refer to the selected one.
+- Open Class in the asset browser opens the class of a script object, and Find Assets That Use This in the sidebar lists the objects that use a class.
+- File > Show Android Manifest..., Export Android Manifest... and Show Manifest Summary... read the manifest of an APK. The manifest of an `.aab` is not read.
 - IL2CPP > Analyze > Type Hierarchy... shows the base classes and interfaces of a type, the types that derive from it or implement it, and the overrides of a method. It is also in the right-click menu of the sidebar.
 - Local variables in decompiled C# can be renamed from the right-click menu or with N. The names are saved in the project, and Undo works. Parameters cannot be renamed yet.
 - `CppSpy.exe dump <file> --out <folder>` writes dumps from the command line, without opening the window. `CppSpy.exe --help` lists the options.
@@ -29,7 +36,7 @@
 - After a patch, only the visible tab is rendered again, and the others when you open them. Before, every open tab was rendered at once.
 - The Pseudo C view and the folding marks in code views are worked out in the background. Before, opening a large function or type could freeze the window.
 - The decompiler keeps the last 1,024 managed methods and the last 1,024 native functions in memory. Before, it kept every one you opened.
-- Opening a large library is faster. On 100 MB of synthetic code, cross-references took 2.0 seconds instead of 10.3, strings 1.6 instead of 3.0, and the search index, which is built in the background, 47 instead of 69.
+- Opening a large library is faster. On 100 MB of synthetic code, cross-references took 2.0 seconds instead of 10.3, strings 1.6 instead of 3.0, finding functions 4 or less instead of 15 or more, and the search index, which is built in the background, 47 instead of 69.
 
 ## 0.9.0 - 2026-12-07
 
