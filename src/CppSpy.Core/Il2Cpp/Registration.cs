@@ -35,6 +35,9 @@ public static class RegistrationFinder
 
     public static Result<Il2CppRegistration> Find(BinaryImage image, Il2CppMetadata metadata)
     {
+        if (metadata.Version >= 108)
+            return Result<Il2CppRegistration>.Fail(
+                $"metadata version {metadata.Version} moves method specs, generic method tables and invoker indices into global-metadata.dat; the binary side for it is not supported, so the library cannot be attached");
         var reader = new PtrReader(image);
         var dataSections = image.Sections
             .Where(s => s.IsAlloc && !s.IsExec && s.HasFileData && s.Size >= 64 && s.Name is not (".eh_frame" or ".eh_frame_hdr" or ".gcc_except_table" or ".dynstr" or ".dynsym" or ".rodata"))

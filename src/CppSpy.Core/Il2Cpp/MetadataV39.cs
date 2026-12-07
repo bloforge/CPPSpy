@@ -4,8 +4,6 @@ namespace CppSpy.Core.Il2Cpp;
 
 public static class MetadataParserV39
 {
-    private static int IndexWidth(int count) => count < byte.MaxValue ? 1 : count < ushort.MaxValue ? 2 : 4;
-
     private enum H
     {
         StringLiteral, StringLiteralData, String, Events, Properties, Methods, ParameterDefaultValues, FieldDefaultValues,
@@ -15,16 +13,20 @@ public static class MetadataParserV39
         UnresolvedIndirectCallParameterRanges, WindowsRuntimeTypeNames, WindowsRuntimeStrings, ExportedTypeDefinitions,
     }
 
+    internal static int IndexWidth(int count) => count <= byte.MaxValue ? 1 : count <= ushort.MaxValue ? 2 : 4;
+
     public static Result<Il2CppMetadata> Parse(byte[] data, int version)
     {
-        const int headerTableCount = (int)H.ExportedTypeDefinitions + 1;
-        const int headerSize = 8 + headerTableCount * 12;
+        int slotCount = (int)H.ExportedTypeDefinitions + 1 + (version >= 104 ? 1 : 0) + (version >= 108 ? 9 : 0);
+        int headerSize = 8 + slotCount * 12;
         if (data.Length < headerSize)
             return Result<Il2CppMetadata>.Fail($"metadata header of version {version} is truncated (need {headerSize} bytes, have {data.Length})");
 
+        int Slot(H h) => version >= 104 && h > H.TypeDefinitions ? (int)h + 1 : (int)h;
+
         (int Off, int Size, int Count) Tab(H h)
         {
-            int headerOffset = 8 + 12 * (int)h;
+            int headerOffset = 8 + 12 * Slot(h);
             int offset = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(headerOffset));
             int size = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(headerOffset + 4));
             int count = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(headerOffset + 8));
@@ -38,14 +40,29 @@ public static class MetadataParserV39
         var parameters = Tab(H.Parameters);
         var interfaceOffsets = Tab(H.InterfaceOffsets);
         var methods = Tab(H.Methods);
+        var events = Tab(H.Events);
+        var properties = Tab(H.Properties);
+        var nestedTypes = Tab(H.NestedTypes);
+        var genericParams = Tab(H.GenericParameters);
+        var fieldTable = Tab(H.Fields);
+        var defaultData = Tab(H.FieldAndParameterDefaultValueData);
+
+        int interfaceOffsetPairSize = interfaceOffsets.Count == 0 ? 8 : interfaceOffsets.Size / interfaceOffsets.Count;
+        int typeIndexSize = interfaceOffsetPairSize - sizeof(int);
+        if (typeIndexSize is not (1 or 2 or 4))
+            return Result<Il2CppMetadata>.Fail($"metadata version {version} has an interface offset pair of {interfaceOffsetPairSize} bytes, which is not a supported type index width");
 
         int typeDefinitionIndexSize = IndexWidth(typeDefs.Count);
         int genericContainerIndexSize = IndexWidth(genericContainers.Count);
         int parameterIndexSize = version >= 39 ? IndexWidth(parameters.Count) : 4;
-        int methodIndexSize = IndexWidth(methods.Count);
-
-        int interfaceOffsetPairSize = interfaceOffsets.Count == 0 ? 8 : interfaceOffsets.Size / interfaceOffsets.Count;
-        int typeIndexSize = interfaceOffsetPairSize switch { 8 => 4, 6 => 2, 5 => 1, _ => 4 };
+        int interfaceIndexSize = version >= 104 ? IndexWidth(interfaceOffsets.Count) : 4;
+        int eventIndexSize = version >= 104 ? IndexWidth(events.Count) : 4;
+        int propertyIndexSize = version >= 104 ? IndexWidth(properties.Count) : 4;
+        int nestedTypeIndexSize = version >= 104 ? IndexWidth(nestedTypes.Count) : 4;
+        int methodIndexSize = version >= 105 ? IndexWidth(methods.Count) : 4;
+        int genericParameterIndexSize = version >= 106 ? IndexWidth(genericParams.Count) : 4;
+        int fieldIndexSize = version >= 106 ? IndexWidth(fieldTable.Count) : 4;
+        int defaultValueIndexSize = version >= 106 ? IndexWidth(defaultData.Count) : 4;
 
         T[] Read<T>(H h, int structSize, Func<MetaCursor, T> read)
         {
@@ -60,15 +77,19 @@ public static class MetadataParserV39
             return result;
         }
 
-        int typeDefStructSize = 68 + 3 * typeIndexSize + genericContainerIndexSize;
+        int typeDefStructSize = 8 + 3 * typeIndexSize + genericContainerIndexSize + 4 + fieldIndexSize + methodIndexSize
+            + eventIndexSize + propertyIndexSize + nestedTypeIndexSize + interfaceIndexSize + 4 + interfaceIndexSize + 16 + 8;
         var types = Read(H.TypeDefinitions, typeDefStructSize, typeCursor =>
         {
             int name = typeCursor.I32(), namespaceIndex = typeCursor.I32();
             int byval = typeCursor.Idx(typeIndexSize), declaring = typeCursor.Idx(typeIndexSize), parent = typeCursor.Idx(typeIndexSize);
             int generic = typeCursor.Idx(genericContainerIndexSize);
             uint flags = typeCursor.U32();
-            int fieldStart = typeCursor.I32(), methodStart = typeCursor.I32(), eventStart = typeCursor.I32(), propertyStart = typeCursor.I32();
-            int nestedStart = typeCursor.I32(), interfacesStart = typeCursor.I32(), vtableStart = typeCursor.I32(), interfaceOffsetsStart = typeCursor.I32();
+            int fieldStart = typeCursor.Idx(fieldIndexSize), methodStart = typeCursor.Idx(methodIndexSize);
+            int eventStart = typeCursor.Idx(eventIndexSize), propertyStart = typeCursor.Idx(propertyIndexSize);
+            int nestedStart = typeCursor.Idx(nestedTypeIndexSize), interfacesStart = typeCursor.Idx(interfaceIndexSize);
+            int vtableStart = typeCursor.I32();
+            int interfaceOffsetsStart = typeCursor.Idx(interfaceIndexSize);
             ushort mc = typeCursor.U16(), pc = typeCursor.U16(), fc = typeCursor.U16(), ec = typeCursor.U16(), ntc = typeCursor.U16(), vc = typeCursor.U16(), ic = typeCursor.U16(), ioc = typeCursor.U16();
             uint bitfield = typeCursor.U32(), token = typeCursor.U32();
             return new TypeDef(name, namespaceIndex, byval, declaring, parent, ElementTypeIndex: -1, generic, flags,
@@ -101,7 +122,7 @@ public static class MetadataParserV39
         });
 
         int genericParamStructSize = 12 + genericContainerIndexSize;
-        var genericParams = Read(H.GenericParameters, genericParamStructSize, genericCursor =>
+        var genericParamRecords = Read(H.GenericParameters, genericParamStructSize, genericCursor =>
         {
             int owner = genericCursor.Idx(genericContainerIndexSize);
             int name = genericCursor.I32();
@@ -128,17 +149,20 @@ public static class MetadataParserV39
         const int assemblyStructSize = 68;
         var assemblies = Read(H.Assemblies, assemblyStructSize, assemblyCursor =>
         {
-            var assembly = new AssemblyDef(assemblyCursor.I32(), assemblyCursor.U32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.U32(), assemblyCursor.I32(), assemblyCursor.U32(),
-                                     assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32());
-            return assembly;
+            int image = assemblyCursor.I32();
+            uint token = assemblyCursor.U32();
+            assemblyCursor.U32();
+            return new AssemblyDef(image, token, assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.U32(), assemblyCursor.I32(), assemblyCursor.U32(),
+                                   assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32(), assemblyCursor.I32());
         });
 
         var (strOff, strSize, _) = Tab(H.String);
-        var (slOff, _, _) = Tab(H.StringLiteralData);
+        var (slOff, slSize, _) = Tab(H.StringLiteralData);
         var (ddOff, ddSize, _) = Tab(H.FieldAndParameterDefaultValueData);
         var (adOff, adSize, _) = Tab(H.AttributeData);
         var (adrOff, adrSize, _) = Tab(H.AttributeDataRange);
 
+        int genericContainerStructSize = version >= 106 ? 7 + genericParameterIndexSize : 16;
         var metadata = new Il2CppMetadata
         {
             Version = version,
@@ -156,23 +180,26 @@ public static class MetadataParserV39
             Methods = methodDefs,
             Fields = fields,
             Parameters = paramsArr,
-            Properties = Read(H.Properties, 20, c => new PropertyDef(c.I32(), c.I32(), c.I32(), c.U32(), c.U32())),
-            Events = Read(H.Events, 24, c => new EventDef(c.I32(), c.I32(), c.I32(), c.I32(), c.I32(), c.U32())),
-            GenericContainers = Read(H.GenericContainers, 16, c => new GenericContainerDef(c.I32(), c.I32(), c.I32(), c.I32())),
-            GenericParams = genericParams,
-            GenericConstraints = Read(H.GenericParameterConstraints, 4, c => c.I32()),
-            NestedTypes = Read(H.NestedTypes, 4, c => c.I32()),
-            Interfaces = Read(H.Interfaces, 4, c => c.I32()),
+            Properties = Read(H.Properties, 4 + 2 * methodIndexSize + 8, c => new PropertyDef(c.I32(), c.Idx(methodIndexSize), c.Idx(methodIndexSize), c.U32(), c.U32())),
+            Events = Read(H.Events, 4 + typeIndexSize + 3 * methodIndexSize + 4, c => new EventDef(c.I32(), c.Idx(typeIndexSize), c.Idx(methodIndexSize), c.Idx(methodIndexSize), c.Idx(methodIndexSize), c.U32())),
+            GenericContainers = Read(H.GenericContainers, genericContainerStructSize, c => version >= 106
+                ? new GenericContainerDef(c.I32(), c.U16(), c.U8(), c.Idx(genericParameterIndexSize))
+                : new GenericContainerDef(c.I32(), c.I32(), c.I32(), c.Idx(genericParameterIndexSize))),
+            GenericParams = genericParamRecords,
+            GenericConstraints = Read(H.GenericParameterConstraints, typeIndexSize, c => c.Idx(typeIndexSize)),
+            NestedTypes = Read(H.NestedTypes, nestedTypeIndexSize, c => c.Idx(nestedTypeIndexSize)),
+            Interfaces = Read(H.Interfaces, typeIndexSize, c => c.Idx(typeIndexSize)),
             VtableMethods = Read(H.VtableMethods, 4, c => c.U32()),
             InterfaceOffsets = Read(H.InterfaceOffsets, interfaceOffsetPairSize, c => new InterfaceOffsetPair(c.Idx(typeIndexSize), c.I32())),
             Images = images,
             Assemblies = assemblies,
-            FieldDefaults = Read(H.FieldDefaultValues, 12, c => new FieldDefault(c.I32(), c.I32(), c.I32())),
-            ParamDefaults = Read(H.ParameterDefaultValues, 12, c => new ParamDefault(c.I32(), c.I32(), c.I32())),
-
-            StringLiterals = Read(H.StringLiteral, 4, c => new StringLiteralDef(0, c.I32())),
-            FieldRefs = Read(H.FieldRefs, 8, c => new FieldRef(c.I32(), c.I32())),
+            FieldDefaults = Read(H.FieldDefaultValues, fieldIndexSize + typeIndexSize + defaultValueIndexSize, c => new FieldDefault(c.Idx(fieldIndexSize), c.Idx(typeIndexSize), c.Idx(defaultValueIndexSize))),
+            ParamDefaults = Read(H.ParameterDefaultValues, parameterIndexSize + typeIndexSize + defaultValueIndexSize, c => new ParamDefault(c.Idx(parameterIndexSize), c.Idx(typeIndexSize), c.Idx(defaultValueIndexSize))),
+            StringLiterals = StringLiteralLengths.WithLengths(Read(H.StringLiteral, 4, c => c.I32()), slSize),
+            FieldRefs = Read(H.FieldRefs, typeIndexSize + fieldIndexSize, c => new FieldRef(c.Idx(typeIndexSize), c.Idx(fieldIndexSize))),
         };
+        if (version >= 104)
+            metadata.Warnings.Add($"metadata version {version} is supported but has not been tested against a real build; check anything that looks wrong");
         return Result<Il2CppMetadata>.Ok(metadata);
     }
 }

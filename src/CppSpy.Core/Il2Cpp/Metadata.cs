@@ -194,7 +194,7 @@ public static class MetadataParser
     {
         >= 24 and <= 26 => ParseTables(data, version, legacy: true),
         >= 27 and <= 37 => ParseTables(data, version, legacy: false),
-        38 or 39 => MetadataParserV39.Parse(data, version),
+        38 or 39 or (>= 104 and <= 108) => MetadataParserV39.Parse(data, version),
         _ => Result<Il2CppMetadata>.Fail($"unsupported metadata version {version}"),
     };
 
@@ -279,7 +279,7 @@ public static class MetadataParser
         });
 
         var (strOff, strSize) = Tab(H.String);
-        var (slOff, _) = Tab(H.StringLiteralData);
+        var (slOff, slSize) = Tab(H.StringLiteralData);
         var (ddOff, ddSize) = Tab(H.FieldAndParameterDefaultValueData);
 
         bool modernAttrs = UsesModernAttributeTable(version);
@@ -324,7 +324,9 @@ public static class MetadataParser
             }),
             FieldDefaults = Read(H.FieldDefaultValues, 12, c => new FieldDefault(c.I32(), c.I32(), c.I32())),
             ParamDefaults = Read(H.ParameterDefaultValues, 12, c => new ParamDefault(c.I32(), c.I32(), c.I32())),
-            StringLiterals = Read(H.StringLiteral, 8, c => new StringLiteralDef(c.U32(), c.I32())),
+            StringLiterals = version >= 35
+                ? StringLiteralLengths.WithLengths(Read(H.StringLiteral, 4, c => c.I32()), slSize)
+                : Read(H.StringLiteral, 8, c => new StringLiteralDef(c.U32(), c.I32())),
             FieldRefs = Read(H.FieldRefs, 8, c => new FieldRef(c.I32(), c.I32())),
             UsagePairs = legacy ? Read(H.MetadataUsagePairs, 8, c => new MetadataUsagePair(c.U32(), c.U32())) : Array.Empty<MetadataUsagePair>(),
         };
