@@ -83,15 +83,18 @@
                     <MenuItem Command="{x:Static local:AppCommands.Back}"/>
                     <MenuItem Command="{x:Static local:AppCommands.Forward}"/>
                     <Separator/>
-                    <MenuItem Command="{x:Static local:AppCommands.ShowTypes}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ShowScripts}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ShowFunctions}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ShowStrings}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ShowBinary}"/>
-                    <Separator/>
-                    <MenuItem Command="{x:Static local:AppCommands.Symbols}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.Console}"/>
-                    <MenuItem x:Name="XRefMenu" Header="Cross-references Panel" IsCheckable="True" IsChecked="True" Click="OnToggleXRefs"/>
+                    <MenuItem Header="_Sidebar">
+                        <MenuItem Command="{x:Static local:AppCommands.ShowTypes}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.ShowScripts}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.ShowFunctions}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.ShowStrings}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.ShowBinary}"/>
+                    </MenuItem>
+                    <MenuItem Header="_Panels">
+                        <MenuItem Command="{x:Static local:AppCommands.Symbols}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.Console}"/>
+                        <MenuItem x:Name="XRefMenu" Header="Cross-references Panel" IsCheckable="True" IsChecked="True" Click="OnToggleXRefs"/>
+                    </MenuItem>
                 </MenuItem>
                 <MenuItem x:Name="ThemeMenu" Header="_Theme">
                     <MenuItem Header="_Appearance">
@@ -206,13 +209,15 @@
                 </MenuItem>
                 <MenuItem Header="_Help">
                     <MenuItem Header="_Keyboard Shortcuts" Click="OnShortcuts"/>
-                    <Separator/>
-                    <MenuItem Command="{x:Static local:AppCommands.CheckForUpdates}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.RemoveOldCopies}"/>
-                    <MenuItem x:Name="UpdateOnStartMenu" Header="Check for updates on start" IsCheckable="True" IsChecked="True" Click="OnToggleUpdateOnStart"/>
-                    <Separator/>
-                    <MenuItem Command="{x:Static local:AppCommands.Announcements}"/>
-                    <MenuItem x:Name="AnnouncementsWatchMenu" Header="Watch for announcements" IsCheckable="True" IsChecked="True" Click="OnToggleAnnouncementsWatch"/>
+                    <MenuItem Header="_Updates">
+                        <MenuItem Command="{x:Static local:AppCommands.CheckForUpdates}"/>
+                        <MenuItem x:Name="UpdateOnStartMenu" Header="Check for updates on start" IsCheckable="True" IsChecked="True" Click="OnToggleUpdateOnStart"/>
+                        <MenuItem Command="{x:Static local:AppCommands.RemoveOldCopies}"/>
+                    </MenuItem>
+                    <MenuItem Header="A_nnouncements">
+                        <MenuItem Command="{x:Static local:AppCommands.Announcements}"/>
+                        <MenuItem x:Name="AnnouncementsWatchMenu" Header="Watch for announcements" IsCheckable="True" IsChecked="True" Click="OnToggleAnnouncementsWatch"/>
+                    </MenuItem>
                     <Separator/>
                     <MenuItem Header="_About" Click="OnAbout"/>
                 </MenuItem>
