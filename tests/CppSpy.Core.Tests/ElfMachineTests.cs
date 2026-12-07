@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using CppSpy.Core.Analysis;
 using CppSpy.Core.Arch;
 
 namespace CppSpy.Core.Tests;
@@ -79,5 +80,15 @@ public class ElfMachineTests
         var arm = ElfLoader.Load(MakeElf(183, 1027), "lib.so").Value!;
         Assert.Null(ArchGate.Refusal(arm, "disassembly"));
         Assert.Equal("disassembly needs arm64-v8a code, and this library is x86_64", ArchGate.Refusal(x86, "disassembly"));
+    }
+
+    [Fact]
+    public void PatchingIsRefusedForX86()
+    {
+        var image = ElfLoader.Load(MakeElf(62, 8), "lib.so").Value!;
+        var applied = Patcher.Apply(image, 0x100, new byte[] { 0x90 });
+        Assert.False(applied.IsOk);
+        Assert.Equal("patching needs arm64-v8a code, and this library is x86_64", applied.Error);
+        Assert.Empty(image.Patches);
     }
 }

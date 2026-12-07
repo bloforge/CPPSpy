@@ -6,6 +6,7 @@ public static class Patcher
 {
     public static Result<Patch> Apply(BinaryImage image, long offset, byte[] bytes)
     {
+        if (ArchGate.Refusal(image, "patching") is { } refusal) return Result<Patch>.Fail(refusal);
         if (bytes.Length > 0 && image.Patches.FirstOrDefault(patch => Overlaps(patch, offset, bytes.Length) && (patch.Offset != offset || patch.Replacement.Length != bytes.Length)) is { } other)
             return Result<Patch>.Fail($"patch at file offset 0x{offset:X} overlaps the patch at 0x{other.Offset:X}; revert all patches first");
         return ApplyRaw(image, offset, bytes, record: true);
@@ -46,6 +47,7 @@ public static class Patcher
 
     public static Result<Patch> PatchAssembly(BinaryImage image, ulong address, string assembly)
     {
+        if (ArchGate.Refusal(image, "assembly patches") is { } refusal) return Result<Patch>.Fail(refusal);
         var assembled = Arm64Assembler.Assemble(assembly, address);
         if (!assembled.IsOk) return Result<Patch>.Fail(assembled.Error!);
         if (image.VaddrToOffset(address) is not { } offset) return Result<Patch>.Fail($"address 0x{address:X} is not mapped in the file");

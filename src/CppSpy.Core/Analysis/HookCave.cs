@@ -22,6 +22,7 @@ public static class HookCave
 
     public static Result<CustomHookBuild> Build(BinaryImage image, CustomHook hook)
     {
+        if (ArchGate.Refusal(image, "custom hooks") is { } refusal) return Result<CustomHookBuild>.Fail(refusal);
         ulong slotAddress = SlotAddress(image, hook.Slot);
         var trampoline = Relocate(hook.Original, hook.Method, slotAddress);
         if (!trampoline.IsOk) return Result<CustomHookBuild>.Fail(trampoline.Error!);
