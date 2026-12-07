@@ -35,6 +35,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
     private readonly DataGrid _grid = new();
     private readonly TextBox _preview = new();
+    private readonly Image _picture = new() { Stretch = Stretch.Uniform, Margin = new Thickness(4) };
     private readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private readonly AssetEditSession _edits = new();
     private readonly IReadOnlySet<string> _loadedPaths;
@@ -131,11 +132,17 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         Grid.SetRow(toolbar, 0);
         Grid.SetRow(_grid, 1);
         Grid.SetRow(splitter, 2);
-        Grid.SetRow(_preview, 3);
+        var previewRow = new Grid();
+        previewRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        previewRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(_picture, 1);
+        previewRow.Children.Add(_preview);
+        previewRow.Children.Add(_picture);
+        Grid.SetRow(previewRow, 3);
         layout.Children.Add(toolbar);
         layout.Children.Add(_grid);
         layout.Children.Add(splitter);
-        layout.Children.Add(_preview);
+        layout.Children.Add(previewRow);
         Content = layout;
 
         _filter.TextChanged += (_, _) => { _debounce.Stop(); _debounce.Start(); };
@@ -164,12 +171,21 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         if (_grid.SelectedItem is not AssetRow row)
         {
             _preview.Text = string.Empty;
+            _picture.Source = null;
             return;
         }
         _preview.Text = "loading...";
+        _picture.Source = null;
         var program = _program();
         string text = await Task.Run(() => AssetPreview.Describe(row, program));
-        if (generation == _previewGeneration) _preview.Text = text;
+        if (generation != _previewGeneration) return;
+        _preview.Text = text;
+        if (row.TypeName != "Texture2D") return;
+        var streams = _catalog.Streams;
+        var picture = await Task.Run(() => TexturePicture.Create(row, streams));
+        if (generation != _previewGeneration) return;
+        if (picture.IsOk) _picture.Source = picture.Value;
+        else _preview.Text = text + "\n\npicture: " + picture.Error;
     }
 
     private void ResetReferences()
