@@ -24,6 +24,7 @@ public sealed class SearchIndex : IDisposable
         lock (_db)
         {
             using var transaction = _db.BeginTransaction();
+            SetAutomerge(transaction, 0);
             using var command = Prepare(transaction);
 
             foreach (var function in image.Functions)
@@ -37,6 +38,18 @@ public sealed class SearchIndex : IDisposable
             foreach (var (address, text) in image.Comments) Insert(command, HitKind.Comment, address, text);
             transaction.Commit();
         }
+        using var restore = _db.BeginTransaction();
+        SetAutomerge(restore, 4);
+        restore.Commit();
+    }
+
+    private void SetAutomerge(SqliteTransaction transaction, int value)
+    {
+        using var command = _db.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "INSERT INTO idx(idx, rank) VALUES('automerge', $v)";
+        command.Parameters.AddWithValue("$v", value);
+        command.ExecuteNonQuery();
     }
 
     public void Add(HitKind kind, ulong address, string text)
