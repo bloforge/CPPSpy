@@ -16,12 +16,12 @@ public static class DumpRunner
         }
 
         var progress = new Progress<string>(output.WriteLine);
-        var prompts = new WorkspacePrompts(_ => null, _ => false, _ => null);
+        var prompts = new WorkspacePrompts(_ => null, _ => false, PickLibrary);
         output.WriteLine($"opening {PathDisplay.Mask(options.Input)}");
         var opened = await Workspace.OpenAsync(options.Input, prompts, cancellationToken, progress);
         if (!opened.IsOk)
         {
-            error.WriteLine(opened.Error);
+            error.WriteLine(opened.Error == "cancelled" ? "no libil2cpp.so found in the input" : opened.Error);
             return 1;
         }
         using var workspace = opened.Value!;
@@ -59,6 +59,9 @@ public static class DumpRunner
         }
         return 0;
     }
+
+    internal static string? PickLibrary(IReadOnlyList<string> libraries) =>
+        libraries.Where(Il2CppLocator.LooksLikeIl2CppName).OrderByDescending(name => name.Contains("arm64-v8a", StringComparison.OrdinalIgnoreCase)).FirstOrDefault();
 
     private static string? CheckExisting(DumpOptions options, string folder)
     {

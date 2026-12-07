@@ -15,6 +15,8 @@ public static class CommandLine
           --formats <list>     comma-separated: cs,json,header,ida,ghidra,rizin,dlls,strings,report
                                default: cs,json,header,ida,ghidra,rizin,strings
           --force              replace files that already exist in the folder
+
+        in cmd, use start /wait CppSpy.exe dump ... to wait for it to finish
         """;
 
     public static Result<CliRequest> Parse(IReadOnlyList<string> args)

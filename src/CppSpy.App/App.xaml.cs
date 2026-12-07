@@ -19,7 +19,7 @@ public partial class App : Application
             base.OnStartup(e);
             return;
         }
-        Shutdown(RunCommandLine(parsed));
+        Environment.Exit(RunCommandLine(parsed));
     }
 
     private static int RunCommandLine(Result<CliRequest> parsed)
