@@ -175,6 +175,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.FindInDecompiledCode, ShowCodeSearch, () => _ws?.Il2Cpp is not null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.BrowseUnityAssets, async () => await BrowseUnityAssetsAsync(), () => _ws is not null);
         Bind(AppCommands.ShowManifest, async () => await ShowManifestAsync(), () => _ws?.ArchivePath is not null);
+        Bind(AppCommands.ExportManifest, async () => await ExportManifestAsync(), () => _ws?.ArchivePath is not null);
         Bind(AppCommands.MatchBuild, async () => await MatchBuildAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);
         Bind(AppCommands.CompareBuilds, async () => await CompareBuildsAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);
         Bind(AppCommands.TypeHierarchy, async () => await ShowTypeHierarchyAsync(CurrentHierarchyRoot()), () => _ws?.Il2Cpp is not null);
