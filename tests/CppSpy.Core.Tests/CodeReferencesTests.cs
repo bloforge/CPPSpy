@@ -17,6 +17,38 @@ public class CodeReferencesTests
     }
 
     [Fact]
+    public void ListsEveryReference()
+    {
+        var code = new byte[12];
+        uint[] words = [0x940003FF + 1, 0xD0000000, 0xF9400800];
+        for (int i = 0; i < words.Length; i++) BinaryPrimitives.WriteUInt32LittleEndian(code.AsSpan(i * 4), words[i]);
+
+        var found = new CodeReferences(new[] { Slot, Slot + 8 }, target => target == 0x101000).AllIn(code, Base);
+
+        Assert.Equal(new ulong[] { 0x101000, Slot }, found.Order());
+    }
+
+    [Theory]
+    [InlineData("Application.Quit()", AntiCheatSignal.ProcessExit)]
+    [InlineData("Debugger.IsAttached()", AntiCheatSignal.AntiDebugCheck)]
+    [InlineData("\"/system/xbin/su\"", AntiCheatSignal.RootDetection)]
+    [InlineData("\"ranchu\"", AntiCheatSignal.EmulatorDetection)]
+    [InlineData("Time.timeScale ==", AntiCheatSignal.SpeedHackCheck)]
+    [InlineData("File.Exists()", AntiCheatSignal.SuspiciousFileCheck)]
+    [InlineData("\"https://discord.com/api/webhooks/1\"", AntiCheatSignal.DiscordAlert)]
+    public void MachineCodeGivesTheSameSignals(string name, AntiCheatSignal expected)
+    {
+        var finding = Assert.Single(AntiCheatScanner.ScanEvidence(3, 7, AntiCheatCandidates.EvidenceText([name], ["/data/frida", "score"])));
+
+        Assert.Equal((3, 7, expected), (finding.TypeDef, finding.MethodIndex, finding.Signal));
+        Assert.EndsWith(" (found in machine code)", finding.Detail);
+    }
+
+    [Fact]
+    public void FileChecksWithoutSuspiciousTextAreNotListed() =>
+        Assert.Empty(AntiCheatScanner.ScanEvidence(3, 7, AntiCheatCandidates.EvidenceText(["File.Exists()"], ["save.dat"])));
+
+    [Fact]
     public void FindsCall() => Assert.True(Any(A64.Nop, 0x940003FF));
 
     [Fact]

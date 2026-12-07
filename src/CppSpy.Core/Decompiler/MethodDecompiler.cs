@@ -48,6 +48,8 @@ public sealed class MethodDecompiler
 
     public void EndDocument() { _deadlineTicks = 0; _maxBytes = 0; _cancellation = default; }
 
+    public Action<int>? BodyNotWritten { get; set; }
+
     public VariableRenames Renames { get; set; } = new();
 
     public void Invalidate()
@@ -125,14 +127,15 @@ public sealed class MethodDecompiler
         if (wholeType)
         {
             ulong size = Program.Image.FunctionAt(method.Address)?.Size ?? 0;
-            if (size > (ulong)(_maxBytes > 0 ? _maxBytes : MaxBytesInTypeView)) { Stub(builder, $"method is large ({size:N0} bytes of code); open it on its own to decompile it", compileSafe); return true; }
-            if (_slow.ContainsKey(method.Index)) { Stub(builder, SlowMessage, compileSafe); return true; }
-            if (OverBudget() && !_cache.Contains(method.Index)) { Stub(builder, "decompilation time budget for this view was used up; open the method on its own", compileSafe); return true; }
+            if (size > (ulong)(_maxBytes > 0 ? _maxBytes : MaxBytesInTypeView)) { BodyNotWritten?.Invoke(method.Index); Stub(builder, $"method is large ({size:N0} bytes of code); open it on its own to decompile it", compileSafe); return true; }
+            if (_slow.ContainsKey(method.Index)) { BodyNotWritten?.Invoke(method.Index); Stub(builder, SlowMessage, compileSafe); return true; }
+            if (OverBudget() && !_cache.Contains(method.Index)) { BodyNotWritten?.Invoke(method.Index); Stub(builder, "decompilation time budget for this view was used up; open the method on its own", compileSafe); return true; }
         }
 
         var cached = Get(method.Index);
         if (cached.Ctx is null || cached.Nodes is null)
         {
+            BodyNotWritten?.Invoke(method.Index);
             Stub(builder, "cannot decompile: " + cached.Error, compileSafe);
             return true;
         }
@@ -144,6 +147,7 @@ public sealed class MethodDecompiler
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException or NullReferenceException or InvalidCastException)
         {
             if (exception is DecompileTimeoutException) _slow.TryAdd(method.Index, true);
+            BodyNotWritten?.Invoke(method.Index);
             Stub(builder, "cannot write the body: " + exception.Message, compileSafe);
         }
         return true;

@@ -47,6 +47,8 @@ public static class AntiCheatScanner
         var options = new ParallelOptions { CancellationToken = cancellationToken, MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) };
         var candidates = AntiCheatCandidates.Find(program, decompiler, options);
         var own = decompiler.Separate();
+        var unread = new ConcurrentDictionary<int, bool>();
+        own.BodyNotWritten = method => unread.TryAdd(method, true);
         using var writers = new ThreadLocal<CSharpWriter>(() => new CSharpWriter(program, new CSharpOptions
         {
             Annotations = false,
@@ -60,66 +62,89 @@ public static class AntiCheatScanner
         Parallel.ForEach(Partitioner.Create(Enumerable.Range(0, typeDefs.Count), EnumerablePartitionerOptions.NoBuffering), options, i =>
         {
             running.TryAdd(typeDefs[i], true);
-            results[i] = ScanType(typeDefs[i], writers.Value!, own, cancellationToken);
+            results[i] = ScanType(typeDefs[i], writers.Value!, own, method => { if (candidates.Contains(program.Methods[method])) unread.TryAdd(method, true); }, cancellationToken);
             running.TryRemove(typeDefs[i], out bool _);
             Interlocked.Increment(ref done);
         });
-        return new AntiCheatScan(results.SelectMany(findings => findings).ToList(), own.SlowMethods.Order().ToList());
+        var machineCode = unread.Keys.Order().ToList();
+        progress?.Report($"Checking the machine code of {machineCode.Count:N0} method(s)...");
+        var extra = new List<AntiCheatFinding>[machineCode.Count];
+        Parallel.For(0, extra.Length, options, i => extra[i] = ScanEvidence(RootType(program, machineCode[i]), machineCode[i], candidates.Evidence(machineCode[i])));
+        return new AntiCheatScan(results.Concat(extra).SelectMany(findings => findings).ToList(), machineCode);
     }
+
+    private static int RootType(Il2CppProgram program, int method)
+    {
+        int type = program.Methods[method].TypeIndex;
+        for (int guard = 0; guard < 32 && program.Types[type].DeclaringIndex >= 0; guard++) type = program.Types[type].DeclaringIndex;
+        return type;
+    }
+
+    internal static List<AntiCheatFinding> ScanEvidence(int typeDef, int method, string evidence)
+    {
+        var findings = new List<AntiCheatFinding>();
+        ScanText(typeDef, evidence, _ => method, findings);
+        return findings.Select(finding => finding with { Detail = finding.Detail.TrimEnd('=', ' ') + " (found in machine code)" }).Distinct().ToList();
+    }
+
+    private static IEnumerable<int> MethodsIn(Il2CppProgram program, int typeDef) =>
+        program.TypeMethods(typeDef).Where(method => method >= 0 && method < program.Methods.Length)
+            .Concat(program.Types[typeDef].Nested.SelectMany(nested => MethodsIn(program, nested)));
 
     private static string Status(Il2CppProgram program, int done, int total, ICollection<int> running) =>
         $"Scanning for anti-cheat checks... {done:N0} / {total:N0}, working on {string.Join(", ", running.Take(2).Select(type => program.TypeName(type, full: false)))}";
 
-    private static List<AntiCheatFinding> ScanType(int typeDef, CSharpWriter writer, MethodDecompiler decompiler, CancellationToken cancellationToken)
+    private static List<AntiCheatFinding> ScanType(int typeDef, CSharpWriter writer, MethodDecompiler decompiler, Action<int> notRead, CancellationToken cancellationToken)
     {
         var findings = new List<AntiCheatFinding>();
-        decompiler.BeginDocument(TimeSpan.FromSeconds(30), maxBytes: 256 * 1024, cancellationToken);
+        decompiler.BeginDocument(TimeSpan.FromDays(1), maxBytes: int.MaxValue, cancellationToken);
         try { ScanDoc(typeDef, writer.WriteType(typeDef), findings); }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException or NullReferenceException)
         {
-            return findings;
+            foreach (int method in MethodsIn(decompiler.Program, typeDef)) notRead(method);
         }
         finally { decompiler.EndDocument(); }
         return findings;
     }
 
-    public static void ScanDoc(int typeDef, SourceDoc doc, List<AntiCheatFinding> findings)
-    {
-        string text = doc.Text;
+    public static void ScanDoc(int typeDef, SourceDoc doc, List<AntiCheatFinding> findings) =>
+        ScanText(typeDef, doc.Text, offset => MethodAt(doc, offset), findings);
 
+    private static void ScanText(int typeDef, string text, Func<int, int> methodAt, List<AntiCheatFinding> findings)
+    {
         foreach (Match match in ProcessExitPattern.Matches(text))
-            findings.Add(new AntiCheatFinding(typeDef, MethodAt(doc, match.Index), AntiCheatSignal.ProcessExit, match.Value.TrimEnd('(').TrimEnd()));
+            findings.Add(new AntiCheatFinding(typeDef, methodAt(match.Index), AntiCheatSignal.ProcessExit, match.Value.TrimEnd('(').TrimEnd()));
 
         foreach (Match fileMatch in FileCheckPattern.Matches(text))
         {
             string arg = fileMatch.Groups[1].Value;
             if (SuspiciousKeywords.Any(k => arg.Contains(k, StringComparison.OrdinalIgnoreCase)))
-                findings.Add(new AntiCheatFinding(typeDef, MethodAt(doc, fileMatch.Index), AntiCheatSignal.SuspiciousFileCheck, Truncate(fileMatch.Value)));
+                findings.Add(new AntiCheatFinding(typeDef, methodAt(fileMatch.Index), AntiCheatSignal.SuspiciousFileCheck, Truncate(fileMatch.Value)));
         }
 
         foreach (Match debugMatch in AntiDebugPattern.Matches(text))
-            findings.Add(new AntiCheatFinding(typeDef, MethodAt(doc, debugMatch.Index), AntiCheatSignal.AntiDebugCheck, debugMatch.Value.TrimEnd('(').TrimEnd()));
+            findings.Add(new AntiCheatFinding(typeDef, methodAt(debugMatch.Index), AntiCheatSignal.AntiDebugCheck, debugMatch.Value.TrimEnd('(').TrimEnd()));
 
         foreach (Match rootMatch in RootDetectionPattern.Matches(text))
-            findings.Add(new AntiCheatFinding(typeDef, MethodAt(doc, rootMatch.Index), AntiCheatSignal.RootDetection, Truncate(rootMatch.Value)));
+            findings.Add(new AntiCheatFinding(typeDef, methodAt(rootMatch.Index), AntiCheatSignal.RootDetection, Truncate(rootMatch.Value)));
 
         foreach (Match emulatorMatch in EmulatorPattern.Matches(text))
-            findings.Add(new AntiCheatFinding(typeDef, MethodAt(doc, emulatorMatch.Index), AntiCheatSignal.EmulatorDetection, emulatorMatch.Value.Trim('"')));
+            findings.Add(new AntiCheatFinding(typeDef, methodAt(emulatorMatch.Index), AntiCheatSignal.EmulatorDetection, emulatorMatch.Value.Trim('"')));
 
         foreach (Match speedMatch in SpeedHackPattern.Matches(text))
-            findings.Add(new AntiCheatFinding(typeDef, MethodAt(doc, speedMatch.Index), AntiCheatSignal.SpeedHackCheck, speedMatch.Value.Trim()));
+            findings.Add(new AntiCheatFinding(typeDef, methodAt(speedMatch.Index), AntiCheatSignal.SpeedHackCheck, speedMatch.Value.Trim()));
 
         foreach (Match integrityMatch in IntegrityPattern.Matches(text))
-            findings.Add(new AntiCheatFinding(typeDef, MethodAt(doc, integrityMatch.Index), AntiCheatSignal.IntegrityCheck, integrityMatch.Value.TrimEnd('(').TrimEnd()));
+            findings.Add(new AntiCheatFinding(typeDef, methodAt(integrityMatch.Index), AntiCheatSignal.IntegrityCheck, integrityMatch.Value.TrimEnd('(').TrimEnd()));
 
         foreach (Match overlayMatch in OverlayPattern.Matches(text))
-            findings.Add(new AntiCheatFinding(typeDef, MethodAt(doc, overlayMatch.Index), AntiCheatSignal.OverlayDetection, overlayMatch.Value));
+            findings.Add(new AntiCheatFinding(typeDef, methodAt(overlayMatch.Index), AntiCheatSignal.OverlayDetection, overlayMatch.Value));
 
         foreach (Match discordMatch in DiscordPattern.Matches(text))
-            findings.Add(new AntiCheatFinding(typeDef, MethodAt(doc, discordMatch.Index), AntiCheatSignal.DiscordAlert, "Discord webhook referenced in this method"));
+            findings.Add(new AntiCheatFinding(typeDef, methodAt(discordMatch.Index), AntiCheatSignal.DiscordAlert, "Discord webhook referenced in this method"));
 
         foreach (Match telegramMatch in TelegramPattern.Matches(text))
-            findings.Add(new AntiCheatFinding(typeDef, MethodAt(doc, telegramMatch.Index), AntiCheatSignal.TelegramAlert, "Telegram bot API referenced in this method"));
+            findings.Add(new AntiCheatFinding(typeDef, methodAt(telegramMatch.Index), AntiCheatSignal.TelegramAlert, "Telegram bot API referenced in this method"));
     }
 
     private static int MethodAt(SourceDoc doc, int textOffset)

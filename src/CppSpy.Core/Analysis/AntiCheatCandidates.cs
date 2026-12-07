@@ -16,6 +16,9 @@ internal sealed class AntiCheatCandidates
 
     private readonly Il2CppProgram _program;
     private readonly HashSet<ulong> _addresses = new();
+    private readonly Dictionary<ulong, HashSet<string>> _names = new();
+    private CodeReferences? _references;
+    private RuntimeRoles? _roles;
 
     private AntiCheatCandidates(Il2CppProgram program) => _program = program;
 
@@ -25,13 +28,25 @@ internal sealed class AntiCheatCandidates
         var types = candidates.NamedTypes();
         var methods = candidates.NamedMethods(types);
         var targets = methods.Select(index => program.Methods[index].Address).Where(address => address != 0).ToHashSet();
+        foreach (int index in methods) candidates.AddName(program.Methods[index].Address, candidates.CallText(index));
         foreach (var generic in program.GenericMethods)
-            if (methods.Contains(generic.MethodDefIndex)) targets.Add(generic.Address);
+        {
+            if (!methods.Contains(generic.MethodDefIndex)) continue;
+            targets.Add(generic.Address);
+            candidates.AddName(generic.Address, candidates.CallText(generic.MethodDefIndex));
+        }
 
         var slots = candidates.Slots(types, methods);
-        slots.UnionWith(program.Image.Relocations.SlotsOf(slots));
+        foreach (ulong slot in program.Image.Relocations.SlotsOf(slots))
+        {
+            slots.Add(slot);
+            if (program.Image.Relocations.TryGet(slot, out ulong target) && candidates._names.TryGetValue(target, out var names))
+                foreach (string name in names.ToList()) candidates.AddName(slot, name);
+        }
         var roles = decompiler.Environment.Roles;
         var references = new CodeReferences(slots, target => targets.Contains(target) || targets.Contains(roles.Terminal(target)));
+        candidates._references = references;
+        candidates._roles = roles;
 
         program.Image.FunctionAt(0);
         var addresses = program.Methods.Select(method => method.Address).Where(address => address != 0).Distinct().ToArray();
@@ -48,6 +63,66 @@ internal sealed class AntiCheatCandidates
     }
 
     public bool Contains(MethodInfo method) => _addresses.Contains(method.Address) || StateMachineMatches(method);
+
+    public string Evidence(int methodIndex)
+    {
+        ulong address = _program.Methods[methodIndex].Address;
+        if (_references is null || _roles is null || _program.Image.FunctionAt(address) is not { Size: > 0 } function) return "";
+        if (_program.Image.ReadAt(address, (int)Math.Min(function.End - address, int.MaxValue)) is not { } code) return "";
+
+        var names = new HashSet<string>();
+        foreach (ulong found in _references.AllIn(code.Span, address))
+        {
+            if (_names.TryGetValue(found, out var direct)) names.UnionWith(direct);
+            if (_names.TryGetValue(_roles.Terminal(found), out var behind)) names.UnionWith(behind);
+        }
+        return EvidenceText(names, LiteralsIn(function));
+    }
+
+    internal static string EvidenceText(IEnumerable<string> names, IReadOnlyCollection<string> literals)
+    {
+        var lines = new List<string>();
+        foreach (string name in names)
+        {
+            if (!name.EndsWith(".Exists()", StringComparison.Ordinal)) lines.Add(name);
+            else lines.AddRange(literals.Select(literal => $"{name[..^1]}\"{literal.Replace("(", "").Replace(")", "")}\")"));
+        }
+        return string.Join("\n", lines);
+    }
+
+    private HashSet<string> LiteralsIn(Function function)
+    {
+        var literals = new HashSet<string>();
+        foreach (var xRef in _program.Image.XRefs.FromRange(function.Addr, function.End))
+            if (xRef.Kind == XRefKind.Data && _program.TryDecodeUsage(xRef.Dst, out var kind, out int index) && kind == Il2CppProgram.UsageKind.StringLiteral &&
+                index >= 0 && index < _program.Meta.StringLiterals.Length)
+                literals.Add(Constants.EscapeString(_program.Meta.GetStringLiteral(index)));
+        return literals;
+    }
+
+    private void AddName(ulong address, string name)
+    {
+        if (address == 0 || name.Length == 0) return;
+        if (!_names.TryGetValue(address, out var names)) _names[address] = names = new HashSet<string>();
+        names.Add(name);
+    }
+
+    private string CallText(int methodIndex)
+    {
+        var method = _program.Methods[methodIndex];
+        string name = QualifiedName(method);
+        if (!name.StartsWith("Time.", StringComparison.Ordinal)) return name + "()";
+        return _program.Names.Method(methodIndex).StartsWith("get_", StringComparison.Ordinal) ? name + " ==" : "";
+    }
+
+    private string SlotText(Il2CppProgram.UsageKind kind, int index) => kind switch
+    {
+        Il2CppProgram.UsageKind.StringLiteral => "\"" + Constants.EscapeString(_program.Meta.GetStringLiteral(index)) + "\"",
+        Il2CppProgram.UsageKind.TypeInfo or Il2CppProgram.UsageKind.Type => _program.Names.Type(_program.TypeTable.Get(index).TypeDef),
+        Il2CppProgram.UsageKind.MethodDef => CallText(index),
+        Il2CppProgram.UsageKind.MethodRef => _program.Spec(index) is { } spec ? CallText(spec.MethodDefIndex) : "",
+        _ => "",
+    };
 
     internal static bool IsTrigger(string text) => Trigger.IsMatch(text);
 
@@ -137,7 +212,9 @@ internal sealed class AntiCheatCandidates
                 Il2CppProgram.UsageKind.MethodRef => _program.Spec(index) is { } spec && methods.Contains(spec.MethodDefIndex),
                 _ => false,
             };
-            if (matches) slots.Add(address);
+            if (!matches) continue;
+            slots.Add(address);
+            AddName(address, SlotText(kind, index));
         }
         return slots;
     }

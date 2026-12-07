@@ -165,7 +165,7 @@ Crunched textures, HDR ASTC blocks, compressed meshes and meshes from before Uni
 
 ## Anti-cheat scan
 
-**IL2CPP > Analyze > Scan for Anti-Cheat Checks** finds the methods that could contain one of these signals, decompiles those, and searches the result. Declarations are searched in every type. **Cancel** in the status bar stops the scan. The signals are:
+**IL2CPP > Analyze > Scan for Anti-Cheat Checks** finds the methods that could contain one of these signals, decompiles those, and searches the result. Declarations are searched in every type. If a method cannot be decompiled within 10 seconds, its machine code is checked for the same signals, and those findings say so. **Cancel** in the status bar stops the scan. The signals are:
 
 - quitting the process, such as `Application.Quit`
 - file and folder checks for tools such as Frida, BepInEx, or Game Guardian

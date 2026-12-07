@@ -30,10 +30,10 @@ public partial class AntiCheatResultsView : UserControl
             ? "No matches - nothing tripped a known anti-cheat/anti-tamper pattern in the scanned scripts."
             : $"{rows.Count:N0} finding{(rows.Count == 1 ? "" : "s")} across {types:N0} type{(types == 1 ? "" : "s")}";
         _report = AntiCheatReport.ToMarkdown(program, findings);
-        if (scan.SkippedMethods.Count == 0) return;
-        var skipped = scan.SkippedMethods.Select(method => program.MethodDisplay(program.Methods[method])).ToList();
-        CountText.Text += $"\n{skipped.Count:N0} method(s) took too long to decompile and were not checked: {string.Join(", ", skipped.Take(5))}{(skipped.Count > 5 ? ", ..." : "")}";
-        _report += "\n## Not checked\n\nThese methods took too long to decompile:\n\n" + string.Join("\n", skipped.Select(name => "- " + name)) + "\n";
+        if (scan.MachineCodeMethods.Count == 0) return;
+        var methods = scan.MachineCodeMethods.Select(method => program.MethodDisplay(program.Methods[method])).ToList();
+        CountText.Text += $"\n{methods.Count:N0} method(s) could not be decompiled in time, so their machine code was checked: {string.Join(", ", methods.Take(5))}{(methods.Count > 5 ? ", ..." : "")}";
+        _report += "\n## Checked as machine code\n\nThese methods could not be decompiled in time, so their machine code was checked for the same signals:\n\n" + string.Join("\n", methods.Select(name => "- " + name)) + "\n";
     }
 
     public event Action<int>? NavigateToMethod;

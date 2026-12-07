@@ -295,7 +295,7 @@ public partial class MainWindow
                 ? await Task.Run(() => AntiCheatScanner.Scan(program, decompiler, typeDefs, progress, cancel.Token))
                 : new AntiCheatScan([], []);
             if (workspace != _ws) return;
-            SetBusy(false, $"Anti-cheat scan: {scan.Findings.Count:N0} finding(s)" + (scan.SkippedMethods.Count > 0 ? $", {scan.SkippedMethods.Count:N0} method(s) took too long and were skipped" : ""));
+            SetBusy(false, $"Anti-cheat scan: {scan.Findings.Count:N0} finding(s)" + (scan.MachineCodeMethods.Count > 0 ? $", {scan.MachineCodeMethods.Count:N0} method(s) checked as machine code" : ""));
             OpenAntiCheatResults(program, scan);
         }
         catch (OperationCanceledException)

@@ -2,8 +2,8 @@
 
 ## 1.0.0 - 2026-12-07
 
-- Scan for Anti-Cheat Checks no longer gets stuck near the end. A method that takes more than 10 seconds to decompile is skipped and listed in the results, the status bar shows which class is being checked, and Cancel works at once. Before, one very large method could run without end.
-- Find in Decompiled Code and Index Field Reads and Writes skip such methods too, and type and script views show a note in place of their code. Opening the method on its own still decompiles it without a limit.
+- Scan for Anti-Cheat Checks no longer gets stuck near the end. If a method cannot be decompiled within 10 seconds, its machine code is checked for the same signals instead, so no method is skipped. The status bar shows which class is being checked, and Cancel works at once. Before, one very large method could run without end.
+- Find in Decompiled Code and Index Field Reads and Writes skip methods that take more than 10 seconds, and type and script views show a note in place of their code. Opening the method on its own still decompiles it without a limit.
 - The Unity Scripts (Assets) export writes compiler-generated names as valid C#, such as `_Health_k__BackingField`. Before, those files had syntax errors. Code views and dumps keep the original names.
 - C# output for metadata versions 24.2 to 28 shows the names of custom attributes, without their arguments. Before, it showed none.
 - Opening an IL2CPP game whose metadata is missing, unusable or hidden by a protector shows a message that says why names and the C# view are not available. Before, the status bar only said "ready", and once the metadata banner had been dismissed it stayed hidden for every file opened after it.
