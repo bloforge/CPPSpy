@@ -1,5 +1,3 @@
-using Microsoft.Data.Sqlite;
-
 namespace CppSpy.Core.Analysis;
 
 public enum HitKind { Symbol, String, Instruction, Comment }
@@ -8,107 +6,74 @@ public sealed record SearchHit(HitKind Kind, ulong Addr, string Text);
 
 public sealed class SearchIndex : IDisposable
 {
-    private readonly SqliteConnection _db;
+    private const int ChunkSize = 1 << 14;
 
-    public SearchIndex()
-    {
-        _db = new SqliteConnection("Data Source=:memory:");
-        _db.Open();
-        using var command = _db.CreateCommand();
-        command.CommandText = "CREATE VIRTUAL TABLE idx USING fts5(kind UNINDEXED, addr UNINDEXED, text, tokenize='trigram');";
-        command.ExecuteNonQuery();
-    }
+    private readonly object _gate = new();
+    private List<SearchHit> _rows = new();
 
     public void Build(BinaryImage image)
     {
-        lock (_db)
+        var rows = new List<SearchHit>(image.Functions.Count + image.Strings.Count + image.Imports.Count);
+        foreach (var function in image.Functions)
         {
-            using var transaction = _db.BeginTransaction();
-            SetAutomerge(transaction, 0);
-            using var command = Prepare(transaction);
-
-            foreach (var function in image.Functions)
-            {
-                Insert(command, HitKind.Symbol, function.Addr, function.DisplayName);
-                if (function.UserName is not null || function.Demangled is not null) Insert(command, HitKind.Symbol, function.Addr, function.Name);
-                foreach (string alias in function.Aliases) Insert(command, HitKind.Symbol, function.Addr, alias);
-            }
-            foreach (var import in image.Imports) Insert(command, HitKind.Symbol, import.PltAddr, import.DisplayName);
-            foreach (var detectedString in image.Strings) Insert(command, HitKind.String, detectedString.Addr, detectedString.Text);
-            foreach (var (address, text) in image.Comments) Insert(command, HitKind.Comment, address, text);
-            transaction.Commit();
+            Insert(rows, HitKind.Symbol, function.Addr, function.DisplayName);
+            if (function.UserName is not null || function.Demangled is not null) Insert(rows, HitKind.Symbol, function.Addr, function.Name);
+            foreach (string alias in function.Aliases) Insert(rows, HitKind.Symbol, function.Addr, alias);
         }
-        using var restore = _db.BeginTransaction();
-        SetAutomerge(restore, 4);
-        restore.Commit();
-    }
-
-    private void SetAutomerge(SqliteTransaction transaction, int value)
-    {
-        using var command = _db.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = "INSERT INTO idx(idx, rank) VALUES('automerge', $v)";
-        command.Parameters.AddWithValue("$v", value);
-        command.ExecuteNonQuery();
+        foreach (var import in image.Imports) Insert(rows, HitKind.Symbol, import.PltAddr, import.DisplayName);
+        foreach (var detectedString in image.Strings) Insert(rows, HitKind.String, detectedString.Addr, detectedString.Text);
+        foreach (var (address, text) in image.Comments) Insert(rows, HitKind.Comment, address, text);
+        lock (_gate) _rows = rows;
     }
 
     public void Add(HitKind kind, ulong address, string text)
     {
-        lock (_db)
-        {
-            using var command = Prepare(null);
-            Insert(command, kind, address, text);
-        }
+        lock (_gate) Insert(_rows, kind, address, text);
     }
 
     public List<SearchHit> Search(string query, ISet<HitKind>? kinds = null, int limit = 500)
     {
         query = query.Trim();
-        var hits = new List<SearchHit>();
-        if (query.Length == 0) return hits;
+        if (query.Length == 0 || limit <= 0) return new List<SearchHit>();
+        bool every = kinds is not { Count: > 0 };
 
-        lock (_db)
+        lock (_gate)
         {
-            using var command = _db.CreateCommand();
-            string filter = kinds is { Count: > 0 } ? " AND kind IN (" + string.Join(",", kinds.Select(k => (int)k)) + ")" : "";
-            if (query.Length >= 3)
+            var rows = _rows;
+            int chunks = (rows.Count + ChunkSize - 1) / ChunkSize;
+            var best = new List<(long Rank, int Row)>[chunks];
+            Parallel.For(0, chunks, chunk =>
             {
-                command.CommandText = $"SELECT kind, addr, text FROM idx WHERE text MATCH $q{filter} ORDER BY rank LIMIT $n";
-                command.Parameters.AddWithValue("$q", "\"" + query.Replace("\"", "\"\"") + "\"");
-            }
-            else
-            {
-                command.CommandText = $"SELECT kind, addr, text FROM idx WHERE text LIKE $q ESCAPE '\\'{filter} LIMIT $n";
-                command.Parameters.AddWithValue("$q", "%" + query.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%");
-            }
-            command.Parameters.AddWithValue("$n", limit);
-
-            using var reader = command.ExecuteReader();
-            while (reader.Read())
-                hits.Add(new SearchHit((HitKind)Convert.ToInt32(reader.GetValue(0)), (ulong)Convert.ToInt64(reader.GetValue(1)), reader.GetString(2)));
+                var found = new List<(long Rank, int Row)>();
+                int end = Math.Min(rows.Count, (chunk + 1) * ChunkSize);
+                for (int i = chunk * ChunkSize; i < end; i++)
+                {
+                    var row = rows[i];
+                    if (!every && !kinds!.Contains(row.Kind)) continue;
+                    int at = row.Text.IndexOf(query, StringComparison.OrdinalIgnoreCase);
+                    if (at >= 0) found.Add((Rank(row.Text, query, at), i));
+                }
+                found.Sort();
+                if (found.Count > limit) found.RemoveRange(limit, found.Count - limit);
+                best[chunk] = found;
+            });
+            return best.SelectMany(found => found).OrderBy(hit => hit.Rank).ThenBy(hit => hit.Row).Take(limit).Select(hit => rows[hit.Row]).ToList();
         }
-        return hits;
     }
 
-    public void Dispose() => _db.Dispose();
-
-    private SqliteCommand Prepare(SqliteTransaction? transaction)
+    public void Dispose()
     {
-        var command = _db.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = "INSERT INTO idx(kind, addr, text) VALUES($k, $a, $t)";
-        command.Parameters.Add("$k", SqliteType.Integer);
-        command.Parameters.Add("$a", SqliteType.Integer);
-        command.Parameters.Add("$t", SqliteType.Text);
-        return command;
+        lock (_gate) _rows = new List<SearchHit>();
     }
 
-    private static void Insert(SqliteCommand command, HitKind kind, ulong address, string text)
+    private static long Rank(string text, string query, int at)
     {
-        if (text.Length == 0) return;
-        command.Parameters["$k"].Value = (int)kind;
-        command.Parameters["$a"].Value = (long)address;
-        command.Parameters["$t"].Value = text;
-        command.ExecuteNonQuery();
+        long group = text.Length == query.Length ? 0 : at == 0 ? 1 : 2;
+        return (group << 32) | (uint)text.Length;
+    }
+
+    private static void Insert(List<SearchHit> rows, HitKind kind, ulong address, string text)
+    {
+        if (text.Length > 0) rows.Add(new SearchHit(kind, address, text));
     }
 }

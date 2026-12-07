@@ -35,6 +35,27 @@ public class SearchIndexTests
     }
 
     [Fact]
+    public void ExactNamesComeFirstAndCaseIsIgnored()
+    {
+        using var index = new SearchIndex();
+        index.Build(Image(40000));
+
+        var hits = index.Search("FN_14", limit: 3);
+
+        Assert.Equal(new[] { "fn_14", "fn_140", "fn_141" }, hits.Select(hit => hit.Text));
+    }
+
+    [Fact]
+    public void ShortQueriesAreFound()
+    {
+        using var index = new SearchIndex();
+        index.Build(Image(20));
+
+        Assert.Equal(20, index.Search("n_").Count);
+        Assert.Empty(index.Search("n_", new HashSet<HitKind> { HitKind.String }));
+    }
+
+    [Fact]
     public void FindsRowsAddedAfterBuild()
     {
         using var index = new SearchIndex();
