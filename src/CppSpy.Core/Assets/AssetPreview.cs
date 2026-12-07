@@ -129,8 +129,11 @@ public static class AssetPreview
     private static string FormatVector(params float[] values) =>
         string.Join(", ", values.Select(value => value.ToString("0.###", CultureInfo.InvariantCulture)));
 
+    public static bool DecodesFromTree(AssetRow row) => row.Object.ClassId == 114 && row.Serialized.TypeTreeOf(row.Object) is not null;
+
     public static Result<string> ScriptValues(AssetRow row, Il2CppProgram? program)
     {
+        if (DecodesFromTree(row)) return TreeObjectReader.Json(row.Serialized, row.Object);
         if (row.Script is not { } script) return Result<string>.Fail("the script of this object was not found in the loaded files");
         if (program is null) return Result<string>.Fail("no il2cpp metadata is loaded, so the fields of the script are not known");
         var payload = row.Serialized.MonoBehaviour(row.Object);

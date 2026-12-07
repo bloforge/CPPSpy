@@ -46,7 +46,7 @@ public static class AssetExporter
         int written = 0;
         foreach (var row in rows)
         {
-            var values = row.Script is null ? null : AssetPreview.ScriptValues(row, program).Value;
+            var values = row.Script is null && !AssetPreview.DecodesFromTree(row) ? null : AssetPreview.ScriptValues(row, program).Value;
             var bytes = values is null ? Bytes(row) : Result<byte[]>.Ok(System.Text.Encoding.UTF8.GetBytes(values));
             if (!bytes.IsOk) return Result<int>.Fail(bytes.Error!);
             string name = FileNameFor(row, used, values is not null);

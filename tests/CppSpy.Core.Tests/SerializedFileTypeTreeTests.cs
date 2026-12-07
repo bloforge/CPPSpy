@@ -83,6 +83,30 @@ public class SerializedFileTypeTreeTests
     }
 
     [Fact]
+    public void DecodesAMonoBehaviourFromItsTreeWithoutMetadata()
+    {
+        var file = Open(BuildFile(17, treeEnabled: true, MonoBehaviourBlob(), classId: 114, payload: MonoBehaviourPayload()));
+        var row = new AssetRow("test.assets", file, Assert.Single(file.Objects), "MonoBehaviour", "");
+
+        var text = AssetPreview.Describe(row);
+
+        Assert.True(AssetPreview.DecodesFromTree(row));
+        Assert.Contains("\"m_Value\": 42", text);
+    }
+
+    [Fact]
+    public void MonoBehaviourWithoutATreeNeedsMetadata()
+    {
+        var file = Open(BuildFile(17, treeEnabled: false, [], classId: 114, payload: MonoBehaviourPayload()));
+        var row = new AssetRow("test.assets", file, Assert.Single(file.Objects), "MonoBehaviour", "");
+
+        var values = AssetPreview.ScriptValues(row, null);
+
+        Assert.False(values.IsOk);
+        Assert.Contains("was not found", values.Error);
+    }
+
+    [Fact]
     public void ExportsAnObjectAsAJsonFileInTheChosenFolder()
     {
         var file = Open(BuildFile(17, treeEnabled: true, StructBlob(17)));
@@ -110,6 +134,50 @@ public class SerializedFileTypeTreeTests
         return opened.Value!;
     }
 
+    private static byte[] MonoBehaviourBlob()
+    {
+        var names = new[] { "m_Name", "m_GameObject", "m_FileID", "m_PathID", "m_Enabled", "m_Script", "m_Value", "Array", "size", "data" };
+        var buffer = new List<byte>();
+        var offsets = new Dictionary<string, uint>();
+        foreach (var name in names)
+        {
+            offsets[name] = (uint)buffer.Count;
+            buffer.AddRange(Encoding.ASCII.GetBytes(name + "\0"));
+        }
+        var nodes = new (int Level, uint Type, string Name, int Size, uint Meta)[]
+        {
+            (0, CommonFlag | 263, "m_Name", 36, 0),
+            (1, CommonFlag | 564, "m_GameObject", 12, 0),
+            (2, CommonFlag | 222, "m_FileID", 4, 0),
+            (2, CommonFlag | 814, "m_PathID", 8, 0),
+            (1, CommonFlag | 76, "m_Enabled", 1, 0x4000),
+            (1, CommonFlag | 616, "m_Script", 12, 0),
+            (2, CommonFlag | 222, "m_FileID", 4, 0),
+            (2, CommonFlag | 814, "m_PathID", 8, 0),
+            (1, CommonFlag | 840, "m_Name", -1, 0),
+            (2, CommonFlag | 49, "Array", -1, 0x4000),
+            (3, CommonFlag | 222, "size", 4, 0),
+            (3, CommonFlag | 81, "data", 1, 0),
+            (1, CommonFlag | 222, "m_Value", 4, 0),
+        };
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write(nodes.Length);
+        writer.Write(buffer.Count);
+        foreach (var node in nodes) WriteNode(writer, 17, (byte)node.Level, node.Type, offsets[node.Name], node.Size, node.Meta);
+        writer.Write(buffer.ToArray());
+        writer.Flush();
+        return stream.ToArray();
+    }
+
+    private static byte[] MonoBehaviourPayload()
+    {
+        var payload = new byte[36];
+        payload[12] = 1;
+        payload[32] = 0x2A;
+        return payload;
+    }
+
     private static byte[] StructBlob(uint version)
     {
         var buffer = Encoding.ASCII.GetBytes("m_Value\0");
@@ -124,7 +192,7 @@ public class SerializedFileTypeTreeTests
         return stream.ToArray();
     }
 
-    private static void WriteNode(BinaryWriter writer, uint version, byte level, uint typeOffset, uint nameOffset, int byteSize)
+    private static void WriteNode(BinaryWriter writer, uint version, byte level, uint typeOffset, uint nameOffset, int byteSize, uint meta = 0)
     {
         writer.Write((ushort)1);
         writer.Write(level);
@@ -133,7 +201,7 @@ public class SerializedFileTypeTreeTests
         writer.Write(nameOffset);
         writer.Write(byteSize);
         writer.Write(0);
-        writer.Write(0);
+        writer.Write((int)meta);
         if (version >= 19) writer.Write(0L);
     }
 
@@ -158,8 +226,9 @@ public class SerializedFileTypeTreeTests
         return stream.ToArray();
     }
 
-    private static byte[] BuildFile(uint version, bool treeEnabled, byte[] treeBlob)
+    private static byte[] BuildFile(uint version, bool treeEnabled, byte[] treeBlob, int classId = 28, byte[]? payload = null)
     {
+        payload ??= ObjectBytes;
         using var metadata = new MemoryStream();
         using (var writer = new BinaryWriter(metadata, Encoding.ASCII, leaveOpen: true))
         {
@@ -167,9 +236,10 @@ public class SerializedFileTypeTreeTests
             writer.Write(0x0Du);
             writer.Write(treeEnabled);
             writer.Write(1);
-            writer.Write(28);
+            writer.Write(classId);
             writer.Write(false);
             writer.Write((ushort)0);
+            if (classId == 114) writer.Write(new byte[16]);
             writer.Write(new byte[16]);
             if (treeEnabled)
             {
@@ -179,7 +249,7 @@ public class SerializedFileTypeTreeTests
             Pad(writer);
             writer.Write(7L);
             writer.Write(0u);
-            writer.Write((uint)ObjectBytes.Length);
+            writer.Write((uint)payload.Length);
             writer.Write(0);
             writer.Write(0);
             writer.Write(0);
@@ -189,13 +259,13 @@ public class SerializedFileTypeTreeTests
 
         byte[] meta = metadata.ToArray();
         int dataOffset = 20 + meta.Length;
-        byte[] file = new byte[dataOffset + ObjectBytes.Length];
+        byte[] file = new byte[dataOffset + payload.Length];
         BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(0, 4), (uint)meta.Length);
         BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(4, 4), (uint)file.Length);
         BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(8, 4), version);
         BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(12, 4), (uint)dataOffset);
         meta.CopyTo(file, 20);
-        ObjectBytes.CopyTo(file, dataOffset);
+        payload.CopyTo(file, dataOffset);
         return file;
     }
 
