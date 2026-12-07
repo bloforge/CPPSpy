@@ -18,23 +18,16 @@ public static class RadareScriptExporter
         var builder = new StringBuilder();
         foreach (var (addr, name, isFunction) in names)
         {
-            if (isFunction) builder.Append("af+ 0x").Append(addr.ToString("x")).Append(' ').Append(name).Append('\n');
-            else builder.Append("f ").Append(name).Append(" @ 0x").Append(addr.ToString("x")).Append('\n');
+            builder.Append("f ").Append(isFunction ? "sym." : "").Append(FlagName(name)).Append(" @ 0x").Append(addr.ToString("x")).Append('\n');
         }
         foreach (var (addr, text) in comments)
         {
-            string safe = CommandText(text);
-            if (safe.Length == 0) continue;
-            builder.Append("CC ").Append(safe).Append(" @ 0x").Append(addr.ToString("x")).Append('\n');
+            if (string.IsNullOrWhiteSpace(text)) continue;
+            string encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(text.Length > 200 ? text[..200] : text));
+            builder.Append("CCu base64:").Append(encoded).Append(" @ 0x").Append(addr.ToString("x")).Append('\n');
         }
         return builder.ToString();
     }
 
-    private static string CommandText(string text)
-    {
-        var builder = new StringBuilder();
-        foreach (char character in text.Length > 200 ? text[..200] : text)
-            builder.Append(char.IsAsciiLetterOrDigit(character) || character is ' ' or '_' or '.' or '-' or ',' or ':' or '/' or '(' or ')' or '[' or ']' or '<' or '>' or '=' or '+' or '\'' or '!' or '?' ? character : '_');
-        return builder.ToString().Trim();
-    }
+    private static string FlagName(string name) => string.Concat(name.Select(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '.' ? character : '_'));
 }
