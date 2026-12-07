@@ -7,23 +7,24 @@ public static class AssetExporter
     public static Result<byte[]> Bytes(AssetRow row) =>
         row.TypeName == "TextAsset" ? row.Serialized.TextAssetBytes(row.Object) : row.Serialized.ObjectBytes(row.Object);
 
-    public static string FileNameFor(AssetRow row, ISet<string> used)
+    public static string FileNameFor(AssetRow row, ISet<string> used, bool json = false)
     {
-        string stem = string.IsNullOrWhiteSpace(row.Name) ? row.TypeName : row.Name;
-        string extension = row.TypeName == "TextAsset" ? ".bytes" : ".bin";
+        string stem = !string.IsNullOrWhiteSpace(row.Name) ? row.Name : row.ScriptName.Length > 0 ? row.ScriptName : row.TypeName;
+        string extension = json ? ".json" : row.TypeName == "TextAsset" ? ".bytes" : ".bin";
         return ModuleFileName.Pick($"{stem}_{row.Object.PathId}{extension}", used);
     }
 
-    public static Result<int> ExportAll(IReadOnlyList<AssetRow> rows, string folder)
+    public static Result<int> ExportAll(IReadOnlyList<AssetRow> rows, string folder, Il2CppProgram? program = null)
     {
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
         int written = 0;
         foreach (var row in rows)
         {
-            var bytes = Bytes(row);
+            var values = row.Script is null ? null : AssetPreview.ScriptValues(row, program).Value;
+            var bytes = values is null ? Bytes(row) : Result<byte[]>.Ok(System.Text.Encoding.UTF8.GetBytes(values));
             if (!bytes.IsOk) return Result<int>.Fail(bytes.Error!);
-            string name = FileNameFor(row, used);
+            string name = FileNameFor(row, used, values is not null);
             string target = Path.GetFullPath(Path.Combine(folder, name));
             if (!string.Equals(Path.GetDirectoryName(target), root, StringComparison.OrdinalIgnoreCase)) return Result<int>.Fail("export name would leave the folder");
             try

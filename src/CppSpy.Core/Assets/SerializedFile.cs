@@ -83,7 +83,6 @@ public sealed class SerializedFile
         {
             var cursor = ObjectCursor(obj);
             cursor.ReadLengthPrefixedString();
-            cursor.ReadLengthPrefixedString();
             return Result<byte[]>.Ok(cursor.ReadBytes(cursor.ReadInt32()));
         }
         catch (AssetFormatException exception)
@@ -130,6 +129,24 @@ public sealed class SerializedFile
             return Result<MonoBehaviourInfo>.Fail(exception.Message);
         }
     }
+
+    public ScriptReference? ScriptOf(SerializedObject obj)
+    {
+        if (obj.ClassId != MonoBehaviourClassId) return null;
+        try
+        {
+            var cursor = ObjectCursor(obj);
+            cursor.Skip(16);
+            int fileId = cursor.ReadInt32();
+            return new ScriptReference(fileId, cursor.ReadInt64());
+        }
+        catch (AssetFormatException)
+        {
+            return null;
+        }
+    }
+
+    public MonoScriptInfo? MonoScriptAt(long pathId) => _byPathId.TryGetValue(pathId, out var target) ? MonoScript(target) : null;
 
     public Result<IReadOnlyList<string>> ComponentNames(SerializedObject obj)
     {
@@ -195,11 +212,7 @@ public sealed class SerializedFile
         }
     }
 
-    private MonoScriptInfo? ResolveScript(ScriptReference reference)
-    {
-        if (reference.FileId != 0 || !_byPathId.TryGetValue(reference.PathId, out var target)) return null;
-        return MonoScript(target);
-    }
+    private MonoScriptInfo? ResolveScript(ScriptReference reference) => reference.FileId == 0 ? MonoScriptAt(reference.PathId) : null;
 
     private ByteCursor ObjectCursor(SerializedObject obj) =>
         new(_data, (int)obj.Offset, (int)(obj.Offset + obj.Size), BigEndian);

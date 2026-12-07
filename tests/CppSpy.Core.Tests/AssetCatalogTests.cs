@@ -9,7 +9,7 @@ public class AssetCatalogTests
         new("file.assets", null!, new SerializedObject(pathId, 0, 0, 0), typeName, name);
 
     private static byte[] TextAssetFile() =>
-        BuildSerialized(17, [(49, false)], [(1, 0, new Writer().Prefixed("hi").Prefixed("").I32(3).Raw(Bytes("xyz")).Pad4().ToArray())]);
+        BuildSerialized(17, [(49, false)], [(1, 0, new Writer().Prefixed("hi").I32(3).Raw(Bytes("xyz")).Pad4().ToArray())]);
 
     private static byte[] BundleWith(string entryName, byte[] entry)
     {
@@ -84,6 +84,35 @@ public class AssetCatalogTests
 
         var row = Assert.Single(catalog.Rows);
         Assert.Equal("data.unity3d/level0", row.File);
+        Assert.Equal("hi", row.Name);
+    }
+
+    [Fact]
+    public void FindsAScriptThatIsStoredInAnotherFile()
+    {
+        byte[] script = new Writer().Prefixed("Player").I32(0).Zeros(16).Prefixed("Player").Prefixed("Game").Prefixed("Assembly-CSharp.dll").ToArray();
+        byte[] behaviour = new Writer().I32(0).I64(5).Byte(1).Pad4().I32(2).I64(7).Prefixed("").I32(3).ToArray();
+        var catalog = AssetCatalog.Load(
+        [
+            ("assets/bin/Data/level0", BuildSerialized(17, [(114, true)], [(1, 0, behaviour)], "library/unity default resources", "globalgamemanagers.assets")),
+            ("assets/bin/Data/globalgamemanagers.assets", BuildSerialized(17, [(115, false)], [(7, 0, script)])),
+        ]);
+
+        var row = catalog.Rows.Single(r => r.TypeName == "MonoBehaviour");
+        Assert.Equal(new MonoScriptInfo("Player", "Game", "Assembly-CSharp.dll"), row.Script);
+        Assert.Single(AssetCatalog.Filter(catalog.Rows, "player", "MonoBehaviour"));
+        Assert.Equal("Player_1.bin", AssetExporter.FileNameFor(row, new HashSet<string>()));
+    }
+
+    [Fact]
+    public void JoinsSplitFilesInNumberOrder()
+    {
+        byte[] file = TextAssetFile();
+        var parts = Enumerable.Range(0, 11).Select(i => ($"level0.split{i}", i < 10 ? file[(i * 10)..(i * 10 + 10)] : file[100..])).Reverse();
+
+        var row = Assert.Single(AssetCatalog.Load(parts).Rows);
+
+        Assert.Equal("level0", row.File);
         Assert.Equal("hi", row.Name);
     }
 

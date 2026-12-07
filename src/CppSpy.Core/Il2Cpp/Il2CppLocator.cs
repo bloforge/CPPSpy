@@ -87,6 +87,14 @@ public sealed class ApkArchive : IDisposable
 
     public IReadOnlyList<string> FileNames() => _zip.Entries.Select(e => e.FullName).ToList();
 
+    public IReadOnlyList<string> AllFileNames()
+    {
+        var names = new List<string>(FileNames());
+        foreach (var container in ContainerNames())
+            if (OpenContainer(container) is { } nested) names.AddRange(nested.Entries.Select(entry => container + "/" + entry.FullName));
+        return names;
+    }
+
     public string? MetadataEntry()
     {
         const string suffix = "Metadata/global-metadata.dat";

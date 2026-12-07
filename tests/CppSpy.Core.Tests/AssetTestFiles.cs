@@ -109,7 +109,7 @@ internal static class AssetTestFiles
     }
 
     internal static byte[] BuildSerialized(uint version, IReadOnlyList<(int ClassId, bool HasScriptHash)> types,
-        IReadOnlyList<(long PathId, int TypeIndex, byte[] Payload)> objects)
+        IReadOnlyList<(long PathId, int TypeIndex, byte[] Payload)> objects, params string[] externals)
     {
         var meta = new Writer().Str("2020.3.0f1").U32(0).Byte(0).I32(types.Count);
         foreach (var type in types)
@@ -127,7 +127,9 @@ internal static class AssetTestFiles
             data.Raw(payload);
             meta.Pad4().I64(pathId).U32((uint)offset).U32((uint)payload.Length).I32(typeIndex);
         }
-        meta.I32(0).I32(0).Str("");
+        meta.I32(0).I32(externals.Length);
+        foreach (string external in externals) meta.Str("").Zeros(16).I32(0).Str(external);
+        meta.Str("");
         byte[] metadata = meta.ToArray();
         byte[] objectData = data.ToArray();
         long dataOffset = (20 + metadata.Length + 3) & ~3L;

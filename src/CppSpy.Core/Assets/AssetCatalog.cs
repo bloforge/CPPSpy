@@ -5,8 +5,10 @@ namespace CppSpy.Core.Assets;
 public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<string> Skipped)
 {
     private static readonly Regex AssetNamePattern = new(
-        @"(\.assets|\.sharedassets\d*|\.unity3d|\.bundle|\.split\d+|globalgamemanagers(\.assets)?|level\d+|\.resource)$",
+        @"(\.assets|\.sharedassets\d*|\.unity3d|\.bundle|\.split\d+|globalgamemanagers(\.assets)?|level\d+)$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex SplitPattern = new(@"\.split(\d{1,6})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly byte[] BundleSignature = "UnityFS\0"u8.ToArray();
 
@@ -16,12 +18,44 @@ public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<st
     {
         var rows = new List<AssetRow>();
         var skipped = new List<string>();
-        foreach (var (name, bytes) in files)
+        foreach (var (name, bytes) in JoinSplits(files))
         {
             if (bytes.AsSpan().StartsWith(BundleSignature)) AddBundle(name, bytes, rows, skipped);
             else AddSerialized(name, bytes, rows, skipped, reportFailure: true);
         }
-        return new AssetCatalog(rows, skipped);
+        return new AssetCatalog(ResolveScripts(rows), skipped);
+    }
+
+    internal static IEnumerable<(string Name, byte[] Bytes)> JoinSplits(IEnumerable<(string Name, byte[] Bytes)> files)
+    {
+        foreach (var group in files.GroupBy(file => SplitPattern.Replace(file.Name, "")))
+        {
+            var parts = group.OrderBy(file => SplitPattern.Match(file.Name) is { Success: true } split ? int.Parse(split.Groups[1].ValueSpan) : -1).ToList();
+            if (parts.Count == 1 || !SplitPattern.IsMatch(parts[0].Name))
+                foreach (var part in parts) yield return part;
+            else if (parts.Sum(part => (long)part.Bytes.Length) <= Array.MaxLength)
+                yield return (group.Key, SerializedFile.JoinSplitParts(parts.Select(part => part.Bytes).ToList()));
+        }
+    }
+
+    private static List<AssetRow> ResolveScripts(List<AssetRow> rows)
+    {
+        var files = new Dictionary<string, SerializedFile>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in rows) files.TryAdd(Path.GetFileName(row.File), row.Serialized);
+        var scripts = new Dictionary<(SerializedFile, ScriptReference), MonoScriptInfo?>();
+        return rows.Select(row =>
+        {
+            if (row.Serialized.ScriptOf(row.Object) is not { } reference) return row;
+            if (!scripts.TryGetValue((row.Serialized, reference), out var script)) scripts[(row.Serialized, reference)] = script = Resolve(files, row.Serialized, reference);
+            return row with { Script = script };
+        }).ToList();
+    }
+
+    private static MonoScriptInfo? Resolve(Dictionary<string, SerializedFile> files, SerializedFile file, ScriptReference reference)
+    {
+        if (reference.FileId == 0) return file.MonoScriptAt(reference.PathId);
+        if (reference.FileId < 0 || reference.FileId > file.Externals.Count) return null;
+        return files.GetValueOrDefault(Path.GetFileName(file.Externals[reference.FileId - 1]))?.MonoScriptAt(reference.PathId);
     }
 
     public static IReadOnlyList<AssetRow> Filter(IReadOnlyList<AssetRow> rows, string text, string? typeName)
@@ -32,6 +66,7 @@ public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<st
             (needle.Length == 0 ||
              row.Name.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
              row.TypeName.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
+             row.ScriptName.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
              row.File.Contains(needle, StringComparison.OrdinalIgnoreCase)))
             .ToList();
     }

@@ -116,7 +116,7 @@ public class UnityAssetReaderTests
     [Fact]
     public void TextAssetBytesComeOutOfASerializedFile()
     {
-        byte[] payload = new Writer().Prefixed("hi").Prefixed("").I32(3).Raw(Bytes("xyz")).Pad4().ToArray();
+        byte[] payload = new Writer().Prefixed("hi").I32(3).Raw(Bytes("xyz")).Pad4().ToArray();
         byte[] file = BuildSerialized(17, [(49, false)], [(1, 0, payload)]);
 
         var opened = SerializedFile.Open(file);
@@ -153,7 +153,7 @@ public class UnityAssetReaderTests
     [Fact]
     public void TruncatedSerializedFileIsRefused()
     {
-        byte[] payload = new Writer().Prefixed("hi").Prefixed("").I32(3).Raw(Bytes("xyz")).Pad4().ToArray();
+        byte[] payload = new Writer().Prefixed("hi").I32(3).Raw(Bytes("xyz")).Pad4().ToArray();
         byte[] file = BuildSerialized(17, [(49, false)], [(1, 0, payload)]);
 
         Assert.False(SerializedFile.Open(file[..(file.Length - 8)]).IsOk);
