@@ -11,16 +11,21 @@ public sealed class CustomAttributeAnalyzer
     private readonly Il2CppProgram _p;
     private readonly Constants _consts;
     private readonly Dictionary<uint, (int Start, int End)> _blobs = new();
+    private readonly LegacyAttributeTable? _legacy;
 
     public CustomAttributeAnalyzer(Il2CppProgram program, Constants consts)
     {
         _p = program;
         _consts = consts;
-        IndexBlobs();
+        if (program.Meta.Version < 29) _legacy = LegacyAttributeTable.Read(program.Meta.Data, program.Meta.Version, program.Meta.Images);
+        else IndexBlobs();
     }
 
-    public IReadOnlyList<string> Describe(uint token)
+    public IReadOnlyList<string> Describe(uint token) => Describe(token, -1);
+
+    public IReadOnlyList<string> Describe(uint token, int imageIndex)
     {
+        if (_legacy is not null) return DescribeLegacy(_legacy, token, imageIndex);
         if (!_blobs.TryGetValue(token, out var blob) || blob.End <= blob.Start) return [];
 
         using var stream = new MemoryStream(_p.Meta.Data, blob.Start, blob.End - blob.Start, writable: false);
@@ -56,10 +61,22 @@ public sealed class CustomAttributeAnalyzer
         return lines;
     }
 
+    private List<string> DescribeLegacy(LegacyAttributeTable table, uint token, int imageIndex)
+    {
+        var lines = new List<string>();
+        foreach (int typeIndex in table.TypesOf(imageIndex, token))
+        {
+            var type = _p.TypeTable.Get(typeIndex);
+            if (type.TypeDef < 0 || type.TypeDef >= _p.Types.Length) continue;
+            lines.Add($"[{AttributeName(type.TypeDef)}]");
+        }
+        return lines;
+    }
+
     private void IndexBlobs()
     {
         var meta = _p.Meta;
-        if (meta.Version < 29 || meta.AttributeDataRangeSize < 8) return;
+        if (meta.AttributeDataRangeSize < 8) return;
         if ((long)meta.AttributeDataRangeOffset + meta.AttributeDataRangeSize > meta.Data.Length) return;
 
         int count = meta.AttributeDataRangeSize / 8;

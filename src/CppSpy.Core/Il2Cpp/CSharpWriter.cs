@@ -144,7 +144,7 @@ public sealed class CSharpWriter
         var typeInfo = _p.Types[typeDef];
         var definition = typeInfo.Def;
         _sb.AnchorType(typeDef);
-        EmitAttributes(definition.Token);
+        EmitAttributes(definition.Token, typeDef);
 
         string kind = Kind(typeInfo, out bool isDelegate);
         var header = new StringBuilder();
@@ -199,10 +199,10 @@ public sealed class CSharpWriter
         _sb.Line("}");
     }
 
-    private void EmitAttributes(uint token)
+    private void EmitAttributes(uint token, int typeDef)
     {
         if (!_o.Attributes) return;
-        foreach (var attribute in _attributes.Describe(token)) _sb.Line(attribute);
+        foreach (var attribute in _attributes.Describe(token, _p.Types[typeDef].ImageIndex)) _sb.Line(attribute);
     }
 
     private void EmitDelegate(int typeDef, string modifiers)
@@ -305,7 +305,7 @@ public sealed class CSharpWriter
         bool isStatic = (attrs & 0x10) != 0, isLiteral = (attrs & 0x40) != 0, isReadonly = (attrs & 0x20) != 0;
         var type = _p.TypeTable.Get(field.TypeIndex);
 
-        EmitAttributes(field.Token);
+        EmitAttributes(field.Token, typeDef);
         _sb.AnchorField(fieldIndex);
         _sb.Write(FieldAccess(attrs));
         if (isLiteral) _sb.Write("const ");
@@ -364,7 +364,7 @@ public sealed class CSharpWriter
         bool indexer = get is { Def.ParameterCount: > 0 } || (get is null && set is { Def.ParameterCount: > 1 });
 
         if (_o.Annotations) WriteOffsets(representative);
-        EmitAttributes(property.Token);
+        EmitAttributes(property.Token, typeDef);
         _sb.AnchorMethod(representative.Index);
         _sb.Write(MethodModifiers(representative, typeDef, forProperty: true));
         WriteType(type);
@@ -404,7 +404,7 @@ public sealed class CSharpWriter
         if (representative is null) return;
 
         if (_o.Annotations) WriteOffsets(representative);
-        EmitAttributes(eventDef.Token);
+        EmitAttributes(eventDef.Token, typeDef);
         _sb.AnchorMethod(representative.Index);
         _sb.Write(MethodModifiers(representative, typeDef, forProperty: true)).Write("event ");
         WriteType(_p.TypeTable.Get(eventDef.TypeIndex));
@@ -424,7 +424,7 @@ public sealed class CSharpWriter
         bool isInterface = typeInfo.IsInterface;
         if (_o.Annotations) WriteOffsets(method);
         if (_o.CallerCount is { } callerCount) _sb.Line($"// callers: {callerCount(method)}");
-        EmitAttributes(definition.Token);
+        EmitAttributes(definition.Token, typeDef);
         EmitCallAnalysis(method);
         _sb.AnchorMethod(method.Index);
 
