@@ -35,32 +35,43 @@ public static class EhFrameParser
                 }
                 ulong bodyStart = position, next = position + length;
                 if (next > end || next < position) break;
-
-                uint identifier = BinaryPrimitives.ReadUInt32LittleEndian(raw.AsSpan((int)position));
-                if (identifier == 0)
-                {
-                    cieByOffset[recordStart] = ParseCie(raw, bodyStart + 4, next);
-                }
-                else
-                {
-                    ulong cieOffset = bodyStart - identifier;
-                    if (!cieByOffset.TryGetValue(cieOffset, out var cie))
-                    {
-                        cie = ParseCieAt(raw, cieOffset, end);
-                        cieByOffset[cieOffset] = cie;
-                    }
-                    ulong field = bodyStart + 4;
-                    if (ReadEncoded(raw, ref field, cie.FdeEncoding, section, out ulong start) &&
-                        ReadEncoded(raw, ref field, (byte)(cie.FdeEncoding & 0x0F), section, out ulong range) && range > 0)
-                        result.Add((start, range, ReadLsda(raw, field, next, cie, section)));
-                }
                 position = next;
+
+                try
+                {
+                    ParseRecord(raw, recordStart, bodyStart, next, end, section, cieByOffset, result);
+                }
+                catch (Exception exception) when (exception is ArgumentOutOfRangeException or IndexOutOfRangeException)
+                {
+                }
             }
         }
         catch (Exception exception) when (exception is ArgumentOutOfRangeException or IndexOutOfRangeException)
         {
         }
         return result;
+    }
+
+    private static void ParseRecord(byte[] raw, ulong recordStart, ulong bodyStart, ulong next, ulong end, Section section,
+        Dictionary<ulong, Cie> cieByOffset, List<(ulong Start, ulong Size, ulong Lsda)> result)
+    {
+        uint identifier = BinaryPrimitives.ReadUInt32LittleEndian(raw.AsSpan((int)bodyStart));
+        if (identifier == 0)
+        {
+            cieByOffset[recordStart] = ParseCie(raw, bodyStart + 4, next);
+            return;
+        }
+
+        ulong cieOffset = bodyStart - identifier;
+        if (!cieByOffset.TryGetValue(cieOffset, out var cie))
+        {
+            cie = ParseCieAt(raw, cieOffset, end);
+            cieByOffset[cieOffset] = cie;
+        }
+        ulong field = bodyStart + 4;
+        if (ReadEncoded(raw, ref field, cie.FdeEncoding, section, out ulong start) &&
+            ReadEncoded(raw, ref field, (byte)(cie.FdeEncoding & 0x0F), section, out ulong range) && range > 0)
+            result.Add((start, range, ReadLsda(raw, field, next, cie, section)));
     }
 
     private static ulong ReadLsda(byte[] raw, ulong position, ulong end, Cie cie, Section section)
