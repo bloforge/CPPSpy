@@ -21,6 +21,15 @@ CPPSpy shows announcements as markdown with [Markdig.Wpf](https://www.nuget.org/
 - Deobfuscation maps: the `obfuscated;deobfuscated` line format, gzip detection, and the type and member matching rules are ported from Cpp2IL's DeobfuscationMapProcessingLayer. The port is in `src/CppSpy.Core/Il2Cpp/DeobfuscationMap.cs`.
 - Call analysis: the `CallerCount`, `Calls`, `CallsUnknownMethods`, `CallsDeduplicatedMethods` and `DeduplicatedMethod` attributes in the `Cpp2ILInjected.CallAnalysis` namespace, with their counting rules, follow Cpp2IL's CallAnalysisProcessingLayer. The port is in `src/CppSpy.Core/Analysis/CallAnalysisProcessingLayer.cs`.
 
+- Metadata layouts: the record layouts, index widths and section order of metadata versions 35 to 108 were worked out from LibCpp2IL. The code in `src/CppSpy.Core/Il2Cpp/Metadata.cs` and `MetadataV39.cs` was written for CPPSpy.
+
+## Other projects learned from
+
+These projects were read to learn file formats. No code was copied from them.
+
+- [AssetsTools.NET](https://github.com/nesrak1/AssetsTools.NET) by nesrak1 (MIT): the UnityFS and serialized file formats, and the rules for script fields, used by the Unity asset browser. The idea of the browser comes from [UABEANext](https://github.com/nesrak1/UABEANext) by the same author.
+- [Il2CppDumper](https://github.com/Perfare/Il2CppDumper) by Perfare (MIT): the type definition record in metadata versions up to 35.
+
 ## Contributors
 
 - [freshbreadd](https://github.com/freshbreadd): native string cross-references, ARM64 BTI function entries, symbol aliases, generic method table validation, native signature inference, structuring fixes and the Unity Scripts export, merged in 0.8.0.
