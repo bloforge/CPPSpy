@@ -18,16 +18,18 @@ public partial class MainWindow
         if (workspace.ArchivePath is { } archivePath)
         {
             title = Path.GetFileName(archivePath);
+            SetBusy(true, "reading unity assets...");
             var loaded = await Task.Run(() => ReadArchiveAssets(archivePath));
+            if (workspace != _ws) return;
             if (!loaded.IsOk)
             {
-                StatusState.Text = loaded.Error!;
+                SetBusy(false, loaded.Error!);
                 return;
             }
             files = loaded.Value!;
             if (files.Count == 0)
             {
-                StatusState.Text = $"no unity asset files in {PathDisplay.Mask(archivePath)}";
+                SetBusy(false, $"no unity asset files in {PathDisplay.Mask(archivePath)}");
                 return;
             }
         }
@@ -51,6 +53,7 @@ public partial class MainWindow
 
         SetBusy(true, "reading unity assets...");
         var catalog = await Task.Run(() => AssetCatalog.Load(files));
+        if (workspace != _ws) return;
         SetBusy(false, $"read {catalog.Rows.Count:N0} object(s) from {title}");
         if (catalog.Rows.Count == 0)
         {
@@ -59,7 +62,7 @@ public partial class MainWindow
         }
         OpenDoc($"assets:{title}", () =>
         {
-            var doc = new AssetBrowserDocument(title, catalog);
+            var doc = new AssetBrowserDocument(title, catalog, () => workspace.Il2Cpp);
             return (doc, doc.Title);
         }, preview: false);
     }
@@ -70,7 +73,7 @@ public partial class MainWindow
         if (!opened.IsOk) return Result<List<(string Name, byte[] Bytes)>>.Fail(opened.Error!);
         using var archive = opened.Value!;
         var files = new List<(string, byte[])>();
-        foreach (var name in archive.FileNames().Where(AssetCatalog.IsAssetName))
+        foreach (var name in archive.AllFileNames().Where(AssetCatalog.IsAssetName))
         {
             var read = archive.Read(name);
             if (read.IsOk) files.Add((name, read.Value!));
@@ -81,15 +84,18 @@ public partial class MainWindow
     private static Result<List<(string Name, byte[] Bytes)>> ReadFileAssets(string path)
     {
         string? stem = path.EndsWith(".split0", StringComparison.OrdinalIgnoreCase) ? path[..^".split0".Length] : null;
-        var parts = new List<string>();
-        if (stem is null) parts.Add(path);
-        else
-            for (int index = 0; File.Exists($"{stem}.split{index}"); index++) parts.Add($"{stem}.split{index}");
-
-        long total = parts.Sum(p => new FileInfo(p).Length);
-        if (total > Array.MaxLength) return Result<List<(string Name, byte[] Bytes)>>.Fail($"{Path.GetFileName(path)} is too large to open");
-        var contents = parts.Select(File.ReadAllBytes).ToList();
-        byte[] bytes = contents.Count == 1 ? contents[0] : SerializedFile.JoinSplitParts(contents);
-        return Result<List<(string Name, byte[] Bytes)>>.Ok([(Path.GetFileName(path), bytes)]);
+        var paths = new List<string> { path };
+        if (stem is not null)
+            for (int index = 1; File.Exists($"{stem}.split{index}"); index++) paths.Add($"{stem}.split{index}");
+        string scripts = Path.Combine(Path.GetDirectoryName(path) ?? "", "globalgamemanagers.assets");
+        if (File.Exists(scripts) && !paths.Contains(scripts, StringComparer.OrdinalIgnoreCase)) paths.Add(scripts);
+        try
+        {
+            return Result<List<(string Name, byte[] Bytes)>>.Ok(paths.Select(file => (Path.GetFileName(file), File.ReadAllBytes(file))).ToList());
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Result<List<(string Name, byte[] Bytes)>>.Fail($"cannot read {Path.GetFileName(path)}: {exception.Message}");
+        }
     }
 }

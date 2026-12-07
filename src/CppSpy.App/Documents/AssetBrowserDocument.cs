@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using CppSpy.Core.Assets;
+using CppSpy.Core.Il2Cpp;
 using Microsoft.Win32;
 
 namespace CppSpy.App.Documents;
@@ -12,6 +13,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private const string AllTypes = "all types";
 
     private readonly AssetCatalog _catalog;
+    private readonly Func<Il2CppProgram?> _program;
     private readonly TextBox _filter = new() { Width = 240, Margin = new Thickness(0, 0, 8, 0) };
     private readonly ComboBox _type = new() { Width = 180, Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _export = new() { Content = "export selected...", Padding = new Thickness(8, 2, 8, 2) };
@@ -21,9 +23,10 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private int _previewGeneration;
 
-    public AssetBrowserDocument(string title, AssetCatalog catalog)
+    public AssetBrowserDocument(string title, AssetCatalog catalog, Func<Il2CppProgram?> program)
     {
         _catalog = catalog;
+        _program = program;
         Title = title;
         Key = $"assets:{title}";
         BuildLayout();
@@ -60,6 +63,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         _grid.Columns.Add(new DataGridTextColumn { Header = "path id", Binding = new System.Windows.Data.Binding("Object.PathId"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
         _grid.Columns.Add(new DataGridTextColumn { Header = "type", Binding = new System.Windows.Data.Binding(nameof(AssetRow.TypeName)), Width = new DataGridLength(1.5, DataGridLengthUnitType.Star) });
         _grid.Columns.Add(new DataGridTextColumn { Header = "name", Binding = new System.Windows.Data.Binding(nameof(AssetRow.Name)), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
+        _grid.Columns.Add(new DataGridTextColumn { Header = "script", Binding = new System.Windows.Data.Binding(nameof(AssetRow.ScriptName)), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
         _grid.Columns.Add(new DataGridTextColumn { Header = "size", Binding = new System.Windows.Data.Binding("Object.Size"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
         _grid.SelectionChanged += (_, _) => ShowPreview();
 
@@ -109,7 +113,8 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
             return;
         }
         _preview.Text = "loading...";
-        string text = await Task.Run(() => AssetPreview.Describe(row));
+        var program = _program();
+        string text = await Task.Run(() => AssetPreview.Describe(row, program));
         if (generation == _previewGeneration) _preview.Text = text;
     }
 
@@ -125,7 +130,8 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
         string folder = dialog.FolderName;
         _status.Text = $"exporting {rows.Count:N0} object(s)...";
-        var result = await Task.Run(() => AssetExporter.ExportAll(rows, folder));
+        var program = _program();
+        var result = await Task.Run(() => AssetExporter.ExportAll(rows, folder, program));
         _status.Text = result.IsOk ? $"exported {result.Value:N0} object(s)" : result.Error!;
     }
 }
