@@ -49,6 +49,9 @@ Every build leaves one `CppSpy.exe` in `src\CppSpy.App\bin\<configuration>\net10
 - **Patching.** Assemble new arm64-v8a code with the built-in offline assembler, or type hex, preview old and new bytes, and apply. Patches live in the project. Your original file is never written unless you export a patched copy.
 - **Find Usages.** Right-click a method, field, type or string literal to list the code that calls, reads, writes or references it. Field reads and writes need a one-time scan (IL2CPP > Analyze > Index Field Reads and Writes).
 - **Match with another build.** IL2CPP > Analyze > Match Methods with Another Build pairs the types and methods of an older build with this one, then carries over names, function renames and comments.
+- **Compare builds.** IL2CPP > Analyze > Compare with Another Build lists what changed between two versions of a game, with the code side by side.
+- **Unity assets.** Browse and export the objects in a game's asset files, with the saved values of its own scripts decoded.
+- **Command line.** `CppSpy.exe dump <file> --out <folder>` writes dumps without opening the window.
 - **Export.** C# dump (`dump.cs`), Il2CppDumper-style `script.json`, an `il2cpp.h` of C structs, IDA and Ghidra scripts that apply names, signatures and string comments, recovered scripts as C# and C++ or as C# for a Unity project's Assets folder, and a Markdown build report.
 - **Projects.** Renames, comments, bookmarks and patches are stored in a `.cppspy` SQLite project next to the binary.
 - **Updates.** On start, CPPSpy checks GitHub for a newer release and offers it with its update log. You can turn the check off under Help.
@@ -84,12 +87,12 @@ Every build leaves one `CppSpy.exe` in `src\CppSpy.App\bin\<configuration>\net10
 
 ## Limits
 
-- arm64-v8a only: a 64-bit little-endian ELF for the arm64-v8a ABI. Other libraries (x86, x86_64, armeabi-v7a) are refused with a message.
+- Code analysis is arm64-v8a only. x86_64 libraries open for types, strings and dumps. x86 and armeabi-v7a libraries are refused with a message.
 - Function boundaries come from symbols, PLT, `.eh_frame` and heuristics. Hand-written assembly without unwind data can be missed or mis-sized.
 - Pseudocode is not a decompiler. It has no type recovery and no full control-flow structuring.
 - The offline assembler covers the instructions patching needs, not the whole arm64-v8a instruction set.
 - Jump tables are resolved for the common clang and gcc patterns. Other indirect jumps are not, and unreached blocks after them appear as inferred switch cases of the preceding `br`.
-- Recovered C# shows try blocks with their catch and cleanup handlers, but the handler shows the raw catch code (type checks and runtime calls) rather than `catch (SomeException e)`, and `finally` shows as a cleanup handler. Multi-dimensional arrays are not handled yet. Very large methods are skipped in whole-type views.
+- Recovered C# shows try blocks with their catch and cleanup handlers, but the handler shows the raw catch code (type checks and runtime calls) rather than `catch (SomeException e)`. Cleanup code shows as `finally` when it only releases resources. Multi-dimensional arrays are not handled yet. Very large methods are skipped in whole-type views.
 
 ## Repository layout
 
