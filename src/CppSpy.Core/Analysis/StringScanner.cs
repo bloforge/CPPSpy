@@ -21,7 +21,7 @@ public static class StringScanner
     private static IEnumerable<(int Start, int End)> DataRanges(BinaryImage image)
     {
         var ranges = image.Sections
-            .Where(s => s.IsAlloc && !s.IsExec && s.HasFileData && s.Size > 0)
+            .Where(s => s.IsAlloc && !s.IsExec && s.HasFileData && s.Size > 0 && !s.Name.StartsWith(EncryptedData.SectionName, StringComparison.Ordinal))
             .Select(s => (s.Offset, s.Size))
             .ToList();
         if (ranges.Count == 0)

@@ -1,3 +1,4 @@
+using CppSpy.Core.Analysis;
 using System.Buffers.Binary;
 using System.Text;
 
@@ -63,7 +64,7 @@ public static class ElfLoader
             rawSections.Clear();
         }
         var sections = ReadSections(raw, rawSections, sectionNameIndex);
-        AddMissingSections(sections, segments);
+        AddMissingSections(raw, sections, segments);
 
         var dynamicInfo = Optional(warnings, "dynamic segment", null, () => ParseDynamicSegment(raw, segments));
         var dynamicSymbols = Optional(warnings, "dynamic symbols", new List<RawSym>(), () => ReadDynamicSymbols(raw, rawSections, segments, dynamicInfo));
@@ -166,7 +167,7 @@ public static class ElfLoader
         return sections;
     }
 
-    private static void AddMissingSections(List<Section> sections, List<Segment> segments)
+    internal static void AddMissingSections(byte[] raw, List<Section> sections, List<Segment> segments)
     {
         static string SegFlags(Segment segment) => "A" + (segment.Flags.Contains('W') ? "W" : "") + (segment.Flags.Contains('X') ? "X" : "");
 
@@ -180,18 +181,38 @@ public static class ElfLoader
                 count++;
             }
         }
-        if (!sections.Any(s => s.IsAlloc && !s.IsExec && s.HasFileData && s.Size > 0))
+        var known = sections.Where(s => s.IsAlloc && !s.IsExec && s.HasFileData && s.Size > 0).OrderBy(s => s.Addr).ToList();
+        int added = 0;
+        foreach (var dataSegment in segments.Where(s => s.Type == "LOAD" && !s.Flags.Contains('X') && s.FileSize > 0))
         {
-            int count = 0;
-            foreach (var dataSegment in segments.Where(s => s.Type == "LOAD" && !s.Flags.Contains('X') && s.FileSize > 0))
+            var gaps = Gaps(dataSegment, known);
+            if (gaps.Sum(gap => (double)gap.Size) < dataSegment.FileSize / 2.0) continue;
+            foreach (var (address, size) in gaps)
             {
-                string name = count == 0 ? ".data" : $".data.{count}";
-                sections.Add(new Section(name, dataSegment.Addr, dataSegment.Offset, dataSegment.FileSize, "PROGBITS", SegFlags(dataSegment)));
-                count++;
+                ulong offset = dataSegment.Offset + (address - dataSegment.Addr);
+                if (offset >= (ulong)raw.Length) continue;
+                bool encrypted = EncryptedData.Looks(raw.AsSpan((int)offset, (int)Math.Min(size, (ulong)raw.Length - offset)));
+                string name = (encrypted ? EncryptedData.SectionName : ".data") + (added == 0 ? "" : $".{added}");
+                sections.Add(new Section(name, address, offset, size, "PROGBITS", SegFlags(dataSegment)));
+                added++;
             }
         }
         if (!sections.Any(s => s.Name == ".eh_frame") && segments.FirstOrDefault(s => s.Type == "GNU_EH_FRAME") is { FileSize: > 0 } ehFrameSegment)
             sections.Add(new Section(".eh_frame", ehFrameSegment.Addr, ehFrameSegment.Offset, ehFrameSegment.FileSize, "PROGBITS", "A"));
+    }
+
+    private static List<(ulong Addr, ulong Size)> Gaps(Segment segment, List<Section> known)
+    {
+        var gaps = new List<(ulong Addr, ulong Size)>();
+        ulong position = segment.Addr, end = segment.Addr + segment.FileSize;
+        foreach (var section in known)
+        {
+            if (section.Addr >= end || section.Addr + section.Size <= position) continue;
+            if (section.Addr > position) gaps.Add((position, section.Addr - position));
+            position = Math.Min(end, section.Addr + section.Size);
+        }
+        if (position < end) gaps.Add((position, end - position));
+        return gaps;
     }
 
     private static List<RawSym> ReadDynamicSymbols(byte[] raw, List<RawSection> rawSections, List<Segment> segments, DynamicInfo? dynamicInfo)
