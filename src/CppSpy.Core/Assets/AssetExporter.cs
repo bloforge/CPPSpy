@@ -14,6 +14,31 @@ public static class AssetExporter
         return ModuleFileName.Pick($"{stem}_{row.Object.PathId}{extension}", used);
     }
 
+    public static Result<int> ExportJson(IReadOnlyList<AssetRow> rows, string folder)
+    {
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        int written = 0;
+        foreach (var row in rows)
+        {
+            var json = TreeObjectReader.Json(row.Serialized, row.Object);
+            if (!json.IsOk) return Result<int>.Fail(json.Error!);
+            string name = FileNameFor(row, used, json: true);
+            string target = Path.GetFullPath(Path.Combine(folder, name));
+            if (!string.Equals(Path.GetDirectoryName(target), root, StringComparison.OrdinalIgnoreCase)) return Result<int>.Fail("export name would leave the folder");
+            try
+            {
+                File.WriteAllText(target, json.Value!, new System.Text.UTF8Encoding(false));
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return Result<int>.Fail($"cannot write {name}: {exception.Message}");
+            }
+            written++;
+        }
+        return Result<int>.Ok(written);
+    }
+
     public static Result<int> ExportAll(IReadOnlyList<AssetRow> rows, string folder, Il2CppProgram? program = null)
     {
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

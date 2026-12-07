@@ -9,6 +9,7 @@ public static class AssetPreview
     private const int MaxTextChars = 65536;
     private const int MaxHexBytes = 4096;
     private const int MaxChildLines = 50;
+    private const int MaxTreeBytes = 1 << 20;
 
     public static string Describe(AssetRow row, Il2CppProgram? program = null)
     {
@@ -22,8 +23,15 @@ public static class AssetPreview
             "Transform" or "RectTransform" => DescribeTransform(file, obj),
             "MonoBehaviour" => DescribeBehaviour(row, program),
             "Texture2D" => DescribeTexture(row),
-            _ => HexDump(file.ObjectBytes(obj).Value ?? [], MaxHexBytes),
+            _ => DescribeUnknown(file, obj),
         };
+    }
+
+    private static string DescribeUnknown(SerializedFile file, SerializedObject obj)
+    {
+        if (obj.Size <= MaxTreeBytes && TreeObjectReader.Json(file, obj) is { IsOk: true } json)
+            return json.Value!.Length > MaxTextChars ? json.Value[..MaxTextChars] + "\n... (truncated)" : json.Value;
+        return HexDump(file.ObjectBytes(obj).Value ?? [], MaxHexBytes);
     }
 
     public static string HexDump(ReadOnlySpan<byte> bytes, int maxBytes)

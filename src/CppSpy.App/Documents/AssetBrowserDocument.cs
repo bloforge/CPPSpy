@@ -30,6 +30,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private readonly Button _export = new() { Content = "export selected...", Padding = new Thickness(8, 2, 8, 2) };
     private readonly Button _exportPng = new() { Content = "export textures as png...", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _exportBundles = new() { Content = "export bundle files...", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 8, 0) };
+    private readonly Button _exportJson = new() { Content = "export json...", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 8, 0) };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
     private readonly DataGrid _grid = new();
     private readonly TextBox _preview = new();
@@ -67,6 +68,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         DockPanel.SetDock(_export, Dock.Right);
         DockPanel.SetDock(_exportPng, Dock.Right);
         DockPanel.SetDock(_exportBundles, Dock.Right);
+        DockPanel.SetDock(_exportJson, Dock.Right);
         toolbar.Children.Add(_filter);
         toolbar.Children.Add(_type);
         toolbar.Children.Add(_hierarchy);
@@ -74,6 +76,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         toolbar.Children.Add(_export);
         toolbar.Children.Add(_exportPng);
         toolbar.Children.Add(_exportBundles);
+        toolbar.Children.Add(_exportJson);
         toolbar.Children.Add(_status);
 
         _type.Items.Add(AllTypes);
@@ -135,6 +138,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         _debounce.Tick += (_, _) => { _debounce.Stop(); ResetReferences(); ApplyFilter(); };
         _exportPng.Click += async (_, _) => await ExportTexturesAsPngAsync();
         _exportBundles.Click += async (_, _) => await ExportBundlesAsync();
+        _exportJson.Click += async (_, _) => await ExportJsonAsync();
     }
 
     private void ApplyFilter()
@@ -390,5 +394,21 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         _status.Text = $"exporting {rows.Count:N0} texture(s) as png...";
         var result = await Task.Run(() => TextureExporter.ExportAll(rows, folder, _catalog.Streams));
         _status.Text = result.IsOk ? $"exported {result.Value:N0} texture(s) as png" : result.Error!;
+    }
+
+    private async Task ExportJsonAsync()
+    {
+        var rows = _grid.SelectedItems.Cast<AssetRow>().ToList();
+        if (rows.Count == 0)
+        {
+            _status.Text = "select one or more objects to export";
+            return;
+        }
+        var dialog = new OpenFolderDialog { Title = "Choose a folder for the JSON files" };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        string folder = dialog.FolderName;
+        _status.Text = $"exporting {rows.Count:N0} object(s) as json...";
+        var result = await Task.Run(() => AssetExporter.ExportJson(rows, folder));
+        _status.Text = result.IsOk ? $"exported {result.Value:N0} object(s) as json" : result.Error!;
     }
 }
