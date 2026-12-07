@@ -30,6 +30,7 @@ public partial class ExplorerTree : UserControl
     public event Action<ExplorerNode, HookAction>? HookRequested;
     public event Action<ExplorerNode>? RemoveHookRequested;
     public event Action<ExplorerNode>? ToggleHookRequested;
+    public event Action<ExplorerNode>? RevertPatchRequested;
 
     public string EmptyMessage { get; set; } = "nothing to show";
 
@@ -168,6 +169,7 @@ public partial class ExplorerTree : UserControl
         RemoveHookItem.Visibility = tag is HookTag ? Visibility.Visible : Visibility.Collapsed;
         ToggleHookItem.Visibility = RemoveHookItem.Visibility;
         ToggleHookItem.Header = tag is HookTag { Disabled: true } ? "Turn hook on" : "Turn hook off";
+        RevertPatchItem.Visibility = tag is Patch ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnMenuHook(object sender, RoutedEventArgs e)
@@ -184,6 +186,11 @@ public partial class ExplorerTree : UserControl
     private void OnMenuRemoveHook(object sender, RoutedEventArgs e)
     {
         if (_menuNode is { Model: { Tag: HookTag } model }) RemoveHookRequested?.Invoke(model);
+    }
+
+    private void OnMenuRevertPatch(object sender, RoutedEventArgs e)
+    {
+        if (_menuNode is { Model: { Tag: Patch } model }) RevertPatchRequested?.Invoke(model);
     }
 
     private void OnMenuFindUsages(object sender, RoutedEventArgs e)

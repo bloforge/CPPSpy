@@ -79,6 +79,7 @@ public partial class MainWindow : Window
         Sidebar.HookRequested += async (node, action) => await HookAsync(node, action);
         Sidebar.RemoveHookRequested += RemoveHook;
         Sidebar.ToggleHookRequested += ToggleHook;
+        Sidebar.RevertPatchRequested += RevertSelectedPatch;
         XRefs.Navigate += addr => NavigateTo(addr);
         Welcome.OpenRequested += async () => await OpenBinaryDialogAsync();
         Welcome.OpenProjectRequested += async () => await OpenProjectDialogAsync();

@@ -4,6 +4,7 @@ using CppSpy.App.Documents;
 using CppSpy.App.ViewModels;
 using CppSpy.App.Views;
 using CppSpy.Core;
+using CppSpy.Core.Explorer;
 
 namespace CppSpy.App;
 
@@ -108,5 +109,14 @@ public partial class MainWindow
         _ws.RevertAllPatches();
         Sidebar.RefreshHooks();
         AfterPatch("All patches reverted");
+    }
+
+    private void RevertSelectedPatch(ExplorerNode node)
+    {
+        if (_ws is null || node.Tag is not Patch patch) return;
+        var result = _ws.RevertPatch(patch.Offset);
+        if (!result.IsOk) { MessageBox.Show(this, result.Error, "Cannot revert patch", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        Sidebar.RefreshBinary();
+        AfterPatch($"reverted {patch.Replacement.Length} byte(s) at file offset 0x{patch.Offset:X}");
     }
 }

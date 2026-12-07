@@ -651,6 +651,18 @@ public sealed class Workspace : IDisposable
         Image.XRefs = XRefBuilder.Build(Image);
     }
 
+    public Result<bool> RevertPatch(long offset)
+    {
+        if (Image.Patches.FirstOrDefault(patch => patch.Offset == offset) is not { } patch) return Result<bool>.Fail("that patch is already reverted");
+        if (LoadHooks().FirstOrDefault(hook => !hook.Disabled && hook.Offsets.Contains(offset)) is { } owner)
+            return Result<bool>.Fail($"that patch belongs to the hook {owner.Name}; turn the hook off in the Hooks tab instead");
+        var reverted = Patcher.Revert(Image, patch);
+        if (!reverted.IsOk) return reverted;
+        Project.RemovePatch(offset);
+        Image.XRefs = XRefBuilder.Build(Image);
+        return Result<bool>.Ok(true);
+    }
+
     private void RevertAt(long offset)
     {
         if (Image.Patches.FirstOrDefault(patch => patch.Offset == offset) is not { } patch) return;

@@ -33,6 +33,7 @@ public partial class SidebarView : UserControl
             tree.HookRequested += (node, action) => HookRequested?.Invoke(node, action);
             tree.RemoveHookRequested += node => RemoveHookRequested?.Invoke(node);
             tree.ToggleHookRequested += node => ToggleHookRequested?.Invoke(node);
+            tree.RevertPatchRequested += node => RevertPatchRequested?.Invoke(node);
         }
         TypesTree.EmptyMessage = "No managed types.\nLoad a global-metadata.dat\n(File > Load IL2CPP metadata).";
         ScriptsTree.EmptyMessage = "No scripts.\nLoad a global-metadata.dat\nto list the game's scripts.";
@@ -51,6 +52,7 @@ public partial class SidebarView : UserControl
     public event Action<ExplorerNode, HookAction>? HookRequested;
     public event Action<ExplorerNode>? RemoveHookRequested;
     public event Action<ExplorerNode>? ToggleHookRequested;
+    public event Action<ExplorerNode>? RevertPatchRequested;
 
     public SidebarTab Current { get; private set; } = SidebarTab.Functions;
 

@@ -43,6 +43,7 @@
             </MenuItem>
             <MenuItem x:Name="ToggleHookItem" Header="Turn hook off" Click="OnMenuToggleHook"/>
             <MenuItem x:Name="RemoveHookItem" Header="Remove hook" Click="OnMenuRemoveHook"/>
+            <MenuItem x:Name="RevertPatchItem" Header="Revert patch" Click="OnMenuRevertPatch"/>
                     <Separator/>
                     <MenuItem x:Name="ExportSelectedItem" Header="Export Selected Scripts..." Click="OnMenuExportSelected"/>
                     <Separator x:Name="ExportSeparator"/>

@@ -92,4 +92,21 @@ public class PatcherTests
 
         Assert.Equal(4, Assert.Single(image.Patches).Offset);
     }
+
+    [Fact]
+    public void RevertingOneOfTwoPatchesRestoresOnlyItsBytes()
+    {
+        var raw = Original();
+        var image = Image(raw);
+        Assert.True(Patcher.Apply(image, 4, First).IsOk);
+        var second = new byte[] { 0xC1, 0xC2, 0xC3, 0xC4 };
+        Assert.True(Patcher.Apply(image, 12, second).IsOk);
+
+        Assert.True(Patcher.Revert(image, image.Patches.Single(patch => patch.Offset == 4)).IsOk);
+
+        var kept = Assert.Single(image.Patches);
+        Assert.Equal(12, kept.Offset);
+        Assert.Equal(raw[4..8], image.Raw[4..8]);
+        Assert.Equal(second, image.Raw[12..16]);
+    }
 }
