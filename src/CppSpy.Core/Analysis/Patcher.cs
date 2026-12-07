@@ -72,6 +72,7 @@ public static class Patcher
         ulong? start = image.OffsetToVaddr((ulong)offset);
         if (start is null) return;
         ulong end = start.Value + (ulong)length;
+        image.ChangedCode.Add((start.Value, end));
         foreach (var function in image.Functions)
         {
             if (function.Addr < end && function.End > start.Value)

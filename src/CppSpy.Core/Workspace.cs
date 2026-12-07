@@ -679,7 +679,7 @@ public sealed class Workspace : IDisposable
         foreach (int index in LiteralEdits().Keys) SetLiteral(index, null);
         SaveCustomHooks(new());
         SaveHooks(new());
-        Image.XRefs = XRefBuilder.Build(Image);
+        Image.XRefs = XRefBuilder.Refresh(Image);
     }
 
     public Result<bool> RevertPatch(long offset)
@@ -690,7 +690,7 @@ public sealed class Workspace : IDisposable
         var reverted = Patcher.Revert(Image, patch);
         if (!reverted.IsOk) return reverted;
         Project.RemovePatch(offset);
-        Image.XRefs = XRefBuilder.Build(Image);
+        Image.XRefs = XRefBuilder.Refresh(Image);
         return Result<bool>.Ok(true);
     }
 
@@ -716,14 +716,14 @@ public sealed class Workspace : IDisposable
     private void RefreshXRefs()
     {
         if (_batch > 0) { _xrefsStale = true; return; }
-        Image.XRefs = XRefBuilder.Build(Image);
+        Image.XRefs = XRefBuilder.Refresh(Image);
     }
 
     private void EndHookBatch()
     {
         if (--_batch > 0 || !_xrefsStale) return;
         _xrefsStale = false;
-        Image.XRefs = XRefBuilder.Build(Image);
+        Image.XRefs = XRefBuilder.Refresh(Image);
     }
 
     private sealed class HookBatch(Workspace workspace) : IDisposable
@@ -743,7 +743,7 @@ public sealed class Workspace : IDisposable
     private void AfterPatch(Patch patch)
     {
         Project.SetPatch(patch);
-        Image.XRefs = XRefBuilder.Build(Image);
+        Image.XRefs = XRefBuilder.Refresh(Image);
     }
 
     public void Dispose()

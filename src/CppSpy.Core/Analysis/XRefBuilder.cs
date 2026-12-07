@@ -7,10 +7,12 @@ public static class XRefBuilder
 {
     private const int PairWindow = 8;
     private const int ChunkCount = 64;
+    private const long MaxRefreshBytes = 8 << 20;
 
     public static XRefIndex Build(BinaryImage image, CancellationToken cancellationToken = default)
     {
-        var stringsByAddress = image.Strings.OrderBy(s => s.Addr).ToArray();
+        image.ChangedCode.Clear();
+        var stringsByAddress = image.SortedStrings;
         var functions = image.Functions.OrderBy(f => f.Addr).ToArray();
         int chunkCount = Math.Min(Math.Max(1, functions.Length), ChunkCount);
         int chunkSize = (functions.Length + chunkCount - 1) / chunkCount;
@@ -27,6 +29,53 @@ public static class XRefBuilder
         });
 
         return XRefIndex.Merge(parts);
+    }
+
+    public static XRefIndex Refresh(BinaryImage image)
+    {
+        if (image.ChangedCode.Count == 0) return image.XRefs;
+        if (image.XRefs.Count == 0 || image.ChangedCode.Any(change => image.SectionAt(change.Start)?.IsExec != true)) return Build(image);
+
+        var ranges = image.ChangedCode.ToList();
+        var affected = new List<Function>();
+        for (int before = -1; before != affected.Count;)
+        {
+            before = affected.Count;
+            ranges = Union(ranges);
+            affected = image.Functions.Where(f => !f.IsPlt && f.Size > 0 && Touches(ranges, f)).ToList();
+            ranges.AddRange(affected.Select(f => (f.Addr, f.End)));
+        }
+        ranges = Union(ranges);
+        if (affected.Sum(f => (long)f.Size) > MaxRefreshBytes) return Build(image);
+
+        image.ChangedCode.Clear();
+        var part = new XRefIndex();
+        foreach (var function in affected.OrderBy(f => f.Addr)) ScanInto(image, function, part, image.SortedStrings, CancellationToken.None);
+        part.Freeze();
+        return image.XRefs.Replace(ranges, part);
+    }
+
+    private static bool Touches(List<(ulong Start, ulong End)> ranges, Function function)
+    {
+        int low = 0, high = ranges.Count;
+        while (low < high)
+        {
+            int middle = (low + high) >>> 1;
+            if (ranges[middle].End <= function.Addr) low = middle + 1;
+            else high = middle;
+        }
+        return low < ranges.Count && ranges[low].Start < function.End;
+    }
+
+    private static List<(ulong Start, ulong End)> Union(List<(ulong Start, ulong End)> ranges)
+    {
+        var merged = new List<(ulong Start, ulong End)>();
+        foreach (var range in ranges.OrderBy(r => r.Start))
+        {
+            if (merged.Count > 0 && range.Start <= merged[^1].End) merged[^1] = (merged[^1].Start, Math.Max(merged[^1].End, range.End));
+            else merged.Add(range);
+        }
+        return merged;
     }
 
     private static void ScanInto(BinaryImage image, Function function, XRefIndex index, DetectedString[] stringsByAddress, CancellationToken cancellationToken)

@@ -202,6 +202,53 @@ public sealed class XRefIndex
         return (dst, src, kind);
     }
 
+    internal XRefIndex Replace(IReadOnlyList<(ulong Start, ulong End)> ranges, XRefIndex part)
+    {
+        bool Removed(ulong source)
+        {
+            int low = 0, high = ranges.Count - 1;
+            while (low <= high)
+            {
+                int middle = (low + high) >>> 1;
+                if (source < ranges[middle].Start) high = middle - 1;
+                else if (source >= ranges[middle].End) low = middle + 1;
+                else return true;
+            }
+            return false;
+        }
+
+        int kept = 0;
+        for (int i = 0; i < _src.Length; i++)
+            if (!Removed(_src[i])) kept++;
+        var bySource = (Key: new ulong[kept], Other: new ulong[kept], Kind: new byte[kept]);
+        var byDestination = (Key: new ulong[kept], Other: new ulong[kept], Kind: new byte[kept]);
+        Parallel.Invoke(
+            () =>
+            {
+                int at = 0;
+                for (int i = 0; i < _src.Length; i++)
+                    if (!Removed(_src[i])) (bySource.Key[at], bySource.Other[at], bySource.Kind[at++]) = (_src[i], _dst[i], _kind[i]);
+                bySource = MergeByDestination(bySource, (part._src, part._dst, part._kind));
+            },
+            () =>
+            {
+                int at = 0;
+                for (int i = 0; i < _dstSorted.Length; i++)
+                    if (!Removed(_srcOfDst[i])) (byDestination.Key[at], byDestination.Other[at], byDestination.Kind[at++]) = (_dstSorted[i], _srcOfDst[i], _kindOfDst[i]);
+                byDestination = MergeByDestination(byDestination, (part._dstSorted, part._srcOfDst, part._kindOfDst));
+            });
+        return new XRefIndex
+        {
+            _src = bySource.Key,
+            _dst = bySource.Other,
+            _kind = bySource.Kind,
+            _count = bySource.Key.Length,
+            _dstSorted = byDestination.Key,
+            _srcOfDst = byDestination.Other,
+            _kindOfDst = byDestination.Kind,
+        };
+    }
+
     public void Freeze()
     {
         Array.Resize(ref _src, _count);
@@ -351,6 +398,7 @@ public sealed class BinaryImage
     public XRefIndex XRefs { get; set; } = new();
     public List<JniEntry> JniEntries { get; set; } = new();
     public List<Patch> Patches { get; } = new();
+    internal List<(ulong Start, ulong End)> ChangedCode { get; } = new();
 
     public Dictionary<ulong, string> Comments { get; } = new();
 
