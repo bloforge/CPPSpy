@@ -184,7 +184,7 @@ public static class Il2CppExporter
         return builder.Append('"').ToString();
     }
 
-    private static IEnumerable<(ulong Addr, string Name, bool IsFunction)> NamedAddresses(BinaryImage image)
+    internal static IEnumerable<(ulong Addr, string Name, bool IsFunction)> NamedAddresses(BinaryImage image)
     {
         var program = image.Il2Cpp ?? throw new InvalidOperationException("no IL2CPP metadata is attached");
         var used = new HashSet<string>(StringComparer.Ordinal);
