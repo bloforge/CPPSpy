@@ -332,6 +332,7 @@ public partial class MainWindow : Window
         workspace.Project.Changed += UpdateProjectStatus;
 
         var savedTabs = workspace.SavedTabs;
+        _restoringTabs = true;
         CloseAllTabs();
         _history.Clear();
 
@@ -350,6 +351,7 @@ public partial class MainWindow : Window
         if (workspace.MetadataRecovery is { Recovered: true } && Environment.GetEnvironmentVariable("CPPSPY_SHOT") is null)
             Dispatcher.BeginInvoke(ShowRecoveryNotice, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         RestoreOpenTabs(savedTabs);
+        _restoringTabs = false;
         ThemeBus.Update(this);
     }
 
@@ -413,6 +415,7 @@ public partial class MainWindow : Window
             MessageBox.Show(this, result.Error, "Cannot save project", MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
+        PersistTabs();
         UpdateProjectStatus();
         StatusState.Text = "project saved";
         return true;

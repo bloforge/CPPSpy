@@ -64,7 +64,7 @@ public partial class MainWindow
 
         var stats = result.Value!;
         CloseTabsOfStaleFunctions();
-        foreach (var document in Documents) document.RefreshContent();
+        RefreshDocuments();
         Sidebar.Attach(workspace);
         _settings.LastFolder = Path.GetDirectoryName(path);
         string message = $"applied {name}: {stats.TypesRenamed:N0} types and {stats.MembersRenamed:N0} members renamed, " +
@@ -134,7 +134,7 @@ public partial class MainWindow
 
             var stats = result.Value!;
             CloseTabsOfStaleFunctions();
-            foreach (var document in Documents) document.RefreshContent();
+            RefreshDocuments();
             Sidebar.Attach(workspace);
             UpdateIl2CppStatus();
             MetaBanner.Visibility = Visibility.Collapsed;

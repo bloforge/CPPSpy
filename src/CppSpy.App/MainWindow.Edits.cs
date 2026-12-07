@@ -74,7 +74,7 @@ public partial class MainWindow
 
     private void AfterPatch(string status)
     {
-        foreach (var document in Documents) document.RefreshContent();
+        RefreshDocuments();
         if (_tabs.TryGetValue("hex", out var hex)) ((HexView)hex.Content).Refresh();
         Sidebar.RefreshBinary();
         UpdateProjectStatus();

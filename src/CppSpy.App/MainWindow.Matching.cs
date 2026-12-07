@@ -63,7 +63,7 @@ public partial class MainWindow
         var (renames, comments) = CopyAnnotations(other, workspace, match);
 
         CloseTabsOfStaleFunctions();
-        foreach (var document in Documents) document.RefreshContent();
+        RefreshDocuments();
         Sidebar.Attach(workspace);
         string message = $"matched {match.Types.Count:N0} types and {match.Methods.Count:N0} methods: {renamedTypes:N0} types and {renamedMembers:N0} members renamed, {renames:N0} function renames and {comments:N0} comments copied";
         SetBusy(false, message + ", building search index...");

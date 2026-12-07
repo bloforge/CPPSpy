@@ -23,6 +23,8 @@ public partial class MainWindow
         public required string Key { get; set; }
         public required UIElement Content { get; set; }
         public bool Preview { get; set; }
+        public bool IsStale { get; set; }
+        public Func<(UIElement Content, string Title)>? Create { get; set; }
     }
 
     private readonly Dictionary<string, TabEntry> _tabs = new();
@@ -47,6 +49,7 @@ public partial class MainWindow
             _tabs.Remove(previewTab.Key);
             previewTab.Key = key;
             previewTab.Content = content;
+            previewTab.IsStale = false;
             previewTab.Tab.Content = content;
             previewTab.Title.Text = title;
             _tabs[key] = previewTab;
@@ -146,26 +149,54 @@ public partial class MainWindow
     {
         if (_ws is null || saved.Count == 0) return;
         var workspace = _ws;
-        _restoringTabs = true;
         _navigatingHistory = true;
         try
         {
+            int types = workspace.Il2Cpp?.Types.Length ?? 0;
             foreach (var tab in saved)
             {
-                switch (tab.Kind)
-                {
-                    case "fn" when workspace.Image.FunctionAt(tab.Value) is { } function: OpenFunction(function); break;
-                    case "type" when tab.Value < int.MaxValue: OpenType((int)tab.Value); break;
-                    case "script" when tab.Value < int.MaxValue: OpenScript((int)tab.Value); break;
-                }
+                int typeDef = tab.Kind != "fn" && tab.Value < (ulong)types ? (int)tab.Value : -1;
+                if (tab.Kind == "fn" && workspace.Image.FunctionAt(tab.Value) is { } function) AddUnloadedTab($"fn:{function.Addr:X}", function.DisplayName, () => CreateFunctionDocument(workspace, workspace.Image.FunctionAt(function.Addr) ?? function));
+                else if (tab.Kind == "type" && typeDef >= 0) AddUnloadedTab($"type:{typeDef}", workspace.Il2Cpp!.Names.Type(typeDef), () => CreateTypeDocument(workspace, typeDef));
+                else if (tab.Kind == "script" && typeDef >= 0) AddUnloadedTab($"script:{typeDef}", workspace.Il2Cpp!.Names.Type(typeDef) + ".cs", () => CreateScriptDocument(workspace, typeDef));
             }
+            if (Tabs.Items.Count > 0) Tabs.SelectedIndex = Tabs.Items.Count - 1;
         }
         finally
         {
             _navigatingHistory = false;
-            _restoringTabs = false;
         }
-        PersistTabs();
+        UpdateWelcome();
+    }
+
+    private void AddUnloadedTab(string key, string title, Func<(UIElement Content, string Title)> create)
+    {
+        if (_tabs.ContainsKey(key)) return;
+        var entry = MakeTab(key, title, new Grid(), preview: false);
+        entry.Create = create;
+        _tabs[key] = entry;
+        Tabs.Items.Add(entry.Tab);
+        if (Tabs.SelectedItem == entry.Tab) LoadTab(entry);
+    }
+
+    private static void LoadTab(TabEntry entry)
+    {
+        if (entry.Create is { } create)
+        {
+            entry.Create = null;
+            entry.IsStale = false;
+            (entry.Content, entry.Title.Text) = create();
+            entry.Tab.Content = entry.Content;
+        }
+        if (!entry.IsStale) return;
+        entry.IsStale = false;
+        (entry.Content as IDocumentView)?.RefreshContent();
+    }
+
+    private void RefreshDocuments()
+    {
+        foreach (var entry in _tabs.Values) entry.IsStale = entry.Content is IDocumentView;
+        if (CurrentTab() is { } current) LoadTab(current);
     }
 
     private TabEntry? CurrentTab() => Tabs.SelectedItem is TabItem selected ? _tabs.Values.FirstOrDefault(entry => entry.Tab == selected) : null;
@@ -176,6 +207,7 @@ public partial class MainWindow
     {
         if (e.OriginalSource != Tabs) return;
         UpdateWelcome();
+        if (CurrentTab() is { } current) LoadTab(current);
         if (CurrentTab()?.Content is FunctionDocument { SelectedRow: { } row } doc) OnInstructionSelected(doc, row.Addr);
         else if (CurrentTab()?.Content is FunctionDocument functionDoc) UpdateXRefs(functionDoc.Function, functionDoc.Function.Addr, false);
         else if (CurrentTab()?.Content is TypeDocument or ScriptDocument) XRefs.Clear();
@@ -184,20 +216,36 @@ public partial class MainWindow
     private FunctionDocument? CurrentFunctionDocument() => CurrentTab()?.Content as FunctionDocument;
     private Function? CurrentFunction() => CurrentFunctionDocument()?.Function;
     private IEnumerable<FunctionDocument> FunctionDocuments => _tabs.Values.Select(t => t.Content).OfType<FunctionDocument>();
-    private IEnumerable<IDocumentView> Documents => _tabs.Values.Select(t => t.Content).OfType<IDocumentView>();
+
+    private (UIElement Content, string Title) CreateFunctionDocument(Workspace workspace, Function function)
+    {
+        var doc = new FunctionDocument(workspace, function);
+        doc.AddressSelected += a => OnInstructionSelected(doc, a);
+        doc.Navigate += a => NavigateTo(a);
+        doc.ActionRequested += (act, row) => HandleAction(doc, act, row);
+        doc.RefActivated += HandleRef;
+        return (doc, doc.Title);
+    }
+
+    private (UIElement Content, string Title) CreateTypeDocument(Workspace workspace, int typeDef)
+    {
+        var doc = new TypeDocument(workspace, typeDef);
+        doc.RefActivated += HandleRef;
+        return (doc, doc.Title);
+    }
+
+    private (UIElement Content, string Title) CreateScriptDocument(Workspace workspace, int typeDef)
+    {
+        var doc = new ScriptDocument(workspace, typeDef);
+        doc.RefActivated += HandleRef;
+        return (doc, doc.Title);
+    }
 
     private void OpenFunction(Function function, ulong focusAddr = 0, bool preview = false)
     {
         if (_ws is null) return;
-        var entry = OpenDoc($"fn:{function.Addr:X}", () =>
-        {
-            var doc = new FunctionDocument(_ws, function);
-            doc.AddressSelected += a => OnInstructionSelected(doc, a);
-            doc.Navigate += a => NavigateTo(a);
-            doc.ActionRequested += (act, row) => HandleAction(doc, act, row);
-            doc.RefActivated += HandleRef;
-            return (doc, doc.Title);
-        }, preview);
+        var workspace = _ws;
+        var entry = OpenDoc($"fn:{function.Addr:X}", () => CreateFunctionDocument(workspace, function), preview);
         Visit(new Location("fn", (long)function.Addr, (long)focusAddr));
         if (entry.Content is FunctionDocument functionDocument)
         {
@@ -209,12 +257,8 @@ public partial class MainWindow
     private void OpenType(int typeDef, int method = -1, int field = -1, bool preview = false)
     {
         if (_ws?.Il2Cpp is null || typeDef < 0 || typeDef >= _ws.Il2Cpp.Types.Length) return;
-        var entry = OpenDoc($"type:{typeDef}", () =>
-        {
-            var doc = new TypeDocument(_ws, typeDef);
-            doc.RefActivated += HandleRef;
-            return (doc, doc.Title);
-        }, preview);
+        var workspace = _ws;
+        var entry = OpenDoc($"type:{typeDef}", () => CreateTypeDocument(workspace, typeDef), preview);
         if (entry.Content is TypeDocument typeDocument)
         {
             if (method >= 0) typeDocument.ScrollToMethod(method);
@@ -227,12 +271,8 @@ public partial class MainWindow
     private void OpenScript(int typeDef, int method = -1, bool preview = false)
     {
         if (_ws?.Il2Cpp is null || typeDef < 0 || typeDef >= _ws.Il2Cpp.Types.Length) return;
-        var entry = OpenDoc($"script:{typeDef}", () =>
-        {
-            var doc = new ScriptDocument(_ws, typeDef);
-            doc.RefActivated += HandleRef;
-            return (doc, doc.Title);
-        }, preview);
+        var workspace = _ws;
+        var entry = OpenDoc($"script:{typeDef}", () => CreateScriptDocument(workspace, typeDef), preview);
         if (entry.Content is ScriptDocument scriptDocument && method >= 0) scriptDocument.ScrollToMethod(method);
         Visit(new Location("script", typeDef, method + 1));
         XRefs.Clear();

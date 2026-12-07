@@ -57,7 +57,12 @@ public sealed class Workspace : IDisposable
 
     public IReadOnlyList<TabKey> SavedTabs => TabKey.Decode(Project.GetMeta(MetaOpenTabs));
 
-    public void SaveTabs(IEnumerable<TabKey> tabs) => Project.SetMeta(MetaOpenTabs, TabKey.Encode(tabs));
+    public void SaveTabs(IEnumerable<TabKey> tabs)
+    {
+        if (Project.FilePath is null) return;
+        string encoded = TabKey.Encode(tabs);
+        if (encoded != Project.GetMeta(MetaOpenTabs)) Project.SetMeta(MetaOpenTabs, encoded);
+    }
 
     public ScriptEngine ScriptEngine => _scriptEngine ??= new ScriptEngine(Image);
 
