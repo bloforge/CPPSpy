@@ -2,9 +2,9 @@ using System.Text;
 
 namespace CppSpy.Core.Il2Cpp;
 
-public enum RefKind { Type, Method, Field, Property, Event, GenericMethod, Address }
+public enum RefKind { Type, Method, Field, Property, Event, GenericMethod, Address, Variable }
 
-public readonly record struct CodeRef(int Start, int Length, RefKind Kind, int Id);
+public readonly record struct CodeRef(int Start, int Length, RefKind Kind, int Id, string? Name = null);
 
 public sealed class SourceDoc
 {
@@ -58,10 +58,10 @@ public sealed class SourceBuilder
         return this;
     }
 
-    public SourceBuilder Ref(string text, RefKind kind, int id)
+    public SourceBuilder Ref(string text, RefKind kind, int id, string? name = null)
     {
         Pad();
-        _refs.Add(new CodeRef(_sb.Length, text.Length, kind, id));
+        _refs.Add(new CodeRef(_sb.Length, text.Length, kind, id, name));
         _sb.Append(text);
         return this;
     }

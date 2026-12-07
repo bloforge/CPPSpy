@@ -15,6 +15,7 @@ public sealed class BodyEmitter
     private readonly Il2CppProgram _p;
     private readonly Il2CppModel _m;
     private readonly Dictionary<Var, string> _names = new();
+    private readonly Dictionary<Var, string> _original = new();
     private readonly HashSet<string> _used = new();
     private readonly HashSet<Var> _declared = new();
     private readonly HashSet<Assign> _declaresHere = new();
@@ -85,6 +86,13 @@ public sealed class BodyEmitter
         _sb.Line("}");
     }
 
+    private void WriteVariable(Var variable)
+    {
+        string name = _names[variable];
+        if (!_original.TryGetValue(variable, out var original)) { _sb.Write(name); return; }
+        _sb.Ref(name, RefKind.Variable, _ctx.IsNative ? -1 : _ctx.Method.Index, original);
+    }
+
     private void NameVariables(List<Node> body)
     {
         var vars = new List<Var>();
@@ -118,6 +126,7 @@ public sealed class BodyEmitter
             string baseName = SuggestName(variable);
             string name = baseName;
             for (int i = 2; !_used.Add(name); i++) name = baseName + i;
+            _original[variable] = name;
             if (_renames.TryGetValue(name, out var renamed) && _used.Add(renamed)) name = renamed;
             _names[variable] = name;
         }
@@ -292,7 +301,7 @@ public sealed class BodyEmitter
         {
             case DeclNode declNode:
                 WriteVarType(declNode.Var);
-                _sb.Line(" " + _names[declNode.Var] + ";");
+                _sb.Write(" "); WriteVariable(declNode.Var); _sb.Line(";");
                 _declared.Add(declNode.Var);
                 break;
             case StmtNode stmtNode: WriteStmt(stmtNode.Stmt); break;
@@ -312,8 +321,8 @@ public sealed class BodyEmitter
                 }
                 break;
             case ForEachNode forEachNode:
-                if (_cpp) { _sb.Write("for (auto "); _sb.Write(_names[forEachNode.Item] + " : "); WriteExpr(forEachNode.Collection, 0); _sb.Line(")"); }
-                else { _sb.Write("foreach ("); WriteVarType(forEachNode.Item); _sb.Write(" " + _names[forEachNode.Item] + " in "); WriteExpr(forEachNode.Collection, 0); _sb.Line(")"); }
+                if (_cpp) { _sb.Write("for (auto "); WriteVariable(forEachNode.Item); _sb.Write(" : "); WriteExpr(forEachNode.Collection, 0); _sb.Line(")"); }
+                else { _sb.Write("foreach ("); WriteVarType(forEachNode.Item); _sb.Write(" "); WriteVariable(forEachNode.Item); _sb.Write(" in "); WriteExpr(forEachNode.Collection, 0); _sb.Line(")"); }
                 WriteBlock(forEachNode.Body);
                 break;
             case WhileNode whileNode:
@@ -380,7 +389,7 @@ public sealed class BodyEmitter
             first = false;
             if (!_declaresHere.Contains(assign) && _declared.Contains(assign.Dst) && TryWriteCompound(assign, asStatement: false)) continue;
             if (_declaresHere.Contains(assign) && _declared.Add(assign.Dst)) { WriteVarType(assign.Dst); _sb.Write(" "); }
-            _sb.Write(_names[assign.Dst] + " = ");
+            WriteVariable(assign.Dst); _sb.Write(" = ");
             WriteCoerced(assign.Value, TypeOfVar(assign.Dst));
         }
     }
@@ -418,13 +427,12 @@ public sealed class BodyEmitter
     {
         if (!TypeOfVar(assign.Dst).IsInteger || TypeOfVar(assign.Dst).Kind == CsKind.Bool) return false;
         if (StripWidth(assign.Value) is not Bin { Op: BinOp.Add or BinOp.Sub, B: Const constant } binary || StripWidth(binary.A) is not VarRef varRef || varRef.Var != assign.Dst) return false;
-        string name = _names[assign.Dst];
         long step = constant.Value;
         if (binary.Op == BinOp.Sub) step = -step;
-        if (step == 1) _sb.Write(name + "++");
-        else if (step == -1) _sb.Write(name + "--");
-        else if (step > 0) _sb.Write($"{name} += {step}");
-        else _sb.Write($"{name} -= {-step}");
+        if (step == 1) { WriteVariable(assign.Dst); _sb.Write("++"); }
+        else if (step == -1) { WriteVariable(assign.Dst); _sb.Write("--"); }
+        else if (step > 0) { WriteVariable(assign.Dst); _sb.Write($" += {step}"); }
+        else { WriteVariable(assign.Dst); _sb.Write($" -= {-step}"); }
         if (asStatement) _sb.Line(";");
         return true;
     }
@@ -439,7 +447,7 @@ public sealed class BodyEmitter
                     if (!_declaresHere.Contains(assign) && _declared.Contains(assign.Dst) && TryWriteCompound(assign, asStatement: true)) return;
                     var type = TypeOfVar(assign.Dst);
                     if (_declaresHere.Contains(assign) && _declared.Add(assign.Dst)) { WriteVarType(assign.Dst); _sb.Write(" "); }
-                    _sb.Write(_names[assign.Dst] + " = ");
+                    WriteVariable(assign.Dst); _sb.Write(" = ");
                     WriteCoerced(assign.Value, type);
                     _sb.Line(";");
                     break;
@@ -688,7 +696,7 @@ public sealed class BodyEmitter
             case NullConst: _sb.Write("null"); break;
             case Undef: _sb.Write("default"); break;
             case StringLit stringLit: _sb.Write("\"" + Constants.EscapeString(stringLit.Value) + "\""); break;
-            case VarRef varRef: _sb.Write(_names.TryGetValue(varRef.Var, out var name) ? name : varRef.Var.ToString()); break;
+            case VarRef varRef: if (_names.ContainsKey(varRef.Var)) WriteVariable(varRef.Var); else _sb.Write(varRef.Var.ToString()); break;
             case Trunc truncate: WriteNarrow(truncate.A, truncate.Width); break;
             case Ext extend: WriteExtended(extend); break;
             case Bin binary: WriteBin(binary); break;
