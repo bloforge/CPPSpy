@@ -48,6 +48,7 @@ public static class AppCommands
     public static readonly RoutedUICommand MatchBuild = Make("Match Methods with Another Build...", nameof(MatchBuild));
     public static readonly RoutedUICommand CompareBuilds = Make("Compare with Another Build...", nameof(CompareBuilds));
     public static readonly RoutedUICommand TypeHierarchy = Make("Type Hierarchy...", nameof(TypeHierarchy));
+    public static readonly RoutedUICommand BrowseUnityAssets = Make("Browse Unity Assets...", nameof(BrowseUnityAssets));
     public static readonly RoutedUICommand ExportHeader = Make("Export il2cpp.h (C Structs)...", nameof(ExportHeader));
     public static readonly RoutedUICommand ExportBuildReport = Make("Export Build Report (Markdown)...", nameof(ExportBuildReport));
     public static readonly RoutedUICommand ExportMethodDump = Make("Export Method Dump (text)...", nameof(ExportMethodDump));
