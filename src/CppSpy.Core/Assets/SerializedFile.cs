@@ -51,6 +51,8 @@ public sealed class SerializedFile
 
     public IReadOnlyList<string> Externals { get; }
 
+    internal long ObjectTableOffset { get; private init; }
+
     public static byte[] JoinSplitParts(IReadOnlyList<byte[]> parts)
     {
         var joined = new byte[parts.Sum(p => (long)p.Length)];
@@ -247,13 +249,14 @@ public sealed class SerializedFile
         bool typeTreeEnabled = version >= 13 && metadata.ReadBool();
 
         var types = ReadTypes(metadata, version, typeTreeEnabled);
+        long objectTableOffset = (metadata.Position + 4 + 3) & ~3L;
         var objects = ReadObjects(metadata, version, types, dataOffset, fileSize);
         var scriptTypes = ReadScriptTypes(metadata);
         var externals = ReadExternals(metadata, version);
         if (version >= 20) SkipTypes(metadata, version, typeTreeEnabled, isRef: true);
         if (version >= 5) metadata.ReadNullTerminated();
 
-        return new SerializedFile(version, bigEndian, unityVersion, data, objects, scriptTypes, externals);
+        return new SerializedFile(version, bigEndian, unityVersion, data, objects, scriptTypes, externals) { ObjectTableOffset = objectTableOffset };
     }
 
     private static List<int> ReadTypes(ByteCursor cursor, uint version, bool typeTreeEnabled)
