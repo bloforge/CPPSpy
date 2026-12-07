@@ -140,4 +140,63 @@ public class MonoBehaviourReaderTests
         Assert.Contains("\"notes\"", json);
         Assert.Contains("\n", json);
     }
+
+    [Fact]
+    public void PacksSmallArrayElementsAndAlignsOnlyAfterTheArray()
+    {
+        var type = Object("T", new AssetField("items", AssetType.ArrayOf(Byte)), new AssetField("z", Int));
+        var data = new byte[] { 0x03, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x00, 0x0A, 0x00, 0x00, 0x00 };
+
+        var root = Read(type, data);
+
+        Assert.Empty(root.Notes!);
+        var items = Child(root, "items").Children!;
+        Assert.Equal(new byte[] { 1, 2, 3 }, items.Select(item => (byte)item.Value!).ToArray());
+        Assert.Equal(10, Child(root, "z").Value);
+    }
+
+    [Fact]
+    public void PacksColor32ElementsInAnArray()
+    {
+        var color32 = AssetType.Struct("UnityEngine.Color32", new AssetField("r", Byte), new AssetField("g", Byte), new AssetField("b", Byte), new AssetField("a", Byte));
+        var type = Object("T", new AssetField("colors", AssetType.ArrayOf(color32)), new AssetField("z", Int));
+        var data = new byte[] { 0x02, 0x00, 0x00, 0x00, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x07, 0x00, 0x00, 0x00 };
+
+        var root = Read(type, data);
+
+        var first = Child(root, "colors").Children![0];
+        Assert.Equal((byte)0x40, Child(first, "a").Value);
+        var second = Child(root, "colors").Children![1];
+        Assert.Equal((byte)0x50, Child(second, "r").Value);
+        Assert.Equal(7, Child(root, "z").Value);
+    }
+
+    [Fact]
+    public void ReadsAnEnumWithItsUnderlyingShortSize()
+    {
+        var enumType = new AssetType(AssetKind.I16, "Mode", AssetType.NoFields);
+        var type = Object("T", new AssetField("mode", enumType), new AssetField("c", Int));
+        var data = new byte[] { 0xFE, 0xFF, 0x00, 0x00, 0x07, 0x00, 0x00, 0x00 };
+
+        var root = Read(type, data);
+
+        Assert.Equal((short)-2, Child(root, "mode").Value);
+        Assert.Equal(7, Child(root, "c").Value);
+    }
+
+    [Fact]
+    public void NotesBytesLeftAfterTheLastFieldWhenMoreThanThree()
+    {
+        var root = Read(Object("T", new AssetField("a", Int)), new byte[10]);
+
+        Assert.Contains(root.Notes!, note => note.Contains("6 bytes left after the last field", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void DoesNotNoteThreeOrFewerTrailingBytes()
+    {
+        var root = Read(Object("T", new AssetField("a", Int)), new byte[7]);
+
+        Assert.Empty(root.Notes!);
+    }
 }

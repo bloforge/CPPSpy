@@ -19,6 +19,9 @@ public sealed record AssetType(AssetKind Kind, string Name, IReadOnlyList<AssetF
 
     public static AssetType Floats(string name, params string[] names) =>
         Struct(name, names.Select(field => new AssetField(field, Primitive(AssetKind.F32, "float"))).ToArray());
+
+    public static AssetType Ints(string name, params string[] names) =>
+        Struct(name, names.Select(field => new AssetField(field, Primitive(AssetKind.I32, "int"))).ToArray());
 }
 
 public sealed record AssetValue(string Name, AssetKind Kind, string Type, object? Value, IReadOnlyList<AssetValue>? Children, IReadOnlyList<string>? Notes = null);
@@ -26,6 +29,7 @@ public sealed record AssetValue(string Name, AssetKind Kind, string Type, object
 public sealed class AssetLayoutReader
 {
     public const int MaxDepth = 8;
+    public const int TrailingBytesTolerance = 3;
 
     private readonly ReadOnlyMemory<byte> _data;
     private readonly bool _bigEndian;
@@ -45,54 +49,49 @@ public sealed class AssetLayoutReader
 
     public AssetValue ReadObject(string name, AssetType type)
     {
+        var children = ReadFields(type, depth: 1, packed: false);
+        if (!_stopped && RemainingBytes > TrailingBytesTolerance)
+            _notes.Add($"offset {_pos}: {RemainingBytes} bytes left after the last field; the layout may not match");
+        return new AssetValue(name, AssetKind.Struct, type.Name, null, children, _notes.ToList());
+    }
+
+    private List<AssetValue> ReadFields(AssetType type, int depth, bool packed)
+    {
         var children = new List<AssetValue>();
         foreach (var field in type.Fields)
         {
             if (_stopped) break;
-            var value = ReadValue(field.Name, field.Type, 1);
+            var value = ReadValue(field.Name, field.Type, depth, packed);
             if (value is not null) children.Add(value);
         }
-        return new AssetValue(name, AssetKind.Struct, type.Name, null, children, _notes.ToList());
+        return children;
     }
 
-    private AssetValue? ReadValue(string name, AssetType type, int depth)
+    private AssetValue? ReadValue(string name, AssetType type, int depth, bool packed)
     {
         if (_stopped) return null;
+        if (type.Kind == AssetKind.Unknown)
+        {
+            Stop($"{name} ({type.Name}) has no known serialized layout");
+            return null;
+        }
         if (depth > MaxDepth)
         {
             Stop($"depth limit {MaxDepth} reached at {name}");
             return null;
         }
 
-        switch (type.Kind)
+        return type.Kind switch
         {
-            case AssetKind.Unknown:
-                Stop($"{name} ({type.Name}) has no known serialized layout");
-                return null;
-            case AssetKind.Struct:
-                return ReadStruct(name, type, depth);
-            case AssetKind.PPtr:
-                return ReadPPtr(name, type);
-            case AssetKind.Array:
-                return ReadArray(name, type, depth);
-            case AssetKind.String:
-                return ReadString(name, type);
-            default:
-                return ReadPrimitive(name, type);
-        }
+            AssetKind.Struct => new AssetValue(name, AssetKind.Struct, type.Name, null, ReadFieldsOf(type, depth + 1, packed)),
+            AssetKind.PPtr => ReadPPtr(name, type),
+            AssetKind.Array => ReadArray(name, type, depth, packed),
+            AssetKind.String => ReadString(name, type),
+            _ => ReadPrimitive(name, type, packed),
+        };
     }
 
-    private AssetValue? ReadStruct(string name, AssetType type, int depth)
-    {
-        var children = new List<AssetValue>();
-        foreach (var field in type.Fields)
-        {
-            if (_stopped) break;
-            var value = ReadValue(field.Name, field.Type, depth + 1);
-            if (value is not null) children.Add(value);
-        }
-        return new AssetValue(name, AssetKind.Struct, type.Name, null, children);
-    }
+    private List<AssetValue> ReadFieldsOf(AssetType type, int depth, bool packed) => ReadFields(type, depth, packed);
 
     private AssetValue? ReadPPtr(string name, AssetType type)
     {
@@ -101,21 +100,21 @@ public sealed class AssetLayoutReader
         return new AssetValue(name, AssetKind.PPtr, type.Name, value, null);
     }
 
-    private AssetValue? ReadArray(string name, AssetType type, int depth)
+    private AssetValue? ReadArray(string name, AssetType type, int depth, bool packed)
     {
         if (!Take(4, out var countBytes)) return null;
-        int count = (int)ReadUInt32(countBytes);
-        if (count < 0 || count > RemainingBytes)
+        uint count = ReadUInt32(countBytes);
+        if (count > (uint)RemainingBytes)
         {
-            Stop($"array length {count} is larger than the bytes left at {name}");
+            Stop($"array length {(int)count} is larger than the bytes left at {name}");
             return null;
         }
 
         var element = type.Element!;
-        var children = new List<AssetValue>(count);
-        for (int i = 0; i < count && !_stopped; i++)
+        var children = new List<AssetValue>((int)count);
+        for (int i = 0; i < (int)count && !_stopped; i++)
         {
-            var value = ReadValue($"[{i}]", element, depth + 1);
+            var value = ReadValue($"[{i}]", element, depth + 1, packed: true);
             if (value is not null) children.Add(value);
         }
         Align();
@@ -125,18 +124,18 @@ public sealed class AssetLayoutReader
     private AssetValue? ReadString(string name, AssetType type)
     {
         if (!Take(4, out var lengthBytes)) return null;
-        int length = (int)ReadUInt32(lengthBytes);
-        if (length < 0 || length > RemainingBytes)
+        uint length = ReadUInt32(lengthBytes);
+        if (length > (uint)RemainingBytes)
         {
             Stop($"string length {length} is larger than the bytes left at {name}");
             return null;
         }
-        if (!Take(length, out var text, swap: false)) return null;
+        if (!Take((int)length, out var text, swap: false)) return null;
         Align();
         return new AssetValue(name, AssetKind.String, type.Name, Encoding.UTF8.GetString(text), null);
     }
 
-    private AssetValue? ReadPrimitive(string name, AssetType type)
+    private AssetValue? ReadPrimitive(string name, AssetType type, bool packed)
     {
         int size = SizeOf(type.Kind);
         if (!Take(size, out var bytes)) return null;
@@ -154,7 +153,7 @@ public sealed class AssetLayoutReader
             AssetKind.F32 => BitConverter.Int32BitsToSingle((int)ReadUInt32(bytes)),
             _ => BitConverter.Int64BitsToDouble((long)ReadUInt64(bytes)),
         };
-        if (type.Kind is AssetKind.Bool or AssetKind.I8 or AssetKind.U8 or AssetKind.I16 or AssetKind.U16) Align();
+        if (!packed && type.Kind is AssetKind.Bool or AssetKind.I8 or AssetKind.U8 or AssetKind.I16 or AssetKind.U16) Align();
         return new AssetValue(name, type.Kind, type.Name, value, null);
     }
 
@@ -177,12 +176,7 @@ public sealed class AssetLayoutReader
     private void Align()
     {
         int padded = (_pos + 3) & ~3;
-        if (padded > _data.Length)
-        {
-            _pos = _data.Length;
-            return;
-        }
-        _pos = padded;
+        _pos = Math.Min(padded, _data.Length);
     }
 
     private void Stop(string reason)
