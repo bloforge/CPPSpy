@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.9 - 2026-12-07
 
 - Patch instruction, Edit code (asm) and custom asm hooks accept `csel`, `cset`, `csetm`, `csinc`, `csinv`, `csneg`, `mul`, `madd`, `msub`, `udiv`, `sdiv`, `lsl`, `lsr`, `asr`, `ubfx`, `sbfx`, `sxtw`, `neg`, `mvn` and `tst`, and the condition names `hs` and `lo`. Before, these were refused, and the Edit code listing showed them as `.inst` words.
 - They also accept post-index and pre-index loads and stores, such as `ldr x30, [sp], #16` and `str x0, [sp, #-16]!`, and the unscaled `ldur`, `stur`, `ldurb`, `sturb`, `ldurh` and `sturh`. Before, a post-index operand was ignored without an error, so `ldr x30, [sp], #16` was written as `ldr x30, [sp]`.
