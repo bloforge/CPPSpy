@@ -33,12 +33,13 @@ public static class DllExporter
     private static void WriteModules(List<ModuleDefinition> modules, string outputFolder, IProgress<string>? progress, CancellationToken cancellationToken)
     {
         var fileBuilder = new ManagedPEFileBuilder();
+        var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int done = 0;
         foreach (var module in modules)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var image = module.ToPEImage(new ManagedPEImageBuilder());
-            fileBuilder.CreateFile(image).Write(Path.Combine(outputFolder, module.Name!));
+            fileBuilder.CreateFile(image).Write(Path.Combine(outputFolder, ModuleFileName.Pick(module.Name!, usedNames)));
             progress?.Report($"writing DLLs... {++done} / {modules.Count}");
         }
     }
