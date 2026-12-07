@@ -124,11 +124,10 @@ public static class HookCave
             }
             else if (A64.IsAdrp(word)) output.AddRange(LoadConstant(A64.Rd(word), A64.AdrpTarget(pc, word)));
             else if (A64.IsAdr(word)) output.AddRange(LoadConstant(A64.Rd(word), A64.AdrTarget(pc, word)));
-            else if (A64.IsLdrLiteral(word))
+            else if (IsLiteralLoad(word))
             {
-                bool wide = (word & 0x40000000) != 0;
                 output.AddRange(LoadConstant(17, A64.LdrLiteralTarget(pc, word)));
-                output.Add((wide ? 0xF9400000u : 0xB9400000u) | (17u << 5) | (word & 0x1F));
+                output.Add(LiteralLoadFromX17(word));
             }
             else if (A64.IsB(word) || A64.IsBl(word))
             {
@@ -141,6 +140,18 @@ public static class HookCave
         var bytes = new byte[output.Count * 4];
         for (int i = 0; i < output.Count; i++) BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(i * 4), output[i]);
         return Result<byte[]>.Ok(bytes);
+    }
+
+    private static bool IsLiteralLoad(uint word) =>
+        (word & 0x3B000000) == 0x18000000 && ((word & 0x04000000) == 0 || (word >> 30) != 3);
+
+    private static uint LiteralLoadFromX17(uint word)
+    {
+        uint opc = word >> 30;
+        uint form = (word & 0x04000000) == 0
+            ? opc switch { 0 => 0xB9400000u, 1 => 0xF9400000u, 2 => 0xB9800000u, _ => 0xF9800000u }
+            : opc switch { 0 => 0xBD400000u, 1 => 0xFD400000u, _ => 0x3DC00000u };
+        return form | (17u << 5) | (word & 0x1F);
     }
 
     private static uint InvertSkip(uint word)
