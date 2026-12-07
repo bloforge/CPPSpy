@@ -227,7 +227,7 @@ public sealed class CSharpWriter
             int fieldIndex = definition.FieldStart + i;
             if ((_p.FieldAttributes(fieldIndex) & 0x40) == 0) continue;
             _sb.AnchorField(fieldIndex);
-            _sb.Ref(_p.FieldDisplayName(fieldIndex), RefKind.Field, fieldIndex);
+            _sb.Ref(CSharpIdentifier.Escape(_p.FieldDisplayName(fieldIndex)), RefKind.Field, fieldIndex);
             if (_consts.TryFieldDefault(fieldIndex, out var defaultValue) && _consts.Read(underlyingType, defaultValue.DataIndex) is { } defaultConstant)
                 _sb.Write(" = " + _consts.Format(underlyingType, defaultConstant));
             _sb.Line(",");
@@ -316,7 +316,7 @@ public sealed class CSharpWriter
         }
         WriteType(type);
         string fieldName = _p.FieldDisplayName(fieldIndex);
-        _sb.Write(" ").Ref(fieldName, RefKind.Field, fieldIndex);
+        _sb.Write(" ").Ref(CSharpIdentifier.Escape(fieldName), RefKind.Field, fieldIndex);
         if (isStatic && (attrs & 0x100) != 0 && _consts.StaticArrayInitialValue(fieldIndex, type) is { } initialValue)
             _sb.Write(" = " + Constants.FormatStaticArray(initialValue));
         else if ((isLiteral || (attrs & 0x8000) != 0) && _consts.TryFieldDefault(fieldIndex, out var defaultValue))
@@ -377,7 +377,7 @@ public sealed class CSharpWriter
             WriteParameters(get ?? set!, skipLast: get is null);
             _sb.Write("]");
         }
-        else _sb.Ref(name, RefKind.Property, propertyIndex);
+        else _sb.Ref(CSharpIdentifier.Escape(name), RefKind.Property, propertyIndex);
 
         _sb.Write(" { ");
         if (get is not null) { _sb.Ref(AccessorAccess(get, representative) + "get", RefKind.Method, get.Index).Write("; "); }
@@ -408,7 +408,7 @@ public sealed class CSharpWriter
         _sb.AnchorMethod(representative.Index);
         _sb.Write(MethodModifiers(representative, typeDef, forProperty: true)).Write("event ");
         WriteType(_p.TypeTable.Get(eventDef.TypeIndex));
-        _sb.Write(" ").Ref(_p.Names.Event(eventIndex), RefKind.Event, eventIndex).Line(";");
+        _sb.Write(" ").Ref(CSharpIdentifier.Escape(_p.Names.Event(eventIndex)), RefKind.Event, eventIndex).Line(";");
     }
 
     private MethodInfo? MethodAt(int index) => index >= 0 && index < _p.Methods.Length ? _p.Methods[index] : null;
@@ -440,7 +440,7 @@ public sealed class CSharpWriter
         {
             WriteType(_p.TypeTable.Get(definition.ReturnType));
             _sb.Write(" ");
-            _sb.Ref(_p.Names.Method(method.Index), RefKind.Method, method.Index);
+            _sb.Ref(CSharpIdentifier.Escape(_p.Names.Method(method.Index)), RefKind.Method, method.Index);
             var genericParameters = _p.MethodGenericParams(method);
             if (genericParameters.Count > 0) _sb.Write("<" + string.Join(", ", genericParameters) + ">");
         }
@@ -596,7 +596,7 @@ public sealed class CSharpWriter
         }
     }
 
-    private static string SafeIdentifier(string name) => name.Length == 0 ? "_" : name;
+    private static string SafeIdentifier(string name) => name.Length == 0 ? "_" : CSharpIdentifier.Escape(name);
 
     private void WriteConstraints(int typeDef)
     {

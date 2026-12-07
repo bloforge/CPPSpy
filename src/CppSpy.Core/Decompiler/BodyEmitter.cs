@@ -704,7 +704,7 @@ public sealed class BodyEmitter
                 {
                     int owner = _p.Index.FieldOwner(staticField.FieldIndex);
                     if (owner >= 0) { WriteTypeRef(_m.ClassType(owner).Ref!); _sb.Write("."); }
-                    _sb.Ref(FieldName(staticField.FieldIndex), RefKind.Field, staticField.FieldIndex);
+                    _sb.Ref(CSharpIdentifier.Escape(FieldName(staticField.FieldIndex)), RefKind.Field, staticField.FieldIndex);
                     break;
                 }
             case ArrayElem arrayElem: WriteExpr(arrayElem.Array, PrecPrimary); _sb.Write("["); WriteExpr(Simplify.Fold(arrayElem.Index), 0); _sb.Write("]"); break;
@@ -1110,7 +1110,7 @@ public sealed class BodyEmitter
     {
         WriteExpr(fieldAccess.Object, PrecPrimary);
         _sb.Write(".");
-        _sb.Ref(FieldName(fieldAccess.FieldIndex), RefKind.Field, fieldAccess.FieldIndex);
+        _sb.Ref(CSharpIdentifier.Escape(FieldName(fieldAccess.FieldIndex)), RefKind.Field, fieldAccess.FieldIndex);
     }
 
     private void WriteTypeIndex(int typeIndex)
