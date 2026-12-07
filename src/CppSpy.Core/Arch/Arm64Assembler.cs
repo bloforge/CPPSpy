@@ -52,9 +52,7 @@ public static class Arm64Assembler
             case "bl": return 0x94000000 | Offset(Need(operands, 1)[0], programCounter, 26, 0);
             case var branch when branch.StartsWith("b.", StringComparison.Ordinal):
                 {
-                    int condition = Array.IndexOf(Conditions, branch[2..]);
-                    if (condition < 0) throw new AsmException($"unknown condition '{branch[2..]}'");
-                    return 0x54000000 | Offset(Need(operands, 1)[0], programCounter, 19, 5) | (uint)condition;
+                    return 0x54000000 | Offset(Need(operands, 1)[0], programCounter, 19, 5) | ConditionCode(branch[2..]);
                 }
             case "cbz" or "cbnz":
                 {
@@ -142,12 +140,139 @@ public static class Arm64Assembler
                     return LogicalReg(logicalOpcode, logicalDestination, logicalSource, Reg(operands[2]), operands.Count > 3 ? operands[3] : null);
                 }
 
+            case "csel" or "csinc" or "csinv" or "csneg":
+                {
+                    Need(operands, 4);
+                    uint selectOpcode = mnemonic switch { "csel" => 0x1A800000u, "csinc" => 0x1A800400u, "csinv" => 0x5A800000u, _ => 0x5A800400u };
+                    return ConditionalSelect(selectOpcode, Reg(operands[0]), Reg(operands[1]), Reg(operands[2]), ConditionCode(operands[3]));
+                }
+            case "cset" or "csetm":
+                {
+                    Need(operands, 2);
+                    var flag = Reg(operands[0]);
+                    var zero = new Register(31, flag.Wide, false);
+                    uint inverted = ConditionCode(operands[1]) ^ 1u;
+                    return ConditionalSelect(mnemonic == "cset" ? 0x1A800400u : 0x5A800000u, flag, zero, zero, inverted);
+                }
+            case "madd" or "msub":
+                {
+                    Need(operands, 4);
+                    return MultiplyAdd(mnemonic == "madd" ? 0x1B000000u : 0x1B008000u, Reg(operands[0]), Reg(operands[1]), Reg(operands[2]), Reg(operands[3]));
+                }
+            case "mul":
+                {
+                    Need(operands, 3);
+                    var product = Reg(operands[0]);
+                    return MultiplyAdd(0x1B000000u, product, Reg(operands[1]), Reg(operands[2]), new Register(31, product.Wide, false));
+                }
+            case "udiv" or "sdiv":
+                {
+                    Need(operands, 3);
+                    return DataProcessing2Source(mnemonic == "udiv" ? 0x1AC00800u : 0x1AC00C00u, Reg(operands[0]), Reg(operands[1]), Reg(operands[2]));
+                }
+            case "lsl" or "lsr" or "asr" when operands.Count == 3 && !IsImm(operands[2]):
+                {
+                    uint shiftOpcode = mnemonic switch { "lsl" => 0x1AC02000u, "lsr" => 0x1AC02400u, _ => 0x1AC02800u };
+                    return DataProcessing2Source(shiftOpcode, Reg(operands[0]), Reg(operands[1]), Reg(operands[2]));
+                }
+            case "lsl" or "lsr" or "asr" when operands.Count == 3:
+                {
+                    var shifted = Reg(operands[0]);
+                    var source = Reg(operands[1]);
+                    RequireSameWidth(shifted, source);
+                    int size = shifted.Wide ? 64 : 32;
+                    long amount = ParseImm(operands[2]);
+                    if (amount < 0 || amount >= size) throw new AsmException($"shift amount {amount} must be 0..{size - 1}");
+                    return mnemonic switch
+                    {
+                        "lsl" => Bitfield(0x53000000u, shifted, source, (uint)((size - amount) % size), (uint)(size - 1 - amount)),
+                        "lsr" => Bitfield(0x53000000u, shifted, source, (uint)amount, (uint)(size - 1)),
+                        _ => Bitfield(0x13000000u, shifted, source, (uint)amount, (uint)(size - 1)),
+                    };
+                }
+            case "ubfx" or "sbfx":
+                {
+                    Need(operands, 4);
+                    var extracted = Reg(operands[0]);
+                    var extractedFrom = Reg(operands[1]);
+                    RequireSameWidth(extracted, extractedFrom);
+                    int size = extracted.Wide ? 64 : 32;
+                    long lsb = ParseImm(operands[2]), width = ParseImm(operands[3]);
+                    if (lsb < 0 || width < 1 || lsb + width > size) throw new AsmException($"bit field #{lsb}, #{width} does not fit in {size} bits");
+                    return Bitfield(mnemonic == "ubfx" ? 0x53000000u : 0x13000000u, extracted, extractedFrom, (uint)lsb, (uint)(lsb + width - 1));
+                }
+            case "sxtw":
+                {
+                    Need(operands, 2);
+                    var widened = Reg(operands[0]);
+                    var narrow = Reg(operands[1]);
+                    if (!widened.Wide || narrow.Wide) throw new AsmException("sxtw takes an x register and a w register");
+                    return Bitfield(0x13000000u, widened, narrow, 0, 31);
+                }
+            case "neg":
+                {
+                    Need(operands, 2);
+                    var negated = Reg(operands[0]);
+                    var negatedSource = Reg(operands[1]);
+                    RequireSameWidth(negated, negatedSource);
+                    return AddSubReg(negated, new Register(31, negated.Wide, false), negatedSource, operands.Count > 2 ? operands[2] : null, sub: true, setFlags: false);
+                }
+            case "mvn":
+                {
+                    Need(operands, 2);
+                    var inverted = Reg(operands[0]);
+                    var invertedSource = Reg(operands[1]);
+                    RequireSameWidth(inverted, invertedSource);
+                    return LogicalReg(0x2A200000u, inverted, new Register(31, inverted.Wide, false), invertedSource, operands.Count > 2 ? operands[2] : null);
+                }
+            case "tst":
+                {
+                    Need(operands, 2);
+                    var tested = Reg(operands[0]);
+                    var testedAgainst = Reg(operands[1]);
+                    RequireSameWidth(tested, testedAgainst);
+                    return LogicalReg(0x6A000000u, new Register(31, tested.Wide, false), tested, testedAgainst, operands.Count > 2 ? operands[2] : null);
+                }
+
             case "ldr" or "str" or "ldrb" or "strb" or "ldrh" or "strh" or "ldur" or "stur" or "ldurb" or "sturb" or "ldurh" or "sturh":
                 return LoadStore(mnemonic, Need(operands, 2));
             case "ldp" or "stp":
                 return LoadStorePair(mnemonic, Need(operands, 3), operands.Count > 3 ? operands[3] : null);
         }
         throw new AsmException($"unsupported instruction '{mnemonic}'");
+    }
+
+    private static uint ConditionCode(string name)
+    {
+        string canonical = name.Trim().ToLowerInvariant() switch { "hs" => "cs", "lo" => "cc", var other => other };
+        int index = Array.IndexOf(Conditions, canonical);
+        return index < 0 ? throw new AsmException($"unknown condition '{name}'") : (uint)index;
+    }
+
+    private static uint ConditionalSelect(uint opcode, Register destination, Register first, Register second, uint condition)
+    {
+        RequireSameWidth(destination, first, second);
+        return opcode | (destination.Wide ? 0x80000000u : 0) | second.Num << 16 | condition << 12 | first.Num << 5 | destination.Num;
+    }
+
+    private static uint MultiplyAdd(uint opcode, Register destination, Register first, Register second, Register addend)
+    {
+        RequireSameWidth(destination, first, second, addend);
+        return opcode | (destination.Wide ? 0x80000000u : 0) | second.Num << 16 | addend.Num << 10 | first.Num << 5 | destination.Num;
+    }
+
+    private static uint DataProcessing2Source(uint opcode, Register destination, Register first, Register second)
+    {
+        RequireSameWidth(destination, first, second);
+        return opcode | (destination.Wide ? 0x80000000u : 0) | second.Num << 16 | first.Num << 5 | destination.Num;
+    }
+
+    private static uint Bitfield(uint opcode, Register destination, Register source, uint immr, uint imms) =>
+        opcode | (destination.Wide ? 0x80400000u : 0) | immr << 16 | imms << 10 | source.Num << 5 | destination.Num;
+
+    private static void RequireSameWidth(params Register[] registers)
+    {
+        if (registers.Any(register => register.Wide != registers[0].Wide)) throw new AsmException("register widths differ");
     }
 
     private static uint AddSubImm(Register destination, Register source, long immediateValue, int shift, bool sub, bool setFlags)
