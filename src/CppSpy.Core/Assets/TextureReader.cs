@@ -2,7 +2,7 @@ namespace CppSpy.Core.Assets;
 
 internal static class TextureReader
 {
-    private const int MaxSide = 16384;
+    internal const int MaxSide = 16384;
 
     public static Result<TextureInfo> Read(byte[] bytes, string unityVersion, bool bigEndian)
     {
