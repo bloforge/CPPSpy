@@ -20,8 +20,12 @@ public sealed class BodyEmitter
     private readonly HashSet<Assign> _declaresHere = new();
     private readonly Dictionary<Block, string> _labels = new();
 
-    public BodyEmitter(LoweringContext context, CSharpWriter? writer, SourceBuilder builder, bool cpp = false)
+    private static readonly IReadOnlyDictionary<string, string> EmptyRenames = new Dictionary<string, string>();
+    private readonly IReadOnlyDictionary<string, string> _renames;
+
+    public BodyEmitter(LoweringContext context, CSharpWriter? writer, SourceBuilder builder, bool cpp = false, IReadOnlyDictionary<string, string>? renames = null)
     {
+        _renames = renames ?? EmptyRenames;
         _ctx = context;
         _w = writer;
         _cpp = cpp;
@@ -114,6 +118,7 @@ public sealed class BodyEmitter
             string baseName = SuggestName(variable);
             string name = baseName;
             for (int i = 2; !_used.Add(name); i++) name = baseName + i;
+            if (_renames.TryGetValue(name, out var renamed) && _used.Add(renamed)) name = renamed;
             _names[variable] = name;
         }
     }

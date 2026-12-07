@@ -36,6 +36,8 @@ public sealed class MethodDecompiler
 
     public void EndDocument() { _deadlineTicks = 0; _maxBytes = 0; }
 
+    public VariableRenames Renames { get; set; } = new();
+
     public void Invalidate()
     {
         _cache.Clear();
@@ -122,7 +124,7 @@ public sealed class MethodDecompiler
         }
         try
         {
-            new BodyEmitter(cached.Ctx, writer, builder).WriteBody(cached.Nodes);
+            new BodyEmitter(cached.Ctx, writer, builder, renames: Renames.ForMethod(method.Index)).WriteBody(cached.Nodes);
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException or NullReferenceException or InvalidCastException)
         {
@@ -138,7 +140,7 @@ public sealed class MethodDecompiler
         if (WriteStateMachineHeader(ref method, builder, false)) return true;
         var cached = Get(method.Index);
         if (cached.Ctx is null || cached.Nodes is null) { Stub(builder, "cannot decompile: " + cached.Error); return true; }
-        try { new BodyEmitter(cached.Ctx, null, builder, cpp: true).WriteBody(cached.Nodes); }
+        try { new BodyEmitter(cached.Ctx, null, builder, cpp: true, renames: Renames.ForMethod(method.Index)).WriteBody(cached.Nodes); }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException or NullReferenceException or InvalidCastException)
         {
             Stub(builder, "cannot write the body: " + exception.Message);

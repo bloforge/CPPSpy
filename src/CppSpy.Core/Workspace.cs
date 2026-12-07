@@ -82,7 +82,7 @@ public sealed class Workspace : IDisposable
         get
         {
             if (Il2Cpp is not { } program) return null;
-            if (_decompiler is null || !ReferenceEquals(_decompiler.Program, program)) _decompiler = new MethodDecompiler(program);
+            if (_decompiler is null || !ReferenceEquals(_decompiler.Program, program)) _decompiler = new MethodDecompiler(program) { Renames = VariableRenames.Load(Project.GetMeta(VariableRenames.MetaKey)) };
             return _decompiler;
         }
     }
@@ -310,6 +310,15 @@ public sealed class Workspace : IDisposable
             _search?.Dispose();
             _search = null;
         }
+        return result;
+    }
+
+    public Result<string> RenameVariable(int methodIndex, string originalName, string newName, IEnumerable<string> namesInMethod)
+    {
+        if (Decompiler is not { } decompiler) return Result<string>.Fail("no program loaded");
+        var result = decompiler.Renames.Rename(methodIndex, originalName, newName, namesInMethod);
+        if (!result.IsOk) return result;
+        Project.SetMeta(VariableRenames.MetaKey, decompiler.Renames.Save() ?? "");
         return result;
     }
 
