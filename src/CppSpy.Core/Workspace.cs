@@ -13,6 +13,7 @@ public sealed record WorkspacePrompts(
 public sealed class Workspace : IDisposable
 {
     public const string MetaIl2CppMetadata = "il2cpp_metadata";
+    public const string MetaOpenTabs = "open_tabs";
 
     private SearchIndex? _search;
     private ScriptEngine? _scriptEngine;
@@ -53,6 +54,10 @@ public sealed class Workspace : IDisposable
     public Il2CppProgram? Il2Cpp => Image.Il2Cpp;
 
     public bool HasUnsavedChanges => Project.FilePath is null && _edited;
+
+    public IReadOnlyList<TabKey> SavedTabs => TabKey.Decode(Project.GetMeta(MetaOpenTabs));
+
+    public void SaveTabs(IEnumerable<TabKey> tabs) => Project.SetMeta(MetaOpenTabs, TabKey.Encode(tabs));
 
     public ScriptEngine ScriptEngine => _scriptEngine ??= new ScriptEngine(Image);
 

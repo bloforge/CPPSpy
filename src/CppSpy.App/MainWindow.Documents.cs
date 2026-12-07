@@ -30,6 +30,7 @@ public partial class MainWindow
     private readonly NavigationHistory _history = new();
     private bool _navigatingHistory;
     private SearchDialog? _search;
+    private bool _restoringTabs;
 
     private TabEntry OpenDoc(string key, Func<(UIElement Content, string Title)> create, bool preview)
     {
@@ -59,6 +60,7 @@ public partial class MainWindow
         Tabs.SelectedItem = entry.Tab;
         if (preview) _previewTab = entry;
         UpdateWelcome();
+        PersistTabs();
         return entry;
     }
 
@@ -104,6 +106,7 @@ public partial class MainWindow
         entry.Preview = false;
         entry.Title.FontStyle = FontStyles.Normal;
         if (_previewTab == entry) _previewTab = null;
+        PersistTabs();
     }
 
     private void CloseTab(TabEntry entry)
@@ -112,6 +115,7 @@ public partial class MainWindow
         _tabs.Remove(entry.Key);
         if (_previewTab == entry) _previewTab = null;
         UpdateWelcome();
+        PersistTabs();
     }
 
     private void CloseCurrentTab()
@@ -125,6 +129,43 @@ public partial class MainWindow
         _tabs.Clear();
         _previewTab = null;
         UpdateWelcome();
+        PersistTabs();
+    }
+
+    private void PersistTabs()
+    {
+        if (_ws is null || _restoringTabs) return;
+        var keys = new List<TabKey>();
+        foreach (var item in Tabs.Items.OfType<TabItem>())
+            if (_tabs.Values.FirstOrDefault(entry => entry.Tab == item) is { Preview: false } saved && TabKey.TryParse(saved.Key, out var key))
+                keys.Add(key);
+        _ws.SaveTabs(keys);
+    }
+
+    private void RestoreOpenTabs(IReadOnlyList<TabKey> saved)
+    {
+        if (_ws is null || saved.Count == 0) return;
+        var workspace = _ws;
+        _restoringTabs = true;
+        _navigatingHistory = true;
+        try
+        {
+            foreach (var tab in saved)
+            {
+                switch (tab.Kind)
+                {
+                    case "fn" when workspace.Image.FunctionAt(tab.Value) is { } function: OpenFunction(function); break;
+                    case "type" when tab.Value < int.MaxValue: OpenType((int)tab.Value); break;
+                    case "script" when tab.Value < int.MaxValue: OpenScript((int)tab.Value); break;
+                }
+            }
+        }
+        finally
+        {
+            _navigatingHistory = false;
+            _restoringTabs = false;
+        }
+        PersistTabs();
     }
 
     private TabEntry? CurrentTab() => Tabs.SelectedItem is TabItem selected ? _tabs.Values.FirstOrDefault(entry => entry.Tab == selected) : null;

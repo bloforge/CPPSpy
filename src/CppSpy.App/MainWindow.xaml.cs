@@ -330,6 +330,7 @@ public partial class MainWindow : Window
         _ws = workspace;
         workspace.Project.Changed += UpdateProjectStatus;
 
+        var savedTabs = workspace.SavedTabs;
         CloseAllTabs();
         _history.Clear();
 
@@ -347,6 +348,7 @@ public partial class MainWindow : Window
         MetaBanner.Visibility = workspace.NeedsMetadata ? Visibility.Visible : Visibility.Collapsed;
         if (workspace.MetadataRecovery is { Recovered: true } && Environment.GetEnvironmentVariable("CPPSPY_SHOT") is null)
             Dispatcher.BeginInvoke(ShowRecoveryNotice, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        RestoreOpenTabs(savedTabs);
         ThemeBus.Update(this);
     }
 
