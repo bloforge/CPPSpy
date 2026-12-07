@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Scan for Anti-Cheat Checks no longer gets stuck near the end. A method that takes more than 10 seconds to decompile is skipped and listed in the results, the status bar shows which class is being checked, and Cancel works at once. Before, one very large method could run without end.
+- Find in Decompiled Code and Index Field Reads and Writes skip such methods too, and type and script views show a note in place of their code. Opening the method on its own still decompiles it without a limit.
+- The Unity Scripts (Assets) export writes compiler-generated names as valid C#, such as `_Health_k__BackingField`. Before, those files had syntax errors. Code views and dumps keep the original names.
+- C# output for metadata versions 24.2 to 28 shows the names of custom attributes, without their arguments. Before, it showed none.
 - Opening an IL2CPP game whose metadata is missing, unusable or hidden by a protector shows a message that says why names and the C# view are not available. Before, the status bar only said "ready", and once the metadata banner had been dismissed it stayed hidden for every file opened after it.
 - Libraries with most of their section table removed, as some protectors do, have all their data read. Before, a few leftover sections were taken for the whole table, so most strings were missing and the IL2CPP tables could not be found.
 - Large blocks of encrypted data in such a library are named `.encrypted` and are not searched for strings.
@@ -24,7 +28,7 @@
 - Reopening a saved project brings back the function, type and script tabs that were open. Each one loads when you select it.
 - After a patch, only the visible tab is rendered again, and the others when you open them. Before, every open tab was rendered at once.
 - The Pseudo C view and the folding marks in code views are worked out in the background. Before, opening a large function or type could freeze the window.
-- The decompiler keeps the last 256 managed methods and the last 256 native functions in memory. Before, it kept every one you opened.
+- The decompiler keeps the last 1,024 managed methods and the last 1,024 native functions in memory. Before, it kept every one you opened.
 - Opening a large library is faster. On 100 MB of synthetic code, cross-references took 2.0 seconds instead of 10.3, strings 1.6 instead of 3.0, and the search index, which is built in the background, 47 instead of 69.
 
 ## 0.9.0 - 2026-12-07
