@@ -101,6 +101,7 @@ public sealed class Structurer
 
         while (_pending.Count > 0)
         {
+            DecompileBudget.Check();
             var pendingBlock = _pending.Dequeue();
             if (_emitted.Contains(pendingBlock)) continue;
             result.AddRange(Seq(pendingBlock, null, new Ctx()));
@@ -117,6 +118,7 @@ public sealed class Structurer
         int guard = 0;
         while (block is not null && guard++ < 100000)
         {
+            DecompileBudget.Check();
             if (block == stop) break;
             if (block == context.ContinueTo) { list.Add(new ContinueNode()); break; }
             if (block == context.BreakTo) { list.Add(new BreakNode()); break; }

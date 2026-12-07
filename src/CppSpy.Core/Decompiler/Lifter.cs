@@ -185,6 +185,7 @@ public sealed partial class Lifter
         var done = new HashSet<Block>();
         while (work.Count > 0)
         {
+            DecompileBudget.Check();
             var block = work.Dequeue();
             if (!done.Add(block) || block.Stmts.Count > 0) continue;
             LiftBlock(block, work);
@@ -1850,6 +1851,7 @@ public sealed partial class Lifter
         stack.Push(_fn.Entry);
         while (stack.Count > 0)
         {
+            DecompileBudget.Check();
             var pendingBlock = stack.Pop();
             if (!reach.Add(pendingBlock)) continue;
             foreach (var successor in pendingBlock.Succs) stack.Push(successor);

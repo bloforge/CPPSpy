@@ -142,6 +142,7 @@ public static partial class Il2CppLowering
         bool changed = true;
         while (changed)
         {
+            DecompileBudget.CheckNow();
             changed = false;
             foreach (var block in function.Blocks.ToList())
             {
@@ -171,6 +172,7 @@ public static partial class Il2CppLowering
         bool any = false, changed = true;
         while (changed)
         {
+            DecompileBudget.CheckNow();
             changed = false;
             foreach (var block in context.Fn.Blocks.ToList())
             {

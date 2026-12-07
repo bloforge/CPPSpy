@@ -82,6 +82,18 @@ public enum CvtKind : byte { SIntToFloat, UIntToFloat, FloatToSInt, FloatToUInt,
 
 public abstract record Expr
 {
+    public virtual bool Equals(Expr? other)
+    {
+        DecompileBudget.Check();
+        return other is not null && EqualityContract == other.EqualityContract;
+    }
+
+    public override int GetHashCode()
+    {
+        DecompileBudget.Check();
+        return EqualityContract.GetHashCode();
+    }
+
     public abstract int Bits { get; }
 }
 
@@ -453,6 +465,7 @@ public static class ExprUtil
 {
     public static Expr Map(Expr expression, Func<Expr, Expr> mapper)
     {
+        DecompileBudget.Check();
         Expr result = expression switch
         {
             Bin binary => binary with { A = Map(binary.A, mapper), B = Map(binary.B, mapper) },
@@ -503,6 +516,7 @@ public static class ExprUtil
 
     public static void Visit(Expr expression, Action<Expr> visitor)
     {
+        DecompileBudget.Check();
         switch (expression)
         {
             case Bin binary: Visit(binary.A, visitor); Visit(binary.B, visitor); break;

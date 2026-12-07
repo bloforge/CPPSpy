@@ -31,6 +31,7 @@ public static class Ssa
             var queued = new HashSet<Block>(blocks);
             while (work.Count > 0)
             {
+                DecompileBudget.Check();
                 var workBlock = work.Pop();
                 foreach (var frontierBlock in controlFlowGraph.Frontier[workBlock])
                 {
@@ -137,6 +138,7 @@ public static class Ssa
         iter.Push((function.Entry, 0, rootPushed));
         while (iter.Count > 0)
         {
+            DecompileBudget.Check();
             var (block, child, pushed) = iter.Pop();
             var kids = controlFlowGraph.DomChildren[block];
             if (child < kids.Count)

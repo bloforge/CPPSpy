@@ -36,6 +36,7 @@ public sealed class Cfg
         seen.Add(_fn.Entry);
         while (stack.Count > 0)
         {
+            DecompileBudget.Check();
             var (currentBlock, i) = stack.Pop();
             if (i < currentBlock.Succs.Count)
             {
@@ -52,6 +53,7 @@ public sealed class Cfg
         bool changed = true;
         while (changed)
         {
+            DecompileBudget.CheckNow();
             changed = false;
             foreach (var rpoBlock in Rpo)
             {
@@ -139,6 +141,7 @@ public sealed class Cfg
         if (body.Add(tail)) work.Push(tail);
         while (work.Count > 0)
         {
+            DecompileBudget.Check();
             var block = work.Pop();
             foreach (var predecessor in block.Preds)
                 if (predecessor.Rpo >= 0 && body.Add(predecessor)) work.Push(predecessor);
@@ -171,6 +174,7 @@ public sealed class Cfg
             stack.Push((exit, 0));
             while (stack.Count > 0)
             {
+                DecompileBudget.Check();
                 var (block, i) = stack.Pop();
                 if (i < block.Preds.Count)
                 {
@@ -190,6 +194,7 @@ public sealed class Cfg
         bool changed = true;
         while (changed)
         {
+            DecompileBudget.CheckNow();
             changed = false;
             foreach (var orderBlock in order)
             {

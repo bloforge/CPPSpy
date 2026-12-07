@@ -33,6 +33,7 @@ public static class CfgEdit
         stack.Push(function.Entry);
         while (stack.Count > 0)
         {
+            DecompileBudget.Check();
             var block = stack.Pop();
             if (!reachable.Add(block)) continue;
             foreach (var successor in block.Succs) stack.Push(successor);
@@ -54,6 +55,7 @@ public static class CfgEdit
         bool changed = true;
         while (changed)
         {
+            DecompileBudget.CheckNow();
             changed = false;
             Relink(function);
             foreach (var block in function.Blocks.ToList())

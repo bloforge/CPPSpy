@@ -129,6 +129,7 @@ public static partial class Il2CppLowering
         stack.Push(start);
         while (stack.Count > 0)
         {
+            DecompileBudget.Check();
             var block = stack.Pop();
             if (!seen.Add(block)) continue;
             yield return block;

@@ -11,6 +11,7 @@ public static partial class Il2CppLowering
         bool again = true;
         while (again)
         {
+            DecompileBudget.CheckNow();
             again = false;
             var cfg = new Cfg(function);
             foreach (var joinBlock in cfg.Rpo)
@@ -68,6 +69,7 @@ public static partial class Il2CppLowering
         stack.Push(from);
         while (stack.Count > 0)
         {
+            DecompileBudget.Check();
             var block = stack.Pop();
             if (block == target) return true;
             if (!seen.Add(block)) continue;

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using CppSpy.Core.Il2Cpp;
 
@@ -5,36 +6,47 @@ namespace CppSpy.Core.Decompiler;
 
 public sealed class MethodDecompiler
 {
-    private sealed record Cached(LoweringContext? Ctx, List<Node>? Nodes, string? Error);
+    private sealed record Cached(LoweringContext? Ctx, List<Node>? Nodes, string? Error, bool TimedOut = false);
 
-    private const int MaxCachedMethods = 256;
+    private const int MaxCachedMethods = 1024;
 
     private readonly BoundedCache<int, Lazy<Cached>> _cache = new(MaxCachedMethods);
     private readonly Lazy<DecompilerEnvironment> _env;
     private readonly Lazy<MethodLifter> _lifter;
     [ThreadStatic] private static long _deadlineTicks;
     [ThreadStatic] private static int _maxBytes;
+    [ThreadStatic] private static TimeSpan _methodLimit;
+    [ThreadStatic] private static CancellationToken _cancellation;
+    private readonly ConcurrentDictionary<int, bool> _slow = new();
 
     public int MaxBytesInTypeView { get; set; } = 12 * 1024;
 
     public Il2CppProgram Program { get; }
 
-    public MethodDecompiler(Il2CppProgram program)
+    public MethodDecompiler(Il2CppProgram program) : this(program, new Lazy<DecompilerEnvironment>(() => new DecompilerEnvironment(program))) { }
+
+    private MethodDecompiler(Il2CppProgram program, Lazy<DecompilerEnvironment> environment)
     {
         Program = program;
-        _env = new Lazy<DecompilerEnvironment>(() => new DecompilerEnvironment(program));
+        _env = environment;
         _lifter = new Lazy<MethodLifter>(() => new MethodLifter(_env.Value));
     }
 
     public DecompilerEnvironment Environment => _env.Value;
 
-    public void BeginDocument(TimeSpan budget, int maxBytes = 0)
+    public ICollection<int> SlowMethods => _slow.Keys;
+
+    public MethodDecompiler Separate() => new(Program, _env);
+
+    public void BeginDocument(TimeSpan budget, int maxBytes = 0, CancellationToken cancellationToken = default)
     {
+        _methodLimit = budget < DecompileBudget.PerMethod ? budget : DecompileBudget.PerMethod;
+        _cancellation = cancellationToken;
         _deadlineTicks = Stopwatch.GetTimestamp() + (long)(budget.TotalSeconds * Stopwatch.Frequency);
         _maxBytes = maxBytes > 0 ? maxBytes : MaxBytesInTypeView;
     }
 
-    public void EndDocument() { _deadlineTicks = 0; _maxBytes = 0; }
+    public void EndDocument() { _deadlineTicks = 0; _maxBytes = 0; _cancellation = default; }
 
     public VariableRenames Renames { get; set; } = new();
 
@@ -42,6 +54,7 @@ public sealed class MethodDecompiler
     {
         _cache.Clear();
         _nativeCache.Clear();
+        _slow.Clear();
     }
 
     private bool OverBudget() => _deadlineTicks != 0 && Stopwatch.GetTimestamp() > _deadlineTicks;
@@ -113,6 +126,7 @@ public sealed class MethodDecompiler
         {
             ulong size = Program.Image.FunctionAt(method.Address)?.Size ?? 0;
             if (size > (ulong)(_maxBytes > 0 ? _maxBytes : MaxBytesInTypeView)) { Stub(builder, $"method is large ({size:N0} bytes of code); open it on its own to decompile it", compileSafe); return true; }
+            if (_slow.ContainsKey(method.Index)) { Stub(builder, SlowMessage, compileSafe); return true; }
             if (OverBudget() && !_cache.Contains(method.Index)) { Stub(builder, "decompilation time budget for this view was used up; open the method on its own", compileSafe); return true; }
         }
 
@@ -124,10 +138,12 @@ public sealed class MethodDecompiler
         }
         try
         {
-            new BodyEmitter(cached.Ctx, writer, builder, renames: Renames.ForMethod(method.Index)).WriteBody(cached.Nodes);
+            var emitter = new BodyEmitter(cached.Ctx, writer, builder, renames: Renames.ForMethod(method.Index));
+            WithLimit(() => { emitter.WriteBody(cached.Nodes); return true; });
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException or NullReferenceException or InvalidCastException)
         {
+            if (exception is DecompileTimeoutException) _slow.TryAdd(method.Index, true);
             Stub(builder, "cannot write the body: " + exception.Message, compileSafe);
         }
         return true;
@@ -158,9 +174,37 @@ public sealed class MethodDecompiler
         builder.Line("}");
     }
 
-    private Cached Get(int methodIndex) => _cache.GetOrAdd(methodIndex, mi => new Lazy<Cached>(() => Build(mi))).Value;
+    private const string SlowMessage = "it takes too long to decompile here; open the method on its own";
+
+    private static T WithLimit<T>(Func<T> action) => _deadlineTicks == 0 ? action() : DecompileBudget.Run(_methodLimit, _cancellation, action);
+
+    private Cached Get(int methodIndex)
+    {
+        while (true)
+        {
+            var lazy = _cache.GetOrAdd(methodIndex, mi => new Lazy<Cached>(() => Build(mi)));
+            Cached cached;
+            try { cached = WithLimit(() => lazy.Value); }
+            catch (OperationCanceledException)
+            {
+                _cache.Remove(methodIndex);
+                throw;
+            }
+            if (!cached.TimedOut) return cached;
+            _cache.Remove(methodIndex);
+            if (_deadlineTicks == 0) continue;
+            _slow.TryAdd(methodIndex, true);
+            return cached;
+        }
+    }
 
     private Cached Build(int methodIndex)
+    {
+        var cached = BuildMethod(methodIndex);
+        return cached.Error is not null && DecompileBudget.Expired ? new Cached(null, null, SlowMessage, TimedOut: true) : cached;
+    }
+
+    private Cached BuildMethod(int methodIndex)
     {
         try
         {

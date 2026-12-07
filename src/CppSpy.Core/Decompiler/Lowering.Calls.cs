@@ -46,6 +46,7 @@ public static partial class Il2CppLowering
             int guard = 0;
             while (guard++ < 100000)
             {
+                DecompileBudget.Check();
                 int i = block.Stmts.FindIndex(st => st is CallStmt { Resolved: false, Target: DirectTarget });
                 if (i < 0) break;
                 var c = (CallStmt)block.Stmts[i];

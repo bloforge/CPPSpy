@@ -10,6 +10,7 @@ public sealed class Optimizer
     {
         for (int round = 0; round < 24; round++)
         {
+            DecompileBudget.CheckNow();
             bool changed = FoldAll();
             changed |= Propagate();
             changed |= RemoveDead();
@@ -390,6 +391,7 @@ public sealed class Optimizer
         }
         while (work.Count > 0)
         {
+            DecompileBudget.Check();
             var variable = work.Pop();
             if (moreAssigns.TryGetValue(variable, out var many)) foreach (var extraAssign in many) MarkExpr(extraAssign.Value);
             else if (assignOf.TryGetValue(variable, out var definition)) MarkExpr(definition.Value);

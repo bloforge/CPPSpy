@@ -678,6 +678,7 @@ public sealed class BodyEmitter
 
     private void WriteExpr(Expr expression, int minPrec)
     {
+        DecompileBudget.Check();
         int precedence = Prec(expression);
         bool paren = precedence < minPrec;
         if (paren) _sb.Write("(");

@@ -46,6 +46,12 @@ internal sealed class BoundedCache<TKey, TValue>
         }
     }
 
+    public void Remove(TKey key)
+    {
+        lock (_gate)
+            if (_map.Remove(key, out var node)) _order.Remove(node);
+    }
+
     public void Clear()
     {
         lock (_gate)

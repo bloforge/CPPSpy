@@ -122,6 +122,7 @@ public static class Backend
         var pending = new List<(Var Dst, Expr Src)>(copies);
         while (pending.Count > 0)
         {
+            DecompileBudget.Check();
             int ready = pending.FindIndex(c => !pending.Any(o => !ReferenceEquals(o.Dst, c.Dst) && Reads(o.Src, c.Dst)));
             if (ready >= 0)
             {
@@ -155,6 +156,7 @@ public static class Backend
         int guard = 0;
         while (changed && guard++ < 10000)
         {
+            DecompileBudget.CheckNow();
             changed = false;
             CfgEdit.Relink(function);
             foreach (var block in function.Blocks.ToList())
