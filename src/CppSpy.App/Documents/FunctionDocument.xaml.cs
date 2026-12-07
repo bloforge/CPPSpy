@@ -266,15 +266,13 @@ public partial class FunctionDocument : UserControl, IDocumentView
         if (_pseudo is null) return;
         if (Function.IsPlt) { _pseudo.SetText($"{PseudoC.Banner}\n// PLT stub: jumps to the imported function through its GOT slot."); return; }
         if (Function.Size > Lifter.MaxFunctionBytes) { _pseudo.ShowMessage($"function too large to lift ({Function.Size} bytes)"); return; }
-        var prep = Analyzer.Prepare(_ws.Image, Function);
-        if (!prep.IsOk) { _pseudo.SetText(prep.Error!); return; }
         int generation = ++_pseudoGen;
         var image = _ws.Image;
         var function = Function;
         _pseudo.ShowMessage("Decompiling...");
         try
         {
-            string text = await Task.Run(() => PseudoC.Generate(image, function));
+            string text = await Task.Run(() => PseudoTextOf(image, function));
             if (generation == _pseudoGen) _pseudo.SetText(text);
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException or NullReferenceException)
@@ -297,6 +295,21 @@ public partial class FunctionDocument : UserControl, IDocumentView
         if (_graph is not null) return;
         _graph = new CfgView(_ws, Function);
         _graph.Navigate += a => Navigate?.Invoke(a);
+    }
+
+    private static string PseudoTextOf(BinaryImage image, Function function)
+    {
+        var working = new Function
+        {
+            Addr = function.Addr,
+            Size = function.Size,
+            Name = function.Name,
+            Demangled = function.Demangled,
+            UserName = function.UserName,
+            Note = function.Note,
+        };
+        var prep = Analyzer.Prepare(image, working);
+        return prep.IsOk ? PseudoC.Generate(image, working) : prep.Error!;
     }
 
     private static string ShortName(string name)
