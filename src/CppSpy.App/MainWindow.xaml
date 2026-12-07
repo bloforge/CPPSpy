@@ -151,6 +151,7 @@
                         <MenuItem Header="_Other Tools">
                             <MenuItem Command="{x:Static local:AppCommands.ExportIda}"/>
                             <MenuItem Command="{x:Static local:AppCommands.ExportGhidra}"/>
+                            <MenuItem Command="{x:Static local:AppCommands.ExportRizin}"/>
                             <MenuItem Command="{x:Static local:AppCommands.ExportScript}"/>
                             <MenuItem Command="{x:Static local:AppCommands.ExportHeader}"/>
                         </MenuItem>
