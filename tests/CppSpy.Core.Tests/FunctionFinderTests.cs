@@ -9,7 +9,7 @@ public class FunctionFinderTests
     private const uint Nop = 0xD503201F;
     private const uint StpFpLr = 0xA9807BFD;
 
-    private static BinaryImage Image(uint[] words)
+    private static BinaryImage Image(uint[] words, params Symbol[] symbols)
     {
         var raw = new byte[words.Length * 4];
         for (int i = 0; i < words.Length; i++) BinaryPrimitives.WriteUInt32LittleEndian(raw.AsSpan(i * 4), words[i]);
@@ -20,6 +20,7 @@ public class FunctionFinderTests
             Segments = new[] { new Segment("LOAD", Base, 0, (ulong)raw.Length, (ulong)raw.Length, "RX") },
             Imports = Array.Empty<Symbol>(),
             Exports = Array.Empty<Symbol>(),
+            DefinedSymbols = symbols,
             Raw = raw,
         };
     }
@@ -48,6 +49,17 @@ public class FunctionFinderTests
         words[6] = StpFpLr;
 
         Assert.Equal(new[] { (Base, 24UL), (Base + 24, 24UL) }, Spans(Image(words)));
+    }
+
+    [Fact]
+    public void FoundFunctionsAreSortedAroundKnownSymbols()
+    {
+        var words = Nops(12);
+        words[0] = StpFpLr;
+        words[6] = StpFpLr;
+        var image = Image(words, new Symbol("named", Base + 8, 8, SymbolKind.Function));
+
+        Assert.Equal(new[] { (Base, 8UL), (Base + 8, 8UL), (Base + 24, 24UL) }, Spans(image));
     }
 
     [Fact]

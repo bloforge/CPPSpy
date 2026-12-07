@@ -64,14 +64,7 @@ public static class FunctionFinder
             }
         }
 
-        candidates.Sort();
-        for (int i = 0; i < candidates.Count; i++)
-        {
-            if (i > 0 && candidates[i] == candidates[i - 1]) continue;
-            byAddress[candidates[i]] = new Function { Addr = candidates[i], Name = CppSpy.Core.Naming.NativeNames.Unnamed(candidates[i]) };
-        }
-
-        var ordered = byAddress.Values.ToList();
+        var ordered = Merge(byAddress.Values.ToList(), candidates);
         for (int i = 0; i < ordered.Count; i++)
         {
             var function = ordered[i];
@@ -86,6 +79,21 @@ public static class FunctionFinder
 
     private static bool InAny(List<Section> sections, ulong address) =>
         sections.Any(s => address >= s.Addr && address < s.Addr + s.Size);
+
+    private static List<Function> Merge(List<Function> known, List<ulong> candidates)
+    {
+        candidates.Sort();
+        var ordered = new List<Function>(known.Count + candidates.Count);
+        int next = 0;
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            if (i > 0 && candidates[i] == candidates[i - 1]) continue;
+            while (next < known.Count && known[next].Addr < candidates[i]) ordered.Add(known[next++]);
+            ordered.Add(new Function { Addr = candidates[i], Name = CppSpy.Core.Naming.NativeNames.Unnamed(candidates[i]) });
+        }
+        while (next < known.Count) ordered.Add(known[next++]);
+        return ordered;
+    }
 
     private static void AddCandidate(List<ulong> candidates, SortedDictionary<ulong, Function> byAddress, Coverage covered, ulong address)
     {
