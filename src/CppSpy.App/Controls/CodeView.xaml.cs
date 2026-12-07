@@ -145,43 +145,21 @@ public partial class CodeView : UserControl
         e.Handled = true;
     }
 
+    private int _foldGeneration;
+
     private void InstallFolding()
     {
         if (_folding is not null) FoldingManager.Uninstall(_folding);
         _folding = FoldingManager.Install(Editor.TextArea);
-        _folding.UpdateFoldings(BraceFolds(Editor.Document), -1);
+        _ = UpdateFoldingsAsync(_folding, Editor.Document.Text);
     }
 
-    private static IEnumerable<NewFolding> BraceFolds(TextDocument document)
+    private async Task UpdateFoldingsAsync(FoldingManager folding, string text)
     {
-        var folds = new List<NewFolding>();
-        var stack = new Stack<int>();
-        string text = document.Text;
-        for (int i = 0; i < text.Length; i++)
-        {
-            char character = text[i];
-            if (character == '"') { i = SkipString(text, i); continue; }
-            if (character == '/' && i + 1 < text.Length && text[i + 1] == '/') { while (i < text.Length && text[i] != '\n') i++; continue; }
-            if (character == '{') stack.Push(i);
-            else if (character == '}' && stack.Count > 0)
-            {
-                int start = stack.Pop();
-                if (document.GetLineByOffset(start).LineNumber != document.GetLineByOffset(i).LineNumber)
-                    folds.Add(new NewFolding(start, i + 1));
-            }
-        }
-        folds.Sort((a, b) => a.StartOffset.CompareTo(b.StartOffset));
-        return folds;
-    }
-
-    private static int SkipString(string text, int i)
-    {
-        for (i++; i < text.Length && text[i] != '\n'; i++)
-        {
-            if (text[i] == '\\') i++;
-            else if (text[i] == '"') return i;
-        }
-        return i;
+        int generation = ++_foldGeneration;
+        var folds = await Task.Run(() => BraceFolds.Find(text));
+        if (generation != _foldGeneration) return;
+        folding.UpdateFoldings(folds.Select(fold => new NewFolding(fold.Start, fold.End)), -1);
     }
 
     private void ApplyTheme()
