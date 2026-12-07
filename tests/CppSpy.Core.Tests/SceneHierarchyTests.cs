@@ -37,6 +37,22 @@ public class SceneHierarchyTests
     }
 
     [Fact]
+    public void TextExportIndentsEachLevelWithPathIds()
+    {
+        var file = Open(
+            (10, 1, GameObject("Root")),
+            (11, 1, GameObject("Arm")),
+            (12, 1, GameObject("Hand")),
+            (13, 1, GameObject("Leg")),
+            (1, 0, Transform(10, 0, 2, 3)),
+            (2, 0, Transform(11, 1, 4)),
+            (3, 0, Transform(13, 1)),
+            (4, 0, Transform(12, 2)));
+
+        Assert.Equal("Root [1]\n  Arm [2]\n    Hand [4]\n  Leg [3]\n", SceneHierarchy.ToText(SceneHierarchy.Build(file)));
+    }
+
+    [Fact]
     public void MissingFatherMakesARootAndMissingGameObjectIsNamed()
     {
         var file = Open(

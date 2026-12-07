@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace CppSpy.Core.Assets;
 
 public static class SceneHierarchy
@@ -28,6 +30,19 @@ public static class SceneHierarchy
             if (!builder.Visited.Contains(pathId)) roots.Add(builder.Node(pathId, 0));
         }
         return roots;
+    }
+
+    public static string ToText(IReadOnlyList<HierarchyNode> roots)
+    {
+        var text = new StringBuilder();
+        foreach (var root in roots) AppendText(text, root, 0);
+        return text.ToString();
+    }
+
+    private static void AppendText(StringBuilder text, HierarchyNode node, int depth)
+    {
+        text.Append(' ', depth * 2).Append(node.Name).Append(" [").Append(node.PathId).Append("]\n");
+        foreach (var child in node.Children) AppendText(text, child, depth + 1);
     }
 
     private sealed class Builder(SerializedFile file, Dictionary<long, TransformInfo> transforms, CancellationToken token)
