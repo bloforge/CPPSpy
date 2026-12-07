@@ -1,0 +1,126 @@
+using CppSpy.Core.Cli;
+
+namespace CppSpy.Core.Tests;
+
+public class CommandLineTests
+{
+    private static Result<CliRequest> Parse(params string[] args) => CommandLine.Parse(args);
+
+    [Fact]
+    public void NoArgumentsStartsTheApp()
+    {
+        Assert.Equal(CliMode.Gui, Parse().Value!.Mode);
+    }
+
+    [Fact]
+    public void JustAFilePathStartsTheApp()
+    {
+        Assert.Equal(CliMode.Gui, Parse("C:/games/game.apk").Value!.Mode);
+    }
+
+    [Fact]
+    public void HelpAndVersionAreRecognised()
+    {
+        Assert.Equal(CliMode.Help, Parse("--help").Value!.Mode);
+        Assert.Equal(CliMode.Version, Parse("--version").Value!.Mode);
+    }
+
+    [Fact]
+    public void DumpReadsEveryOption()
+    {
+        var request = Parse("dump", "game.apk", "--metadata", "meta.dat", "--out", "out", "--formats", "cs,rizin,strings", "--force").Value!;
+
+        Assert.Equal(CliMode.Dump, request.Mode);
+        var options = request.Dump!;
+        Assert.Equal("game.apk", options.Input);
+        Assert.Equal("meta.dat", options.Metadata);
+        Assert.Equal("out", options.Output);
+        Assert.Equal(["cs", "rizin", "strings"], options.Formats);
+        Assert.True(options.Force);
+    }
+
+    [Fact]
+    public void DumpUsesTheDefaultFormatsWhenNoneAreGiven()
+    {
+        var options = Parse("dump", "lib.so", "--out", "out").Value!.Dump!;
+
+        Assert.Equal(["cs", "json", "header", "ida", "ghidra", "rizin", "strings"], options.Formats);
+        Assert.Null(options.Metadata);
+        Assert.False(options.Force);
+    }
+
+    [Fact]
+    public void FormatListIsTrimmedAndDeduplicated()
+    {
+        var options = Parse("dump", "lib.so", "--out", "out", "--formats", " cs , cs,dlls").Value!.Dump!;
+
+        Assert.Equal(["cs", "dlls"], options.Formats);
+    }
+
+    [Fact]
+    public void UnknownFormatFails()
+    {
+        var result = Parse("dump", "lib.so", "--out", "out", "--formats", "cs,pdf");
+
+        Assert.False(result.IsOk);
+        Assert.Equal("unknown format pdf", result.Error);
+    }
+
+    [Fact]
+    public void MissingValueFails()
+    {
+        var result = Parse("dump", "lib.so", "--out");
+
+        Assert.False(result.IsOk);
+        Assert.Equal("missing value for --out", result.Error);
+    }
+
+    [Fact]
+    public void OptionFollowedByAnotherOptionIsAMissingValue()
+    {
+        var result = Parse("dump", "lib.so", "--out", "--force");
+
+        Assert.Equal("missing value for --out", result.Error);
+    }
+
+    [Fact]
+    public void MissingOutputFolderFails()
+    {
+        var result = Parse("dump", "lib.so");
+
+        Assert.False(result.IsOk);
+        Assert.Equal("missing --out folder", result.Error);
+    }
+
+    [Fact]
+    public void MissingInputFails()
+    {
+        var result = Parse("dump", "--out", "out");
+
+        Assert.Equal("missing input file", result.Error);
+    }
+
+    [Fact]
+    public void UnknownOptionFails()
+    {
+        var result = Parse("dump", "lib.so", "--out", "out", "--fast");
+
+        Assert.Equal("unknown option --fast", result.Error);
+    }
+
+    [Fact]
+    public void SecondPositionalArgumentFails()
+    {
+        var result = Parse("dump", "a.apk", "b.apk", "--out", "out");
+
+        Assert.Equal("unexpected argument b.apk", result.Error);
+    }
+
+    [Fact]
+    public void UnknownCommandWithOptionsFails()
+    {
+        var result = Parse("--bogus", "a.apk");
+
+        Assert.Equal("unknown command --bogus", result.Error);
+    }
+}
