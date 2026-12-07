@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace CppSpy.Core.Assets;
 
-public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<string> Skipped, IReadOnlyDictionary<string, byte[]> Streams)
+public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<string> Skipped, IReadOnlyDictionary<string, byte[]> Streams, IReadOnlyList<(string Name, UnityBundle Bundle)> Bundles)
 {
     private static readonly Regex AssetNamePattern = new(
         @"(\.assets|\.sharedassets\d*|\.unity3d|\.bundle|\.split\d+|globalgamemanagers(\.assets)?|level\d+)$",
@@ -20,6 +20,7 @@ public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<st
     {
         var rows = new List<AssetRow>();
         var skipped = new List<string>();
+        var bundles = new List<(string Name, UnityBundle Bundle)>();
         var streams = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         var assets = new List<(string Name, byte[] Bytes)>();
         foreach (var file in files)
@@ -29,10 +30,10 @@ public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<st
         }
         foreach (var (name, bytes) in JoinSplits(assets))
         {
-            if (bytes.AsSpan().StartsWith(BundleSignature)) AddBundle(name, bytes, rows, skipped);
+            if (bytes.AsSpan().StartsWith(BundleSignature)) AddBundle(name, bytes, rows, skipped, bundles);
             else AddSerialized(name, bytes, rows, skipped, reportFailure: true);
         }
-        return new AssetCatalog(ResolveScripts(rows), skipped, streams);
+        return new AssetCatalog(ResolveScripts(rows), skipped, streams, bundles);
     }
 
     internal static IEnumerable<(string Name, byte[] Bytes)> JoinSplits(IEnumerable<(string Name, byte[] Bytes)> files)
@@ -80,7 +81,7 @@ public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<st
             .ToList();
     }
 
-    private static void AddBundle(string name, byte[] bytes, List<AssetRow> rows, List<string> skipped)
+    private static void AddBundle(string name, byte[] bytes, List<AssetRow> rows, List<string> skipped, List<(string Name, UnityBundle Bundle)> bundles)
     {
         var opened = UnityBundle.Open(bytes);
         if (!opened.IsOk)
@@ -89,6 +90,7 @@ public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<st
             return;
         }
         var bundle = opened.Value!;
+        bundles.Add((name, bundle));
         for (int i = 0; i < bundle.Entries.Count; i++)
         {
             var read = bundle.Read(i);
