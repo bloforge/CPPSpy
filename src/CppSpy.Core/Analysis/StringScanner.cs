@@ -64,18 +64,19 @@ public static class StringScanner
         int i = (start + 1) & ~1;
         while (i + 1 < end)
         {
-            int runStart = i, chars = 0;
-            var builder = new StringBuilder();
-            while (i + 1 < end && raw[i + 1] == 0 && IsPrintableAscii(raw[i]))
-            {
-                builder.Append((char)raw[i]);
-                i += 2;
-                chars++;
-            }
-            if (chars >= minLength) output.Add(Make(image, runStart, builder.ToString(), StringEncoding.Utf16Le));
+            int runStart = i;
+            while (i + 1 < end && raw[i + 1] == 0 && IsPrintableAscii(raw[i])) i += 2;
+            int chars = (i - runStart) / 2;
+            if (chars >= minLength) output.Add(Make(image, runStart, Utf16Text(raw, runStart, chars), StringEncoding.Utf16Le));
             if (i == runStart) i += 2;
         }
     }
+
+    private static string Utf16Text(byte[] raw, int start, int chars) =>
+        string.Create(chars, (raw, start), static (text, state) =>
+        {
+            for (int k = 0; k < text.Length; k++) text[k] = (char)state.raw[state.start + k * 2];
+        });
 
     private static DetectedString Make(BinaryImage image, int offset, string text, StringEncoding encoding) =>
         new(image.OffsetToVaddr((ulong)offset) ?? (ulong)offset, (ulong)offset, text, encoding);
