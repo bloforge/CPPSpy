@@ -83,16 +83,15 @@ public sealed class Constants
                 case Et.Char: return (char)BinaryPrimitives.ReadUInt16LittleEndian(blob[pos..]);
                 case Et.I2: return BinaryPrimitives.ReadInt16LittleEndian(blob[pos..]);
                 case Et.U2: return BinaryPrimitives.ReadUInt16LittleEndian(blob[pos..]);
-                case Et.I4: return CompressedInt32(blob, ref pos);
-                case Et.U4: return CompressedUInt32(blob, ref pos);
+                case Et.I4: return TryCompressedInt32(blob, ref pos, out int integer) ? integer : null;
+                case Et.U4: return TryCompressedUInt32(blob, ref pos, out uint unsignedInteger) ? unsignedInteger : null;
                 case Et.I8: return BinaryPrimitives.ReadInt64LittleEndian(blob[pos..]);
                 case Et.U8: return BinaryPrimitives.ReadUInt64LittleEndian(blob[pos..]);
                 case Et.R4: return BinaryPrimitives.ReadSingleLittleEndian(blob[pos..]);
                 case Et.R8: return BinaryPrimitives.ReadDoubleLittleEndian(blob[pos..]);
                 case Et.String:
                     {
-                        int length = CompressedInt32(blob, ref pos);
-                        if (length < 0) return null;
+                        if (!TryCompressedInt32(blob, ref pos, out int length) || length < 0) return null;
                         return Encoding.UTF8.GetString(blob.Slice(pos, length));
                     }
                 default: return null;
@@ -113,30 +112,63 @@ public sealed class Constants
         return Et.I4;
     }
 
-    private static uint CompressedUInt32(ReadOnlySpan<byte> bytes, ref int pos)
+    internal static bool TryCompressedUInt32(ReadOnlySpan<byte> bytes, ref int pos, out uint value)
     {
+        value = 0;
+        if (pos < 0 || pos >= bytes.Length) return false;
         byte first = bytes[pos++];
-        if ((first & 0x80) == 0) return first;
-        if (first == 0xF0) { uint number = BinaryPrimitives.ReadUInt32LittleEndian(bytes[pos..]); pos += 4; return number; }
-        if (first == 0xFE) return uint.MaxValue - 1;
-        if (first == 0xFF) return uint.MaxValue;
-        if ((first & 0xC0) == 0x80) { uint v = ((uint)(first & 0x3F) << 8) | bytes[pos]; pos += 1; return v; }
+        if ((first & 0x80) == 0)
+        {
+            value = first;
+            return true;
+        }
+        if (first == 0xF0)
+        {
+            if (bytes.Length - pos < 4) return false;
+            value = BinaryPrimitives.ReadUInt32LittleEndian(bytes[pos..]);
+            pos += 4;
+            return true;
+        }
+        if (first == 0xFE)
+        {
+            value = uint.MaxValue - 1;
+            return true;
+        }
+        if (first == 0xFF)
+        {
+            value = uint.MaxValue;
+            return true;
+        }
+        if ((first & 0xC0) == 0x80)
+        {
+            if (bytes.Length - pos < 1) return false;
+            value = ((uint)(first & 0x3F) << 8) | bytes[pos];
+            pos += 1;
+            return true;
+        }
         if ((first & 0xE0) == 0xC0)
         {
-            uint v = ((uint)(first & 0x1F) << 24) | ((uint)bytes[pos] << 16) | ((uint)bytes[pos + 1] << 8) | bytes[pos + 2];
+            if (bytes.Length - pos < 3) return false;
+            value = ((uint)(first & 0x1F) << 24) | ((uint)bytes[pos] << 16) | ((uint)bytes[pos + 1] << 8) | bytes[pos + 2];
             pos += 3;
-            return v;
+            return true;
         }
-        throw new ArgumentOutOfRangeException(nameof(bytes), "bad compressed integer");
+        return false;
     }
 
-    private static int CompressedInt32(ReadOnlySpan<byte> bytes, ref int pos)
+    internal static bool TryCompressedInt32(ReadOnlySpan<byte> bytes, ref int pos, out int value)
     {
-        uint enc = CompressedUInt32(bytes, ref pos);
-        if (enc == uint.MaxValue) return int.MinValue;
+        value = 0;
+        if (!TryCompressedUInt32(bytes, ref pos, out uint enc)) return false;
+        if (enc == uint.MaxValue)
+        {
+            value = int.MinValue;
+            return true;
+        }
         bool negative = (enc & 1) != 0;
         enc >>= 1;
-        return negative ? -(int)(enc + 1) : (int)enc;
+        value = negative ? -(int)(enc + 1) : (int)enc;
+        return true;
     }
 
     public string Format(TypeRef type, object? value)
