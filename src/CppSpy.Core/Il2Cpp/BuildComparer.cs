@@ -114,6 +114,7 @@ public sealed class BuildComparer
                 if (method >= 0 && method < _old.Methods.Length && !_methodToNew.ContainsKey(method)) AddMethod(BuildChangeKind.Removed, method, -1, oldType, newType, "");
         }
 
+        if (!_old.Image.IsArm64 || !_new.Image.IsArm64) return 0;
         foreach (var program in new[] { _old, _new })
         {
             program.TryDecodeUsage(0, out _, out _);
