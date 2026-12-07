@@ -6,22 +6,40 @@ namespace CppSpy.Core.Analysis;
 public static class XRefBuilder
 {
     private const int PairWindow = 8;
+    private const int ChunksPerProcessor = 4;
 
     public static XRefIndex Build(BinaryImage image, CancellationToken cancellationToken = default)
     {
-        var index = new XRefIndex();
         var stringsByAddress = image.Strings.OrderBy(s => s.Addr).ToArray();
+        var functions = image.Functions.OrderBy(f => f.Addr).ToArray();
+        int chunkCount = Math.Min(Math.Max(1, functions.Length), Environment.ProcessorCount * ChunksPerProcessor);
+        int chunkSize = (functions.Length + chunkCount - 1) / chunkCount;
+        var parts = new XRefIndex[chunkCount];
 
-        foreach (var function in image.Functions.OrderBy(f => f.Addr))
+        Parallel.For(0, chunkCount, new ParallelOptions { CancellationToken = cancellationToken }, chunk =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (function.IsPlt || function.Size == 0) continue;
-            if (image.ReadAt(function.Addr, (int)Math.Min(function.Size, int.MaxValue)) is not { } memory) continue;
-            ScanFunction(image, function, memory.Span, index);
-            NativeStringReferenceScanner.AddCallSiteReferences(image, function, index, stringsByAddress, memory.Span, cancellationToken);
-        }
+            var part = new XRefIndex();
+            int end = Math.Min(functions.Length, (chunk + 1) * chunkSize);
+            for (int i = chunk * chunkSize; i < end; i++)
+                ScanInto(image, functions[i], part, stringsByAddress, cancellationToken);
+            part.Freeze();
+            parts[chunk] = part;
+        });
+
+        var index = new XRefIndex();
+        foreach (var part in parts)
+            foreach (var xRef in part.FromRange(0, ulong.MaxValue)) index.Add(xRef);
         index.Freeze();
         return index;
+    }
+
+    private static void ScanInto(BinaryImage image, Function function, XRefIndex index, DetectedString[] stringsByAddress, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (function.IsPlt || function.Size == 0) return;
+        if (image.ReadAt(function.Addr, (int)Math.Min(function.Size, int.MaxValue)) is not { } memory) return;
+        ScanFunction(image, function, memory.Span, index);
+        NativeStringReferenceScanner.AddCallSiteReferences(image, function, index, stringsByAddress, memory.Span, cancellationToken);
     }
 
     private static void ScanFunction(BinaryImage image, Function function, ReadOnlySpan<byte> code, XRefIndex index)
