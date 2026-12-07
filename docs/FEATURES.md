@@ -90,9 +90,10 @@ Renames, comments, bookmarks, and patches are kept in memory until you save a pr
 
 ## Patching
 
-- **Patch instruction** takes arm64-v8a assembly or hex bytes. A preview shows the bytes before you accept. If the text cannot be assembled, the dialog says why and does not let you accept.
+- **Patch instruction** takes arm64-v8a assembly or hex bytes. A preview shows the bytes before you accept. If the text cannot be assembled, the dialog says why and does not let you accept. The assembler covers moves, arithmetic, multiply and divide, shifts, bit fields, conditional selects, branches, and loads and stores with an offset, a pre-index (`[sp, #-16]!`), a post-index (`[sp], #16`) or an unscaled offset (`ldur`, `stur`). It is not the whole instruction set.
 - **Replace with NOP** writes a NOP at the instruction.
 - **Hex view > Patch bytes** writes raw bytes.
+- Patches cannot overlap. A patch that covers bytes of another patch is refused. Patching the same range again replaces that patch and keeps the file's original bytes for the revert.
 - **Hook** in the sidebar, from the right-click menu of a method, property, field, class, script or string literal:
   - **Return value or skip** on a method returns a fixed value: true or false, a whole number (0x hex works, and it must fit the return type), a float, an enum member name, or null. Leave the value empty to skip the body and return the default. Void methods are skipped. Running it again on a hooked method shows the current value and replaces the hook.
   - **Custom hook (asm)** on a method runs your arm64 assembly instead of the method. `bl {original}` calls the original method, and `{method}` is its address. Save x30 around that call and end with `ret`.
@@ -100,14 +101,14 @@ Renames, comments, bookmarks, and patches are kept in memory until you save a pr
   - **Lock value** on a property makes its getter always return the value and makes its setter do nothing. On a field it replaces the reads of the field and removes its writes in every method that uses the field. The field's reads and writes must be indexed first (IL2CPP > Index Field Reads and Writes). The lock matches loads and stores by offset in those methods, so another field at the same offset in one of them is locked too. Loads and stores through the stack pointer are left alone, and unscaled loads and stores (`ldur`, `stur`) are matched too. A pair store (`stp`) that writes the field and a neighbour becomes a single store of the neighbour, so the other value is still written. Static fields are not supported.
   - **Disable script** on a class or script makes each of its methods that has its own code return a default value.
   - **Disable Unity callbacks** on a class or script stops only the Unity messages you name (Update, FixedUpdate, OnTriggerEnter and others). The default is Update, LateUpdate, FixedUpdate and OnGUI.
-  - **Block calls** on a method replaces each direct `bl` call to it with one instruction: a `nop` for void methods, or a return value. Whole numbers must be from -65536 to 65535, and floats must fit an `fmov` immediate. The method is not changed, so this also works when its code is shared. Tail calls (`b`) are left alone and counted in the hook's detail.
+  - **Block calls** on a method replaces each direct `bl` call to it with one instruction: a `nop` for void methods, or a return value. Whole numbers must be ones a single instruction can load: -65536 to 65535, or a value with one non-zero 16-bit part such as 0x10000. Floats must be 0 or fit an `fmov` immediate. The method is not changed, so this also works when its code is shared. Tail calls (`b`) are left alone and counted in the hook's detail.
   - **Replace string** on a string literal changes every use of that literal. IL2CPP > Export Patched global-metadata.dat writes the replaced strings.
 - **Hooks tab** in the sidebar lists every hook in the project. **Remove hook** undoes one. **Turn hook off** puts the original bytes back but keeps the hook in the list, marked (off), and **Turn hook on** applies it again. Hooks > Turn Hook On or Off does the same for the selected hook. Hooks that are off are left out of hook files and exports. Double-click a hook to open the method, class, field or string it changes.
 - **Hooks > Hook Methods by Name...** hooks every method whose name matches a pattern, such as `get_Is*Premium*`. `*` matches any text and `?` one character, and case is ignored. Put a dot in the pattern to match the class too, as in `*.Player.get_Health`. The matches are listed before anything changes, and a pattern that matches more than 500 methods is refused. Each match gets the same return value. Methods that share code with other methods are skipped.
 - Hooks are stored in the project. Export Patched .so writes custom hook code into a new segment of the file.
 - **Hooks > Export Hooked Game Files...** writes the patched library and, when metadata is loaded, the patched `global-metadata.dat` into one folder, under their original names.
 - **Hooks > Export Frida Script...** writes a `.js` file that applies the hooks' bytes in the running game with Frida, so the game files are not replaced. It waits for the library to load, then writes each patch at the library's base address plus its offset. String replacements and custom asm hooks are not included, because they need the exported game files.
-- **Hooks > Save Hooks...** writes the project's hooks to a `.hooks.json` file. **Load Hooks...** applies such a file to the open build. Hooks are found by name: methods by class, name and parameter types; properties and fields by class and name; scripts by class; strings by their original text. So a hook file made for one version of a game can be loaded into an update. Edited code (asm) is tied to its build and is not saved. Hooks that cannot be applied are listed with the reason.
+- **Hooks > Save Hooks...** writes the project's hooks to a `.hooks.json` file. **Load Hooks...** applies such a file to the open build. Hooks are found by name: methods by class, name and parameter types; properties and fields by class and name; scripts by class; strings by their original text. So a hook file made for one version of a game can be loaded into an update. A hook the project already has for the same target is replaced, and it is put back if the new value cannot be applied. Edited code (asm) is tied to its build and is not saved. Hooks that cannot be applied are listed with the reason.
 - Patches change the copy in memory. The file you opened is not changed. **Tools > Export Patched .so** (Ctrl+E) writes the patched bytes to a file you choose. **Tools > Revert All Patches** undoes every patch.
 - Patches are stored in the project with the original and the replacement bytes.
 
@@ -174,6 +175,10 @@ All exports ask where to write. Nothing is written without a save dialog or a fo
 
 The IDA and Ghidra files are scripts. CPPSpy does not run them. Parse `il2cpp.h` in IDA or Ghidra first, or the scripts skip the prototypes.
 
+Export DLLs names each file after its assembly. Characters that are not safe in a file name become `_`, and repeated names get `_2`, `_3` and so on.
+
+Member and parameter names that are C# keywords are written with `@` in front.
+
 Unity Scripts checks every file with the C# parser and lists the syntax errors it finds. It does not compile the files, so missing references only show up in the Unity Editor.
 
 ## Find Usages
@@ -201,7 +206,7 @@ The Theme menu has Follow System, Light, and Dark. The app has premade backgroun
 
 - **Automatic check.** When CPPSpy starts, it compares the hash of the running `CppSpy.exe` with the hash that the latest release lists for `CppSpy.exe`. If they differ, a popup appears in the middle of the window.
 - **The popup.** It shows the new version, the version you have, and the release's update log. **Update** downloads the new `CppSpy.exe`, checks it against the published hash, replaces the running file, and starts the new one. **Later** hides the popup. It does not come back for that release.
-- **Help > Check for updates** checks now and reports if the check cannot run or if you already have the latest version.
+- **Help > Check for updates** checks now and reports if the check cannot run or if you already have the latest version. A release older than the running build is not offered.
 - **Help > Check for updates on start** turns the automatic check off or on.
 - The automatic check fails silently when GitHub cannot be reached. The manual check shows a message.
 - See [PRIVACY](PRIVACY.md) for exactly what is sent.
