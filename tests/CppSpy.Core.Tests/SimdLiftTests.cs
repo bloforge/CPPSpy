@@ -60,6 +60,14 @@ public class SimdLiftTests
         Cvt { Kind: CvtKind.BitsToFloat } cvt => EvaluateLane(cvt.A, registers),
         Select select => EvaluateCondition(select.Cond, registers) ? EvaluateLane(select.IfTrue, registers) : EvaluateLane(select.IfFalse, registers),
         Const constant => unchecked((uint)constant.Value),
+        Cvt { Kind: CvtKind.FloatToBits } bits => EvaluateLane(bits.A, registers),
+        Cvt { Kind: CvtKind.FloatToSInt } toSigned => unchecked((uint)(int)BitConverter.UInt32BitsToSingle(EvaluateLane(toSigned.A, registers))),
+        Cvt { Kind: CvtKind.FloatToUInt } toUnsigned => (uint)BitConverter.UInt32BitsToSingle(EvaluateLane(toUnsigned.A, registers)),
+        Cvt { Kind: CvtKind.SIntToFloat } fromSigned => BitConverter.SingleToUInt32Bits((int)EvaluateLane(fromSigned.A, registers)),
+        Cvt { Kind: CvtKind.UIntToFloat } fromUnsigned => BitConverter.SingleToUInt32Bits(EvaluateLane(fromUnsigned.A, registers)),
+        FUn { Op: FOp.Floor } floor => BitConverter.SingleToUInt32Bits(MathF.Floor(BitConverter.UInt32BitsToSingle(EvaluateLane(floor.A, registers)))),
+        FUn { Op: FOp.Ceil } ceiling => BitConverter.SingleToUInt32Bits(MathF.Ceiling(BitConverter.UInt32BitsToSingle(EvaluateLane(ceiling.A, registers)))),
+        FUn { Op: FOp.Trunc } truncate => BitConverter.SingleToUInt32Bits(MathF.Truncate(BitConverter.UInt32BitsToSingle(EvaluateLane(truncate.A, registers)))),
         FUn { Op: FOp.Abs } abs => EvaluateLane(abs.A, registers) & 0x7FFFFFFF,
         _ => throw new InvalidOperationException($"unexpected lane {lane.GetType().Name}"),
     };
@@ -121,6 +129,22 @@ public class SimdLiftTests
         Assert.Equal(mnemonic, Mnemonic(word));
         AssertLifted(word);
         Assert.Equal(expected, Evaluate(word, FloatInputs));
+    }
+
+    [Theory]
+    [InlineData(0x4EA1B820u, "fcvtzs", new uint[] { 0x1, 0xFFFFFFFE, 0x3, 0 }, 0x3FC00000u, 0xC0200000u, 0x40400000u, 0xBF000000u)]
+    [InlineData(0x6EA1B820u, "fcvtzu", new uint[] { 0x1, 0x2, 0x3, 0 }, 0x3FC00000u, 0x40200000u, 0x40400000u, 0x3F000000u)]
+    [InlineData(0x4E21D820u, "scvtf", new uint[] { 0x3F800000, 0xC0000000, 0x40400000, 0 }, 1u, 0xFFFFFFFEu, 3u, 0u)]
+    [InlineData(0x6E21D820u, "ucvtf", new uint[] { 0x3F800000, 0x40000000, 0x40400000, 0 }, 1u, 2u, 3u, 0u)]
+    [InlineData(0x4E219820u, "frintm", new uint[] { 0x3F800000, 0xC0400000, 0x40400000, 0xBF800000 }, 0x3FC00000u, 0xC0200000u, 0x40400000u, 0xBF000000u)]
+    [InlineData(0x4EA19820u, "frintz", new uint[] { 0x3F800000, 0xC0000000, 0x40400000, 0x80000000 }, 0x3FC00000u, 0xC0200000u, 0x40400000u, 0xBF000000u)]
+    [InlineData(0x4EA18820u, "frintp", new uint[] { 0x40000000, 0xC0000000, 0x40400000, 0x80000000 }, 0x3FC00000u, 0xC0200000u, 0x40400000u, 0xBF000000u)]
+    public void VectorConvertLanesMatchTheArmManual(uint word, string mnemonic, uint[] expected, uint a0, uint a1, uint a2, uint a3)
+    {
+        Assert.Equal(mnemonic, Mnemonic(word));
+        AssertLifted(word);
+        var inputs = new Dictionary<int, uint[]> { [1] = new[] { a0, a1, a2, a3 } };
+        Assert.Equal(expected, Evaluate(word, inputs));
     }
 
     [Theory]

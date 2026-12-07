@@ -1524,6 +1524,7 @@ public sealed partial class Lifter
             {
                 bool u = ((word >> 29) & 1) != 0;
                 uint size = (word >> 22) & 3, opcode = (word >> 12) & 0x1F;
+                if (LiftVectorFpConvert(pc, word)) return true;
                 if ((size & 1) != 0 || (size & 2) == 0) return false;
                 Func<int, Expr>? lane = (u, opcode) switch
                 {

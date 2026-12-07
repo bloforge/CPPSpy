@@ -96,4 +96,33 @@ public sealed partial class Lifter
         Emit(new Assign(V(rd), new Pack(lanes)), pc);
         return true;
     }
+
+    private bool LiftVectorFpConvert(ulong pc, uint word)
+    {
+        int rd = (int)(word & 0x1F), rn = (int)((word >> 5) & 0x1F);
+        bool q = ((word >> 30) & 1) != 0;
+        bool u = ((word >> 29) & 1) != 0, a = ((word >> 23) & 1) != 0;
+        if (((word >> 22) & 1) != 0) return false;
+        Func<Expr, Expr> lane;
+        switch (u, a, (word >> 12) & 0x1F)
+        {
+            case (false, true, 0b11011): lane = l => new Cvt(CvtKind.FloatToSInt, l, 32, 32); break;
+            case (true, true, 0b11011): lane = l => new Cvt(CvtKind.FloatToUInt, l, 32, 32); break;
+            case (false, false, 0b11101): lane = l => new Cvt(CvtKind.SIntToFloat, new Cvt(CvtKind.FloatToBits, l, 32, 32), 32, 32); break;
+            case (true, false, 0b11101): lane = l => new Cvt(CvtKind.UIntToFloat, new Cvt(CvtKind.FloatToBits, l, 32, 32), 32, 32); break;
+            case (false, false, 0b11001): lane = l => new FUn(FOp.Floor, l, false); break;
+            case (false, true, 0b11001): lane = l => new FUn(FOp.Trunc, l, false); break;
+            case (false, true, 0b11000): lane = l => new FUn(FOp.Ceil, l, false); break;
+            default: return false;
+        }
+        var lanes = new List<Expr>();
+        for (int i = 0; i < (q ? 4 : 2); i++)
+        {
+            Expr value = lane(new Lane(new VarRef(V(rn)), i));
+            lanes.Add(value is Cvt { Kind: CvtKind.FloatToSInt or CvtKind.FloatToUInt } ? new Cvt(CvtKind.BitsToFloat, value, 32, 32) : value);
+        }
+        while (lanes.Count < 4) lanes.Add(new FConst(0, false));
+        Emit(new Assign(V(rd), new Pack(lanes)), pc);
+        return true;
+    }
 }
