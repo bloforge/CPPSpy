@@ -49,8 +49,8 @@ public static class AssetPreview
 
     private static string DescribeText(Result<byte[]> bytes)
     {
-        if (!bytes.IsOk) return bytes.Error!;
-        string text = Encoding.UTF8.GetString(bytes.Value!.AsSpan(0, Math.Min(bytes.Value.Length, MaxTextChars * 4)));
+        if (bytes.Value is not { } value) return bytes.Error!;
+        string text = Encoding.UTF8.GetString(value.AsSpan(0, Math.Min(value.Length, MaxTextChars * 4)));
         return text.Length > MaxTextChars ? text[..MaxTextChars] + "\n... (truncated)" : text;
     }
 
