@@ -76,6 +76,7 @@ public partial class MainWindow : Window
         Sidebar.NodeActivated += ActivateNode;
         Sidebar.ExportScriptsRequested += async nodes => await ExportSelectedScriptsAsync(nodes);
         Sidebar.FindUsagesRequested += async node => await FindUsagesAsync(node);
+        Sidebar.HierarchyRequested += async node => await ShowTypeHierarchyAsync(HierarchyRoot(node.Tag));
         Sidebar.HookRequested += async (node, action) => await HookAsync(node, action);
         Sidebar.RemoveHookRequested += RemoveHook;
         Sidebar.ToggleHookRequested += ToggleHook;
@@ -174,7 +175,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.FindInDecompiledCode, ShowCodeSearch, () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.MatchBuild, async () => await MatchBuildAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);
         Bind(AppCommands.CompareBuilds, async () => await CompareBuildsAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);
-        Bind(ShowTypeHierarchy, async () => await ShowTypeHierarchyAsync(), () => _ws?.Il2Cpp is not null);
+        Bind(AppCommands.TypeHierarchy, async () => await ShowTypeHierarchyAsync(CurrentHierarchyRoot()), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportHeader, async () => await ExportTextAsync("il2cpp.h", "il2cpp.h", "C header (*.h)|*.h", headerSource => HeaderExporter.Write(headerSource.Il2Cpp!, headerSource.Decompiler!.Environment.Model)), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportBuildReport, () => ExportBuildReport(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportSecretsReport, async () => await ExportSecretsReportAsync(), () => _ws is not null);

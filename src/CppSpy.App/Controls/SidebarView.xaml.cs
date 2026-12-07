@@ -30,6 +30,7 @@ public partial class SidebarView : UserControl
             tree.NodeActivated += (n, preview) => NodeActivated?.Invoke(n, preview);
             tree.ExportScriptsRequested += nodes => ExportScriptsRequested?.Invoke(nodes);
             tree.FindUsagesRequested += node => FindUsagesRequested?.Invoke(node);
+            tree.HierarchyRequested += node => HierarchyRequested?.Invoke(node);
             tree.HookRequested += (node, action) => HookRequested?.Invoke(node, action);
             tree.RemoveHookRequested += node => RemoveHookRequested?.Invoke(node);
             tree.ToggleHookRequested += node => ToggleHookRequested?.Invoke(node);
@@ -49,6 +50,7 @@ public partial class SidebarView : UserControl
 
     public event Action<IReadOnlyList<ExplorerNode>>? ExportScriptsRequested;
     public event Action<ExplorerNode>? FindUsagesRequested;
+    public event Action<ExplorerNode>? HierarchyRequested;
     public event Action<ExplorerNode, HookAction>? HookRequested;
     public event Action<ExplorerNode>? RemoveHookRequested;
     public event Action<ExplorerNode>? ToggleHookRequested;
