@@ -265,7 +265,7 @@ public sealed class BinaryImage
     public List<DetectedString> Strings
     {
         get => _strings;
-        set { _strings = value; _stringsByAddr = null; }
+        set { _strings = value; _stringsByAddr = null; _sortedStrings = null; }
     }
     public XRefIndex XRefs { get; set; } = new();
     public List<JniEntry> JniEntries { get; set; } = new();
@@ -274,6 +274,7 @@ public sealed class BinaryImage
     public Dictionary<ulong, string> Comments { get; } = new();
 
     private Dictionary<ulong, DetectedString>? _stringsByAddr;
+    private DetectedString[]? _sortedStrings;
     private Function[]? _sortedFunctions;
 
     public ulong? VaddrToOffset(ulong address)
@@ -313,6 +314,8 @@ public sealed class BinaryImage
 
     public Section? SectionAt(ulong address) =>
         Sections.FirstOrDefault(s => s.IsAlloc && address >= s.Addr && address < s.Addr + s.Size);
+
+    public DetectedString[] SortedStrings => _sortedStrings ??= Strings.OrderBy(detected => detected.Addr).ToArray();
 
     public DetectedString? StringAt(ulong address)
     {

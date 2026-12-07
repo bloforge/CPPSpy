@@ -41,7 +41,7 @@ public static class PseudoC
                 ? NativeStringReferenceScanner.AnalyzeCallSiteArguments(
                     image,
                     function,
-                    image.Strings.OrderBy(detected => detected.Addr).ToArray(),
+                    image.SortedStrings,
                     memory.Span)
                 : new Dictionary<ulong, NativeCallSiteArguments>();
         }
