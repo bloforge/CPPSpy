@@ -49,6 +49,7 @@ public static class AppCommands
     public static readonly RoutedUICommand ExportHeader = Make("Export il2cpp.h (C Structs)...", nameof(ExportHeader));
     public static readonly RoutedUICommand ExportBuildReport = Make("Export Build Report (Markdown)...", nameof(ExportBuildReport));
     public static readonly RoutedUICommand ExportMethodDump = Make("Export Method Dump (text)...", nameof(ExportMethodDump));
+    public static readonly RoutedUICommand ExportStringLiterals = Make("Export String Literals (CSV)...", nameof(ExportStringLiterals));
     public static readonly RoutedUICommand ExportIrDump = Make("Export IR Dump (text)...", nameof(ExportIrDump));
     public static readonly RoutedUICommand ExportPseudoC = Make("Export Pseudo C (all functions)...", nameof(ExportPseudoC));
     public static readonly RoutedUICommand ExportDump = Make("Export C# Dump (dump.cs)...", nameof(ExportDump));

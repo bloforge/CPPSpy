@@ -123,6 +123,7 @@
                     <MenuItem Command="{x:Static local:AppCommands.MatchBuild}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportBuildReport}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportMethodDump}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportStringLiterals}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportIrDump}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportPseudoC}"/>
                     <Separator/>
