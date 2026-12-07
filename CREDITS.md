@@ -23,11 +23,21 @@ CPPSpy shows announcements as markdown with [Markdig.Wpf](https://www.nuget.org/
 
 - Metadata layouts: the record layouts, index widths and section order of metadata versions 35 to 108 were worked out from LibCpp2IL. The code in `src/CppSpy.Core/Il2Cpp/Metadata.cs` and `MetadataV39.cs` was written for CPPSpy.
 
+## AssetStudio
+
+- Project: https://github.com/Perfare/AssetStudio
+- Copyright (c) 2016 Radu, Copyright (c) 2016-2020 Perfare
+- License: MIT (the same terms as the Cpp2IL license below)
+
+The ETC2 and ASTC decoders follow the structure of AssetStudio's Texture2DDecoder, and the ASTC lookup tables and the list of common type names are copied from it. The texture, sound, mesh and type tree layouts were learned from it.
+
 ## Other projects learned from
 
 These projects were read to learn file formats. No code was copied from them.
 
 - [AssetsTools.NET](https://github.com/nesrak1/AssetsTools.NET) by nesrak1 (MIT): the UnityFS and serialized file formats, and the rules for script fields, used by the Unity asset browser. The idea of the browser comes from [UABEANext](https://github.com/nesrak1/UABEANext) by the same author.
+- [UnityPy](https://github.com/K0lb3/UnityPy) by K0lb3 (MIT): texture formats and mesh fields.
+- [python-fsb5](https://github.com/HearthSim/python-fsb5) by HearthSim (MIT): the FSB5 sound bank format.
 - [Il2CppDumper](https://github.com/Perfare/Il2CppDumper) by Perfare (MIT): the type definition record in metadata versions up to 35.
 
 ## Contributors
