@@ -15,6 +15,21 @@ public class CallAndCallbackTests
     public void IgnoresPlainBranch() => Assert.False(CallBlock.IsCallTo(0x14000400, 0x1000, 0x2000));
 
     [Fact]
+    public void RecognizesTailCallToTarget() => Assert.True(CallBlock.IsTailCallTo(0x14000040, 0x1000, 0x1100));
+
+    [Fact]
+    public void RecognizesBackwardTailCallToTarget() => Assert.True(CallBlock.IsTailCallTo(0x17FFFFFF, 0x1000, 0xFFC));
+
+    [Fact]
+    public void IgnoresTailCallToOtherTarget() => Assert.False(CallBlock.IsTailCallTo(0x14000040, 0x1000, 0x1104));
+
+    [Fact]
+    public void IgnoresCallAsTailCall() => Assert.False(CallBlock.IsTailCallTo(0x94000040, 0x1000, 0x1100));
+
+    [Fact]
+    public void ReturnWordIsRetX30() => Assert.Equal(0xD65F03C0u, CallBlock.Ret);
+
+    [Fact]
     public void ParsesCallbackList()
     {
         var names = UnityCallbacks.Parse("Update, FixedUpdate\nOnGUI");

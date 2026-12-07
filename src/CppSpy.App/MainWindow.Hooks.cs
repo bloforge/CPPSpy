@@ -373,14 +373,20 @@ public partial class MainWindow
         var word = HookBuilder.CallReplacement(program, method, value);
         if (!word.IsOk) return Result<HookPlan>.Fail(word.Error!);
         var (calls, tailCalls) = CallBlock.Find(_ws.Image, method.Address);
+        bool skipped = value.Length == 0;
         var free = calls.Where(address => !_ws.IsPatched(address, 4)).ToList();
-        if (free.Count == 0)
-            return Result<HookPlan>.Fail(calls.Count > 0 ? "every call to this method is already patched by another hook" : $"no direct calls to {method.Name} were found");
-        string result = value.Length == 0 ? "calls skipped" : $"calls return {value}";
-        string tails = tailCalls > 0 ? $", {tailCalls} tail call(s) left alone" : "";
+        var freeTails = skipped ? tailCalls.Where(address => !_ws.IsPatched(address, 4)).ToList() : new List<ulong>();
+        if (free.Count == 0 && freeTails.Count == 0)
+            return Result<HookPlan>.Fail(calls.Count + tailCalls.Count > 0 ? "every call to this method is already patched by another hook" : $"no direct calls to {method.Name} were found");
+        string result = skipped ? "calls skipped" : $"calls return {value}";
+        string tails = skipped
+            ? (freeTails.Count > 0 ? $", {freeTails.Count} tail call(s) skipped" : "")
+            : (tailCalls.Count > 0 ? $", {tailCalls.Count} tail call(s) left alone" : "");
         var bytes = BitConverter.GetBytes(word.Value);
+        var returns = BitConverter.GetBytes(CallBlock.Ret);
+        var writes = free.Select(address => (address, bytes)).Concat(freeTails.Select(address => (address, returns))).ToList();
         return Result<HookPlan>.Ok(new HookPlan(method.Name, $"{result}, {free.Count} call site(s){tails}", method.Address,
-            free.Select(address => (address, bytes)).ToList(), new HookKeys(program).Method(method), text));
+            writes, new HookKeys(program).Method(method), text));
     }
 
     private void DisableCallbacks(Il2CppProgram program, int typeDef)
