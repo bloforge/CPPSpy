@@ -62,7 +62,16 @@ public partial class MainWindow
         }
         OpenDoc($"assets:{title}", () =>
         {
-            var doc = new AssetBrowserDocument(title, catalog, () => workspace.Il2Cpp);
+            var doc = new AssetBrowserDocument(title, catalog, () => workspace.Il2Cpp, OpenHierarchy);
+            return (doc, doc.Title);
+        }, preview: false);
+    }
+
+    private void OpenHierarchy(AssetRow row)
+    {
+        OpenDoc($"hierarchy:{row.File}", () =>
+        {
+            var doc = new SceneHierarchyDocument(row.File, row.Serialized);
             return (doc, doc.Title);
         }, preview: false);
     }

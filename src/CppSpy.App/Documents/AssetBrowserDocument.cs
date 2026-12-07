@@ -14,6 +14,8 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
 
     private readonly AssetCatalog _catalog;
     private readonly Func<Il2CppProgram?> _program;
+    private readonly Action<AssetRow> _openHierarchy;
+    private readonly Button _hierarchy = new() { Content = "hierarchy", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(8, 2, 8, 2) };
     private readonly TextBox _filter = new() { Width = 240, Margin = new Thickness(0, 0, 8, 0) };
     private readonly ComboBox _type = new() { Width = 180, Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _export = new() { Content = "export selected...", Padding = new Thickness(8, 2, 8, 2) };
@@ -23,10 +25,11 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private int _previewGeneration;
 
-    public AssetBrowserDocument(string title, AssetCatalog catalog, Func<Il2CppProgram?> program)
+    public AssetBrowserDocument(string title, AssetCatalog catalog, Func<Il2CppProgram?> program, Action<AssetRow> openHierarchy)
     {
         _catalog = catalog;
         _program = program;
+        _openHierarchy = openHierarchy;
         Title = title;
         Key = $"assets:{title}";
         BuildLayout();
@@ -45,9 +48,11 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         var toolbar = new DockPanel { LastChildFill = true, Margin = new Thickness(4) };
         DockPanel.SetDock(_filter, Dock.Left);
         DockPanel.SetDock(_type, Dock.Left);
+        DockPanel.SetDock(_hierarchy, Dock.Left);
         DockPanel.SetDock(_export, Dock.Right);
         toolbar.Children.Add(_filter);
         toolbar.Children.Add(_type);
+        toolbar.Children.Add(_hierarchy);
         toolbar.Children.Add(_export);
         toolbar.Children.Add(_status);
 
@@ -91,6 +96,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
 
         _filter.TextChanged += (_, _) => { _debounce.Stop(); _debounce.Start(); };
         _type.SelectionChanged += (_, _) => ApplyFilter();
+        _hierarchy.Click += (_, _) => OpenSelectedHierarchy();
         _export.Click += async (_, _) => await ExportSelectedAsync();
         _debounce.Tick += (_, _) => { _debounce.Stop(); ApplyFilter(); };
     }
@@ -116,6 +122,16 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         var program = _program();
         string text = await Task.Run(() => AssetPreview.Describe(row, program));
         if (generation == _previewGeneration) _preview.Text = text;
+    }
+
+    private void OpenSelectedHierarchy()
+    {
+        if (_grid.SelectedItem is not AssetRow row)
+        {
+            _status.Text = "select an object to open the hierarchy of its file";
+            return;
+        }
+        _openHierarchy(row);
     }
 
     private async Task ExportSelectedAsync()
