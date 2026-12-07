@@ -1,0 +1,9 @@
+<Window x:Class="CppSpy.App.Dialogs.TypeHierarchyDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Type Hierarchy" Width="620" Height="560" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="12">
+        <TextBox x:Name="Filter" DockPanel.Dock="Top" FontSize="14" MinHeight="28" KeyDown="OnFilterKeyDown"/>
+        <TreeView x:Name="Tree" Margin="0,8,0,0" MouseDoubleClick="OnDoubleClick"/>
+    </DockPanel>
+</Window>

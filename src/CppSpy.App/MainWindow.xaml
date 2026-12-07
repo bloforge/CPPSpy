@@ -132,6 +132,7 @@
                         <MenuItem Command="{x:Static local:AppCommands.IndexFieldAccesses}"/>
                         <MenuItem Command="{x:Static local:AppCommands.MatchBuild}"/>
                         <MenuItem Command="{x:Static local:AppCommands.CompareBuilds}"/>
+                        <MenuItem Command="{x:Static local:MainWindow.ShowTypeHierarchy}"/>
                     </MenuItem>
                     <MenuItem Header="_Export">
                         <MenuItem Header="_C# Code">
