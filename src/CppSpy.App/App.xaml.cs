@@ -1,11 +1,54 @@
 using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows;
 using System.Windows.Data;
+using CppSpy.Core;
+using CppSpy.Core.Cli;
 
 namespace CppSpy.App;
 
 public partial class App : Application
 {
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        var parsed = CommandLine.Parse(e.Args);
+        if (parsed.IsOk && parsed.Value!.Mode == CliMode.Gui)
+        {
+            base.OnStartup(e);
+            return;
+        }
+        Shutdown(RunCommandLine(parsed));
+    }
+
+    private static int RunCommandLine(Result<CliRequest> parsed)
+    {
+        AttachConsole(-1);
+        using var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
+        using var stderr = new StreamWriter(Console.OpenStandardError(), new UTF8Encoding(false)) { AutoFlush = true };
+        if (!parsed.IsOk)
+        {
+            stderr.WriteLine(parsed.Error);
+            stderr.WriteLine(CommandLine.HelpText);
+            return 2;
+        }
+        var request = parsed.Value!;
+        switch (request.Mode)
+        {
+            case CliMode.Help:
+                stdout.WriteLine(CommandLine.HelpText);
+                return 0;
+            case CliMode.Version:
+                stdout.WriteLine(typeof(App).Assembly.GetName().Version?.ToString(3) ?? "unknown");
+                return 0;
+            default:
+                return Task.Run(() => DumpRunner.RunAsync(request.Dump!, stdout, stderr)).GetAwaiter().GetResult();
+        }
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern bool AttachConsole(int processId);
 }
 
 public sealed class BoolToHiddenConverter : IValueConverter
