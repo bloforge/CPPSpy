@@ -99,6 +99,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         var menu = new ContextMenu();
         menu.Items.Add(MenuEntry("Replace from File...", async () => await ReplaceFromFileAsync()));
         menu.Items.Add(MenuEntry("Edit Text...", async () => await EditTextAsync()));
+        menu.Items.Add(MenuEntry("Edit Script Values...", async () => await EditScriptValuesAsync()));
         menu.Items.Add(MenuEntry("Undo Change", UndoChange));
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuEntry("Save Edited File...", async () => await SaveEditsAsync()));
@@ -285,6 +286,42 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         }
         _edits.Stage(row, encoded.Value!);
         Changed($"text of {row.Name} changed");
+    }
+
+    private async Task EditScriptValuesAsync()
+    {
+        if (SelectedRow() is not { } row)
+        {
+            _status.Text = "select an object first";
+            return;
+        }
+        if (row.TypeName != "MonoBehaviour")
+        {
+            _status.Text = "only MonoBehaviour objects have script values";
+            return;
+        }
+        if (_program() is not { } program)
+        {
+            _status.Text = "no il2cpp metadata is loaded, so the fields of the script are not known";
+            return;
+        }
+        var decoded = await Task.Run(() => MonoBehaviourEditor.Decode(row, program));
+        if (!decoded.IsOk)
+        {
+            _status.Text = decoded.Error!;
+            return;
+        }
+        string? json = MultilineDialog.Ask(Window.GetWindow(this), "Edit script values", $"Fields of {row.Name}:",
+            MonoBehaviourReader.WriteJson(decoded.Value!), "arrays keep their length; a reference is fileId and pathId");
+        if (json is null) return;
+        var applied = await Task.Run(() => MonoBehaviourEditor.Apply(row, decoded.Value!, json));
+        if (!applied.IsOk)
+        {
+            _status.Text = applied.Error!;
+            return;
+        }
+        _edits.Stage(row, applied.Value!);
+        Changed($"values of {row.Name} changed");
     }
 
     private void UndoChange()
