@@ -101,7 +101,7 @@ public class TexturePngTests
 
     [Fact]
     public void UnsupportedFormatsSayWhichFormatItIs() =>
-        Assert.Equal("ETC2_RGB textures cannot be decoded yet", TextureDecoder.ToRgba(Texture(45, 4, 4, 8), new byte[8]).Error);
+        Assert.Equal("PVRTC_RGB2 textures cannot be decoded yet", TextureDecoder.ToRgba(Texture(30, 8, 8, 8), new byte[8]).Error);
 
     [Fact]
     public void ExportWritesAPngNamedAfterTheObject()

@@ -23,6 +23,14 @@ internal static class TextureDecoder
         [R8Format] = (1, [0, 0, 0, -1]),
     };
 
+    private static int? AstcBlockSize(int format)
+    {
+        int[] sizes = [4, 5, 6, 8, 10, 12];
+        if (format is >= 48 and <= 59) return sizes[(format - 48) % 6];
+        if (format is >= 66 and <= 71) return sizes[format - 66];
+        return null;
+    }
+
     public static Result<byte[]> ToRgba(TextureInfo texture, ReadOnlySpan<byte> data)
     {
         switch (texture.Format)
@@ -32,6 +40,7 @@ internal static class TextureDecoder
             case Etc2Rgba1Format: return Etc2Decoder.Rgba1(texture.Width, texture.Height, data);
             case Etc2Rgba8Format: return Etc2Decoder.Rgba8(texture.Width, texture.Height, data);
         }
+        if (AstcBlockSize(texture.Format) is { } block) return AstcDecoder.Decode(texture.Width, texture.Height, block, block, data);
         if (!Layouts.TryGetValue(texture.Format, out var layout))
             return Result<byte[]>.Fail($"{TextureFormats.Name(texture.Format)} textures cannot be decoded yet");
         long pixels = (long)texture.Width * texture.Height;
