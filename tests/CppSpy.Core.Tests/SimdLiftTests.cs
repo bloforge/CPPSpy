@@ -1,0 +1,108 @@
+using System.Buffers.Binary;
+using CppSpy.Core.Arch;
+using CppSpy.Core.Decompiler;
+
+namespace CppSpy.Core.Tests;
+
+public class SimdLiftTests
+{
+    private const ulong Base = 0x100000;
+    private const uint Ret = 0xD65F03C0;
+
+    private static BinaryImage Image(uint[] words)
+    {
+        var raw = new byte[words.Length * 4];
+        for (int i = 0; i < words.Length; i++) BinaryPrimitives.WriteUInt32LittleEndian(raw.AsSpan(i * 4), words[i]);
+        return new BinaryImage
+        {
+            Path = "libil2cpp.so",
+            Sections = Array.Empty<Section>(),
+            Segments = new[] { new Segment("LOAD", Base, 0, (ulong)raw.Length, (ulong)raw.Length, "RX") },
+            Imports = Array.Empty<Symbol>(),
+            Exports = Array.Empty<Symbol>(),
+            Raw = raw,
+        };
+    }
+
+    private static IrFunction Lift(params uint[] words)
+    {
+        var result = new Lifter(Image(words)).Lift(Base, (ulong)words.Length * 4);
+        Assert.True(result.IsOk, result.Error);
+        return result.Value!;
+    }
+
+    private static string Mnemonic(uint word)
+    {
+        var instructions = Arm64Disassembler.Disassemble(BitConverter.GetBytes(word), Base);
+        Assert.Single(instructions);
+        return instructions[0].Mnemonic;
+    }
+
+    private static void AssertLifted(uint word)
+    {
+        var function = Lift(word, Ret);
+        Assert.Equal(0, function.Unliftable);
+        Assert.DoesNotContain(function.Blocks.SelectMany(block => block.Stmts), statement => statement is AsmStmt);
+    }
+
+    private static uint[] Evaluate(uint word, Dictionary<int, uint[]> registers)
+    {
+        var function = Lift(word, Ret);
+        var assign = function.Blocks.SelectMany(block => block.Stmts).OfType<Assign>().Single(a => a.Dst.Class == RegClass.Float);
+        var pack = Assert.IsType<Pack>(assign.Value);
+        return pack.Lanes.Select(lane => EvaluateLane(lane, registers)).ToArray();
+    }
+
+    private static uint EvaluateLane(Expr lane, Dictionary<int, uint[]> registers) => lane switch
+    {
+        Lane { Vec: VarRef vec } l => registers[vec.Var.Reg][l.Index],
+        FConst { Value: 0 } => 0,
+        _ => throw new InvalidOperationException($"unexpected lane {lane.GetType().Name}"),
+    };
+
+    private static readonly Dictionary<int, uint[]> Inputs = new()
+    {
+        [1] = new uint[] { 0x1, 0x2, 0x3, 0x4 },
+        [2] = new uint[] { 0xA1, 0xA2, 0xA3, 0xA4 },
+    };
+
+    [Theory]
+    [InlineData(0x4E823820u, "zip1", new uint[] { 0x1, 0xA1, 0x2, 0xA2 })]
+    [InlineData(0x4E827820u, "zip2", new uint[] { 0x3, 0xA3, 0x4, 0xA4 })]
+    [InlineData(0x4E821820u, "uzp1", new uint[] { 0x1, 0x3, 0xA1, 0xA3 })]
+    [InlineData(0x4E825820u, "uzp2", new uint[] { 0x2, 0x4, 0xA2, 0xA4 })]
+    [InlineData(0x4E822820u, "trn1", new uint[] { 0x1, 0xA1, 0x3, 0xA3 })]
+    [InlineData(0x4E826820u, "trn2", new uint[] { 0x2, 0xA2, 0x4, 0xA4 })]
+    [InlineData(0x0E823820u, "zip1", new uint[] { 0x1, 0xA1, 0, 0 })]
+    [InlineData(0x0E827820u, "zip2", new uint[] { 0x2, 0xA2, 0, 0 })]
+    [InlineData(0x0E821820u, "uzp1", new uint[] { 0x1, 0xA1, 0, 0 })]
+    [InlineData(0x0E825820u, "uzp2", new uint[] { 0x2, 0xA2, 0, 0 })]
+    [InlineData(0x0E822820u, "trn1", new uint[] { 0x1, 0xA1, 0, 0 })]
+    [InlineData(0x0E826820u, "trn2", new uint[] { 0x2, 0xA2, 0, 0 })]
+    public void PermuteLanesMatchTheArmManual(uint word, string mnemonic, uint[] expected)
+    {
+        Assert.Equal(mnemonic, Mnemonic(word));
+        AssertLifted(word);
+        var result = Evaluate(word, Inputs);
+        Assert.Equal(expected, result);
+    }
+
+    [Theory]
+    [InlineData(0x6E022020u, "ext", new uint[] { 0x2, 0x3, 0x4, 0xA1 })]
+    [InlineData(0x6E026020u, "ext", new uint[] { 0x4, 0xA1, 0xA2, 0xA3 })]
+    [InlineData(0x2E022020u, "ext", new uint[] { 0x2, 0xA1, 0, 0 })]
+    public void ExtractLanesMatchTheArmManual(uint word, string mnemonic, uint[] expected)
+    {
+        Assert.Equal(mnemonic, Mnemonic(word));
+        AssertLifted(word);
+        Assert.Equal(expected, Evaluate(word, Inputs));
+    }
+
+    [Theory]
+    [InlineData(0x6E021020u)]
+    [InlineData(0x2E024020u)]
+    public void ExtractWithUnalignedOffsetStaysUnlifted(uint word)
+    {
+        Assert.Equal(1, Lift(word, Ret).Unliftable);
+    }
+}

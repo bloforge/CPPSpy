@@ -17,7 +17,7 @@ public sealed class DefaultLiftContext : ILiftContext
     public bool IsFunctionStart(ulong addr) => false;
 }
 
-public sealed class Lifter
+public sealed partial class Lifter
 {
     public const ulong MaxFunctionBytes = 200_000;
     public const string ExceptionName = "__exception";
@@ -1462,6 +1462,8 @@ public sealed class Lifter
 
         if ((word & 0x9F000000) == 0x0E000000)
         {
+            if ((word & 0xBF208C00) == 0x0E000800) return LiftPermute(pc, word);
+            if ((word & 0xBFE08400) == 0x2E000000) return LiftExt(pc, word);
             if ((word & 0x9FE08400) == 0x0E000400)
             {
                 uint imm5 = (word >> 16) & 0x1F, imm4 = (word >> 11) & 0xF;
