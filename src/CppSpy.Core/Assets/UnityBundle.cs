@@ -133,14 +133,22 @@ public sealed class UnityBundle
         var data = new byte[total];
         long source = dataOffset;
         long destination = 0;
-        foreach (var block in blocks)
+        var places = new (long Source, long Destination)[blocks.Count];
+        for (int i = 0; i < places.Length; i++)
         {
-            if (source < 0 || block.Compressed > file.Length - source)
+            if (source < 0 || blocks[i].Compressed > file.Length - source)
                 throw new AssetFormatException("bundle data block runs past the end of the file");
-            byte[] decoded = Decompress(file, source, block.Compressed, block.Decompressed, block.Flags);
-            decoded.CopyTo(data, destination);
-            source += block.Compressed;
-            destination += block.Decompressed;
+            places[i] = (source, destination);
+            source += blocks[i].Compressed;
+            destination += blocks[i].Decompressed;
+        }
+        try
+        {
+            Parallel.For(0, places.Length, i => Decompress(file, places[i].Source, blocks[i].Compressed, blocks[i].Decompressed, blocks[i].Flags).CopyTo(data, places[i].Destination));
+        }
+        catch (AggregateException exception) when (exception.InnerExceptions[0] is AssetFormatException first)
+        {
+            throw new AssetFormatException(first.Message);
         }
         return data;
     }

@@ -30,13 +30,27 @@ public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<st
         }
         foreach (var source in streamSources ?? [])
             if (IsStreamName(source.Name)) streams.TryAdd(Path.GetFileName(source.Name), source);
-        foreach (var (name, bytes) in JoinSplits(assets))
+        var joined = JoinSplits(assets).ToList();
+        OrderedParallel.Run(joined.Count, () => 0, (_, i) => LoadOne(joined[i].Name, joined[i].Bytes), (_, one) =>
         {
-            if (bytes.AsSpan().StartsWith(BundleSignature)) AddBundle(name, bytes, rows, skipped, bundles, streams);
-            else if (IsStreamName(name)) streams.TryAdd(Path.GetFileName(name), StreamSource.FromBytes(Path.GetFileName(name), bytes));
-            else AddSerialized(name, bytes, rows, skipped, reportFailure: true);
-        }
+            rows.AddRange(one.Rows);
+            skipped.AddRange(one.Skipped);
+            bundles.AddRange(one.Bundles);
+            foreach (var (name, source) in one.Streams) streams.TryAdd(name, source);
+        });
         return new AssetCatalog(ResolveScripts(rows), skipped, streams, bundles);
+    }
+
+    private static AssetCatalog LoadOne(string name, byte[] bytes)
+    {
+        var rows = new List<AssetRow>();
+        var skipped = new List<string>();
+        var bundles = new List<(string Name, UnityBundle Bundle)>();
+        var streams = new Dictionary<string, StreamSource>(StringComparer.OrdinalIgnoreCase);
+        if (bytes.AsSpan().StartsWith(BundleSignature)) AddBundle(name, bytes, rows, skipped, bundles, streams);
+        else if (IsStreamName(name)) streams.TryAdd(Path.GetFileName(name), StreamSource.FromBytes(Path.GetFileName(name), bytes));
+        else AddSerialized(name, bytes, rows, skipped, reportFailure: true);
+        return new AssetCatalog(rows, skipped, streams, bundles);
     }
 
     internal static IEnumerable<(string Name, byte[] Bytes)> JoinSplits(IEnumerable<(string Name, byte[] Bytes)> files)

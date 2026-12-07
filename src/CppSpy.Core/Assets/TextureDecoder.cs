@@ -2,6 +2,7 @@ namespace CppSpy.Core.Assets;
 
 internal static class TextureDecoder
 {
+    private const int BandRows = 120;
     private const int Alpha8Format = 1;
     private const int Rgb24Format = 3;
     private const int Rgba32Format = 4;
@@ -38,6 +39,38 @@ internal static class TextureDecoder
     }
 
     public static Result<byte[]> ToRgba(TextureInfo texture, ReadOnlySpan<byte> data)
+    {
+        if (BlockOf(texture.Format) is not { } block || texture.Width < 1 || texture.Height <= BandRows) return DecodeBand(texture, data);
+        int rows = BandRows / block.Side * block.Side;
+        long bandBytes = (long)((texture.Width + block.Side - 1) / block.Side) * (rows / block.Side) * block.Bytes;
+        int bands = (texture.Height + rows - 1) / rows;
+        int lastRows = texture.Height - (bands - 1) * rows;
+        long needed = bandBytes * (bands - 1) + bandBytes / (rows / block.Side) * ((lastRows + block.Side - 1) / block.Side);
+        long size = (long)texture.Width * texture.Height * 4;
+        if (needed > data.Length || size > Array.MaxLength) return DecodeBand(texture, data);
+
+        byte[] source = data[..(int)needed].ToArray();
+        var rgba = new byte[size];
+        var errors = new string?[bands];
+        Parallel.For(0, bands, i =>
+        {
+            int from = (int)(i * bandBytes);
+            int length = (int)Math.Min(bandBytes, needed - from);
+            var part = DecodeBand(texture with { Height = i == bands - 1 ? lastRows : rows }, source.AsSpan(from, length));
+            if (part.IsOk) part.Value!.CopyTo(rgba, (long)i * rows * texture.Width * 4);
+            else errors[i] = part.Error;
+        });
+        return errors.FirstOrDefault(error => error is not null) is { } failure ? Result<byte[]>.Fail(failure) : Result<byte[]>.Ok(rgba);
+    }
+
+    private static (int Side, int Bytes)? BlockOf(int format) => format switch
+    {
+        Etc1Format or Etc2RgbFormat or Etc2Rgba1Format or Dxt1Format => (4, 8),
+        Etc2Rgba8Format or Dxt5Format => (4, 16),
+        _ => AstcBlockSize(format) is { } side ? (side, 16) : null,
+    };
+
+    private static Result<byte[]> DecodeBand(TextureInfo texture, ReadOnlySpan<byte> data)
     {
         switch (texture.Format)
         {

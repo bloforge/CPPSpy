@@ -108,7 +108,7 @@ public partial class MainWindow
         var opened = ApkArchive.Open(archivePath);
         if (!opened.IsOk) return Result<AssetInputs>.Fail(opened.Error!);
         using var archive = opened.Value!;
-        var files = new List<(string, byte[])>();
+        var wanted = new List<string>();
         var streams = new List<StreamSource>();
         foreach (var name in archive.AllFileNames())
         {
@@ -119,12 +119,24 @@ public partial class MainWindow
             }
             else if (AssetCatalog.IsAssetName(name))
             {
-                var read = archive.Read(name);
-                if (read.IsOk) files.Add((name, read.Value!));
+                wanted.Add(name);
             }
         }
+        var contents = new byte[]?[wanted.Count];
+        int readers = wanted.Any(InsideContainer) ? 1 : Math.Min(4, Environment.ProcessorCount);
+        Parallel.For(0, readers, new ParallelOptions { MaxDegreeOfParallelism = readers }, reader =>
+        {
+            var own = reader == 0 ? opened : ApkArchive.Open(archivePath);
+            if (!own.IsOk) return;
+            for (int i = reader; i < contents.Length; i += readers) contents[i] = own.Value!.Read(wanted[i]).Value;
+            if (reader > 0) own.Value!.Dispose();
+        });
+        var files = wanted.Zip(contents).Where(file => file.Second is not null).Select(file => (file.First, file.Second!)).ToList();
         return Result<AssetInputs>.Ok(new AssetInputs(files, streams));
     }
+
+    private static bool InsideContainer(string name) =>
+        Path.GetDirectoryName(name) is { } folder && folder.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(part => ApkArchive.IsArchivePath(part) || part.EndsWith(".obb", StringComparison.OrdinalIgnoreCase));
 
     private static Result<byte[]> ReadArchiveRange(string archivePath, string entry, long offset, int count)
     {

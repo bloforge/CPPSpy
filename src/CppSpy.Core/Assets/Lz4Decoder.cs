@@ -30,7 +30,15 @@ internal static class Lz4Decoder
             int match = (token & 15) + 4;
             if ((token & 15) == 15) match += ReadLength(input, ref src);
             if (match > output.Length - dst) throw new AssetFormatException("lz4 match runs past the output size");
-            for (int i = 0; i < match; i++, dst++) output[dst] = output[dst - offset];
+            if (offset >= match)
+            {
+                output.AsSpan(dst - offset, match).CopyTo(output.AsSpan(dst));
+                dst += match;
+            }
+            else
+            {
+                for (int i = 0; i < match; i++, dst++) output[dst] = output[dst - offset];
+            }
         }
         if (dst != output.Length) throw new AssetFormatException("lz4 block is shorter than its declared size");
         return output;
