@@ -8,18 +8,22 @@ public static class FieldLock
 
     public static Result<List<FieldLockPatch>> Plan(BinaryImage image, Il2CppProgram program, UsageIndex usages, int fieldIndex, string value)
     {
-        if ((program.FieldAttributes(fieldIndex) & 0x50) != 0) return Result<List<FieldLockPatch>>.Fail("static and constant fields cannot be locked yet");
+        ushort attributes = program.FieldAttributes(fieldIndex);
+        if ((attributes & 0x40) != 0) return Result<List<FieldLockPatch>>.Fail("constant fields cannot be locked");
+        bool isStatic = (attributes & 0x10) != 0;
         int owner = program.Index.FieldOwner(fieldIndex);
         if (owner < 0) return Result<List<FieldLockPatch>>.Fail("cannot find the class that owns this field");
         int offset = program.FieldOffset(owner, fieldIndex - program.Meta.Types[owner].FieldStart);
-        if (offset <= 0) return Result<List<FieldLockPatch>>.Fail("this field has no instance offset, so it cannot be locked");
+        if (offset < 0 || (offset == 0 && !isStatic)) return Result<List<FieldLockPatch>>.Fail("this field has no offset, so it cannot be locked");
         var type = program.TypeTable.Get(program.Meta.Fields[fieldIndex].TypeIndex);
         var read = ReadEncoder(type.Code, value);
         if (!read.IsOk) return Result<List<FieldLockPatch>>.Fail(read.Error!);
 
-        var functions = usages.FieldUses(fieldIndex).Select(use => use.Function).Distinct().ToList();
-        if (functions.Count == 0) return Result<List<FieldLockPatch>>.Fail("no code reads or writes this field; run IL2CPP > Index Field Reads and Writes first");
+        var uses = usages.FieldUses(fieldIndex);
+        if (uses.Count == 0) return Result<List<FieldLockPatch>>.Fail("no code reads or writes this field; run IL2CPP > Index Field Reads and Writes first");
+        if (isStatic) return PlanSites(image, uses, offset, read.Value!);
 
+        var functions = uses.Select(use => use.Function).Distinct().ToList();
         var patches = new List<FieldLockPatch>();
         foreach (ulong start in functions)
         {
@@ -27,15 +31,32 @@ public static class FieldLock
             for (ulong address = function.Addr; address + 4 <= function.End; address += 4)
             {
                 if (image.ReadAt(address, 4) is not { Length: 4 } memory) break;
-                uint word = BitConverter.ToUInt32(memory.Span);
-                if (PairStoreWithout(word, offset) is { } single) { patches.Add(new FieldLockPatch(address, BitConverter.GetBytes(single), true)); continue; }
-                if (Decode(word) is not { } access || access.Offset != offset) continue;
-                if (access.IsStore) patches.Add(new FieldLockPatch(address, BitConverter.GetBytes(Nop), true));
-                else if (read.Value!(access) is { } replacement) patches.Add(new FieldLockPatch(address, BitConverter.GetBytes(replacement), false));
+                if (Rewrite(address, BitConverter.ToUInt32(memory.Span), offset, read.Value!) is { } patch) patches.Add(patch);
             }
         }
         if (patches.Count == 0) return Result<List<FieldLockPatch>>.Fail($"no loads or stores at offset 0x{offset:X} were found in the {functions.Count} method(s) that use this field");
         return Result<List<FieldLockPatch>>.Ok(patches);
+    }
+
+    private static Result<List<FieldLockPatch>> PlanSites(BinaryImage image, IReadOnlyList<Use> uses, int offset, Func<Accessed, uint?> read)
+    {
+        var patches = new List<FieldLockPatch>();
+        int missed = 0;
+        foreach (ulong site in uses.Select(use => use.Site).Distinct())
+        {
+            if (image.ReadAt(site, 4) is { Length: 4 } memory && Rewrite(site, BitConverter.ToUInt32(memory.Span), offset, read) is { } patch) patches.Add(patch);
+            else missed++;
+        }
+        if (missed > 0) return Result<List<FieldLockPatch>>.Fail($"{missed} access(es) to this static field at offset 0x{offset:X} are not a plain load or store, so the lock would miss them");
+        return Result<List<FieldLockPatch>>.Ok(patches);
+    }
+
+    internal static FieldLockPatch? Rewrite(ulong address, uint word, int offset, Func<Accessed, uint?> read)
+    {
+        if (PairStoreWithout(word, offset) is { } single) return new FieldLockPatch(address, BitConverter.GetBytes(single), true);
+        if (Decode(word) is not { } access || access.Offset != offset) return null;
+        if (access.IsStore) return new FieldLockPatch(address, BitConverter.GetBytes(Nop), true);
+        return read(access) is { } replacement ? new FieldLockPatch(address, BitConverter.GetBytes(replacement), false) : null;
     }
 
     internal readonly record struct Accessed(int Offset, int Size, bool IsStore, bool IsFloat, int Register, bool Wide);
