@@ -576,8 +576,11 @@ public partial class MainWindow
         if (!loaded.IsOk) { MessageBox.Show(this, loaded.Error, "Cannot check hooks", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
         var keys = new HookKeys(program);
         var failures = new List<string>();
+        var existing = _ws.Hooks().Where(hook => hook.Key.Length > 0).Select(hook => (hook.Kind, hook.Key)).ToHashSet();
+        int replaced = 0;
         foreach (var entry in loaded.Value!)
         {
+            if (entry.Kind != HookKind.Code && existing.Contains((entry.Kind, entry.Key))) { replaced++; continue; }
             var check = CheckPackEntry(program, keys, entry);
             if (!check.IsOk) failures.Add($"{entry.Name}: {check.Error}");
         }
@@ -586,6 +589,7 @@ public partial class MainWindow
         var report = new StringBuilder($"{applicable} of {total} hook(s) would apply to this build. Nothing in the project was changed.\n\n");
         foreach (string failure in failures.Take(25)) report.AppendLine(failure);
         if (failures.Count > 25) report.AppendLine($"and {failures.Count - 25} more");
+        if (replaced > 0) report.AppendLine($"{replaced} of them would replace a hook the project already has; their new values were not checked");
         report.AppendLine().Append("Custom asm and string edits are only checked for their target. Code that does not fit, or a target already patched, is reported when the file is loaded.");
         StatusState.Text = $"{applicable} of {total} hook(s) would apply to this build";
         MessageBox.Show(this, report.ToString(), "Check hooks", MessageBoxButton.OK, MessageBoxImage.Information);
