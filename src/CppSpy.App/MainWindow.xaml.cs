@@ -171,6 +171,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.ExportUnityScripts, async () => await ExportUnityScriptsAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ScanAntiCheat, async () => await ScanAntiCheatAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.IndexFieldAccesses, async () => await IndexFieldAccessesAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);
+        Bind(AppCommands.FindInDecompiledCode, ShowCodeSearch, () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.MatchBuild, async () => await MatchBuildAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);
         Bind(AppCommands.ExportHeader, async () => await ExportTextAsync("il2cpp.h", "il2cpp.h", "C header (*.h)|*.h", headerSource => HeaderExporter.Write(headerSource.Il2Cpp!, headerSource.Decompiler!.Environment.Model)), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportBuildReport, () => ExportBuildReport(), () => _ws?.Il2Cpp is not null);

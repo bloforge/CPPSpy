@@ -119,6 +119,7 @@
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.ScanAntiCheat}"/>
                     <MenuItem Command="{x:Static local:AppCommands.IndexFieldAccesses}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.FindInDecompiledCode}"/>
                     <MenuItem Command="{x:Static local:AppCommands.MatchBuild}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportBuildReport}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportMethodDump}"/>
