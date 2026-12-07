@@ -5,6 +5,27 @@
 - Opening an IL2CPP game whose metadata is missing, unusable or hidden by a protector shows a message that says why names and the C# view are not available. Before, the status bar only said "ready", and once the metadata banner had been dismissed it stayed hidden for every file opened after it.
 - Libraries with most of their section table removed, as some protectors do, have all their data read. Before, a few leftover sections were taken for the whole table, so most strings were missing and the IL2CPP tables could not be found.
 - Large blocks of encrypted data in such a library are named `.encrypted` and are not searched for strings.
+- IL2CPP > Analyze > Compare with Another Build... opens an older build and lists the types, methods, fields and strings that were added, removed or changed. Select one to see the code of both builds side by side. Code that only moved is not listed. The list can be exported as a report.
+- IL2CPP > Analyze > Browse Unity Assets... lists the objects in a game's Unity asset files, with a filter, a preview and an export. For an object that runs a game script, the saved field values are decoded with the game's own types and can be exported as JSON. This needs metadata version 29 or later. Textures are not shown, LZMA bundles are refused, and assets cannot be edited. It has not been tried on a real game.
+- IL2CPP > Analyze > Type Hierarchy... shows the base classes and interfaces of a type, the types that derive from it or implement it, and the overrides of a method. It is also in the right-click menu of the sidebar.
+- Local variables in decompiled C# can be renamed from the right-click menu or with N. The names are saved in the project, and Undo works. Parameters cannot be renamed yet.
+- `CppSpy.exe dump <file> --out <folder>` writes dumps from the command line, without opening the window. `CppSpy.exe --help` lists the options.
+- IL2CPP > Export > Other Tools > Export rizin Script writes names and strings as a script for rizin or radare2. It has not been run in either.
+- `.xapk`, `.apks` and `.apkm` bundles open, and the library and metadata are found inside split APKs, AABs and OBBs. If there are several `libil2cpp.so` files, you are asked which one to open. Before, these bundles were refused.
+- Metadata versions 35 to 37 and 104 to 107 (Unity 6) load. Versions 104 to 107 have not been tested against a real build. Version 108 is refused with a message when it is attached.
+- Metadata versions 38 and 39 read string literals and assemblies correctly, and small builds use the right index sizes. Before, string literals were empty and the assembly fields were shifted.
+- x86_64 libraries open for types, strings, dumps and names. Decompiling, disassembly, patches, hooks and code scans need arm64-v8a code and are off for them. Before, these libraries were refused.
+- A library that was cut short keeps the headers, sections and symbols that fit, with a load warning. Before, one entry past the end of the file dropped all of them.
+- A damaged `.eh_frame` record is skipped on its own. Before, the first bad record dropped every later one, so functions could be missed.
+- Return value hooks accept structs of up to four float or double fields, such as Vector2, Vector3, Color and Quaternion. Type the numbers in order, such as `1, 0.5, 0`. Before, these methods could not be hooked.
+- Cleanup code that only releases resources is decompiled as `finally`. Before, it was written as a `catch` that threw again.
+- Vector shuffles, compares, conversions, rounding, bitwise logic and single-register `ld1` and `st1` are decompiled. Before, each was shown as inline assembly.
+- Export DLLs writes the default values of fields and parameters. Before, constants loaded as zero.
+- Reopening a saved project brings back the function, type and script tabs that were open. Each one loads when you select it.
+- After a patch, only the visible tab is rendered again, and the others when you open them. Before, every open tab was rendered at once.
+- The Pseudo C view and the folding marks in code views are worked out in the background. Before, opening a large function or type could freeze the window.
+- The decompiler keeps the last 256 managed methods and the last 256 native functions in memory. Before, it kept every one you opened.
+- Opening a large library is faster. On 100 MB of synthetic code, cross-references took 2.0 seconds instead of 10.3, strings 1.6 instead of 3.0, and the search index, which is built in the background, 47 instead of 69.
 
 ## 0.9.0 - 2026-12-07
 
