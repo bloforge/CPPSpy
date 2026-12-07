@@ -53,6 +53,8 @@ public sealed class SerializedFile
 
     internal long ObjectTableOffset { get; private init; }
 
+    internal byte[] RawBytes => _data;
+
     public static byte[] JoinSplitParts(IReadOnlyList<byte[]> parts)
     {
         var joined = new byte[parts.Sum(p => (long)p.Length)];
