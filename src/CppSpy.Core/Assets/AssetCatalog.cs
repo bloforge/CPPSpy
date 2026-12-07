@@ -14,7 +14,7 @@ public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<st
 
     public static bool IsAssetName(string name) => AssetNamePattern.IsMatch(Path.GetFileName(name));
 
-    public static bool IsStreamName(string name) => Path.GetFileName(name).EndsWith(".resS", StringComparison.OrdinalIgnoreCase);
+    public static bool IsStreamName(string name) => Path.GetExtension(name).ToLowerInvariant() is ".ress" or ".resource";
 
     public static AssetCatalog Load(IEnumerable<(string Name, byte[] Bytes)> files, IEnumerable<StreamSource>? streamSources = null)
     {
@@ -32,7 +32,8 @@ public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<st
             if (IsStreamName(source.Name)) streams.TryAdd(Path.GetFileName(source.Name), source);
         foreach (var (name, bytes) in JoinSplits(assets))
         {
-            if (bytes.AsSpan().StartsWith(BundleSignature)) AddBundle(name, bytes, rows, skipped, bundles);
+            if (bytes.AsSpan().StartsWith(BundleSignature)) AddBundle(name, bytes, rows, skipped, bundles, streams);
+            else if (IsStreamName(name)) streams.TryAdd(Path.GetFileName(name), StreamSource.FromBytes(Path.GetFileName(name), bytes));
             else AddSerialized(name, bytes, rows, skipped, reportFailure: true);
         }
         return new AssetCatalog(ResolveScripts(rows), skipped, streams, bundles);
@@ -83,7 +84,7 @@ public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<st
             .ToList();
     }
 
-    private static void AddBundle(string name, byte[] bytes, List<AssetRow> rows, List<string> skipped, List<(string Name, UnityBundle Bundle)> bundles)
+    private static void AddBundle(string name, byte[] bytes, List<AssetRow> rows, List<string> skipped, List<(string Name, UnityBundle Bundle)> bundles, Dictionary<string, StreamSource> streams)
     {
         var opened = UnityBundle.Open(bytes);
         if (!opened.IsOk)
@@ -95,6 +96,13 @@ public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<st
         bundles.Add((name, bundle));
         for (int i = 0; i < bundle.Entries.Count; i++)
         {
+            if (IsStreamName(bundle.Entries[i].Name))
+            {
+                int index = i;
+                string entry = Path.GetFileName(bundle.Entries[i].Name);
+                streams.TryAdd(entry, new StreamSource(entry, bundle.Entries[i].Size, (offset, count) => bundle.ReadRange(index, offset, count)));
+                continue;
+            }
             var read = bundle.Read(i);
             if (!read.IsOk) continue;
             AddSerialized($"{name}/{bundle.Entries[i].Name}", read.Value!, rows, skipped, reportFailure: false);

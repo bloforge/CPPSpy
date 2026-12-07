@@ -111,6 +111,21 @@ public class BundleWriterTests
     }
 
     [Fact]
+    public void PartOfAnEntryIsRead()
+    {
+        var bundle = UnityBundle.Open(BuildTwoEntries()).Value!;
+
+        Assert.Equal(Bytes("12"), bundle.ReadRange(1, 1, 2).Value);
+        Assert.False(bundle.ReadRange(1, 3, 2).IsOk);
+    }
+
+    [Theory]
+    [InlineData("assets/bin/Data/sharedassets0.assets.resS", true)]
+    [InlineData("assets/bin/Data/sharedassets0.resource", true)]
+    [InlineData("assets/bin/Data/sharedassets0.assets", false)]
+    public void StreamFilesAreRecognised(string name, bool expected) => Assert.Equal(expected, AssetCatalog.IsStreamName(name));
+
+    [Fact]
     public void EntryIndexOutOfRangeIsRefused()
     {
         var result = BundleWriter.Replace(UnityBundle.Open(BuildTwoEntries()).Value!, new Dictionary<int, byte[]> { [5] = Bytes("x") });

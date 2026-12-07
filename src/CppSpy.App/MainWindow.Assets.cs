@@ -143,7 +143,7 @@ public partial class MainWindow
         string folder = Path.GetDirectoryName(path) ?? "";
         string scripts = Path.Combine(folder, "globalgamemanagers.assets");
         if (File.Exists(scripts) && !paths.Contains(scripts, StringComparer.OrdinalIgnoreCase)) paths.Add(scripts);
-        var streams = Directory.EnumerateFiles(folder, "*.resS").Select(file => new StreamSource(Path.GetFileName(file), new FileInfo(file).Length, (offset, count) => ReadFileRange(file, offset, count))).ToList();
+        var streams = Directory.EnumerateFiles(folder).Where(AssetCatalog.IsStreamName).Select(file => new StreamSource(Path.GetFileName(file), new FileInfo(file).Length, (offset, count) => ReadFileRange(file, offset, count))).ToList();
         try
         {
             var files = paths.Select(file => (Path.GetFileName(file), File.ReadAllBytes(file))).ToList();

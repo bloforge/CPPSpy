@@ -48,6 +48,14 @@ public sealed class UnityBundle
         return Result<byte[]>.Ok(_data.AsSpan((int)entry.Offset, (int)entry.Size).ToArray());
     }
 
+    public Result<byte[]> ReadRange(int index, long offset, int count)
+    {
+        if ((uint)index >= (uint)Entries.Count) return Result<byte[]>.Fail("bundle entry index is out of range");
+        var entry = Entries[index];
+        if (offset < 0 || count < 0 || offset > entry.Size - count) return Result<byte[]>.Fail($"the range asked for is outside '{entry.Name}'");
+        return Result<byte[]>.Ok(_data.AsSpan((int)(entry.Offset + offset), count).ToArray());
+    }
+
     private static UnityBundle Parse(byte[] file)
     {
         var header = new ByteCursor(file, 0, file.Length, true);
