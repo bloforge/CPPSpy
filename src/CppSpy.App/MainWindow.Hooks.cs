@@ -505,50 +505,90 @@ public partial class MainWindow
     private Result<bool> ApplyNewPackEntry(Il2CppProgram program, HookKeys keys, HookPackEntry entry)
     {
         if (_ws is null) return Result<bool>.Fail("nothing is open");
-        Result<HookPlan> plan;
         switch (entry.Kind)
         {
-            case HookKind.Method:
-                if (keys.FindMethod(entry.Key) is not { } returnMethod) return Result<bool>.Fail("method not found in this build");
-                plan = PlanReturn(program, program.Methods[returnMethod], entry.Input);
-                break;
             case HookKind.Custom:
                 if (keys.FindMethod(entry.Key) is not { } customMethod) return Result<bool>.Fail("method not found in this build");
                 var method = program.Methods[customMethod];
                 if (method.Address == 0) return Result<bool>.Fail("the method has no code in this build");
                 var custom = _ws.AddCustomHook(method.Address, method.Name, entry.Input, entry.Key);
                 return custom.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(custom.Error!);
-            case HookKind.Property:
-                if (keys.FindProperty(entry.Key) is not { } property) return Result<bool>.Fail("property not found in this build");
-                plan = PlanProperty(program, property.TypeDef, property.Property, entry.Input);
-                break;
-            case HookKind.Field:
-                if (keys.FindField(entry.Key) is not { } field) return Result<bool>.Fail("field not found in this build");
-                if (_ws.CurrentUsages is not { HasFieldAccesses: true } usages) return Result<bool>.Fail("field reads and writes are not indexed");
-                plan = PlanField(program, usages, field, entry.Input);
-                break;
-            case HookKind.Script:
-                if (keys.FindType(entry.Key) is not { } typeDef) return Result<bool>.Fail("class not found in this build");
-                plan = PlanScript(program, typeDef);
-                break;
-            case HookKind.Callbacks:
-                if (keys.FindType(entry.Key) is not { } callbackType) return Result<bool>.Fail("class not found in this build");
-                plan = PlanCallbacks(program, callbackType, entry.Input);
-                break;
-            case HookKind.Calls:
-                if (keys.FindMethod(entry.Key) is not { } calledMethod) return Result<bool>.Fail("method not found in this build");
-                plan = PlanCalls(program, program.Methods[calledMethod], entry.Input);
-                break;
             case HookKind.Literal:
                 if (keys.FindLiteral(entry.Key) is not { } literal) return Result<bool>.Fail("string not found in this build");
                 var replaced = _ws.ReplaceLiteral(literal, entry.Input);
                 return replaced.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(replaced.Error!);
-            default:
-                return Result<bool>.Fail("edited code is tied to the build it was made for");
         }
+        var plan = PlanPackEntry(program, keys, entry);
         if (!plan.IsOk) return Result<bool>.Fail(plan.Error!);
         var result = _ws.ApplyHook(entry.Kind, plan.Value!.Name, plan.Value.Detail, plan.Value.Target, plan.Value.Writes, plan.Value.Key, plan.Value.Input);
         return result.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(result.Error!);
+    }
+
+    private Result<HookPlan> PlanPackEntry(Il2CppProgram program, HookKeys keys, HookPackEntry entry)
+    {
+        switch (entry.Kind)
+        {
+            case HookKind.Method:
+                if (keys.FindMethod(entry.Key) is not { } returnMethod) return Result<HookPlan>.Fail("method not found in this build");
+                return PlanReturn(program, program.Methods[returnMethod], entry.Input);
+            case HookKind.Property:
+                if (keys.FindProperty(entry.Key) is not { } property) return Result<HookPlan>.Fail("property not found in this build");
+                return PlanProperty(program, property.TypeDef, property.Property, entry.Input);
+            case HookKind.Field:
+                if (keys.FindField(entry.Key) is not { } field) return Result<HookPlan>.Fail("field not found in this build");
+                if (_ws?.CurrentUsages is not { HasFieldAccesses: true } usages) return Result<HookPlan>.Fail("field reads and writes are not indexed");
+                return PlanField(program, usages, field, entry.Input);
+            case HookKind.Script:
+                if (keys.FindType(entry.Key) is not { } typeDef) return Result<HookPlan>.Fail("class not found in this build");
+                return PlanScript(program, typeDef);
+            case HookKind.Callbacks:
+                if (keys.FindType(entry.Key) is not { } callbackType) return Result<HookPlan>.Fail("class not found in this build");
+                return PlanCallbacks(program, callbackType, entry.Input);
+            case HookKind.Calls:
+                if (keys.FindMethod(entry.Key) is not { } calledMethod) return Result<HookPlan>.Fail("method not found in this build");
+                return PlanCalls(program, program.Methods[calledMethod], entry.Input);
+            default:
+                return Result<HookPlan>.Fail("edited code is tied to the build it was made for");
+        }
+    }
+
+    private Result<bool> CheckPackEntry(Il2CppProgram program, HookKeys keys, HookPackEntry entry)
+    {
+        switch (entry.Kind)
+        {
+            case HookKind.Custom:
+                if (keys.FindMethod(entry.Key) is not { } customMethod) return Result<bool>.Fail("method not found in this build");
+                return program.Methods[customMethod].Address == 0 ? Result<bool>.Fail("the method has no code in this build") : Result<bool>.Ok(true);
+            case HookKind.Literal:
+                return keys.FindLiteral(entry.Key) is null ? Result<bool>.Fail("string not found in this build") : Result<bool>.Ok(true);
+            default:
+                var plan = PlanPackEntry(program, keys, entry);
+                return plan.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(plan.Error!);
+        }
+    }
+
+    private void CheckHookFile()
+    {
+        if (_ws?.Il2Cpp is not { } program) return;
+        var dialog = new OpenFileDialog { Title = "Check hooks", Filter = "CPPSpy hooks (*.hooks.json)|*.hooks.json|All files (*.*)|*.*" };
+        if (dialog.ShowDialog(this) != true) return;
+        var loaded = Workspace.LoadHookPack(dialog.FileName);
+        if (!loaded.IsOk) { MessageBox.Show(this, loaded.Error, "Cannot check hooks", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        var keys = new HookKeys(program);
+        var failures = new List<string>();
+        foreach (var entry in loaded.Value!)
+        {
+            var check = CheckPackEntry(program, keys, entry);
+            if (!check.IsOk) failures.Add($"{entry.Name}: {check.Error}");
+        }
+        int total = loaded.Value!.Count;
+        int applicable = total - failures.Count;
+        var report = new StringBuilder($"{applicable} of {total} hook(s) would apply to this build. Nothing in the project was changed.\n\n");
+        foreach (string failure in failures.Take(25)) report.AppendLine(failure);
+        if (failures.Count > 25) report.AppendLine($"and {failures.Count - 25} more");
+        report.AppendLine().Append("Custom asm and string edits are only checked for their target. Code that does not fit, or a target already patched, is reported when the file is loaded.");
+        StatusState.Text = $"{applicable} of {total} hook(s) would apply to this build";
+        MessageBox.Show(this, report.ToString(), "Check hooks", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void ExportHookedFiles()
