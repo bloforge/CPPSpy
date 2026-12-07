@@ -338,6 +338,12 @@ public sealed class BodyEmitter
             case TryNode tryNode:
                 _sb.Line("try");
                 WriteBlock(tryNode.Body);
+                if (!_cpp && TryShape.IsFinally(tryNode))
+                {
+                    _sb.Line("finally");
+                    WriteBlock(TryShape.FinallyBody(tryNode));
+                    break;
+                }
                 if (_cpp) _sb.Line(tryNode.Kind == HandlerKind.Catch ? $"catch (Il2CppExceptionWrapper& {Lifter.ExceptionName})" : "catch (...)");
                 else _sb.Line("catch");
                 WriteBlock(tryNode.Handler);
