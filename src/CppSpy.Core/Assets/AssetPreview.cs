@@ -21,6 +21,7 @@ public static class AssetPreview
             "GameObject" => DescribeGameObject(file, obj),
             "Transform" or "RectTransform" => DescribeTransform(file, obj),
             "MonoBehaviour" => DescribeBehaviour(row, program),
+            "Texture2D" => DescribeTexture(row),
             _ => HexDump(file.ObjectBytes(obj).Value ?? [], MaxHexBytes),
         };
     }
@@ -55,6 +56,20 @@ public static class AssetPreview
         if (bytes.Value is not { } value) return bytes.Error!;
         string text = Encoding.UTF8.GetString(value.AsSpan(0, Math.Min(value.Length, MaxTextChars * 4)));
         return text.Length > MaxTextChars ? text[..MaxTextChars] + "\n... (truncated)" : text;
+    }
+
+    private static string DescribeTexture(AssetRow row)
+    {
+        var bytes = row.Serialized.ObjectBytes(row.Object);
+        if (!bytes.IsOk) return bytes.Error!;
+        var read = TextureReader.Read(bytes.Value!, row.Serialized.UnityVersion, row.Serialized.BigEndian);
+        if (!read.IsOk) return read.Error!;
+        var texture = read.Value!;
+        string data = texture.IsStreamed
+            ? $"streamed from {texture.StreamPath} at 0x{texture.StreamOffset:X} ({texture.StreamSize:N0} bytes)"
+            : $"inline, {texture.DataSize:N0} bytes";
+        return $"name: {texture.Name}\nsize: {texture.Width} x {texture.Height}\nformat: {TextureFormats.Name(texture.Format)}\n" +
+               $"mip levels: {texture.MipCount}\nimages: {texture.ImageCount}\ndata: {data}";
     }
 
     private static string DescribeScript(MonoScriptInfo? script) =>
