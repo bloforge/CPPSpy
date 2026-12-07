@@ -18,7 +18,7 @@ public partial class MainWindow
 
         string fieldNote = usages.HasFieldAccesses
             ? $"Field reads and writes come from decompiling {usages.MethodsScanned:N0} methods ({usages.MethodsFailed:N0} could not be decompiled), so a use the decompiler missed is not listed."
-            : "Field reads and writes are not indexed yet: run IL2CPP > Index Field Reads and Writes first. Until then only references to the field's metadata are listed.";
+            : "Field reads and writes are not indexed yet: run IL2CPP > Analyze > Index Field Reads and Writes first. Until then only references to the field's metadata are listed.";
         const string callNote = "Calls and references come from the cross-references: direct calls, tail calls and the metadata slots the code loads. Calls through a vtable or an interface are not listed.";
 
         (string Subject, IReadOnlyList<Use> Uses, string Note)? query = node.Tag switch

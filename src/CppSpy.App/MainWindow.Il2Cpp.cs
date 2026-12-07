@@ -200,7 +200,7 @@ public partial class MainWindow
     {
         if (_ws?.MetadataRecovery is not { Recovered: true } recovery) return;
         string text = "This game's metadata is obfuscated, so it was repaired automatically:\n\n  - " + string.Join("\n  - ", recovery.Notes) +
-                      "\n\nUse IL2CPP > Save Repaired global-metadata.dat to export a clean copy for other tools.";
+                      "\n\nUse IL2CPP > Metadata > Save Repaired global-metadata.dat to export a clean copy for other tools.";
         MessageBox.Show(this, text, "Obfuscated metadata repaired", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 

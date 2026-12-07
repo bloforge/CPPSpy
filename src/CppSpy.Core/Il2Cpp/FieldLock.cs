@@ -20,7 +20,7 @@ public static class FieldLock
         if (!read.IsOk) return Result<List<FieldLockPatch>>.Fail(read.Error!);
 
         var uses = usages.FieldUses(fieldIndex);
-        if (uses.Count == 0) return Result<List<FieldLockPatch>>.Fail("no code reads or writes this field; run IL2CPP > Index Field Reads and Writes first");
+        if (uses.Count == 0) return Result<List<FieldLockPatch>>.Fail("no code reads or writes this field; run IL2CPP > Analyze > Index Field Reads and Writes first");
         if (isStatic) return PlanSites(image, uses, offset, read.Value!);
 
         var functions = uses.Select(use => use.Function).Distinct().ToList();

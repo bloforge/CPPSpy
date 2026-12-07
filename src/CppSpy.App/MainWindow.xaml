@@ -114,33 +114,49 @@
                     <MenuItem Command="{x:Static local:AppCommands.FocusNavigator}"/>
                 </MenuItem>
                 <MenuItem Header="_IL2CPP">
-                    <MenuItem Command="{x:Static local:AppCommands.LoadMetadata}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.SaveRepairedMetadata}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportPatchedMetadata}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.DeobfuscateMetadata}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ApplyDeobfuscationMap}"/>
-                    <Separator/>
-                    <MenuItem Command="{x:Static local:AppCommands.ScanAntiCheat}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.IndexFieldAccesses}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.FindInDecompiledCode}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.MatchBuild}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportBuildReport}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportMethodDump}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportStringLiterals}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportIrDump}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportPseudoC}"/>
-                    <Separator/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportAllScripts}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportUnityScripts}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportDump}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportDumpWithCallers}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportDiffableDump}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportDummyDlls}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportNormalDlls}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportScript}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportHeader}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportIda}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportGhidra}"/>
+                    <MenuItem Header="_Metadata">
+                        <MenuItem Command="{x:Static local:AppCommands.LoadMetadata}"/>
+                        <Separator/>
+                        <MenuItem Command="{x:Static local:AppCommands.DeobfuscateMetadata}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.ApplyDeobfuscationMap}"/>
+                        <Separator/>
+                        <MenuItem Command="{x:Static local:AppCommands.SaveRepairedMetadata}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.ExportPatchedMetadata}"/>
+                    </MenuItem>
+                    <MenuItem Header="_Analyze">
+                        <MenuItem Command="{x:Static local:AppCommands.ScanAntiCheat}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.FindInDecompiledCode}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.IndexFieldAccesses}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.MatchBuild}"/>
+                    </MenuItem>
+                    <MenuItem Header="_Export">
+                        <MenuItem Header="_C# Code">
+                            <MenuItem Command="{x:Static local:AppCommands.ExportAllScripts}"/>
+                            <MenuItem Command="{x:Static local:AppCommands.ExportUnityScripts}"/>
+                            <Separator/>
+                            <MenuItem Command="{x:Static local:AppCommands.ExportDump}"/>
+                            <MenuItem Command="{x:Static local:AppCommands.ExportDumpWithCallers}"/>
+                            <MenuItem Command="{x:Static local:AppCommands.ExportDiffableDump}"/>
+                        </MenuItem>
+                        <MenuItem Header="_DLLs">
+                            <MenuItem Command="{x:Static local:AppCommands.ExportDummyDlls}"/>
+                            <MenuItem Command="{x:Static local:AppCommands.ExportNormalDlls}"/>
+                        </MenuItem>
+                        <MenuItem Header="_Other Tools">
+                            <MenuItem Command="{x:Static local:AppCommands.ExportIda}"/>
+                            <MenuItem Command="{x:Static local:AppCommands.ExportGhidra}"/>
+                            <MenuItem Command="{x:Static local:AppCommands.ExportScript}"/>
+                            <MenuItem Command="{x:Static local:AppCommands.ExportHeader}"/>
+                        </MenuItem>
+                        <MenuItem Header="_Reports and Dumps">
+                            <MenuItem Command="{x:Static local:AppCommands.ExportBuildReport}"/>
+                            <MenuItem Command="{x:Static local:AppCommands.ExportStringLiterals}"/>
+                            <Separator/>
+                            <MenuItem Command="{x:Static local:AppCommands.ExportMethodDump}"/>
+                            <MenuItem Command="{x:Static local:AppCommands.ExportIrDump}"/>
+                            <MenuItem Command="{x:Static local:AppCommands.ExportPseudoC}"/>
+                        </MenuItem>
+                    </MenuItem>
                 </MenuItem>
                 <MenuItem Header="Ho_oks">
                     <MenuItem Command="{x:Static local:AppCommands.ShowHooks}"/>
