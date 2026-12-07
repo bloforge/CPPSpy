@@ -18,6 +18,7 @@ public sealed class SerializedFile
     private const int GameObjectClassId = 1;
     private const uint TypeTreeMagic = 0x7474686d;
     private const int TypeTreeNodeSize = 24;
+    private static readonly HashSet<int> NamedClassIds = [21, 28, 43, 49, 74, 83, 89, 90, 115, 128, 213];
 
     private readonly byte[] _data;
     private readonly Dictionary<long, SerializedObject> _byPathId;
@@ -127,6 +128,50 @@ public sealed class SerializedFile
         catch (AssetFormatException exception)
         {
             return Result<MonoBehaviourInfo>.Fail(exception.Message);
+        }
+    }
+
+    public Result<IReadOnlyList<string>> ComponentNames(SerializedObject obj)
+    {
+        if (obj.ClassId != GameObjectClassId) return Result<IReadOnlyList<string>>.Fail("object is not a GameObject");
+        try
+        {
+            var cursor = ObjectCursor(obj);
+            int count = CheckedCount(cursor, cursor.ReadInt32(), 12);
+            var names = new List<string>(count);
+            for (int i = 0; i < count; i++)
+            {
+                cursor.ReadInt32();
+                long pathId = cursor.ReadInt64();
+                names.Add(_byPathId.TryGetValue(pathId, out var component) ? ClassName(component.ClassId) : $"missing component {pathId}");
+            }
+            return Result<IReadOnlyList<string>>.Ok(names);
+        }
+        catch (AssetFormatException exception)
+        {
+            return Result<IReadOnlyList<string>>.Fail(exception.Message);
+        }
+    }
+
+    public string ObjectName(SerializedObject obj)
+    {
+        try
+        {
+            if (obj.ClassId == GameObjectClassId) return GameObjectName(obj).Value ?? string.Empty;
+            var cursor = ObjectCursor(obj);
+            if (obj.ClassId == MonoBehaviourClassId)
+            {
+                cursor.Skip(12);
+                cursor.ReadByte();
+                cursor.Align4();
+                cursor.Skip(12);
+                return cursor.ReadLengthPrefixedString();
+            }
+            return NamedClassIds.Contains(obj.ClassId) ? cursor.ReadLengthPrefixedString() : string.Empty;
+        }
+        catch (AssetFormatException)
+        {
+            return string.Empty;
         }
     }
 

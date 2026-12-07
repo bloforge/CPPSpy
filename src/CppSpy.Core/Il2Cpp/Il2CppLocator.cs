@@ -85,6 +85,8 @@ public sealed class ApkArchive : IDisposable
         return il2cpp.Count == 0 && libraries.Count == 1 ? libraries[0] : null;
     }
 
+    public IReadOnlyList<string> FileNames() => _zip.Entries.Select(e => e.FullName).ToList();
+
     public string? MetadataEntry()
     {
         const string suffix = "Metadata/global-metadata.dat";
