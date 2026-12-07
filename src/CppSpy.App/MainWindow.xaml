@@ -157,6 +157,9 @@
                 <MenuItem Header="_Analysis">
                     <MenuItem Command="{x:Static local:AppCommands.Cfg}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportDot}"/>
+                    <Separator/>
+                    <MenuItem Command="{x:Static local:AppCommands.CallGraph}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportCallGraph}"/>
                 </MenuItem>
                 <MenuItem Header="_Tools">
                     <MenuItem Command="{x:Static local:AppCommands.ExportPatched}"/>

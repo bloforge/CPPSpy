@@ -155,6 +155,8 @@ public partial class MainWindow : Window
 
         Bind(AppCommands.Cfg, () => { if (CurrentFunctionDocument() is { } d) d.ShowView("graph"); }, () => CurrentFunctionDocument() is not null);
         Bind(AppCommands.ExportDot, () => ExportDot(), () => CurrentFunction() is not null);
+        Bind(AppCommands.CallGraph, async () => await ShowCallGraphAsync(), () => CurrentFunction() is not null);
+        Bind(AppCommands.ExportCallGraph, async () => await ExportCallGraphAsync(), () => CurrentFunction() is not null);
         Bind(AppCommands.Symbols, OpenSymbols, () => HasImage);
 
         Bind(AppCommands.LoadMetadata, async () => await LoadMetadataDialogAsync(), () => HasImage);
