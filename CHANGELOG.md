@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 - 2026-12-07
 
 - The Theme, IL2CPP, Hooks, View and Help menus are grouped into submenus, such as IL2CPP > Metadata, Analyze and Export. Before, each listed every command at once, and IL2CPP showed more than 20.
 - Scan for Anti-Cheat Checks is much faster on large games. It now finds the methods that call a relevant API or use a relevant string first, and decompiles only those, on all but one CPU core. Before, it decompiled every method of every class on one core, which could take many minutes, and after 10 minutes it skipped the methods that were left.
