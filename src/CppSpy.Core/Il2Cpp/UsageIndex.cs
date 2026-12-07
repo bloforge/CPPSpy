@@ -80,7 +80,7 @@ public sealed class UsageIndex
         var options = new ParallelOptions { CancellationToken = cancellationToken, MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 1) };
         Parallel.ForEach(methods, options, methodIndex =>
         {
-            if (!TryLower(lifter, methodIndex, out var function)) Interlocked.Increment(ref failed);
+            if (!TryLower(lifter, methodIndex, cancellationToken, out var function)) Interlocked.Increment(ref failed);
             else CollectFieldAccesses(function!, found);
             int count = Interlocked.Increment(ref done);
             if (count % 500 == 0) progress?.Report($"scanning field accesses: {count:N0} of {methods.Count:N0} methods");
@@ -94,12 +94,12 @@ public sealed class UsageIndex
         MethodsFailed = failed;
     }
 
-    private static bool TryLower(MethodLifter lifter, int methodIndex, out IrFunction? function)
+    private static bool TryLower(MethodLifter lifter, int methodIndex, CancellationToken cancellationToken, out IrFunction? function)
     {
         function = null;
         try
         {
-            var lowered = lifter.Lower(methodIndex);
+            var lowered = DecompileBudget.Run(DecompileBudget.PerMethod, cancellationToken, () => lifter.Lower(methodIndex));
             if (!lowered.IsOk) return false;
             function = lowered.Value!.Fn;
             return true;
