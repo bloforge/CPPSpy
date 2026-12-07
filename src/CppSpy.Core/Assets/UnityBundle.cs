@@ -12,10 +12,11 @@ public sealed class UnityBundle
 
     private readonly byte[] _data;
 
-    private UnityBundle(string signature, uint formatVersion, string engineVersion, byte[] data, IReadOnlyList<BundleEntry> entries)
+    private UnityBundle(string signature, uint formatVersion, string playerVersion, string engineVersion, byte[] data, IReadOnlyList<BundleEntry> entries)
     {
         Signature = signature;
         FormatVersion = formatVersion;
+        PlayerVersion = playerVersion;
         EngineVersion = engineVersion;
         _data = data;
         Entries = entries;
@@ -24,6 +25,8 @@ public sealed class UnityBundle
     public string Signature { get; }
 
     public uint FormatVersion { get; }
+
+    public string PlayerVersion { get; }
 
     public string EngineVersion { get; }
 
@@ -51,7 +54,7 @@ public sealed class UnityBundle
         string signature = header.ReadNullTerminated();
         if (signature != "UnityFS") throw new AssetFormatException($"'{signature}' bundles are not supported");
         uint formatVersion = header.ReadUInt32();
-        header.ReadNullTerminated();
+        string playerVersion = header.ReadNullTerminated();
         string engineVersion = header.ReadNullTerminated();
         long totalSize = header.ReadInt64();
         long compressedInfoSize = header.ReadUInt32();
@@ -77,7 +80,7 @@ public sealed class UnityBundle
             if (entry.Offset < 0 || entry.Size < 0 || entry.Offset > data.Length - entry.Size)
                 throw new AssetFormatException($"bundle entry '{entry.Name}' runs past the data");
 
-        return new UnityBundle(signature, formatVersion, engineVersion, data, entries);
+        return new UnityBundle(signature, formatVersion, playerVersion, engineVersion, data, entries);
     }
 
     private static (List<(long Decompressed, long Compressed, uint Flags)> Blocks, List<BundleEntry> Entries) ReadBlockAndDirectoryInfo(byte[] info)
