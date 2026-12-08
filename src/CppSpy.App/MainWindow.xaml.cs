@@ -86,10 +86,12 @@ public partial class MainWindow : Window
         Welcome.OpenRequested += async () => await OpenBinaryDialogAsync();
         Welcome.OpenProjectRequested += async () => await OpenProjectDialogAsync();
         Welcome.RecentRequested += async path => await OpenPathAsync(path);
+        Welcome.RecoverRequested += async path => await OpenPathAsync(path);
         ConsolePane.Attach(null);
         UpdateProjectStatus();
         RefreshRecentMenu();
         Welcome.SetRecent(_settings.Recent);
+        Welcome.SetRecovery(_settings.ExitedCleanly ? null : _settings.OpenedPath);
         ApplyThemeSetting(_settings.Theme);
         BuildBackgroundMenu();
         ApplyBackground();
@@ -300,6 +302,8 @@ public partial class MainWindow : Window
             bool repairEmbeddedMetadata = result.Value!.NeedsMetadata && result.Value.MetadataBytes is not null;
             ShowWorkspace(result.Value!);
             _settings.AddRecent(path);
+            _settings.OpenedPath = path;
+            _settings.ExitedCleanly = false;
             _settings.Save();
             RefreshRecentMenu();
             Welcome.SetRecent(_settings.Recent);
@@ -485,6 +489,7 @@ public partial class MainWindow : Window
         if (SidebarColumn.Width.Value > 0) _settings.SidebarWidth = SidebarColumn.Width.Value;
         _settings.ShowXRefs = XRefMenu.IsChecked;
         if (XRefMenu.IsChecked && XRefColumn.Width.Value > 0) _settings.XRefWidth = XRefColumn.Width.Value;
+        _settings.ExitedCleanly = true;
         _settings.Save();
         _ws?.Dispose();
     }
