@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -151,14 +152,35 @@ public partial class CodeView : UserControl
 
     private void OnPreviewRightDown(object sender, MouseButtonEventArgs e)
     {
-        if (RefAtMouse(e) is not { Kind: RefKind.Variable } reference)
+        var menu = new ContextMenu();
+        if (RefAtMouse(e) is { Kind: RefKind.Variable } reference)
         {
-            Editor.ContextMenu = null;
-            return;
+            var rename = new MenuItem { Header = "Rename Variable..." };
+            rename.Click += (_, _) => RequestRename(reference);
+            menu.Items.Add(rename);
         }
-        var item = new MenuItem { Header = "Rename Variable..." };
-        item.Click += (_, _) => RequestRename(reference);
-        Editor.ContextMenu = new ContextMenu { Items = { item } };
+        var plain = new MenuItem { Header = "Plain Text" };
+        plain.Click += (_, _) => CopyAs(markdown: false);
+        var markdownItem = new MenuItem { Header = "Markdown Code Block" };
+        markdownItem.Click += (_, _) => CopyAs(markdown: true);
+        menu.Items.Add(new MenuItem { Header = "Copy As", Items = { plain, markdownItem } });
+        var goTo = new MenuItem { Header = "Go to Line..." };
+        goTo.Click += (_, _) => GoToLine();
+        menu.Items.Add(goTo);
+        Editor.ContextMenu = menu;
+    }
+
+    private void CopyAs(bool markdown)
+    {
+        string code = Editor.SelectedText.Length > 0 ? Editor.SelectedText : Editor.Text;
+        try
+        {
+            Clipboard.SetText(markdown ? CodeClipboard.Markdown(code, _language) : code);
+        }
+        catch (ExternalException exception)
+        {
+            MessageBox.Show(Window.GetWindow(this), exception.Message, "Cannot copy", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void GoToLine()
