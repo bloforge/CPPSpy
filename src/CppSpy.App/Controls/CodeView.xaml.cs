@@ -20,6 +20,7 @@ public partial class CodeView : UserControl
     private CodeRef? _hover;
     private FoldingManager? _folding;
     private CodeAnchor? _pendingAnchor;
+    private CodeRef? _caret;
     private readonly RefColorizer _colorizer;
     private string _language = "C#";
 
@@ -36,6 +37,7 @@ public partial class CodeView : UserControl
         Editor.TextArea.TextView.MouseLeave += (_, _) => SetHover(null);
         Editor.TextArea.PreviewMouseLeftButtonDown += OnMouseDown;
         Editor.TextArea.PreviewKeyDown += OnKeyDown;
+        Editor.TextArea.Caret.PositionChanged += OnCaretMoved;
         Editor.PreviewMouseRightButtonDown += OnPreviewRightDown;
         PreviewKeyUp += (_, e) => { if (e.Key is Key.LeftCtrl or Key.RightCtrl) SetHover(null); };
 
@@ -132,9 +134,40 @@ public partial class CodeView : UserControl
         }
     }
 
+    private void OnCaretMoved(object? sender, EventArgs e)
+    {
+        var next = _doc?.RefAt(Editor.CaretOffset) is { Kind: not RefKind.Address } reference ? reference : (CodeRef?)null;
+        if (next.Equals(_caret)) return;
+        _caret = next;
+        Editor.TextArea.TextView.Redraw();
+    }
+
+    private void ShowUses(CodeRef reference)
+    {
+        if (_doc is null) return;
+        var uses = CodeUses.Of(_doc, reference);
+        var labels = new List<string>();
+        for (int i = 0; i < uses.Count; i++)
+        {
+            var line = Editor.Document.GetLineByOffset(uses[i].Start);
+            labels.Add($"{i + 1}. line {line.LineNumber}: {Editor.Document.GetText(line.Offset, line.Length).Trim()}");
+        }
+        string name = reference.Name ?? "this name";
+        var dialog = new ListChoiceDialog("Find Uses", $"{uses.Count} use(s) of {name}", labels) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true || dialog.Selected is not { } chosen) return;
+        var target = uses[labels.IndexOf(chosen)];
+        ScrollToOffset(target.Start, select: false);
+        Editor.Select(target.Start, target.Length);
+    }
+
     private void OnKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.F12 && _doc?.RefAt(Editor.CaretOffset) is { } reference)
+        if (e.Key == Key.F12 && Keyboard.Modifiers == ModifierKeys.Shift && _doc?.RefAt(Editor.CaretOffset) is { Kind: not RefKind.Address } symbol)
+        {
+            e.Handled = true;
+            ShowUses(symbol);
+        }
+        else if (e.Key == Key.F12 && _doc?.RefAt(Editor.CaretOffset) is { } reference)
         {
             e.Handled = true;
             RefActivated?.Invoke(reference);
@@ -231,6 +264,7 @@ public partial class CodeView : UserControl
     private void ReplaceText(string text, bool fold)
     {
         _foldGeneration++;
+        _caret = null;
         if (_folding is not null) FoldingManager.Uninstall(_folding);
         _folding = null;
         Editor.Document = new TextDocument(text);
@@ -327,11 +361,13 @@ public partial class CodeView : UserControl
                 int start = Math.Max(reference.Start, line.Offset), end = Math.Min(reference.Start + reference.Length, line.EndOffset);
                 if (end <= start) continue;
                 bool hovered = _owner._hover == reference;
+                bool sameAsCaret = _owner._caret is { } caret && CodeUses.SameSymbol(reference, caret);
                 var brush = RefBrush(reference.Kind);
                 ChangeLinePart(start, end, element =>
                 {
                     element.TextRunProperties.SetForegroundBrush(brush);
                     if (hovered) element.TextRunProperties.SetTextDecorations(TextDecorations.Underline);
+                    if (sameAsCaret) element.TextRunProperties.SetBackgroundBrush(ThemeBus.IsDark ? Palette.DarkUse : Palette.LightUse);
                 });
             }
         }
@@ -360,6 +396,8 @@ public partial class CodeView : UserControl
         private static Brush Solid(byte red, byte green, byte blue) { var brush = new SolidColorBrush(Color.FromRgb(red, green, blue)); brush.Freeze(); return brush; }
         public static readonly Brush DarkType = Solid(0x4E, 0xC9, 0xB0), DarkMethod = Solid(0xDC, 0xDC, 0xAA), DarkField = Solid(0x9C, 0xDC, 0xFE),
             DarkEvent = Solid(0xC5, 0x86, 0xC0), DarkAddress = Solid(0xB5, 0xCE, 0xA8);
+        public static readonly Brush DarkUse = Tint(0x66, 0x26, 0x4F, 0x78), LightUse = Tint(0x66, 0xAD, 0xD6, 0xFF);
+        private static Brush Tint(byte alpha, byte red, byte green, byte blue) { var brush = new SolidColorBrush(Color.FromArgb(alpha, red, green, blue)); brush.Freeze(); return brush; }
         public static readonly Brush LightType = Solid(0x26, 0x7F, 0x99), LightMethod = Solid(0x79, 0x5E, 0x26), LightField = Solid(0x00, 0x10, 0x80),
             LightEvent = Solid(0xAF, 0x00, 0xDB), LightAddress = Solid(0x09, 0x86, 0x58);
     }
