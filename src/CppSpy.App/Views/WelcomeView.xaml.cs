@@ -12,6 +12,16 @@ public partial class WelcomeView : UserControl
     public event Action? OpenRequested;
     public event Action? OpenProjectRequested;
     public event Action<string>? RecentRequested;
+    public event Action<string>? RecoverRequested;
+
+    private string? _recoveryPath;
+
+    public void SetRecovery(string? path)
+    {
+        _recoveryPath = path is not null && File.Exists(path) ? path : null;
+        RecoveryName.Text = _recoveryPath is null ? "" : PathDisplay.Mask(_recoveryPath);
+        RecoveryPanel.Visibility = _recoveryPath is null ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     public void SetRecent(IEnumerable<string> paths)
     {
@@ -23,6 +33,11 @@ public partial class WelcomeView : UserControl
 
     private void OnOpen(object sender, RoutedEventArgs e) => OpenRequested?.Invoke();
     private void OnOpenProject(object sender, RoutedEventArgs e) => OpenProjectRequested?.Invoke();
+
+    private void OnRecover(object sender, RoutedEventArgs e)
+    {
+        if (_recoveryPath is not null && File.Exists(_recoveryPath)) RecoverRequested?.Invoke(_recoveryPath);
+    }
 
     private void OnRecent(object sender, RoutedEventArgs e)
     {

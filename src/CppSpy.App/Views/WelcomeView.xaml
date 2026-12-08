@@ -22,6 +22,15 @@
                 </Button>
             </UniformGrid>
 
+            <Border x:Name="RecoveryPanel" Visibility="Collapsed" Margin="0,0,0,28" Padding="16,14" BorderThickness="1"
+                    BorderBrush="#59FFFFFF" CornerRadius="2">
+                <StackPanel>
+                    <TextBlock Text="CPPSpy did not close cleanly last time" FontWeight="SemiBold" FontSize="14"/>
+                    <TextBlock x:Name="RecoveryName" TextWrapping="Wrap" Margin="0,4,0,10"/>
+                    <Button Content="Reopen what was open" Click="OnRecover" HorizontalAlignment="Left"/>
+                </StackPanel>
+            </Border>
+
             <TextBlock x:Name="RecentTitle" Text="Recent" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,8"/>
             <ItemsControl x:Name="RecentList">
                 <ItemsControl.ItemTemplate>

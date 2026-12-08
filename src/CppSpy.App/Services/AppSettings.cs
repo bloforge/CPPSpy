@@ -30,6 +30,8 @@ public sealed class AppSettings
     public string? AnnouncementHash { get; set; }
     public bool CheckForUpdates { get; set; } = true;
     public string? DismissedUpdate { get; set; }
+    public string? OpenedPath { get; set; }
+    public bool ExitedCleanly { get; set; } = true;
 
     private static string Folder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CPPSpy");
