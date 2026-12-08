@@ -41,7 +41,7 @@ public sealed class SoundViewer : IAssetViewer
 
     private static void Step(AssetViewContext context, int direction)
     {
-        var rows = context.Catalog.Rows;
+        var rows = context.Shown?.Invoke() ?? context.Catalog.Rows;
         int index = -1;
         for (int i = 0; i < rows.Count && index < 0; i++)
             if (ReferenceEquals(rows[i], context.Row)) index = i;

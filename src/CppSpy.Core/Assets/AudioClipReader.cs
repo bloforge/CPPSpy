@@ -102,6 +102,8 @@ public static class AudioClipReader
             case Fsb5.Format.Pcm32: width = 32; break;
             case Fsb5.Format.PcmFloat: width = 32; isFloat = true; break;
             case Fsb5.Format.Vorbis: return VorbisExport(data, sample);
+            case Fsb5.Format.ImaAdpcm: return Decoded(AdpcmImaDecoder.DecodeToWav(sample.Data, sample.Channels, sample.Frequency, (int)Math.Min(sample.Frames, int.MaxValue)), ".wav", data);
+            case Fsb5.Format.Mpeg: return Decoded(FsbMpegCleaner.Clean(sample.Data, sample.Channels), ".mp3", data);
             default:
                 return Result<Export>.Ok(new Export(data, ".fsb",
                     $"{Fsb5.Describe(bank.Format)} audio is not decoded here. The fsb bank was written as it is; open it with another tool, such as fsbext or vgmstream"));
@@ -111,6 +113,9 @@ public static class AudioClipReader
         var wav = WaveWriter.Write(sample.Channels, sample.Frequency, width, isFloat, sample.Data.AsSpan(0, length));
         return wav.IsOk ? Result<Export>.Ok(new Export(wav.Value!, ".wav", null)) : Result<Export>.Fail(wav.Error!);
     }
+
+    private static Result<Export> Decoded(Result<byte[]> decoded, string extension, byte[] bank) =>
+        decoded.IsOk ? Result<Export>.Ok(new Export(decoded.Value!, extension, null)) : Result<Export>.Ok(new Export(bank, ".fsb", $"{decoded.Error}. The fsb bank was written as it is"));
 
     private static Result<Export> VorbisExport(byte[] bank, Fsb5.Sample sample)
     {
