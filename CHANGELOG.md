@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+- Switching a type, script or function view to C++ no longer closes the app. Before, code folding stayed on the old text and the next redraw failed.
+- Backgrounds show again when the wallpaper intensity was saved as 0%. The slider now starts at 10%. Before, every background was drawn fully transparent.
+- Textures from Unity 2022.2 and later, including Unity 6, are read correctly. Before, most of them could not be shown.
+- Large `data.unity3d` files are read in parts. Before, the whole file was unpacked into memory, and files over 2 GB were refused.
+- The asset browser opens on pictures, sounds, models, text, scripts, scenes and other, with counts. Pictures show as a grid of thumbnails, sounds with their length and format, and models with their size. You can filter by file and size, and export everything that is shown.
+- The picture viewer zooms and pans, shows single channels, mip levels, cubemap faces and normal maps, reads the colour under the mouse, copies, and saves PNG, JPG and TGA. Double-click opens a picture in its own tab.
+- Sprites are cut out of their texture, shown and exported.
+- More texture formats are read: BC4, BC5, BC6H, BC7, EAC, 16-bit, float, half and crunched, and cubemaps, texture arrays and 3D textures. Crunched textures and texture arrays have not been tested on a real file, and 3D textures from Unity 6 are refused.
+- Sounds play in the asset browser, with a waveform, loop, volume and keyboard control. Vorbis sounds are decoded, and one or many sounds are saved as WAV or OGG. Before, Vorbis sounds could only be saved as FSB files.
+- Video clips play in the asset browser and can be saved.
+- Models show in 3D with their textures, wireframe, normals and skeleton. Selecting a game object shows all of its parts. Compressed meshes are read.
+- Models, characters with bones, selected objects and whole scenes are exported as glTF (`.glb`) with materials and textures.
+- IL2CPP > Analyze > Browse Scenes... lists the scenes of a game by name. The scene tree has a search box and an inspector that shows every component with its values and follows references into other files.
+- Cameras, lights, colliders, shaders, project settings and most other Unity objects show their values, for Unity 2019.4 to 6. Before, they showed as hex. An object that does not match its layout is reported and not shown wrong.
+- Materials, animations, animator controllers, physics materials, tags and layers have their own views. Every Unity class has its name. Before, most showed a number such as `class 64`.
+- Textures can be replaced with a PNG or JPG, and sounds with a WAV. Save as New APK... writes a copy of the package with the changes. It must be signed with another tool, and it has not been tested in a running game. The changes button lists unsaved changes with undo.
+- IL2CPP > Analyze > Find in Unity Assets... searches names, text, script values and bytes. Strings in Unity Assets... lists all readable text and marks webhooks and keys. Size and Duplicates Report... shows the largest and duplicate assets.
+- Parameters can be renamed with N, as local variables can, in C# and C++ views. Exports keep the original names.
+- Code views have Go to Line (Ctrl+G) and Copy As, and mark the other uses of the name under the cursor. Shift+F12 lists them. Switching between C# and C++ keeps your place.
+- Light mode is readable. Before, text stayed white. There is an accent colour for the whole app, four new code colour schemes, a star colour, dim and panel sliders with a live preview, and a background picker with thumbnails.
+- An unexpected error shows a window with details to copy, and the app keeps running. Help > Open Crash Log opens the log. After a crash, the welcome page offers to reopen the last file. Before, the app closed.
+- Opening another file frees the assets of the previous one. Before, they stayed in memory.
+
 ## 1.0.0 - 2026-12-07
 
 - Scan for Anti-Cheat Checks no longer gets stuck near the end. If a method cannot be decompiled within 10 seconds, its machine code is checked for the same signals instead, so no method is skipped. The status bar shows which class is being checked, and Cancel works at once. Before, one very large method could run without end.
