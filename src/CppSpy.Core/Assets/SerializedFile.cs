@@ -17,6 +17,11 @@ public sealed class SerializedFile
     private const int TextAssetClassId = 49;
     private const int GameObjectClassId = 1;
     private static readonly HashSet<int> NamedClassIds = [21, 28, 43, 49, 74, 83, 89, 90, 115, 128, 213];
+    private static readonly HashSet<int> ComponentClassIds =
+    [
+        4, 20, 23, 33, 50, 54, 58, 60, 61, 64, 65, 68, 70, 81, 82, 95, 96, 102, 108, 111, 120, 135, 136, 137, 143, 145, 195,
+        198, 199, 208, 210, 212, 215, 218, 220, 222, 223, 224, 225,
+    ];
 
     private readonly byte[] _data;
     private readonly Dictionary<long, SerializedObject> _byPathId;
@@ -157,6 +162,15 @@ public sealed class SerializedFile
         }
     }
 
+    private string ComponentGameObjectName(ByteCursor cursor)
+    {
+        int fileId = cursor.ReadInt32();
+        long pathId = cursor.ReadInt64();
+        return fileId == 0 && _byPathId.TryGetValue(pathId, out var target) && target.ClassId == GameObjectClassId
+            ? GameObjectName(target).Value ?? string.Empty
+            : string.Empty;
+    }
+
     private string? TreeName(SerializedObject obj) =>
         TypeTreeOf(obj) is { } tree ? TreeValueReader.ReadName(tree, ObjectCursor(obj)) : null;
 
@@ -190,6 +204,7 @@ public sealed class SerializedFile
         {
             if (obj.ClassId == GameObjectClassId) return GameObjectName(obj).Value ?? string.Empty;
             var cursor = ObjectCursor(obj);
+            if (ComponentClassIds.Contains(obj.ClassId)) return ComponentGameObjectName(cursor);
             if (obj.ClassId == MonoBehaviourClassId)
             {
                 cursor.Skip(12);
