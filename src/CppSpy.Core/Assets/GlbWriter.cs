@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
@@ -14,10 +15,11 @@ public static class GlbWriter
     private const int ComponentUnsignedInt = 5125;
     private const int ComponentFloat = 5126;
     private const long MaxFileBytes = int.MaxValue - 1024;
+    private const string TextureTransform = "KHR_texture_transform";
 
     private sealed record Accessor(int View, int ComponentType, int Count, string Type, float[]? Min, float[]? Max);
 
-    private sealed record PrimitiveAccessors(int Position, int? Normal, int? Uv, int Indices);
+    private sealed record PrimitiveAccessors(int Position, int? Normal, int? Uv, int Indices, int? Joints, int? Weights);
 
     private sealed class Blob
     {
@@ -59,9 +61,11 @@ public static class GlbWriter
         if (error is not null) return Result<byte[]>.Fail(error);
         var blob = new Blob();
         var imageViews = scene.Images.Select(image => blob.View(image.Png)).ToArray();
-        var primitives = scene.Meshes.Select(mesh => mesh.Primitives.Select(primitive => WritePrimitive(blob, primitive)).ToArray()).ToArray();
+        var shared = new Dictionary<object, int>(ReferenceEqualityComparer.Instance);
+        var primitives = scene.Meshes.Select(mesh => mesh.Primitives.Select(primitive => WritePrimitive(blob, shared, primitive)).ToArray()).ToArray();
+        var skinAccessors = scene.Skins.Select(skin => WriteSkin(blob, skin)).ToArray();
         var bin = blob.Bytes();
-        var json = Json(scene, blob, imageViews, primitives, bin.Length);
+        var json = Json(scene, blob, imageViews, primitives, skinAccessors, bin.Length);
         return Result<byte[]>.Ok(Container(json, bin));
     }
 
@@ -82,17 +86,36 @@ public static class GlbWriter
             {
                 var primitiveError = ValidatePrimitive(primitive, scene.Materials.Count);
                 if (primitiveError is not null) return $"mesh {mesh.Name}: {primitiveError}";
-                bytes += (long)primitive.Positions.Length * 4 + (long)(primitive.Normals?.Length ?? 0) * 4 + (long)(primitive.Uvs?.Length ?? 0) * 4 + (long)primitive.Indices.Length * 4;
+                bytes += (long)primitive.Positions.Length * 4 + (long)(primitive.Normals?.Length ?? 0) * 4 + (long)(primitive.Uvs?.Length ?? 0) * 4
+                    + (long)primitive.Indices.Length * 4 + (long)(primitive.Joints?.Length ?? 0) * 2 + (long)(primitive.Weights?.Length ?? 0) * 4;
             }
         }
         foreach (var material in scene.Materials)
-            if (material.Image is { } image && (image < 0 || image >= scene.Images.Count)) return $"material {material.Name} points to a missing image";
+        {
+            foreach (var texture in new[] { material.BaseColorTexture, material.EmissiveTexture, material.NormalTexture })
+                if (texture is { } reference && (reference.Image < 0 || reference.Image >= scene.Images.Count)) return $"material {material.Name} points to a missing image";
+        }
         foreach (var root in scene.Roots)
             if (root < 0 || root >= scene.Nodes.Count) return "scene root is out of range";
+        foreach (var skin in scene.Skins)
+        {
+            if (skin.Joints.Count == 0) return "skin has no joints";
+            if (skin.Joints.Any(joint => joint < 0 || joint >= scene.Nodes.Count)) return "skin joint is out of range";
+            if (skin.Skeleton is { } skeleton && (skeleton < 0 || skeleton >= scene.Nodes.Count)) return "skin skeleton is out of range";
+            if (skin.InverseBindMatrices.Length != skin.Joints.Count * 16) return "skin inverse bind matrices do not match its joints";
+        }
         foreach (var node in scene.Nodes)
         {
             if (node.Mesh is { } mesh && (mesh < 0 || mesh >= scene.Meshes.Count)) return $"node {node.Name} points to a missing mesh";
+            if (node.Skin is { } skin && (skin < 0 || skin >= scene.Skins.Count)) return $"node {node.Name} points to a missing skin";
             if (node.Children.Any(child => child < 0 || child >= scene.Nodes.Count)) return $"node {node.Name} has a missing child";
+            if (node.Skin is { } skinOf && node.Mesh is { } meshOf)
+            {
+                var primitives = scene.Meshes[meshOf].Primitives;
+                if (primitives.Any(primitive => primitive.Joints is null)) return $"node {node.Name} is skinned but its mesh has no bone weights";
+                if (primitives.Any(primitive => primitive.Joints!.Any(joint => joint >= scene.Skins[skinOf].Joints.Count)))
+                    return $"node {node.Name} uses a bone index outside its skin";
+            }
         }
         return bytes > MaxFileBytes ? "scene is too large for one glb file" : null;
     }
@@ -103,25 +126,51 @@ public static class GlbWriter
         int vertexCount = primitive.Positions.Length / 3;
         if (primitive.Normals is { } normals && normals.Length != primitive.Positions.Length) return "normal count does not match the vertex count";
         if (primitive.Uvs is { } uvs && uvs.Length != vertexCount * 2) return "uv count does not match the vertex count";
+        if (primitive.Joints is { } joints && joints.Length != vertexCount * 4) return "joint count does not match the vertex count";
+        if (primitive.Weights is { } weights && weights.Length != vertexCount * 4) return "weight count does not match the vertex count";
         if (primitive.Indices.Length < 3 || primitive.Indices.Length % 3 != 0) return "index count is not a list of triangles";
         if (primitive.Indices.Any(index => index >= vertexCount)) return "index is out of range of the vertices";
         if (primitive.Material is { } material && (material < 0 || material >= materialCount)) return "primitive points to a missing material";
         return null;
     }
 
-    private static PrimitiveAccessors WritePrimitive(Blob blob, GltfScene.Primitive primitive)
+    private static PrimitiveAccessors WritePrimitive(Blob blob, Dictionary<object, int> shared, GltfScene.Primitive primitive)
     {
         int count = primitive.Positions.Length / 3;
-        var positions = MirrorX(primitive.Positions);
-        var (min, max) = Bounds(positions);
-        int position = blob.Add(blob.View(MemoryMarshal.AsBytes(positions.AsSpan())), ComponentFloat, count, "VEC3", min, max);
+        int position = Shared(blob, shared, primitive.Positions, () =>
+        {
+            var positions = MirrorX(primitive.Positions);
+            var (min, max) = Bounds(positions);
+            return blob.Add(blob.View(MemoryMarshal.AsBytes(positions.AsSpan())), ComponentFloat, count, "VEC3", min, max);
+        });
         int? normal = primitive.Normals is { } normals
-            ? blob.Add(blob.View(MemoryMarshal.AsBytes(MirrorX(normals).AsSpan())), ComponentFloat, count, "VEC3", null, null)
+            ? Shared(blob, shared, normals, () => blob.Add(blob.View(MemoryMarshal.AsBytes(MirrorX(normals).AsSpan())), ComponentFloat, count, "VEC3", null, null))
             : null;
         int? uv = primitive.Uvs is { } uvs
-            ? blob.Add(blob.View(MemoryMarshal.AsBytes(FlipV(uvs).AsSpan())), ComponentFloat, count, "VEC2", null, null)
+            ? Shared(blob, shared, uvs, () => blob.Add(blob.View(MemoryMarshal.AsBytes(FlipV(uvs).AsSpan())), ComponentFloat, count, "VEC2", null, null))
             : null;
-        return new PrimitiveAccessors(position, normal, uv, WriteIndices(blob, ReverseWinding(primitive.Indices)));
+        int? joints = primitive.Joints is { } jointIndices
+            ? Shared(blob, shared, jointIndices, () => blob.Add(blob.View(MemoryMarshal.AsBytes(jointIndices.AsSpan())), ComponentUnsignedShort, count, "VEC4", null, null))
+            : null;
+        int? weights = primitive.Weights is { } weightValues
+            ? Shared(blob, shared, weightValues, () => blob.Add(blob.View(MemoryMarshal.AsBytes(weightValues.AsSpan())), ComponentFloat, count, "VEC4", null, null))
+            : null;
+        return new PrimitiveAccessors(position, normal, uv, WriteIndices(blob, ReverseWinding(primitive.Indices)), joints, weights);
+    }
+
+    private static int Shared(Blob blob, Dictionary<object, int> shared, object source, Func<int> make)
+    {
+        if (shared.TryGetValue(source, out int existing)) return existing;
+        int accessor = make();
+        shared[source] = accessor;
+        return accessor;
+    }
+
+    private static (int Ibm, int? Skeleton, List<int> Joints) WriteSkin(Blob blob, GltfScene.Skin skin)
+    {
+        int view = blob.View(MemoryMarshal.AsBytes(skin.InverseBindMatrices.AsSpan()));
+        int ibm = blob.Add(view, ComponentFloat, skin.Joints.Count, "MAT4", null, null);
+        return (ibm, skin.Skeleton, skin.Joints.ToList());
     }
 
     private static int WriteIndices(Blob blob, uint[] indices)
@@ -167,7 +216,8 @@ public static class GlbWriter
         return (min, max);
     }
 
-    private static byte[] Json(GltfScene scene, Blob blob, int[] imageViews, PrimitiveAccessors[][] primitives, int binLength)
+    private static byte[] Json(GltfScene scene, Blob blob, int[] imageViews, PrimitiveAccessors[][] primitives,
+        (int Ibm, int? Skeleton, List<int> Joints)[] skins, int binLength)
     {
         var stream = new MemoryStream();
         using (var w = new Utf8JsonWriter(stream))
@@ -177,6 +227,12 @@ public static class GlbWriter
             w.WriteString("version", "2.0");
             w.WriteString("generator", "CPPSpy");
             w.WriteEndObject();
+            if (scene.Materials.Any(UsesTransform))
+            {
+                w.WriteStartArray("extensionsUsed");
+                w.WriteStringValue(TextureTransform);
+                w.WriteEndArray();
+            }
             w.WriteNumber("scene", 0);
             w.WriteStartArray("scenes");
             w.WriteStartObject();
@@ -187,6 +243,7 @@ public static class GlbWriter
             foreach (var node in scene.Nodes) WriteNode(w, node);
             w.WriteEndArray();
             if (scene.Meshes.Count > 0) WriteMeshes(w, scene.Meshes, primitives);
+            if (scene.Skins.Count > 0) WriteSkins(w, skins);
             if (scene.Materials.Count > 0) WriteMaterials(w, scene.Materials);
             if (scene.Images.Count > 0) WriteImages(w, scene.Images, imageViews);
             if (blob.Accessors.Count > 0) WriteAccessors(w, blob.Accessors);
@@ -197,6 +254,12 @@ public static class GlbWriter
         int padding = (4 - bytes.Length % 4) % 4;
         return bytes.Concat(Enumerable.Repeat((byte)' ', padding)).ToArray();
     }
+
+    private static bool UsesTransform(GltfScene.Material material) =>
+        new[] { material.BaseColorTexture, material.EmissiveTexture, material.NormalTexture }.Any(texture => texture is { } reference && IsTransformed(reference));
+
+    private static bool IsTransformed(GltfScene.TextureRef reference) =>
+        reference.Scale != Vector2.One || reference.Offset != Vector2.Zero;
 
     private static void WriteIntArray(Utf8JsonWriter w, string name, IEnumerable<int> values)
     {
@@ -220,6 +283,7 @@ public static class GlbWriter
         WriteNumbers(w, "rotation", node.Rotation.X, -node.Rotation.Y, -node.Rotation.Z, node.Rotation.W);
         WriteNumbers(w, "scale", node.Scale.X, node.Scale.Y, node.Scale.Z);
         if (node.Mesh is { } mesh) w.WriteNumber("mesh", mesh);
+        if (node.Skin is { } skin) w.WriteNumber("skin", skin);
         if (node.Children.Count > 0) WriteIntArray(w, "children", node.Children);
         w.WriteEndObject();
     }
@@ -246,9 +310,41 @@ public static class GlbWriter
         w.WriteNumber("POSITION", accessors.Position);
         if (accessors.Normal is { } normal) w.WriteNumber("NORMAL", normal);
         if (accessors.Uv is { } uv) w.WriteNumber("TEXCOORD_0", uv);
+        if (accessors.Joints is { } joints) w.WriteNumber("JOINTS_0", joints);
+        if (accessors.Weights is { } weights) w.WriteNumber("WEIGHTS_0", weights);
         w.WriteEndObject();
         w.WriteNumber("indices", accessors.Indices);
         if (primitive.Material is { } material) w.WriteNumber("material", material);
+        w.WriteEndObject();
+    }
+
+    private static void WriteSkins(Utf8JsonWriter w, (int Ibm, int? Skeleton, List<int> Joints)[] skins)
+    {
+        w.WriteStartArray("skins");
+        foreach (var (ibm, skeleton, joints) in skins)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("inverseBindMatrices", ibm);
+            if (skeleton is { } root) w.WriteNumber("skeleton", root);
+            WriteIntArray(w, "joints", joints);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+    }
+
+    private static void WriteTextureRef(Utf8JsonWriter w, string name, GltfScene.TextureRef reference)
+    {
+        w.WriteStartObject(name);
+        w.WriteNumber("index", reference.Image);
+        if (IsTransformed(reference))
+        {
+            w.WriteStartObject("extensions");
+            w.WriteStartObject(TextureTransform);
+            WriteNumbers(w, "offset", reference.Offset.X, reference.Offset.Y);
+            WriteNumbers(w, "scale", reference.Scale.X, reference.Scale.Y);
+            w.WriteEndObject();
+            w.WriteEndObject();
+        }
         w.WriteEndObject();
     }
 
@@ -261,16 +357,16 @@ public static class GlbWriter
             w.WriteString("name", material.Name);
             w.WriteStartObject("pbrMetallicRoughness");
             WriteNumbers(w, "baseColorFactor", material.BaseColor.X, material.BaseColor.Y, material.BaseColor.Z, material.BaseColor.W);
-            if (material.Image is { } image)
-            {
-                w.WriteStartObject("baseColorTexture");
-                w.WriteNumber("index", image);
-                w.WriteEndObject();
-            }
-            w.WriteNumber("metallicFactor", 0);
-            w.WriteNumber("roughnessFactor", 1);
+            if (material.BaseColorTexture is { } baseColor) WriteTextureRef(w, "baseColorTexture", baseColor);
+            w.WriteNumber("metallicFactor", material.Metallic);
+            w.WriteNumber("roughnessFactor", material.Roughness);
             w.WriteEndObject();
-            w.WriteBoolean("doubleSided", true);
+            if (material.NormalTexture is { } normal) WriteTextureRef(w, "normalTexture", normal);
+            WriteNumbers(w, "emissiveFactor", material.Emissive.X, material.Emissive.Y, material.Emissive.Z);
+            if (material.EmissiveTexture is { } emissive) WriteTextureRef(w, "emissiveTexture", emissive);
+            w.WriteString("alphaMode", material.AlphaMode);
+            if (material.AlphaMode == "MASK") w.WriteNumber("alphaCutoff", material.AlphaCutoff);
+            w.WriteBoolean("doubleSided", material.DoubleSided);
             w.WriteEndObject();
         }
         w.WriteEndArray();

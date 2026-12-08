@@ -149,7 +149,7 @@ public class GlbWriterTests
             [0, 0, 1, 0, 0, 1],
             [0, 1, 2],
             0);
-        return new GltfScene(nodes, [0], [new GltfScene.Mesh("tri", [primitive])], [new GltfScene.Material("mat", new Vector4(1, 0.5f, 0.25f, 1), 0)], [new GltfScene.Image("img", PngStub)]);
+        return new GltfScene(nodes, [0], [new GltfScene.Mesh("tri", [primitive])], [new GltfScene.Material("mat", new Vector4(1, 0.5f, 0.25f, 1), new GltfScene.TextureRef(0, Vector2.One, Vector2.Zero), 0, 1, Vector3.Zero, null, null, "OPAQUE", 0.5f, false)], [new GltfScene.Image("img", PngStub)]);
     }
 
     private static (JsonDocument Json, byte[] Bin) Parse(byte[] glb)
