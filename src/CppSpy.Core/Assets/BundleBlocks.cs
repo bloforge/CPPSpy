@@ -31,6 +31,11 @@ internal sealed class BundleBlocks
 
     public long Length { get; }
 
+    internal IReadOnlyList<(long Start, int Size, uint Flags)> Layout() =>
+        _blocks.Select(block => (block.Start, block.Size, block.Flags)).ToList();
+
+    internal Result<byte[]> RawBlock(int index) => _source.ReadRange(_blocks[index].Source, (int)_blocks[index].Compressed);
+
     public Result<byte[]> Read(long offset, long count)
     {
         if (offset < 0 || count < 0 || offset > Length - count) return Result<byte[]>.Fail("the range asked for is outside the bundle");

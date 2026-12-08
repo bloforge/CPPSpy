@@ -126,30 +126,8 @@ public sealed class AssetEditSession
 
     private static Result<bool> WriteBundle(UnityBundle bundle, IReadOnlyDictionary<int, byte[]> entries, string path)
     {
-        Result<long> written;
-        try
-        {
-            using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            written = BundleWriter.WriteTo(bundle, entries, file);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return Result<bool>.Fail($"cannot write {Path.GetFileName(path)}: {exception.Message}");
-        }
-        if (written.IsOk) return Result<bool>.Ok(true);
-        DeleteQuietly(path);
-        return Result<bool>.Fail(written.Error!);
-    }
-
-    private static void DeleteQuietly(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-        }
+        var written = BundleWriter.WriteFile(bundle, entries, path);
+        return written.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(written.Error!);
     }
 
     private static void DeleteFolderQuietly(string folder)

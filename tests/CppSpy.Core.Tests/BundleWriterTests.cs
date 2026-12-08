@@ -49,7 +49,7 @@ public class BundleWriterTests
     private static byte[] Write(UnityBundle bundle, Dictionary<int, byte[]> replacements)
     {
         using var stream = new MemoryStream();
-        var result = BundleWriter.WriteTo(bundle, replacements, stream);
+        var result = BundleWriter.WriteTo(bundle, replacements, stream, new MemoryStream());
         Assert.True(result.IsOk, result.Error);
         Assert.Equal(stream.Length, result.Value);
         return stream.ToArray();
@@ -127,7 +127,7 @@ public class BundleWriterTests
     {
         using var stream = new MemoryStream();
 
-        var result = BundleWriter.WriteTo(UnityBundle.Open(BuildTwoEntries()).Value!, new Dictionary<int, byte[]> { [5] = Bytes("x") }, stream);
+        var result = BundleWriter.WriteTo(UnityBundle.Open(BuildTwoEntries()).Value!, new Dictionary<int, byte[]> { [5] = Bytes("x") }, stream, new MemoryStream());
 
         Assert.False(result.IsOk);
     }

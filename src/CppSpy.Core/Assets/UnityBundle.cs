@@ -51,6 +51,10 @@ public sealed class UnityBundle
         return _data.Read(entry.Offset, entry.Size);
     }
 
+    internal IReadOnlyList<(long Start, int Size, uint Flags)> Blocks => _data.Layout();
+
+    internal Result<byte[]> RawBlock(int index) => _data.RawBlock(index);
+
     public Result<byte[]> ReadRange(int index, long offset, int count)
     {
         if ((uint)index >= (uint)Entries.Count) return Result<byte[]>.Fail("bundle entry index is out of range");
