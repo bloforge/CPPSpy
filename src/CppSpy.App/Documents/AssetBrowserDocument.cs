@@ -3,6 +3,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -18,6 +19,7 @@ namespace CppSpy.App.Documents;
 public sealed class AssetBrowserDocument : UserControl, IDocumentView
 {
     private const string AllTypes = "all types";
+    private const string AllFiles = "all files";
     private const int ThumbnailLimit = 1000;
 
     private static readonly Brush ChangedRowBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xC1, 0x07));
@@ -41,6 +43,9 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private bool _thumbScheduled;
     private readonly TextBox _filter = new() { Width = 240, Margin = new Thickness(0, 0, 8, 0) };
     private readonly ComboBox _type = new() { Width = 180, Margin = new Thickness(0, 0, 8, 0) };
+    private readonly ComboBox _file = new() { Width = 170, Margin = new Thickness(0, 0, 8, 0) };
+    private readonly TextBox _minSize = new() { Width = 64, Margin = new Thickness(4, 0, 4, 0) };
+    private readonly TextBox _maxSize = new() { Width = 64, Margin = new Thickness(4, 0, 8, 0) };
     private readonly Button _export = new() { Content = "export \u25BE", Padding = new Thickness(8, 2, 8, 2) };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
     private readonly DataGrid _grid = new();
@@ -85,6 +90,15 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         DockPanel.SetDock(_export, Dock.Right);
         toolbar.Children.Add(_filter);
         toolbar.Children.Add(_type);
+        var sizes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 0) };
+        sizes.Children.Add(new TextBlock { Text = "size kb", VerticalAlignment = VerticalAlignment.Center });
+        sizes.Children.Add(_minSize);
+        sizes.Children.Add(new TextBlock { Text = "to", VerticalAlignment = VerticalAlignment.Center });
+        sizes.Children.Add(_maxSize);
+        DockPanel.SetDock(_file, Dock.Left);
+        DockPanel.SetDock(sizes, Dock.Left);
+        toolbar.Children.Add(_file);
+        toolbar.Children.Add(sizes);
         DockPanel.SetDock(_thumbnailToggle, Dock.Left);
         toolbar.Children.Add(_thumbnailToggle);
         toolbar.Children.Add(_hierarchy);
@@ -96,15 +110,19 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         foreach (var typeName in _catalog.Rows.Select(r => r.TypeName).Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal))
             _type.Items.Add(typeName);
         _type.SelectedIndex = 0;
+        _file.Items.Add(AllFiles);
+        foreach (var fileName in _catalog.Rows.Select(r => r.File).Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal))
+            _file.Items.Add(fileName);
+        _file.SelectedIndex = 0;
         BuildCategories();
 
         _grid.IsReadOnly = true;
         _grid.AutoGenerateColumns = false;
         _grid.SelectionMode = DataGridSelectionMode.Extended;
-        _grid.Columns.Add(new DataGridTextColumn { Header = "file", Binding = new System.Windows.Data.Binding(nameof(AssetRow.File)), Width = new DataGridLength(3, DataGridLengthUnitType.Star) });
+        _grid.Columns.Add(new DataGridTextColumn { Header = "file", Binding = new System.Windows.Data.Binding(nameof(AssetRow.File)) { Converter = ShortNameConverter.Instance }, Width = new DataGridLength(3, DataGridLengthUnitType.Star) });
         _grid.Columns.Add(new DataGridTextColumn { Header = "path id", Binding = new System.Windows.Data.Binding("Object.PathId"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
         _grid.Columns.Add(new DataGridTextColumn { Header = "type", Binding = new System.Windows.Data.Binding(nameof(AssetRow.TypeName)), Width = new DataGridLength(1.5, DataGridLengthUnitType.Star) });
-        _grid.Columns.Add(new DataGridTextColumn { Header = "name", Binding = new System.Windows.Data.Binding(nameof(AssetRow.Name)), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
+        _grid.Columns.Add(new DataGridTextColumn { Header = "name", Binding = new System.Windows.Data.Binding(nameof(AssetRow.Name)) { Converter = ShortNameConverter.Instance }, Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
         _grid.Columns.Add(new DataGridTextColumn { Header = "script", Binding = new System.Windows.Data.Binding(nameof(AssetRow.ScriptName)), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
         _grid.Columns.Add(new DataGridTextColumn { Header = "size", Binding = new System.Windows.Data.Binding("Object.Size"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
         _grid.SelectionChanged += (_, _) => { ShowPreview(); SyncThumbnailSelection(); };
@@ -179,6 +197,17 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
 
         _filter.TextChanged += (_, _) => { _debounce.Stop(); _debounce.Start(); };
         _type.SelectionChanged += (_, _) => { ResetReferences(); ApplyFilter(); };
+        _file.SelectionChanged += (_, _) => { ResetReferences(); ApplyFilter(); };
+        _minSize.TextChanged += (_, _) => { _debounce.Stop(); _debounce.Start(); };
+        _maxSize.TextChanged += (_, _) => { _debounce.Stop(); _debounce.Start(); };
+        _filter.KeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Escape) _filter.Text = string.Empty;
+            else if (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Down) FocusList();
+            else return;
+            e.Handled = true;
+        };
+        PreviewKeyDown += (_, e) => HandleShortcut(e);
         _hierarchy.Click += (_, _) => OpenSelectedHierarchy();
         _references.Click += async (_, _) => await ToggleReferencesAsync();
         var exportMenu = new ContextMenu { PlacementTarget = _export, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
@@ -194,7 +223,10 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private void ApplyFilter()
     {
         string? typeName = _type.SelectedItem is string selected && selected != AllTypes ? selected : null;
-        var shown = _referenceRows ?? new AssetQuery(_filter.Text, _category, typeName).Apply(_source);
+        string? fileName = _file.SelectedItem is string chosenFile && chosenFile != AllFiles ? chosenFile : null;
+        var query = new AssetQuery(_filter.Text, _category, typeName, fileName,
+            AssetQuery.ParseKilobytes(_minSize.Text, 0), AssetQuery.ParseKilobytes(_maxSize.Text, long.MaxValue));
+        var shown = _referenceRows ?? query.Apply(_source);
         bool thumbnails = _category == AssetCategory.Pictures && _thumbnailToggle.IsChecked == true && _referenceRows is null;
         _thumbnailToggle.IsEnabled = _category == AssetCategory.Pictures;
         _grid.Visibility = thumbnails ? Visibility.Collapsed : Visibility.Visible;
@@ -305,6 +337,31 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         foreach (var (name, button) in _categoryButtons) button.IsChecked = name == category;
         ResetReferences();
         ApplyFilter();
+    }
+
+    private void HandleShortcut(KeyEventArgs e)
+    {
+        if (Keyboard.Modifiers != ModifierKeys.Control) return;
+        if (e.Key == System.Windows.Input.Key.F)
+        {
+            _filter.Focus();
+            _filter.SelectAll();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key is < System.Windows.Input.Key.D1 or > System.Windows.Input.Key.D8) return;
+        var names = AssetCategory.Order.Append(AssetCategory.All).ToList();
+        int index = e.Key - System.Windows.Input.Key.D1;
+        if (index >= names.Count || !_categoryButtons[names[index]].IsEnabled) return;
+        SelectCategory(names[index]);
+        e.Handled = true;
+    }
+
+    private void FocusList()
+    {
+        if (_grid.SelectedItem is null && _grid.Items.Count > 0) _grid.SelectedIndex = 0;
+        if (_thumbnails.Visibility == Visibility.Visible) _thumbnails.Focus();
+        else _grid.Focus();
     }
 
     private async void ShowPreview()

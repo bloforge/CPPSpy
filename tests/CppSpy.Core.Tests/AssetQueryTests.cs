@@ -84,4 +84,37 @@ public class AssetQueryTests
         Assert.Single(shown);
         Assert.Equal("y", shown[0].Name);
     }
+
+    [Fact]
+    public void QueryFiltersByFileAndSizeRange()
+    {
+        var rows = new[]
+        {
+            new AssetRow("a.assets", null!, new SerializedObject(1, 0, 0, 100), "Mesh", "small"),
+            new AssetRow("b.assets", null!, new SerializedObject(2, 0, 0, 2000), "Mesh", "medium"),
+            new AssetRow("b.assets", null!, new SerializedObject(3, 0, 0, 5000), "Mesh", "large"),
+        };
+
+        Assert.Equal(2, new AssetQuery(string.Empty, AssetCategory.All, null, "b.assets").Apply(rows).Count);
+        Assert.Equal("medium", new AssetQuery(string.Empty, AssetCategory.All, null, null, 1000, 4000).Apply(rows).Single().Name);
+        Assert.Equal(2, new AssetQuery(string.Empty, AssetCategory.All, null, null, 1000).Apply(rows).Count);
+    }
+
+    [Theory]
+    [InlineData("2", 0, 2048)]
+    [InlineData(" 3 ", 0, 3072)]
+    [InlineData("", 7, 7)]
+    [InlineData("-1", 7, 7)]
+    [InlineData("12x", 7, 7)]
+    public void KilobyteBoxesParseToBytes(string text, long fallback, long expected) =>
+        Assert.Equal(expected, AssetQuery.ParseKilobytes(text, fallback));
+
+    [Fact]
+    public void ShortNameKeepsTheStartAndTheEnd()
+    {
+        Assert.Equal("abcd...nop", AssetQuery.ShortName("abcdefghijklmnop", 10));
+        Assert.Equal("short", AssetQuery.ShortName("short", 10));
+        Assert.Equal("abcdefgh", AssetQuery.ShortName("abcdefgh", 4));
+        Assert.Equal(10, AssetQuery.ShortName("abcdefghijklmnop", 10).Length);
+    }
 }
