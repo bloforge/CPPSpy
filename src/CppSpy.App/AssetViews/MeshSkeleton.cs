@@ -50,7 +50,7 @@ public static class MeshSkeleton
         Array.Copy(poses, bone * 16, values, 0, 16);
         var matrix = new Matrix4x4(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7],
             values[8], values[9], values[10], values[11], values[12], values[13], values[14], values[15]);
-        if (!Matrix4x4.Invert(matrix, out var world)) return new Point3D(0, 0, 0);
+        if (!Matrix4x4.Invert(Matrix4x4.Transpose(matrix), out var world)) return new Point3D(0, 0, 0);
         var translation = world.Translation;
         return new Point3D(-translation.X, translation.Y, translation.Z);
     }
