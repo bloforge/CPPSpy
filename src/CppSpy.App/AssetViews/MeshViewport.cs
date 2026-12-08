@@ -24,10 +24,12 @@ public sealed class MeshViewport : Grid, IDisposable
     private readonly ModelVisual3D _solidVisual = new();
     private readonly ModelVisual3D _wireVisual = new();
     private readonly ModelVisual3D _normalVisual = new();
+    private readonly ModelVisual3D _skeletonVisual = new();
     private readonly Border _surface;
     private readonly ComboBox _sets = new() { MinWidth = 180, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _wireframe = new() { Content = "wireframe", Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _paint = new() { Content = "vertex colours", Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly CheckBox _skeletonBox = new() { Content = "skeleton", Margin = new Thickness(0, 0, 12, 0), IsEnabled = false, VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _normals = new() { Content = "normals", Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _info = new() { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private Point _last;
@@ -64,6 +66,8 @@ public sealed class MeshViewport : Grid, IDisposable
         _paint.IsEnabled = scene.Painted is not null;
         _wireframe.Checked += (_, _) => Show(_wireVisual, true);
         _wireframe.Unchecked += (_, _) => Show(_wireVisual, false);
+        _skeletonBox.Checked += (_, _) => Show(_skeletonVisual, true);
+        _skeletonBox.Unchecked += (_, _) => Show(_skeletonVisual, false);
         _normals.Checked += (_, _) => Show(_normalVisual, true);
         _normals.Unchecked += (_, _) => Show(_normalVisual, false);
         _paint.Checked += (_, _) => ApplyContent();
@@ -81,6 +85,7 @@ public sealed class MeshViewport : Grid, IDisposable
         }
         bar.Children.Add(_wireframe);
         bar.Children.Add(_paint);
+        bar.Children.Add(_skeletonBox);
         bar.Children.Add(_normals);
         bar.Children.Add(reset);
         bar.Children.Add(_info);
@@ -124,15 +129,21 @@ public sealed class MeshViewport : Grid, IDisposable
         if (use is null)
         {
             _textured = null;
+            _skeletonVisual.Content = null;
+            _skeletonBox.IsEnabled = false;
+            _skeletonBox.IsChecked = false;
             ApplyContent();
             return;
         }
         try
         {
-            var built = await Task.Run(() => MeshTextured.Build(_mesh, use, _catalog, _index));
+            var (built, skeleton) = await Task.Run(() => (MeshTextured.Build(_mesh, use, _catalog, _index), MeshSkeleton.Build(_mesh, use, _index)));
             if (generation != _generation) return;
             _textured = built.IsOk ? built.Value : null;
             if (!built.IsOk) _info.Text = InfoText(_scene) + "; " + built.Error;
+            _skeletonVisual.Content = skeleton;
+            _skeletonBox.IsEnabled = skeleton is not null;
+            if (skeleton is null) _skeletonBox.IsChecked = false;
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

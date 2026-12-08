@@ -2,7 +2,7 @@ namespace CppSpy.Core.Assets;
 
 public static class MeshReader
 {
-    public sealed record MeshData(string Name, int VertexCount, float[] Vertices, float[]? Normals, float[]? Uv, IReadOnlyList<uint> Triangles, int SkippedSubMeshes, float[]? Colors = null, float[]? Uv1 = null, IReadOnlyList<SubMeshRange>? SubMeshes = null);
+    public sealed record MeshData(string Name, int VertexCount, float[] Vertices, float[]? Normals, float[]? Uv, IReadOnlyList<uint> Triangles, int SkippedSubMeshes, float[]? Colors = null, float[]? Uv1 = null, IReadOnlyList<SubMeshRange>? SubMeshes = null, float[]? BoneWeights = null, int[]? BoneIndices = null, float[]? BindPoses = null, uint[]? BoneNameHashes = null, uint RootBoneNameHash = 0);
 
     public sealed record SubMeshRange(int SubMesh, int FirstIndex, int IndexCount);
 
@@ -21,6 +21,8 @@ public static class MeshReader
     private const int VertexChannel = 0;
     private const int NormalChannel = 1;
     private const int ColorChannel = 3;
+    private const int BoneWeightChannel = 12;
+    private const int BoneIndexChannel = 13;
     private const int Uv0Channel = 4;
     private const int Uv1Channel = 5;
     private const int FormatFloat = 0;
@@ -57,9 +59,9 @@ public static class MeshReader
             string name = c.ReadLengthPrefixedString();
             var subMeshes = ReadSubMeshes(c);
             SkipBlendShapes(c);
-            c.Skip(64L * Count(c, 64));
-            c.Skip(4L * Count(c, 4));
-            c.ReadUInt32();
+            var bindPoses = ReadBindPoses(c);
+            var boneNameHashes = ReadNameHashes(c);
+            uint rootBoneNameHash = c.ReadUInt32();
             if (unity.Major >= 2019)
             {
                 c.Skip(24L * Count(c, 24));
@@ -101,7 +103,7 @@ public static class MeshReader
                 streamSize = c.ReadUInt32();
                 path = c.ReadLengthPrefixedString();
             }
-            if (compressed.Vertices.Count > 0) return DecodeCompressed(name, (int)vertexCount, compressed, subMeshes, indices, use16Bit);
+            if (compressed.Vertices.Count > 0) return WithBones(DecodeCompressed(name, (int)vertexCount, compressed, subMeshes, indices, use16Bit), bindPoses, boneNameHashes, rootBoneNameHash);
             if (compression != 0) return Result<MeshData>.Fail($"compressed mesh {name} is not supported (compression {compression})");
             if (path.Length > 0 && vertexCount > 0)
             {
@@ -109,13 +111,33 @@ public static class MeshReader
                 if (!streamed.IsOk) return Result<MeshData>.Fail(streamed.Error!);
                 vertexData = streamed.Value!;
             }
-            return DecodeVertices(name, (int)vertexCount, channels, vertexData, subMeshes, indices, use16Bit);
+            return WithBones(DecodeVertices(name, (int)vertexCount, channels, vertexData, subMeshes, indices, use16Bit), bindPoses, boneNameHashes, rootBoneNameHash);
         }
         catch (AssetFormatException exception)
         {
             return Result<MeshData>.Fail(exception.Message);
         }
     }
+
+    private static float[] ReadBindPoses(ByteCursor c)
+    {
+        int count = Count(c, 64);
+        var bytes = c.ReadBytes(64L * count);
+        var poses = new float[count * 16];
+        for (int i = 0; i < poses.Length; i++) poses[i] = BitConverter.ToSingle(bytes, i * 4);
+        return poses;
+    }
+
+    private static uint[] ReadNameHashes(ByteCursor c)
+    {
+        int count = Count(c, 4);
+        var hashes = new uint[count];
+        for (int i = 0; i < count; i++) hashes[i] = c.ReadUInt32();
+        return hashes;
+    }
+
+    private static Result<MeshData> WithBones(Result<MeshData> mesh, float[] bindPoses, uint[] boneNameHashes, uint rootBoneNameHash) =>
+        mesh.IsOk ? Result<MeshData>.Ok(mesh.Value! with { BindPoses = bindPoses, BoneNameHashes = boneNameHashes, RootBoneNameHash = rootBoneNameHash }) : mesh;
 
     private static List<SubMesh> ReadSubMeshes(ByteCursor c)
     {
@@ -238,13 +260,16 @@ public static class MeshReader
         float[]? uv = null;
         float[]? colors = null;
         float[]? uv1 = null;
+        float[]? boneWeights = null;
+        float[]? boneIndexValues = null;
         for (int chn = 0; chn < channels.Count; chn++)
         {
             var channel = channels[chn];
-            if (channel.Dimension == 0 || chn is not (VertexChannel or NormalChannel or ColorChannel or Uv0Channel or Uv1Channel)) continue;
+            if (channel.Dimension == 0 || chn is not (VertexChannel or NormalChannel or ColorChannel or Uv0Channel or Uv1Channel or BoneWeightChannel or BoneIndexChannel)) continue;
             int size = ComponentSize(channel.Format);
-            if (!IsFloatFormat(channel.Format)) return Result<MeshData>.Fail($"mesh {name} channel {chn} format {channel.Format} is not supported");
-            int kept = chn is Uv0Channel or Uv1Channel ? 2 : chn == ColorChannel ? 4 : 3;
+            bool isIndex = chn == BoneIndexChannel;
+            if (!IsFloatFormat(channel.Format) && !(isIndex && IsIntegerFormat(channel.Format))) return Result<MeshData>.Fail($"mesh {name} channel {chn} format {channel.Format} is not supported");
+            int kept = chn is Uv0Channel or Uv1Channel ? 2 : chn is ColorChannel or BoneWeightChannel or BoneIndexChannel ? 4 : 3;
             if (channel.Dimension < kept) return Result<MeshData>.Fail($"mesh {name} channel {chn} has {channel.Dimension} components");
             var target = new float[vertexCount * kept];
             for (int v = 0; v < vertexCount; v++)
@@ -261,13 +286,15 @@ public static class MeshReader
             else if (chn == NormalChannel) normals = target;
             else if (chn == ColorChannel) colors = target;
             else if (chn == Uv0Channel) uv = target;
-            else uv1 = target;
+            else if (chn == Uv1Channel) uv1 = target;
+            else if (chn == BoneWeightChannel) boneWeights = target;
+            else boneIndexValues = target;
         }
 
         if (vertices is null) return Result<MeshData>.Fail($"mesh {name} has no vertex positions");
         var built = BuildTriangles(name, subMeshes, indices, use16Bit);
         return built.IsOk
-            ? Result<MeshData>.Ok(new MeshData(name, vertexCount, vertices, normals, uv, built.Value!.Triangles, built.Value.Skipped, colors, uv1, built.Value.Ranges))
+            ? Result<MeshData>.Ok(new MeshData(name, vertexCount, vertices, normals, uv, built.Value!.Triangles, built.Value.Skipped, colors, uv1, built.Value.Ranges, boneWeights, boneIndexValues?.Select(value => (int)value).ToArray()))
             : Result<MeshData>.Fail(built.Error!);
     }
 
@@ -446,6 +473,8 @@ public static class MeshReader
         return Result<TriangleList>.Ok(new TriangleList(triangles, skipped, ranges));
     }
 
+    private static bool IsIntegerFormat(int format) => format is 6 or 7 or 8 or 9;
+
     private static bool IsFloatFormat(int format) => format is FormatFloat or FormatFloat16 or FormatUNorm8 or FormatSNorm8 or FormatUNorm16 or FormatSNorm16;
 
     private static int ComponentSize(int format) => format switch
@@ -469,6 +498,10 @@ public static class MeshReader
         FormatSNorm8 => Math.Max((sbyte)data[at] / 127f, -1f),
         FormatUNorm16 => BitConverter.ToUInt16(data, (int)at) / 65535f,
         FormatSNorm16 => Math.Max(BitConverter.ToInt16(data, (int)at) / 32767f, -1f),
+        6 => data[at],
+        7 => (sbyte)data[at],
+        8 => BitConverter.ToUInt16(data, (int)at),
+        9 => BitConverter.ToInt16(data, (int)at),
         _ => 0f,
     };
 

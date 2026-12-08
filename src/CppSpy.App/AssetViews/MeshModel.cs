@@ -213,7 +213,7 @@ public static class MeshModel
         return Overlay(positions, indices, new SolidColorBrush(Color.FromRgb(255, 220, 90)));
     }
 
-    private static Model3DGroup Overlay(Point3DCollection positions, Int32Collection indices, SolidColorBrush brush)
+    internal static Model3DGroup Overlay(Point3DCollection positions, Int32Collection indices, SolidColorBrush brush)
     {
         positions.Freeze();
         indices.Freeze();
@@ -227,7 +227,7 @@ public static class MeshModel
         return group;
     }
 
-    private static void AddBar(Point3DCollection positions, Int32Collection indices, Point3D from, Point3D to, double width)
+    internal static void AddBar(Point3DCollection positions, Int32Collection indices, Point3D from, Point3D to, double width)
     {
         var offset = to - from;
         double length = offset.Length;

@@ -133,6 +133,45 @@ public class MeshReaderTests
     }
 
     [Fact]
+    public void ReadsBindPosesBoneNameHashesAndTheRootHash()
+    {
+        float[] pose = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 3, 4, 1];
+        var skin = new List<byte>();
+        skin.AddRange(Int32(1));
+        skin.AddRange(Floats(pose));
+        skin.AddRange(Int32(1));
+        skin.AddRange(U32(0xAB));
+        skin.AddRange(U32(0xCD));
+        var mesh = MeshReader.ParseFields(MeshBytes(2019, 4, skinArrays: skin.ToArray()), false, (2019, 4), new Dictionary<string, StreamSource>());
+
+        Assert.True(mesh.IsOk, mesh.Error);
+        Assert.Equal(pose, mesh.Value!.BindPoses);
+        Assert.Equal(new uint[] { 0xAB }, mesh.Value.BoneNameHashes);
+        Assert.Equal(0xCDu, mesh.Value.RootBoneNameHash);
+    }
+
+    [Fact]
+    public void ReadsBoneWeightsAndIndicesFromTheSkinChannels()
+    {
+        byte[] channels = [.. new byte[] { 0, 0, 0, 3 }, .. new byte[44], 0, 12, 2, 4, 0, 16, 6, 4];
+        byte[][] weights = [[255, 0, 0, 0], [128, 128, 0, 0], [0, 0, 0, 0]];
+        byte[][] indices = [[2, 0, 0, 0], [1, 3, 0, 0], [0, 0, 0, 0]];
+        var rows = new List<byte>();
+        for (int v = 0; v < 3; v++)
+        {
+            rows.AddRange(Floats([Positions[v * 3], Positions[v * 3 + 1], Positions[v * 3 + 2]]));
+            rows.AddRange(weights[v]);
+            rows.AddRange(indices[v]);
+        }
+
+        var mesh = MeshReader.ParseFields(MeshBytes(2019, 4, channelTable: channels, vertexRows: rows.ToArray()), false, (2019, 4), new Dictionary<string, StreamSource>());
+
+        Assert.True(mesh.IsOk, mesh.Error);
+        Assert.Equal(new float[] { 1, 0, 0, 0, 128 / 255f, 128 / 255f, 0, 0, 0, 0, 0, 0 }, mesh.Value!.BoneWeights);
+        Assert.Equal(new int[] { 2, 0, 0, 0, 1, 3, 0, 0, 0, 0, 0, 0 }, mesh.Value.BoneIndices);
+    }
+
+    [Fact]
     public void ReportsTheTriangleRangeOfEachSubMesh()
     {
         var mesh = MeshReader.ParseFields(MeshBytes(2019, 4), false, (2019, 4), new Dictionary<string, StreamSource>()).Value!;
@@ -241,7 +280,7 @@ public class MeshReaderTests
         Assert.Equal((major, minor), MeshReader.UnityVersion(version));
     }
 
-    private static byte[] MeshBytes(int major, int minor, byte compression = 0, byte[]? uvChannel = null, string path = "", long streamOffset = 0, long streamSize = 0, bool inlineVertices = true, byte[]? channelTable = null, byte[]? vertexRows = null, byte[]? compressedBlock = null)
+    private static byte[] MeshBytes(int major, int minor, byte compression = 0, byte[]? uvChannel = null, string path = "", long streamOffset = 0, long streamSize = 0, bool inlineVertices = true, byte[]? channelTable = null, byte[]? vertexRows = null, byte[]? compressedBlock = null, byte[]? skinArrays = null)
     {
         var bytes = new List<byte>();
         bytes.AddRange(Text("Tri"));
@@ -253,8 +292,8 @@ public class MeshReaderTests
         bytes.AddRange(U32(0));
         bytes.AddRange(U32(3));
         bytes.AddRange(new byte[24]);
-        for (int i = 0; i < 6; i++) bytes.AddRange(Int32(0));
-        bytes.AddRange(U32(0));
+        for (int i = 0; i < 4; i++) bytes.AddRange(Int32(0));
+        bytes.AddRange(skinArrays ?? new byte[12]);
         if (major >= 2019)
         {
             bytes.AddRange(Int32(0));
