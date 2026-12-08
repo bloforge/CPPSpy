@@ -133,4 +133,24 @@ public class SoundReplaceTests
         Assert.Equal(16, AudioClipEncoder.AlignResource(1));
         Assert.Equal(32, AudioClipEncoder.AlignResource(17));
     }
+
+    [Fact]
+    public void ChangesListKindSizesAndUndoAll()
+    {
+        byte[] text = new Writer().Prefixed("hi").I32(3).Raw(Bytes("xyz")).Pad4().ToArray();
+        var catalog = AssetCatalog.Load([("level0", BuildSerialized(17, [(49, false)], [(1, 0, text)]))]);
+        var row = catalog.Rows.Single();
+        var session = new AssetEditSession();
+        session.Stage(row, Bytes("hello world"), "text");
+
+        var changes = session.Changes;
+
+        var change = Assert.Single(changes);
+        Assert.Equal("text", change.Kind);
+        Assert.Equal(row.Object.Size, change.Before);
+        Assert.Equal(11, change.After);
+        session.UndoAll();
+        Assert.Empty(session.Changes);
+        Assert.Equal(0, session.Count);
+    }
 }

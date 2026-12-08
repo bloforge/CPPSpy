@@ -4,13 +4,25 @@ namespace CppSpy.Core.Assets;
 
 public sealed class AssetEditSession
 {
-    private readonly Dictionary<(string File, long PathId), (AssetRow Row, byte[] Bytes)> _edits = new();
+    private readonly Dictionary<(string File, long PathId), (AssetRow Row, byte[] Bytes, string Kind)> _edits = new();
+
+    public sealed record AssetChange(AssetRow Row, string Kind, long Before, long After);
 
     public int Count => _edits.Count;
 
     public bool IsChanged(AssetRow row) => _edits.ContainsKey((row.File, row.Object.PathId));
 
-    public void Stage(AssetRow row, byte[] bytes) => _edits[(row.File, row.Object.PathId)] = (row, bytes);
+    public void Stage(AssetRow row, byte[] bytes, string kind = "edit") => _edits[(row.File, row.Object.PathId)] = (row, bytes, kind);
+
+    public IReadOnlyList<AssetChange> Changes =>
+        _edits.Values.OrderBy(edit => edit.Row.Name, StringComparer.Ordinal).Select(edit => new AssetChange(edit.Row, edit.Kind, edit.Row.Object.Size, edit.Bytes.LongLength)).ToList();
+
+    public void UndoAll()
+    {
+        _edits.Clear();
+        _streamAppends.Clear();
+        _streamEnds.Clear();
+    }
 
     private readonly Dictionary<string, long> _streamEnds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<(long Offset, byte[] Bytes)>> _streamAppends = new(StringComparer.OrdinalIgnoreCase);
@@ -31,7 +43,7 @@ public sealed class AssetEditSession
         long offset = AudioClipEncoder.AlignResource(_streamEnds.TryGetValue(stream, out long end) ? end : source.Length);
         var rewritten = AudioClipEncoder.Rewrite(original.Value!, row.Serialized.BigEndian, pcm.Value!, info.Value.Source, offset, bank.Value!.Length);
         if (!rewritten.IsOk) return Result<bool>.Fail(rewritten.Error!);
-        Stage(row, rewritten.Value!);
+        Stage(row, rewritten.Value!, "sound");
         if (!_streamAppends.TryGetValue(stream, out var appends)) _streamAppends[stream] = appends = [];
         appends.Add((offset, bank.Value!));
         _streamEnds[stream] = offset + bank.Value!.Length;
@@ -158,7 +170,7 @@ public sealed class AssetEditSession
     private Result<List<Output>> Plan(IReadOnlyList<(string Name, UnityBundle Bundle)> bundles, string folder, Func<string, string> naming)
     {
         var groups = new Dictionary<SerializedFile, (string File, Dictionary<long, byte[]> Objects)>(ReferenceEqualityComparer.Instance);
-        foreach (var (row, bytes) in _edits.Values)
+        foreach (var (row, bytes, _) in _edits.Values)
         {
             if (!groups.TryGetValue(row.Serialized, out var group)) group = (row.File, new Dictionary<long, byte[]>());
             group.Objects[row.Object.PathId] = bytes;

@@ -58,6 +58,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
     private readonly Button _export = new() { Content = "export \u25BE", Padding = new Thickness(8, 2, 8, 2) };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
     private readonly DataGrid _grid = new();
+    private readonly Button _changes = new() { Content = "changes (0)", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(8, 0, 0, 0) };
     private readonly TextBox _preview = new();
     private readonly ContentControl _viewer = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
     private readonly ColumnDefinition _viewerColumn = new() { Width = new GridLength(0) };
@@ -115,6 +116,8 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
         toolbar.Children.Add(_references);
         DockPanel.SetDock(_cancelExport, Dock.Right);
         toolbar.Children.Add(_cancelExport);
+        DockPanel.SetDock(_changes, Dock.Right);
+        toolbar.Children.Add(_changes);
         toolbar.Children.Add(_export);
         toolbar.Children.Add(_status);
 
@@ -156,6 +159,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
         _thumbnails.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, _) => ScheduleVisibleThumbnails()));
         _thumbnails.SizeChanged += (_, _) => ScheduleVisibleThumbnails();
         _thumbnailToggle.Click += (_, _) => ApplyFilter();
+        _changes.Click += (_, _) => ShowChanges();
         _grid.LoadingRow += (_, e) => MarkRow(e.Row);
         _grid.PreviewMouseRightButtonDown += (_, e) =>
         {
@@ -633,12 +637,30 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
     private void MarkRow(DataGridRow row) =>
         row.Background = row.Item is AssetLine line && _edits.IsChanged(line.Row) ? ChangedRowBrush : Brushes.Transparent;
 
-    private void MarkRows() => _grid.Items.Refresh();
+    private void MarkRows()
+    {
+        _grid.Items.Refresh();
+        _changes.Content = $"changes ({_edits.Count:N0})";
+    }
+
+    public bool HasUnsavedChanges => _edits.Count > 0;
+
+    private void ShowChanges()
+    {
+        var dialog = new ChangesDialog(
+            Window.GetWindow(this),
+            () => _edits.Changes,
+            row => { _edits.Undo(row); Changed($"undid the change to {row.Name}"); },
+            () => { _edits.UndoAll(); Changed("undid all changes"); },
+            SelectRow);
+        dialog.ShowDialog();
+    }
 
     private void Changed(string status)
     {
         MarkRows();
         _status.Text = $"{status}; {_edits.Count:N0} change(s), not saved";
+        _changes.Content = $"changes ({_edits.Count:N0})";
     }
 
     private async Task ReplaceFromFileAsync()
@@ -657,7 +679,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
             _status.Text = read.Error!;
             return;
         }
-        _edits.Stage(row, read.Value!);
+        _edits.Stage(row, read.Value!, "file");
         Changed($"replaced {row.Name} with {Path.GetFileName(path)}");
     }
 
@@ -700,7 +722,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
             _status.Text = encoded.Error!;
             return;
         }
-        _edits.Stage(row, encoded.Value!);
+        _edits.Stage(row, encoded.Value!, "text");
         Changed($"text of {row.Name} changed");
     }
 
@@ -736,7 +758,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
             _status.Text = applied.Error!;
             return;
         }
-        _edits.Stage(row, applied.Value!);
+        _edits.Stage(row, applied.Value!, "script values");
         Changed($"values of {row.Name} changed");
     }
 

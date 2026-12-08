@@ -114,6 +114,7 @@ public partial class MainWindow
 
     private void CloseTab(TabEntry entry)
     {
+        if (entry.Content is AssetBrowserDocument { HasUnsavedChanges: true } && MessageBox.Show(this, "this asset browser has unsaved changes. Close it anyway?", "Close tab", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         Tabs.Items.Remove(entry.Tab);
         _tabs.Remove(entry.Key);
         if (_previewTab == entry) _previewTab = null;

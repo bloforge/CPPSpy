@@ -42,7 +42,7 @@ public sealed class ReplaceTextureAction : IAssetAction
             context.Status(encoded.Error!);
             return;
         }
-        context.Edits.Stage(row, encoded.Value!);
+        context.Edits.Stage(row, encoded.Value!, "texture");
         context.Refresh();
         context.Status($"texture {row.Name} replaced with {image.Width}x{image.Height} rgba32");
     }
