@@ -88,7 +88,7 @@ The cross-references panel (View menu, on by default) shows what refers to the s
 
 Renames, comments, bookmarks, and patches are kept in memory until you save a project.
 
-Local variables in decompiled C# can be renamed: right-click one and choose **Rename Variable**, or press N. The name is saved in the project. An empty name restores the original. Parameters cannot be renamed.
+Local variables in decompiled C# can be renamed: right-click one and choose **Rename Variable**, or press N. The name is saved in the project. An empty name restores the original. Parameters can be renamed the same way, in C# and C++ views. Exports keep the original names.
 
 ## Patching
 
@@ -147,17 +147,23 @@ Local variables in decompiled C# can be renamed: right-click one and choose **Re
 
 ## Unity assets
 
-**IL2CPP > Analyze > Browse Unity Assets** lists the objects in the Unity asset files of the open package. If a plain library is open, you pick an asset file. It reads UnityFS bundles with LZ4 or LZMA compression and serialized files of formats 17 to 22, joined if they are split.
+**IL2CPP > Analyze > Browse Unity Assets** lists the objects in the Unity asset files of the open package. If a plain library is open, you pick an asset file. It reads UnityFS bundles with LZ4 or LZMA compression and serialized files of formats 17 to 22, joined if they are split. Large bundles are read in parts.
 
-- Filter by text or by type. The text filter also matches the name of the script on an object.
-- Select an object to preview it: text assets as text, textures as pictures, sounds with their length and format, game objects with their components, transforms with their position, and scripts with their class. Other objects show their values if the file holds Unity's type information, and hex if not.
-- For an object that runs a game script, the saved field values are decoded with the game's own types and shown as JSON. This needs metadata version 29 or later. If the data does not fit the type, decoding stops with a note.
+- The buttons at the top show pictures, sounds, models, text, scripts, scenes or everything. Pictures show as a grid of thumbnails with a size slider. Filter by text, type, file and size. Ctrl+F goes to the filter.
+- **Pictures:** zoom with the mouse wheel and drag to move. Show single channels, mip levels, cubemap faces or normal maps, read the colour under the mouse, copy, and save as PNG, JPG or TGA. Sprites are cut out of their texture.
+- **Sounds and videos:** play, pause, seek, loop and change the volume. Space plays and pauses, the arrow keys seek, and Page Up and Page Down go to the previous and next sound. Save sounds as WAV or OGG.
+- **Models:** drag to turn, right-drag to move and use the wheel to zoom. Wireframe, normals, skeleton, lighting and background can be changed. Select a game object to see all of its parts.
+- **Other objects** show their values. Materials, animations, animator controllers, physics materials and tags have their own views. Values of a game script are decoded with the game's own types. This needs metadata version 29 or later. If the data does not fit the type, decoding stops with a note.
 - **hierarchy** opens the game objects of the selected object's file as a tree. **references** lists the objects in the same file that refer to it.
-- **export** writes the selected objects as pictures (PNG), sounds (WAV or FSB), models (OBJ) and fonts, as JSON, or as raw data. It can also write every file in the bundles.
-- Right-click an object to replace it with a file, edit a text asset, edit the saved values of a script, or open its class. **Save Edited File** writes a new copy and leaves the original alone. Put the copy into the package and sign it with another tool.
+- **export** writes the selected objects, or everything that is shown, as pictures, sounds, models (OBJ) and fonts, as JSON, or as raw data. Right-click a model, object or scene to export it as glTF (`.glb`) with materials, textures and bones.
+- Right-click to replace a texture with a picture, a sound with a WAV, or an object with a file, or to edit a text asset or the values of a script. **changes** lists what you changed, with undo. **Save as New APK** writes a copy of the package and leaves the original alone. Sign the copy with another tool before you install it. It has not been tested in a running game.
 - Right-click a class in the sidebar and choose **Find Assets That Use This** to list its objects.
 
-Crunched textures, HDR ASTC blocks, compressed meshes and meshes from before Unity 2018 are not decoded. Edited files have not been tested in a game.
+**Browse Scenes** lists the scenes of the game by name. Open one to see its objects as a tree with a search box. The inspector shows each component with its values and follows references.
+
+**Find in Unity Assets** searches names, text, script values and bytes. **Strings in Unity Assets** lists all readable text, with a filter for webhooks and keys, and CSV export. **Size and Duplicates Report** shows which assets take the most space.
+
+HDR ASTC blocks, 3D textures from Unity 6 and meshes from before Unity 2018 are not decoded. Crunched textures and texture arrays have not been tested on a real file.
 
 ## Android manifest
 
@@ -241,7 +247,7 @@ A project is a `.cppspy` file. It is a SQLite database with these tables: `meta`
 
 ## Appearance
 
-Theme > Appearance has Follow System, Light, and Dark. Theme > Background has the premade background themes. Theme > Wallpaper lets you choose one from your files (`.jpg`, `.png`, `.bmp`, or `.mp4`). The app reads the file where it is and does not copy it. The first run shows a note where you can pick a theme, choose a picture, and give a rating from one to five stars. The rating is stored in the settings file. See [PRIVACY.md](PRIVACY.md).
+Theme > Appearance has Follow System, Light, and Dark. Theme > Accent Colour, Star Colour and Code Colours change the colours, and Theme > Background > Browse Backgrounds shows the backgrounds as pictures. Theme > Background has the premade background themes. Theme > Wallpaper lets you choose one from your files (`.jpg`, `.png`, `.bmp`, or `.mp4`). The app reads the file where it is and does not copy it. The first run shows a note where you can pick a theme, choose a picture, and give a rating from one to five stars. The rating is stored in the settings file. See [PRIVACY.md](PRIVACY.md).
 
 ## Updates
 
