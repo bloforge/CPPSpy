@@ -159,6 +159,7 @@ internal static class TextureDecoder
             case RgbaFloatFormat: return FloatFormatDecoder.RgbaFloat(texture.Width, texture.Height, data, exposure);
             case Rgb9e5Format: return FloatFormatDecoder.Rgb9e5(texture.Width, texture.Height, data, exposure);
         }
+        if (CrunchDecoder.IsCrunched(texture.Format)) return CrunchDecoder.Decode(texture.Format, texture.Width, texture.Height, data);
         if (AstcBlockSize(texture.Format) is { } block) return AstcDecoder.Decode(texture.Width, texture.Height, block, block, data);
         if (!Layouts.TryGetValue(texture.Format, out var layout))
             return Result<byte[]>.Fail($"{TextureFormats.Name(texture.Format)} textures cannot be decoded yet");

@@ -115,6 +115,6 @@ public class Etc2DecoderTests
     }
 
     [Fact]
-    public void CrunchedEtcFormatsAreRefusedByName() =>
-        Assert.Equal("ETC_RGB4Crunched textures cannot be decoded yet", TextureDecoder.ToRgba(new TextureInfo("t", 4, 4, 64, 1, 1, 8, 0, string.Empty, 0, 0), new byte[8]).Error);
+    public void CrunchedDataWithoutAHeaderIsRefused() =>
+        Assert.Equal("crunch data is shorter than its header", TextureDecoder.ToRgba(new TextureInfo("t", 4, 4, 64, 1, 1, 8, 0, string.Empty, 0, 0), new byte[8]).Error);
 }
