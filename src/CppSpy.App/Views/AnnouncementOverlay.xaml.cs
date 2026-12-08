@@ -18,7 +18,8 @@ public partial class AnnouncementOverlay : UserControl
     public AnnouncementOverlay()
     {
         InitializeComponent();
-        Glass.Track(Card);
+        Loaded += (_, _) => Glass.Track(Card);
+        Unloaded += (_, _) => Glass.Untrack(Card);
     }
 
     public event Action? Closed;
