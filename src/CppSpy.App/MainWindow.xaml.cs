@@ -95,6 +95,7 @@ public partial class MainWindow : Window
         Welcome.SetRecovery(_settings.ExitedCleanly ? null : _settings.OpenedPath);
         ApplyThemeSetting(_settings.Theme);
         BuildBackgroundMenu();
+        BuildStarMenu();
         ApplyBackground();
         if (_settings.FirstRunDone) FirstRun.Visibility = Visibility.Collapsed;
         else ShowFirstRunPage();
@@ -610,6 +611,31 @@ public partial class MainWindow : Window
         }
     }
 
+    private void BuildStarMenu()
+    {
+        foreach (var (name, hex) in PremadeThemes.StarColors)
+        {
+            var item = new MenuItem { Header = name, Tag = hex, IsCheckable = true };
+            item.Click += OnStarColor;
+            StarMenu.Items.Add(item);
+        }
+    }
+
+    private void OnStarColor(object sender, RoutedEventArgs e)
+    {
+        _settings.StarColor = (string)((MenuItem)sender).Tag is { Length: > 0 } hex ? hex : null;
+        _settings.Save();
+        ApplyStars();
+    }
+
+    private void ApplyStars()
+    {
+        var theme = PremadeThemes.Find(_settings.BackgroundTheme);
+        Stars.Tint = PremadeThemes.ParseStarColor(_settings.StarColor) ?? theme.StarColor;
+        foreach (var item in StarMenu.Items.OfType<MenuItem>())
+            item.IsChecked = (string)item.Tag == (_settings.StarColor ?? "");
+    }
+
     private void OnBrowseBackgrounds(object sender, RoutedEventArgs e) =>
         BackgroundPickerDialog.Ask(this, _settings.BackgroundTheme, name =>
         {
@@ -631,7 +657,7 @@ public partial class MainWindow : Window
     {
         var theme = PremadeThemes.Find(_settings.BackgroundTheme);
         Backdrop.Background = Brushes.Black;
-        Stars.Tint = theme.StarColor;
+        ApplyStars();
         foreach (var item in BackgroundMenu.Items.OfType<MenuItem>().SelectMany(group => group.Items.OfType<MenuItem>()))
             item.IsChecked = (string)item.Tag == theme.Name;
         if (_settings.Wallpaper is { } custom)

@@ -109,6 +109,7 @@
                         <MenuItem Header="Browse Backgrounds..." Click="OnBrowseBackgrounds"/>
                         <Separator/>
                     </MenuItem>
+                    <MenuItem x:Name="StarMenu" Header="_Star Colour"/>
                     <MenuItem Header="_Wallpaper">
                         <MenuItem Header="Choose Wallpaper..." Click="OnChooseWallpaper"/>
                         <MenuItem Header="Remove Wallpaper" Click="OnRemoveWallpaper"/>

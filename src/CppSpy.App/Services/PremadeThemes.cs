@@ -33,5 +33,28 @@ public static class PremadeThemes
 
     public static readonly string[] Welcome = { "Sunset Video", "Mountains", "Ocean", "Desert Forest", "Snowy Peaks", "Neon City" };
 
+    public static readonly IReadOnlyList<(string Name, string Hex)> StarColors = new List<(string, string)>
+    {
+        ("Match Background", ""),
+        ("Gold", "#FFE3B8"),
+        ("Ice", "#D8F4FF"),
+        ("Mint", "#B8FFD9"),
+        ("Rose", "#FFB3E6"),
+        ("White", "#FFFFFF"),
+    };
+
     public static PremadeTheme Find(string? name) => All.FirstOrDefault(t => t.Name == name) ?? All.First(t => t.Name == Default);
+
+    public static Color? ParseStarColor(string? hex)
+    {
+        if (string.IsNullOrEmpty(hex)) return null;
+        try
+        {
+            return (Color)ColorConverter.ConvertFromString(hex);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
 }
