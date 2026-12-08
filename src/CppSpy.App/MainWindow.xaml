@@ -45,6 +45,7 @@
         <Image x:Name="WallpaperImage" Stretch="UniformToFill" IsHitTestVisible="False" Visibility="Collapsed"/>
         <MediaElement x:Name="WallpaperVideo" Stretch="UniformToFill" LoadedBehavior="Manual" UnloadedBehavior="Manual"
                       IsMuted="True" IsHitTestVisible="False" Visibility="Collapsed"/>
+        <Border x:Name="DimLayer" Background="Black" Opacity="0" IsHitTestVisible="False"/>
         <ctl:StarField x:Name="Stars"/>
         <Border x:Name="PanelTint" Background="{DynamicResource ThemePanelBrush}" IsHitTestVisible="False"/>
         <DockPanel>

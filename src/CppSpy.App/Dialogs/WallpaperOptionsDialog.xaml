@@ -18,6 +18,30 @@
         </Grid>
         <TextBlock Margin="0,6,0,0" TextWrapping="Wrap"
                    Text="100% shows the picture as it is. Lower values fade it into the background colour."/>
+        <TextBlock Text="Dim" Margin="0,14,0,6"/>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Slider x:Name="DimSlider" Minimum="0" Maximum="90" TickFrequency="5" IsSnapToTickEnabled="True"
+                    VerticalAlignment="Center"/>
+            <TextBlock x:Name="DimText" Grid.Column="1" Width="48" Margin="10,0,0,0" TextAlignment="Right"
+                       VerticalAlignment="Center"/>
+        </Grid>
+        <TextBlock Text="Panel opacity" Margin="0,14,0,6"/>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Slider x:Name="PanelSlider" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
+                    VerticalAlignment="Center"/>
+            <TextBlock x:Name="PanelText" Grid.Column="1" Width="48" Margin="10,0,0,0" TextAlignment="Right"
+                       VerticalAlignment="Center"/>
+        </Grid>
+        <TextBlock Margin="0,6,0,0" TextWrapping="Wrap"
+                   Text="Dim darkens the picture. Panel opacity sets how strongly the panels tint the picture behind the text."/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Content="OK" Width="80" IsDefault="True" Click="OnOk" Margin="0,0,8,0"/>
             <Button Content="Cancel" Width="80" IsCancel="True"/>

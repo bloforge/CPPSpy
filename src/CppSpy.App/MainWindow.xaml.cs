@@ -727,6 +727,7 @@ public partial class MainWindow : Window
         var theme = PremadeThemes.Find(_settings.BackgroundTheme);
         Backdrop.Background = Brushes.Black;
         ApplyStars();
+        ApplyLook();
         foreach (var item in BackgroundMenu.Items.OfType<MenuItem>().SelectMany(group => group.Items.OfType<MenuItem>()))
             item.IsChecked = (string)item.Tag == theme.Name;
         if (_settings.Wallpaper is { } custom)
@@ -863,11 +864,13 @@ public partial class MainWindow : Window
         ApplyBackground();
     }
 
-    private void PreviewWallpaperOptions(bool blur, int intensity)
+    private void PreviewWallpaperOptions(WallpaperOptionsDialog.Look look)
     {
-        bool blurChanged = blur != _settings.WallpaperBlur;
-        _settings.WallpaperBlur = blur;
-        _settings.WallpaperIntensity = intensity;
+        bool blurChanged = look.Blur != _settings.WallpaperBlur;
+        _settings.WallpaperBlur = look.Blur;
+        _settings.WallpaperIntensity = look.Intensity;
+        _settings.WallpaperDim = look.Dim;
+        _settings.PanelOpacity = look.Panel;
         if (blurChanged)
         {
             ApplyBackground();
@@ -875,14 +878,24 @@ public partial class MainWindow : Window
         }
         WallpaperImage.Opacity = WallpaperOpacity;
         WallpaperVideo.Opacity = WallpaperOpacity;
+        ApplyLook();
         Glass.Capture(Backdrop, this);
+    }
+
+    private void ApplyLook()
+    {
+        DimLayer.Opacity = _settings.WallpaperDim / 100.0;
+        PanelTint.Opacity = _settings.PanelOpacity / 100.0;
     }
 
     private void OnWallpaperOptions(object sender, RoutedEventArgs e)
     {
-        if (WallpaperOptionsDialog.Ask(this, _settings.WallpaperBlur, _settings.WallpaperIntensity, PreviewWallpaperOptions) is not { } options) return;
+        var current = new WallpaperOptionsDialog.Look(_settings.WallpaperBlur, _settings.WallpaperIntensity, _settings.WallpaperDim, _settings.PanelOpacity);
+        if (WallpaperOptionsDialog.Ask(this, current, PreviewWallpaperOptions) is not { } options) return;
         _settings.WallpaperBlur = options.Blur;
         _settings.WallpaperIntensity = options.Intensity;
+        _settings.WallpaperDim = options.Dim;
+        _settings.PanelOpacity = options.Panel;
         _settings.Save();
         ApplyBackground();
     }

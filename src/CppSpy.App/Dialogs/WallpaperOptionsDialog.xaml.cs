@@ -4,32 +4,43 @@ namespace CppSpy.App.Dialogs;
 
 public partial class WallpaperOptionsDialog : Window
 {
-    private readonly Action<bool, int> _preview;
+    public readonly record struct Look(bool Blur, int Intensity, int Dim, int Panel);
 
-    private WallpaperOptionsDialog(bool blur, int intensity, Action<bool, int> preview)
+    private readonly Action<Look> _preview;
+
+    private WallpaperOptionsDialog(Look look, Action<Look> preview)
     {
         InitializeComponent();
         _preview = preview;
-        BlurBox.IsChecked = blur;
-        IntensitySlider.Value = intensity;
-        IntensityText.Text = $"{intensity}%";
-        IntensitySlider.ValueChanged += (_, _) =>
-        {
-            IntensityText.Text = $"{Intensity}%";
-            _preview(Blur, Intensity);
-        };
-        BlurBox.Click += (_, _) => _preview(Blur, Intensity);
+        BlurBox.IsChecked = look.Blur;
+        IntensitySlider.Value = look.Intensity;
+        DimSlider.Value = look.Dim;
+        PanelSlider.Value = look.Panel;
+        IntensitySlider.ValueChanged += (_, _) => Changed();
+        DimSlider.ValueChanged += (_, _) => Changed();
+        PanelSlider.ValueChanged += (_, _) => Changed();
+        BlurBox.Click += (_, _) => _preview(Current);
+        IntensityText.Text = $"{look.Intensity}%";
+        DimText.Text = $"{look.Dim}%";
+        PanelText.Text = $"{look.Panel}%";
     }
 
-    private bool Blur => BlurBox.IsChecked == true;
-    private int Intensity => (int)IntensitySlider.Value;
+    private Look Current => new(BlurBox.IsChecked == true, (int)IntensitySlider.Value, (int)DimSlider.Value, (int)PanelSlider.Value);
 
-    public static (bool Blur, int Intensity)? Ask(Window owner, bool blur, int intensity, Action<bool, int> preview)
+    public static Look? Ask(Window owner, Look look, Action<Look> preview)
     {
-        var dialog = new WallpaperOptionsDialog(blur, intensity, preview) { Owner = owner };
-        if (dialog.ShowDialog() == true) return (dialog.Blur, dialog.Intensity);
-        preview(blur, intensity);
+        var dialog = new WallpaperOptionsDialog(look, preview) { Owner = owner };
+        if (dialog.ShowDialog() == true) return dialog.Current;
+        preview(look);
         return null;
+    }
+
+    private void Changed()
+    {
+        IntensityText.Text = $"{(int)IntensitySlider.Value}%";
+        DimText.Text = $"{(int)DimSlider.Value}%";
+        PanelText.Text = $"{(int)PanelSlider.Value}%";
+        _preview(Current);
     }
 
     private void OnOk(object sender, RoutedEventArgs e) => DialogResult = true;
