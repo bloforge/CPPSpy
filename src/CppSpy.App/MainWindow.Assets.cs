@@ -10,6 +10,8 @@ public partial class MainWindow
 {
     private sealed record LoadedAssets(Workspace Workspace, AssetCatalog Catalog, string Title, IReadOnlySet<string> Paths);
 
+    private const int BuildSettingsClassId = 141;
+
     private LoadedAssets? _loadedAssets;
 
     private bool _assetsLoading;
@@ -102,6 +104,35 @@ public partial class MainWindow
             doc.OpenClassRequested += OpenClassOfScript;
             return (doc, doc.Title);
         }, preview: false);
+    }
+
+    private async Task BrowseScenesAsync()
+    {
+        if (await LoadAssetsAsync() is not { } loaded) return;
+        if (loaded.Catalog.Rows.FirstOrDefault(row => row.Object.ClassId == BuildSettingsClassId) is not { } settings)
+        {
+            StatusState.Text = "no build settings in the loaded files";
+            return;
+        }
+        var scenes = BuildScenes.Read(settings.Serialized);
+        if (!scenes.IsOk)
+        {
+            StatusState.Text = scenes.Error!;
+            return;
+        }
+        var catalog = loaded.Catalog;
+        var levels = catalog.Rows.Select(row => row.File).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        OpenDoc($"scenes:{loaded.Title}", () =>
+        {
+            var doc = new SceneListDocument(loaded.Title, scenes.Value!, levels.Contains, scene => OpenSceneHierarchy(catalog, scene));
+            return (doc, doc.Title);
+        }, preview: false);
+    }
+
+    private void OpenSceneHierarchy(AssetCatalog catalog, BuildScene scene)
+    {
+        if (catalog.Rows.FirstOrDefault(row => string.Equals(row.File, scene.LevelFile, StringComparison.OrdinalIgnoreCase)) is { } level)
+            OpenHierarchy(level);
     }
 
     private void OpenHierarchy(AssetRow row)

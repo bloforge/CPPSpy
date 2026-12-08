@@ -137,6 +137,7 @@
                         <MenuItem Command="{x:Static local:AppCommands.CompareBuilds}"/>
                         <MenuItem Command="{x:Static local:AppCommands.TypeHierarchy}"/>
                         <MenuItem Command="{x:Static local:AppCommands.BrowseUnityAssets}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.BrowseScenes}"/>
                     </MenuItem>
                     <MenuItem Header="_Export">
                         <MenuItem Header="_C# Code">

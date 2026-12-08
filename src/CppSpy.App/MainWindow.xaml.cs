@@ -177,6 +177,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.IndexFieldAccesses, async () => await IndexFieldAccessesAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.FindInDecompiledCode, ShowCodeSearch, () => _ws?.Il2Cpp is not null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.BrowseUnityAssets, async () => await BrowseUnityAssetsAsync(), () => _ws is not null);
+        Bind(AppCommands.BrowseScenes, async () => await BrowseScenesAsync(), () => _ws is not null);
         Bind(AppCommands.ShowManifest, async () => await ShowManifestAsync(), () => _ws?.ArchivePath is not null);
         Bind(AppCommands.ExportManifest, async () => await ExportManifestAsync(), () => _ws?.ArchivePath is not null);
         Bind(AppCommands.ShowManifestSummary, async () => await ShowManifestSummaryAsync(), () => _ws?.ArchivePath is not null);
