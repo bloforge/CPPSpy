@@ -41,8 +41,11 @@ internal static class TextureReader
     private static TextureInfo ReadFields(ByteCursor cursor, (int Major, int Minor) version)
     {
         string name = cursor.ReadLengthPrefixedString();
-        cursor.ReadInt32();
-        cursor.ReadBool();
+        if (!AtLeast(version, 2023, 2))
+        {
+            cursor.ReadInt32();
+            cursor.ReadBool();
+        }
         if (AtLeast(version, 2020, 2)) cursor.ReadBool();
         cursor.Align4();
 
@@ -55,6 +58,11 @@ internal static class TextureReader
         cursor.ReadBool();
         if (AtLeast(version, 2020, 1)) cursor.ReadBool();
         if (AtLeast(version, 2019, 3)) cursor.ReadBool();
+        if (AtLeast(version, 2022, 2))
+        {
+            cursor.Align4();
+            cursor.ReadLengthPrefixedString();
+        }
         if (AtLeast(version, 2018, 2)) cursor.ReadBool();
         cursor.Align4();
         if (AtLeast(version, 2018, 2)) cursor.ReadInt32();

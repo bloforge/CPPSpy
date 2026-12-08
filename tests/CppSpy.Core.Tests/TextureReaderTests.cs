@@ -142,4 +142,19 @@ public class TextureReaderTests
         Assert.Equal((2018, 4), TextureReader.ParseVersion("2018.4b11"));
         Assert.Null(TextureReader.ParseVersion("2021"));
     }
+
+    [Theory]
+    [InlineData("2022.3.62f2", "040000000000000010000000100000000001000000000000010000000100000000000000000000000000000000000000010000000200000001000000010000000000000000000000000000000000000000000000000000000000000000000000901617000000000000010000")]
+    [InlineData("6000.0.78f1", "0000000010000000100000000001000000000000010000000100000000000000000000000000000000000000010000000200000001000000010000000000000000000000000000000000000000000000000000000000000000000000901617000000000000010000")]
+    public void NewerUnityLayoutsAreRead(string version, string fields)
+    {
+        byte[] header = [3, 0, 0, 0, (byte)'t', (byte)'e', (byte)'x', 0];
+        byte[] path = [6, 0, 0, 0, (byte)'a', (byte)'.', (byte)'r', (byte)'e', (byte)'s', (byte)'S', 0, 0];
+        byte[] bytes = [.. header, .. Convert.FromHexString(fields), .. path];
+
+        var texture = TextureReader.Read(bytes, version, bigEndian: false);
+
+        Assert.True(texture.IsOk, texture.Error);
+        Assert.Equal((16, 16, 1, 1, "a.resS", 0x171690L, 256u), (texture.Value!.Width, texture.Value.Height, texture.Value.Format, texture.Value.MipCount, texture.Value.StreamPath, texture.Value.StreamOffset, texture.Value.StreamSize));
+    }
 }
