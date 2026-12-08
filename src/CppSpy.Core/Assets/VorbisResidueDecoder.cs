@@ -1,0 +1,71 @@
+namespace CppSpy.Core.Assets;
+
+internal static class VorbisResidueDecoder
+{
+    private const int Passes = 8;
+
+    public static void Decode(VorbisBitReader reader, VorbisResidue residue, IReadOnlyList<VorbisCodebook> books, float[][] vectors, bool[] skip, int vectorSize)
+    {
+        int channels = vectors.Length;
+        int begin = Math.Min(residue.Begin, vectorSize);
+        int end = Math.Min(residue.End, vectorSize);
+        int partitionSize = residue.PartitionSize;
+        int partitions = (end - begin) / partitionSize;
+        if (partitions == 0 || skip.All(value => value)) return;
+
+        var classBook = books[residue.ClassBook];
+        int classwords = classBook.Dimensions;
+        var classes = new int[channels][];
+        for (int j = 0; j < channels; j++) classes[j] = new int[partitions];
+
+        for (int pass = 0; pass < Passes; pass++)
+        {
+            int partition = 0;
+            while (partition < partitions)
+            {
+                if (pass == 0) ReadClassifications(reader, residue, classBook, classes, skip, partition, partitions);
+                for (int i = 0; i < classwords && partition < partitions; i++, partition++)
+                {
+                    for (int j = 0; j < channels; j++)
+                    {
+                        if (skip[j]) continue;
+                        int book = residue.Books[classes[j][partition]][pass];
+                        if (book < 0) continue;
+                        DecodePartition(reader, books[book], residue.Type, vectors[j], begin + partition * partitionSize, partitionSize);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void ReadClassifications(VorbisBitReader reader, VorbisResidue residue, VorbisCodebook classBook, int[][] classes, bool[] skip, int partition, int partitions)
+    {
+        for (int j = 0; j < classes.Length; j++)
+        {
+            if (skip[j]) continue;
+            int packed = classBook.DecodeEntry(reader);
+            for (int i = classBook.Dimensions - 1; i >= 0; i--)
+            {
+                if (partition + i < partitions) classes[j][partition + i] = packed % residue.Classifications;
+                packed /= residue.Classifications;
+            }
+        }
+    }
+
+    private static void DecodePartition(VorbisBitReader reader, VorbisCodebook book, int type, float[] vector, int offset, int partitionSize)
+    {
+        if (book.Vectors is not { } values) throw new VorbisFormatException("residue codebook has no vector values");
+        int dimensions = book.Dimensions;
+        if (partitionSize % dimensions != 0) throw new VorbisFormatException("residue partition size is not a multiple of the codebook dimensions");
+        int step = partitionSize / dimensions;
+        for (int k = 0; k < step; k++)
+        {
+            int entry = book.DecodeEntry(reader) * dimensions;
+            for (int l = 0; l < dimensions; l++)
+            {
+                int target = type == 0 ? offset + k + l * step : offset + k * dimensions + l;
+                vector[target] += values[entry + l];
+            }
+        }
+    }
+}

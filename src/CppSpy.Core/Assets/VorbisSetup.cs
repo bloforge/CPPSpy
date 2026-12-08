@@ -97,6 +97,9 @@ internal sealed class VorbisFloor1
     public required int[][] SubclassBooks { get; init; }
     public required int Multiplier { get; init; }
     public required int[] XList { get; init; }
+    public required int[] LowNeighbors { get; init; }
+    public required int[] HighNeighbors { get; init; }
+    public required int[] SortedByX { get; init; }
 
     public static VorbisFloor1 Read(VorbisBitReader reader, int codebookCount)
     {
@@ -145,6 +148,19 @@ internal sealed class VorbisFloor1
         var xs = xList.ToArray();
         if (xs.Distinct().Count() != xs.Length) throw new VorbisFormatException("floor x positions are not unique");
 
+        var low = new int[xs.Length];
+        var high = new int[xs.Length];
+        for (int i = 2; i < xs.Length; i++)
+        {
+            low[i] = 0;
+            high[i] = 1;
+            for (int j = 0; j < i; j++)
+            {
+                if (xs[j] < xs[i] && xs[j] > xs[low[i]]) low[i] = j;
+                if (xs[j] > xs[i] && xs[j] < xs[high[i]]) high[i] = j;
+            }
+        }
+
         return new VorbisFloor1
         {
             PartitionClasses = partitionClasses,
@@ -154,6 +170,9 @@ internal sealed class VorbisFloor1
             SubclassBooks = subclassBooks,
             Multiplier = multiplier,
             XList = xs,
+            LowNeighbors = low,
+            HighNeighbors = high,
+            SortedByX = Enumerable.Range(0, xs.Length).OrderBy(i => xs[i]).ToArray(),
         };
     }
 }

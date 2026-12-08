@@ -86,23 +86,14 @@ internal sealed class VorbisCodebook
     private static int[] BuildTree(int[] lengths)
     {
         int maxLength = 0;
-        var count = new int[MaxCodeLength + 2];
         foreach (int length in lengths)
         {
             if (length == 0) continue;
-            count[length]++;
             maxLength = Math.Max(maxLength, length);
         }
         if (maxLength == 0) throw new VorbisFormatException("codebook has no used entries");
 
-        var nextCode = new long[MaxCodeLength + 2];
-        long code = 0;
-        for (int length = 1; length <= maxLength; length++)
-        {
-            code = (code + count[length - 1]) << 1;
-            nextCode[length] = code;
-        }
-
+        long[] codes = AssignCodes(lengths);
         int usedEntries = lengths.Count(length => length > 0);
         var tree = new int[2 * (usedEntries * maxLength + 1)];
         Array.Fill(tree, Unused);
@@ -112,8 +103,7 @@ internal sealed class VorbisCodebook
         {
             int length = lengths[entry];
             if (length == 0) continue;
-            long value = nextCode[length]++;
-            if (value >= 1L << length) throw new VorbisFormatException("codebook is over-subscribed");
+            long value = codes[entry];
             int node = 0;
             for (int bit = length - 1; bit >= 0; bit--)
             {
@@ -138,6 +128,27 @@ internal sealed class VorbisCodebook
             }
         }
         return tree;
+    }
+
+    private static long[] AssignCodes(int[] lengths)
+    {
+        var codes = new long[lengths.Length];
+        var available = new uint[MaxCodeLength + 1];
+        int first = Array.FindIndex(lengths, length => length > 0);
+        for (int i = 1; i <= lengths[first]; i++) available[i] = 1u << (32 - i);
+        for (int entry = first + 1; entry < lengths.Length; entry++)
+        {
+            int length = lengths[entry];
+            if (length == 0) continue;
+            int z = length;
+            while (z > 0 && available[z] == 0) z--;
+            if (z == 0) throw new VorbisFormatException("codebook is over-subscribed");
+            uint node = available[z];
+            available[z] = 0;
+            codes[entry] = node >> (32 - length);
+            for (int y = z + 1; y <= length; y++) available[y] = node + (1u << (32 - y));
+        }
+        return codes;
     }
 
     private static float[]? ReadVectors(VorbisBitReader reader, int dimensions, int entries)
