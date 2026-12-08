@@ -96,6 +96,8 @@ public partial class MainWindow : Window
         ApplyThemeSetting(_settings.Theme);
         BuildBackgroundMenu();
         BuildStarMenu();
+        CodeColorSchemes.Selected = _settings.CodeScheme;
+        BuildCodeSchemeMenu();
         BuildAccentMenu();
         ApplyBackground();
         if (_settings.FirstRunDone) FirstRun.Visibility = Visibility.Collapsed;
@@ -703,6 +705,35 @@ public partial class MainWindow : Window
         ThemePalette.Apply(ThemeBus.IsDark, AccentColor());
         foreach (var item in AccentMenu.Items.OfType<MenuItem>())
             item.IsChecked = (string)item.Tag == (_settings.Accent ?? "");
+        ApplyCodeMenu();
+    }
+
+    private void BuildCodeSchemeMenu()
+    {
+        foreach (var name in CodeColorSchemes.Names)
+        {
+            var item = new MenuItem { Header = name, Tag = name, IsCheckable = true };
+            item.Click += OnCodeScheme;
+            CodeSchemeMenu.Items.Add(item);
+        }
+    }
+
+    private void OnCodeScheme(object sender, RoutedEventArgs e)
+    {
+        CodeColorSchemes.Selected = (string)((MenuItem)sender).Tag;
+        _settings.CodeScheme = CodeColorSchemes.Selected;
+        _settings.Save();
+        ApplyAccent();
+    }
+
+    private void ApplyCodeMenu()
+    {
+        foreach (var item in CodeSchemeMenu.Items.OfType<MenuItem>())
+        {
+            string name = (string)item.Tag;
+            item.IsChecked = name == CodeColorSchemes.Selected;
+            item.IsEnabled = CodeColorSchemes.All.Any(scheme => scheme.Name == name && scheme.Dark == ThemeBus.IsDark);
+        }
     }
 
     private void OnBrowseBackgrounds(object sender, RoutedEventArgs e) =>

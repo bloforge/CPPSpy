@@ -64,6 +64,7 @@ public static class ThemePalette
         }
         resources[AccentKey] = Frozen(accent);
         resources[SelectionKey] = Frozen(Color.FromArgb(0x4D, accent.R, accent.G, accent.B));
+        CodeColorSchemes.ApplyBrushes(dark);
         ThemeBus.Update();
     }
 

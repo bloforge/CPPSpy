@@ -293,50 +293,24 @@ public partial class CodeView : UserControl
     private void ApplyTheme()
     {
         ApplyHighlighting();
-        Editor.Foreground = ThemeBus.IsDark ? new SolidColorBrush(Color.FromRgb(0xDC, 0xDC, 0xDC)) : new SolidColorBrush(Color.FromRgb(0x1E, 0x1E, 0x1E));
-        Editor.LineNumbersForeground = new SolidColorBrush(ThemeBus.IsDark ? Color.FromRgb(0x85, 0x85, 0x85) : Color.FromRgb(0x23, 0x78, 0x93));
-        Editor.TextArea.TextView.CurrentLineBackground = new SolidColorBrush(ThemeBus.IsDark ? Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x18, 0x00, 0x00, 0x00));
+        var scheme = CodeColorSchemes.For(ThemeBus.IsDark);
+        Editor.Foreground = new SolidColorBrush(scheme.Text);
+        Editor.LineNumbersForeground = new SolidColorBrush(scheme.LineNumber);
+        Editor.TextArea.TextView.CurrentLineBackground = new SolidColorBrush(scheme.CurrentLine);
         Editor.TextArea.TextView.CurrentLineBorder = new Pen(Brushes.Transparent, 0);
         Editor.TextArea.TextView.Options.HighlightCurrentLine = true;
-        Editor.TextArea.SelectionBrush = new SolidColorBrush(ThemeBus.IsDark ? Color.FromArgb(0x70, 0x26, 0x4F, 0x78) : Color.FromArgb(0x70, 0xAD, 0xD6, 0xFF));
+        Editor.TextArea.SelectionBrush = new SolidColorBrush(scheme.Selection);
         Editor.TextArea.SelectionForeground = null;
         Editor.TextArea.TextView.Redraw();
     }
-
-    private static readonly string[] KeywordColors =
-    {
-        "ValueTypeKeywords", "ReferenceTypeKeywords", "Keywords", "GotoKeywords", "ContextKeywords", "ExceptionKeywords", "CheckedKeyword",
-        "UnsafeKeywords", "OperatorKeywords", "ParameterModifiers", "Modifiers", "Visibility", "NamespaceKeywords", "GetSetAddRemove",
-        "TrueFalse", "TypeKeywords", "ThisOrBaseReference", "NullOrValueKeywords",
-    };
 
     private void ApplyHighlighting()
     {
         var definition = HighlightingManager.Instance.GetDefinition(_language);
         if (definition is null) return;
-        if (ThemeBus.IsDark)
-        {
-            Recolor(definition, "Comment", 0x6A, 0x99, 0x55); Recolor(definition, "String", 0xCE, 0x91, 0x78); Recolor(definition, "Char", 0xCE, 0x91, 0x78);
-            Recolor(definition, "Preprocessor", 0x9B, 0x9B, 0x9B); Recolor(definition, "Punctuation", 0xDC, 0xDC, 0xDC); Recolor(definition, "NumberLiteral", 0xB5, 0xCE, 0xA8);
-            foreach (var name in KeywordColors)
-                Recolor(definition, name, 0x56, 0x9C, 0xD6);
-            Recolor(definition, "MethodCall", 0xDC, 0xDC, 0xAA);
-        }
-        else
-        {
-            Recolor(definition, "Comment", 0x00, 0x80, 0x00); Recolor(definition, "String", 0xA3, 0x15, 0x15); Recolor(definition, "Char", 0xA3, 0x15, 0x15);
-            Recolor(definition, "Preprocessor", 0x80, 0x80, 0x80); Recolor(definition, "Punctuation", 0x1E, 0x1E, 0x1E); Recolor(definition, "NumberLiteral", 0x09, 0x86, 0x58);
-            foreach (var name in KeywordColors)
-                Recolor(definition, name, 0x00, 0x00, 0xFF);
-            Recolor(definition, "MethodCall", 0x74, 0x53, 0x1F);
-        }
+        CodeColorSchemes.Colorize(definition, CodeColorSchemes.For(ThemeBus.IsDark));
         Editor.SyntaxHighlighting = null;
         Editor.SyntaxHighlighting = definition;
-    }
-
-    private static void Recolor(IHighlightingDefinition definition, string name, byte red, byte green, byte blue)
-    {
-        if (definition.GetNamedColor(name) is { } color) color.Foreground = new SimpleHighlightingBrush(Color.FromRgb(red, green, blue));
     }
 
     private sealed class RefColorizer : DocumentColorizingTransformer

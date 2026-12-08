@@ -49,13 +49,13 @@
                     <Setter Property="FontWeight" Value="SemiBold"/>
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding Kind}" Value="Call">
-                            <Setter Property="Foreground" Value="#3B8FE8"/>
+                            <Setter Property="Foreground" Value="{DynamicResource CodeCallBrush}"/>
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Kind}" Value="Branch">
-                            <Setter Property="Foreground" Value="#B070D0"/>
+                            <Setter Property="Foreground" Value="{DynamicResource CodeBranchBrush}"/>
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Kind}" Value="Return">
-                            <Setter Property="Foreground" Value="#E0605A"/>
+                            <Setter Property="Foreground" Value="{DynamicResource CodeReturnBrush}"/>
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>
@@ -63,7 +63,7 @@
                     <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding IsPatched}" Value="True">
-                            <Setter Property="Foreground" Value="#E69F00"/>
+                            <Setter Property="Foreground" Value="{DynamicResource CodePatchedBrush}"/>
                             <Setter Property="FontWeight" Value="SemiBold"/>
                         </DataTrigger>
                     </Style.Triggers>
@@ -75,7 +75,7 @@
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="★" Foreground="#E6B800" Width="14"
+                                    <TextBlock Text="★" Foreground="{DynamicResource CodeBookmarkBrush}" Width="14"
                                                Visibility="{Binding IsBookmarked, Converter={StaticResource BoolToHidden}}"/>
                                     <TextBlock Text="{Binding AddrText}" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
                                 </StackPanel>
@@ -101,7 +101,7 @@
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding Comment}" Foreground="#5FA85F" Margin="0,0,10,0"/>
+                                    <TextBlock Text="{Binding Comment}" Foreground="{DynamicResource CodeAsmCommentBrush}" Margin="0,0,10,0"/>
                                     <TextBlock Text="{Binding AutoComment}"
                                                Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
                                 </StackPanel>

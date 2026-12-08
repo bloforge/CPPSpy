@@ -28,6 +28,7 @@ public sealed class AppSettings
     public int PanelOpacity { get; set; } = 100;
     public string? StarColor { get; set; }
     public string? Accent { get; set; }
+    public string CodeScheme { get; set; } = "Default";
     public bool FirstRunDone { get; set; }
     public int Rating { get; set; }
     public bool CheckForAnnouncements { get; set; } = true;

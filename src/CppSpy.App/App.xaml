@@ -18,6 +18,12 @@
         <SolidColorBrush x:Key="ThemeOverlayBrush" Color="#99000000"/>
         <SolidColorBrush x:Key="ThemeSelectionBrush" Color="#4D4C9EEB"/>
         <SolidColorBrush x:Key="ThemeAccentBrush" Color="#FF4C9EEB"/>
+        <SolidColorBrush x:Key="CodeCallBrush" Color="#FF3B8FE8"/>
+        <SolidColorBrush x:Key="CodeBranchBrush" Color="#FFB070D0"/>
+        <SolidColorBrush x:Key="CodeReturnBrush" Color="#FFE0605A"/>
+        <SolidColorBrush x:Key="CodePatchedBrush" Color="#FFE69F00"/>
+        <SolidColorBrush x:Key="CodeBookmarkBrush" Color="#FFE6B800"/>
+        <SolidColorBrush x:Key="CodeAsmCommentBrush" Color="#FF5FA85F"/>
         <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Courier New</FontFamily>
         <local:BoolToHiddenConverter x:Key="BoolToHidden"/>
         <BooleanToVisibilityConverter x:Key="BoolToCollapsed"/>
