@@ -334,6 +334,7 @@ public partial class MainWindow : Window
     {
         _search?.Close();
         _search = null;
+        if (_ws is not null) _ws.Project.Changed -= UpdateProjectStatus;
         _ws?.Dispose();
         _ws = workspace;
         workspace.Project.Changed += UpdateProjectStatus;
