@@ -12,9 +12,22 @@ public partial class MainWindow
 
     private LoadedAssets? _loadedAssets;
 
+    private bool _assetsLoading;
+
     private async Task BrowseUnityAssetsAsync()
     {
-        if (await LoadAssetsAsync() is not { } loaded) return;
+        if (_assetsLoading) return;
+        _assetsLoading = true;
+        LoadedAssets? loaded;
+        try
+        {
+            loaded = await LoadAssetsAsync();
+        }
+        finally
+        {
+            _assetsLoading = false;
+        }
+        if (loaded is null) return;
         OpenAssetBrowser(loaded, null);
     }
 
