@@ -1,4 +1,6 @@
+using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
 using CppSpy.Core;
 using CppSpy.Core.Assets;
@@ -9,6 +11,8 @@ public static class MeshModel
 {
     public const int MaxTriangles = 1_000_000;
     public const int MaxOverlayBars = 50_000;
+    private const int PaintWidth = 2048;
+    private const int MaxPaintHeight = 4096;
 
     private const double BarWidthRatio = 0.0015;
     private const double NormalLengthRatio = 0.04;
@@ -33,10 +37,47 @@ public static class MeshModel
         var normals = mesh.Normals is null ? null : Normals(mesh.Normals);
         var (center, radius) = Bounds(points);
         var ranges = mesh.SubMeshes ?? new[] { new MeshReader.SubMeshRange(0, 0, mesh.Triangles.Count) };
-        var solid = Solid(mesh.Triangles, ranges, points, normals);
+        var solid = Solid(mesh.Triangles, ranges, points, normals, null, subMesh => Diffuse(new SolidColorBrush(Palette[subMesh % Palette.Length])));
+        var painted = mesh.Colors is null ? null : Painted(mesh, ranges, points, normals);
         var wire = EdgeCount(mesh.Triangles) <= MaxOverlayBars ? Wire(mesh.Triangles, points, radius * BarWidthRatio) : null;
         var bars = mesh.VertexCount <= MaxOverlayBars && normals is not null ? NormalBars(points, normals, radius) : null;
-        return Result<MeshScene>.Ok(new MeshScene(solid, wire, bars, Lights(), center, radius, vertexCount, mesh.Triangles.Count / 3, ranges.Count, mesh.SkippedSubMeshes));
+        return Result<MeshScene>.Ok(new MeshScene(solid, painted, wire, bars, Lights(), center, radius, vertexCount, mesh.Triangles.Count / 3, ranges.Count, mesh.SkippedSubMeshes));
+    }
+
+    private static Model3DGroup? Painted(MeshReader.MeshData mesh, IReadOnlyList<MeshReader.SubMeshRange> ranges, Point3DCollection points, Vector3DCollection? normals)
+    {
+        int count = mesh.VertexCount;
+        int width = Math.Min(count, PaintWidth);
+        int height = (count + width - 1) / width;
+        if (height > MaxPaintHeight) return null;
+        var pixels = new byte[width * height * 4];
+        var texCoords = new PointCollection(count);
+        var colours = mesh.Colors!;
+        for (int v = 0; v < count; v++)
+        {
+            int x = v % width;
+            int y = v / width;
+            int at = (y * width + x) * 4;
+            pixels[at] = ToByte(colours[v * 4 + 2]);
+            pixels[at + 1] = ToByte(colours[v * 4 + 1]);
+            pixels[at + 2] = ToByte(colours[v * 4]);
+            pixels[at + 3] = 255;
+            texCoords.Add(new Point((x + 0.5) / width, (y + 0.5) / height));
+        }
+        texCoords.Freeze();
+        var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
+        bitmap.Freeze();
+        return Solid(mesh.Triangles, ranges, points, normals, texCoords, _ => Diffuse(new ImageBrush(bitmap)));
+    }
+
+    private static byte ToByte(float value) => (byte)Math.Clamp(Math.Round(value * 255), 0, 255);
+
+    private static Material Diffuse(Brush brush)
+    {
+        brush.Freeze();
+        var material = new DiffuseMaterial(brush);
+        material.Freeze();
+        return material;
     }
 
     private static Point3DCollection Points(float[] values)
@@ -74,7 +115,8 @@ public static class MeshModel
         return (center, radius > 0 ? radius : 1);
     }
 
-    private static Model3DGroup Solid(IReadOnlyList<uint> triangles, IReadOnlyList<MeshReader.SubMeshRange> ranges, Point3DCollection points, Vector3DCollection? normals)
+    private static Model3DGroup Solid(IReadOnlyList<uint> triangles, IReadOnlyList<MeshReader.SubMeshRange> ranges, Point3DCollection points, Vector3DCollection? normals,
+        PointCollection? texCoords, Func<int, Material> materialFor)
     {
         var group = new Model3DGroup();
         for (int i = 0; i < ranges.Count; i++)
@@ -83,10 +125,9 @@ public static class MeshModel
             var indices = new Int32Collection(range.IndexCount);
             for (int k = range.FirstIndex; k < range.FirstIndex + range.IndexCount; k++) indices.Add((int)triangles[k]);
             indices.Freeze();
-            var geometry = new MeshGeometry3D { Positions = points, Normals = normals, TriangleIndices = indices };
+            var geometry = new MeshGeometry3D { Positions = points, Normals = normals, TextureCoordinates = texCoords, TriangleIndices = indices };
             geometry.Freeze();
-            var material = new DiffuseMaterial(new SolidColorBrush(Palette[range.SubMesh % Palette.Length]));
-            material.Freeze();
+            var material = materialFor(range.SubMesh);
             group.Children.Add(new GeometryModel3D(geometry, material) { BackMaterial = material });
         }
         group.Freeze();
