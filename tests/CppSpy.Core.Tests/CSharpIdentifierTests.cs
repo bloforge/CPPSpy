@@ -96,4 +96,19 @@ public class CSharpIdentifierTests
     [InlineData("System.Collections.Generic.IEnumerable<T>.GetEnumerator", true, "System.Collections.Generic.IEnumerable<T>.GetEnumerator")]
     [InlineData("event", false, "@event")]
     public void KeepsRealNamesUnlessTheOutputMustParse(string name, bool mustParse, string expected) => Assert.Equal(expected, CSharpIdentifier.Written(name, mustParse));
+
+    [Theory]
+    [InlineData("Game.class.Inner", false, "Game.@class.Inner")]
+    [InlineData("Game.int", true, "Game.@int")]
+    [InlineData("A-B.class", true, "A_B.@class")]
+    [InlineData("System.Collections.Generic", true, "System.Collections.Generic")]
+    [InlineData("Game.Ui", false, "Game.Ui")]
+    public void EscapesEachNamespaceSegment(string name, bool mustParse, string expected) => Assert.Equal(expected, CSharpIdentifier.Qualified(name, mustParse));
+
+    [Fact]
+    public void EscapedNamespaceParsesInUsingAndPrefix()
+    {
+        string name = CSharpIdentifier.Qualified("Game.class", true);
+        Assert.Empty(CSharpSourceValidator.Validate($"using {name}; namespace N {{ class C {{ public {name}.Item Field; }} }}"));
+    }
 }

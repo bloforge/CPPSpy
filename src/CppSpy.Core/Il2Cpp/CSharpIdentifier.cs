@@ -14,6 +14,8 @@ internal static class CSharpIdentifier
 
     public static string Escape(string name) => ReservedKeywords.Contains(name) ? "@" + name : name;
 
+    public static string Qualified(string dotted, bool mustParse) => string.Join(".", dotted.Split('.').Select(part => Written(part, mustParse)));
+
     public static string Written(string name, bool mustParse)
     {
         if (!mustParse) return Escape(name);

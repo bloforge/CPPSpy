@@ -124,7 +124,7 @@ public sealed class CSharpWriter
         }
         if (includeUsings && _o.EmitUsings && _pendingUsings.Count > 0)
         {
-            foreach (var usingName in _pendingUsings) _sb.Line($"using {usingName};");
+            foreach (var usingName in _pendingUsings) _sb.Line($"using {CSharpIdentifier.Qualified(usingName, CompileSafe)};");
             _sb.Line();
         }
 
@@ -760,7 +760,7 @@ public sealed class CSharpWriter
             names.Add(rootNs);
             _usings.Add(rootNs);
         }
-        else if (_qualify.Contains(key) && rootNs.Length > 0) prefix = rootNs + ".";
+        else if (_qualify.Contains(key) && rootNs.Length > 0) prefix = CSharpIdentifier.Qualified(rootNs, CompileSafe) + ".";
 
         if (prefix.Length > 0) _sb.Write(prefix);
         for (int i = 0; i < chain.Count; i++)
