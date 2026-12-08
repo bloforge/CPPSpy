@@ -759,9 +759,24 @@ public partial class MainWindow : Window
         ApplyBackground();
     }
 
+    private void PreviewWallpaperOptions(bool blur, int intensity)
+    {
+        bool blurChanged = blur != _settings.WallpaperBlur;
+        _settings.WallpaperBlur = blur;
+        _settings.WallpaperIntensity = intensity;
+        if (blurChanged)
+        {
+            ApplyBackground();
+            return;
+        }
+        WallpaperImage.Opacity = WallpaperOpacity;
+        WallpaperVideo.Opacity = WallpaperOpacity;
+        Glass.Capture(Backdrop, this);
+    }
+
     private void OnWallpaperOptions(object sender, RoutedEventArgs e)
     {
-        if (WallpaperOptionsDialog.Ask(this, _settings.WallpaperBlur, _settings.WallpaperIntensity) is not { } options) return;
+        if (WallpaperOptionsDialog.Ask(this, _settings.WallpaperBlur, _settings.WallpaperIntensity, PreviewWallpaperOptions) is not { } options) return;
         _settings.WallpaperBlur = options.Blur;
         _settings.WallpaperIntensity = options.Intensity;
         _settings.Save();
