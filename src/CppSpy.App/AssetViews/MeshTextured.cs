@@ -8,12 +8,15 @@ namespace CppSpy.App.AssetViews;
 
 public static class MeshTextured
 {
-    public static Result<Model3DGroup> Build(MeshReader.MeshData mesh, RendererUse use, AssetCatalog catalog, RendererIndex index)
+    public static Result<Model3DGroup> Build(MeshReader.MeshData mesh, RendererUse use, AssetCatalog catalog, RendererIndex index) =>
+        Result<Model3DGroup>.Ok(MeshModel.Textured(mesh, Materials(use, catalog, index), System.Numerics.Matrix4x4.Identity));
+
+    public static IReadOnlyList<SubMaterial?> Materials(RendererUse use, AssetCatalog catalog, RendererIndex index)
     {
         var images = new Dictionary<string, ImageSource?>(StringComparer.Ordinal);
         var subs = new List<SubMaterial?>(use.Materials.Count);
         foreach (var material in use.Materials) subs.Add(material is null ? null : Describe(material, catalog, index, images));
-        return Result<Model3DGroup>.Ok(MeshModel.Textured(mesh, subs));
+        return subs;
     }
 
     private static SubMaterial? Describe(AssetRow material, AssetCatalog catalog, RendererIndex index, Dictionary<string, ImageSource?> images)

@@ -6,6 +6,7 @@ public static class AssetViewRegistry
     [
         new TextureViewer(),
         new MeshViewer(),
+        new PrefabViewer(),
         new SoundViewer(),
         new VideoViewer(),
         new MaterialViewer(),

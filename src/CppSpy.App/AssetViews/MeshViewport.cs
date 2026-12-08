@@ -16,7 +16,7 @@ public sealed class MeshViewport : Grid, IDisposable
     private const double MaxPitch = 1.5;
 
     private readonly MeshScene _scene;
-    private readonly MeshReader.MeshData _mesh;
+    private readonly MeshReader.MeshData? _mesh;
     private readonly AssetCatalog _catalog;
     private readonly RendererIndex _index;
     private readonly Viewport3D _viewport = new();
@@ -42,7 +42,7 @@ public sealed class MeshViewport : Grid, IDisposable
     private Model3DGroup? _textured;
     private int _generation;
 
-    public MeshViewport(MeshScene scene, MeshReader.MeshData mesh, AssetCatalog catalog, RendererIndex index, IReadOnlyList<RendererUse> uses)
+    public MeshViewport(MeshScene scene, MeshReader.MeshData? mesh, AssetCatalog catalog, RendererIndex index, IReadOnlyList<RendererUse> uses)
     {
         _scene = scene;
         _mesh = mesh;
@@ -115,6 +115,7 @@ public sealed class MeshViewport : Grid, IDisposable
         string text = $"{scene.VertexCount} vertices, {scene.TriangleCount} triangles, {scene.SubMeshCount} submeshes";
         if (scene.SkippedSubMeshes > 0) text += $", {scene.SkippedSubMeshes} skipped";
         if (scene.Wire is null) text += ", wireframe is off for this mesh";
+        if (scene.Note is not null) text += "; " + scene.Note;
         return text;
     }
 
@@ -137,7 +138,7 @@ public sealed class MeshViewport : Grid, IDisposable
         }
         try
         {
-            var (built, skeleton) = await Task.Run(() => (MeshTextured.Build(_mesh, use, _catalog, _index), MeshSkeleton.Build(_mesh, use, _index)));
+            var (built, skeleton) = await Task.Run(() => (MeshTextured.Build(_mesh!, use, _catalog, _index), MeshSkeleton.Build(_mesh!, use, _index)));
             if (generation != _generation) return;
             _textured = built.IsOk ? built.Value : null;
             if (!built.IsOk) _info.Text = InfoText(_scene) + "; " + built.Error;

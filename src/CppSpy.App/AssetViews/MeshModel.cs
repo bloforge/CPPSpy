@@ -33,8 +33,8 @@ public static class MeshModel
     {
         int vertexCount = mesh.VertexCount;
         if (mesh.Triangles.Any(index => index >= vertexCount)) return Result<MeshScene>.Fail($"mesh {mesh.Name} has triangle indices past its vertices");
-        var points = Points(mesh.Vertices);
-        var normals = mesh.Normals is null ? null : Normals(mesh.Normals);
+        var points = Points(mesh.Vertices, System.Numerics.Matrix4x4.Identity);
+        var normals = mesh.Normals is null ? null : Normals(mesh.Normals, System.Numerics.Matrix4x4.Identity);
         var (center, radius) = Bounds(points);
         var ranges = mesh.SubMeshes ?? new[] { new MeshReader.SubMeshRange(0, 0, mesh.Triangles.Count) };
         var solid = Solid(mesh.Triangles, ranges, points, normals, null, subMesh => Diffuse(new SolidColorBrush(Palette[subMesh % Palette.Length])));
@@ -72,10 +72,10 @@ public static class MeshModel
 
     private static byte ToByte(float value) => (byte)Math.Clamp(Math.Round(value * 255), 0, 255);
 
-    public static Model3DGroup Textured(MeshReader.MeshData mesh, IReadOnlyList<SubMaterial?> materials)
+    public static Model3DGroup Textured(MeshReader.MeshData mesh, IReadOnlyList<SubMaterial?> materials, System.Numerics.Matrix4x4 world)
     {
-        var points = Points(mesh.Vertices);
-        var normals = mesh.Normals is null ? null : Normals(mesh.Normals);
+        var points = Points(mesh.Vertices, world);
+        var normals = mesh.Normals is null ? null : Normals(mesh.Normals, world);
         var ranges = mesh.SubMeshes ?? new[] { new MeshReader.SubMeshRange(0, 0, mesh.Triangles.Count) };
         var group = new Model3DGroup();
         foreach (var range in ranges)
@@ -112,18 +112,28 @@ public static class MeshModel
         return material;
     }
 
-    private static Point3DCollection Points(float[] values)
+    private static Point3DCollection Points(float[] values, System.Numerics.Matrix4x4 world)
     {
         var points = new Point3DCollection(values.Length / 3);
-        for (int i = 0; i + 2 < values.Length; i += 3) points.Add(new Point3D(-values[i], values[i + 1], values[i + 2]));
+        for (int i = 0; i + 2 < values.Length; i += 3)
+        {
+            var p = System.Numerics.Vector3.Transform(new System.Numerics.Vector3(values[i], values[i + 1], values[i + 2]), world);
+            points.Add(new Point3D(-p.X, p.Y, p.Z));
+        }
         points.Freeze();
         return points;
     }
 
-    private static Vector3DCollection Normals(float[] values)
+    private static Vector3DCollection Normals(float[] values, System.Numerics.Matrix4x4 world)
     {
+        System.Numerics.Matrix4x4.Invert(world, out var inverse);
+        var normalMatrix = System.Numerics.Matrix4x4.Transpose(inverse);
         var normals = new Vector3DCollection(values.Length / 3);
-        for (int i = 0; i + 2 < values.Length; i += 3) normals.Add(new Vector3D(-values[i], values[i + 1], values[i + 2]));
+        for (int i = 0; i + 2 < values.Length; i += 3)
+        {
+            var n = System.Numerics.Vector3.Normalize(System.Numerics.Vector3.TransformNormal(new System.Numerics.Vector3(values[i], values[i + 1], values[i + 2]), normalMatrix));
+            normals.Add(new Vector3D(-n.X, n.Y, n.Z));
+        }
         normals.Freeze();
         return normals;
     }
@@ -254,7 +264,7 @@ public static class MeshModel
         }
     }
 
-    private static Model3DGroup Lights()
+    internal static Model3DGroup Lights()
     {
         var group = new Model3DGroup();
         group.Children.Add(new AmbientLight(Color.FromRgb(90, 90, 90)));
