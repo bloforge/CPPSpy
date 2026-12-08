@@ -52,10 +52,10 @@ public partial class MainWindow : Window
         StateChanged += (_, _) =>
         {
             UpdateMaximizeGlyph();
-            if (WallpaperVideo.Visibility != Visibility.Visible) return;
-            if (WindowState == WindowState.Minimized) WallpaperVideo.Pause();
-            else WallpaperVideo.Play();
+            UpdateWallpaperPlayback();
         };
+        Activated += (_, _) => UpdateWallpaperPlayback();
+        Deactivated += (_, _) => UpdateWallpaperPlayback();
         _glassTimer.Tick += (_, _) =>
         {
             _glassTimer.Stop();
@@ -635,6 +635,13 @@ public partial class MainWindow : Window
         ApplyWallpaper(theme.Source);
     }
 
+    private void UpdateWallpaperPlayback()
+    {
+        if (WallpaperVideo.Visibility != Visibility.Visible) return;
+        if (IsActive && WindowState != WindowState.Minimized) WallpaperVideo.Play();
+        else WallpaperVideo.Pause();
+    }
+
     private bool ApplyWallpaper(string path)
     {
         bool packed = path.StartsWith("pack://", StringComparison.OrdinalIgnoreCase);
@@ -651,7 +658,7 @@ public partial class MainWindow : Window
             WallpaperVideo.Source = new Uri(path, UriKind.Absolute);
             WallpaperVideo.Opacity = WallpaperOpacity;
             WallpaperVideo.Visibility = Visibility.Visible;
-            WallpaperVideo.Play();
+            UpdateWallpaperPlayback();
             return true;
         }
         try
