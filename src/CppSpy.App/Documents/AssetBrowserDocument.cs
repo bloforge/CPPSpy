@@ -16,7 +16,7 @@ using Microsoft.Win32;
 
 namespace CppSpy.App.Documents;
 
-public sealed class AssetBrowserDocument : UserControl, IDocumentView
+public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposable
 {
     private const string AllTypes = "all types";
     private const string AllFiles = "all files";
@@ -388,6 +388,12 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         }
         if (created.IsOk) ShowViewer(created.Value);
         else _preview.Text = text + "\n\npreview: " + created.Error;
+    }
+
+    public void Dispose()
+    {
+        _previewGeneration++;
+        ShowViewer(null);
     }
 
     private void ShowViewer(FrameworkElement? element)

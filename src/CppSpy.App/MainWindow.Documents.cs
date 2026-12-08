@@ -128,6 +128,8 @@ public partial class MainWindow
 
     private void CloseAllTabs()
     {
+        foreach (var entry in _tabs.Values)
+            (entry.Content as IDisposable)?.Dispose();
         Tabs.Items.Clear();
         _tabs.Clear();
         _previewTab = null;
