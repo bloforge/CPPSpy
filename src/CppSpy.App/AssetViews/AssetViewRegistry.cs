@@ -8,6 +8,7 @@ public static class AssetViewRegistry
         new MeshViewer(),
         new SoundViewer(),
         new VideoViewer(),
+        new MaterialViewer(),
     ];
 
     public static readonly IReadOnlyList<IAssetAction> Actions =
