@@ -72,6 +72,38 @@ public static class MeshModel
 
     private static byte ToByte(float value) => (byte)Math.Clamp(Math.Round(value * 255), 0, 255);
 
+    public static Model3DGroup Textured(MeshReader.MeshData mesh, IReadOnlyList<SubMaterial?> materials)
+    {
+        var points = Points(mesh.Vertices);
+        var normals = mesh.Normals is null ? null : Normals(mesh.Normals);
+        var ranges = mesh.SubMeshes ?? new[] { new MeshReader.SubMeshRange(0, 0, mesh.Triangles.Count) };
+        var group = new Model3DGroup();
+        foreach (var range in ranges)
+        {
+            var single = new[] { range };
+            var sub = range.SubMesh < materials.Count ? materials[range.SubMesh] : null;
+            var solid = sub is null
+                ? Solid(mesh.Triangles, single, points, normals, null, _ => Diffuse(new SolidColorBrush(Palette[range.SubMesh % Palette.Length])))
+                : Solid(mesh.Triangles, single, points, normals, TexCoords(mesh.Uv, mesh.VertexCount, sub), _ => Diffuse(new ImageBrush(sub.Image)));
+            foreach (var child in solid.Children) group.Children.Add(child);
+        }
+        group.Freeze();
+        return group;
+    }
+
+    private static PointCollection TexCoords(float[]? uv, int count, SubMaterial sub)
+    {
+        var coords = new PointCollection(count);
+        for (int v = 0; v < count; v++)
+        {
+            double u = uv is null ? 0 : uv[v * 2];
+            double w = uv is null ? 0 : uv[v * 2 + 1];
+            coords.Add(new Point(u * sub.ScaleX + sub.OffsetX, 1 - (w * sub.ScaleY + sub.OffsetY)));
+        }
+        coords.Freeze();
+        return coords;
+    }
+
     private static Material Diffuse(Brush brush)
     {
         brush.Freeze();

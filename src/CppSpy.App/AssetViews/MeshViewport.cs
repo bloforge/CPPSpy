@@ -3,6 +3,8 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using CppSpy.Core;
+using CppSpy.Core.Assets;
 
 namespace CppSpy.App.AssetViews;
 
@@ -14,12 +16,16 @@ public sealed class MeshViewport : Grid, IDisposable
     private const double MaxPitch = 1.5;
 
     private readonly MeshScene _scene;
+    private readonly MeshReader.MeshData _mesh;
+    private readonly AssetCatalog _catalog;
+    private readonly RendererIndex _index;
     private readonly Viewport3D _viewport = new();
     private readonly PerspectiveCamera _camera = new() { FieldOfView = 45 };
     private readonly ModelVisual3D _solidVisual = new();
     private readonly ModelVisual3D _wireVisual = new();
     private readonly ModelVisual3D _normalVisual = new();
     private readonly Border _surface;
+    private readonly ComboBox _sets = new() { MinWidth = 180, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _wireframe = new() { Content = "wireframe", Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _paint = new() { Content = "vertex colours", Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _normals = new() { Content = "normals", Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -31,13 +37,17 @@ public sealed class MeshViewport : Grid, IDisposable
     private double _pitch;
     private double _distance;
     private Point3D _target;
+    private Model3DGroup? _textured;
+    private int _generation;
 
-    public MeshViewport(MeshScene scene)
+    public MeshViewport(MeshScene scene, MeshReader.MeshData mesh, AssetCatalog catalog, RendererIndex index, IReadOnlyList<RendererUse> uses)
     {
         _scene = scene;
+        _mesh = mesh;
+        _catalog = catalog;
+        _index = index;
         _target = scene.Center;
         _viewport.Camera = _camera;
-        _solidVisual.Content = scene.Solid;
         _viewport.Children.Add(_solidVisual);
         _viewport.Children.Add(new ModelVisual3D { Content = scene.Lights });
         _wireVisual.Content = scene.Wire;
@@ -56,12 +66,19 @@ public sealed class MeshViewport : Grid, IDisposable
         _wireframe.Unchecked += (_, _) => Show(_wireVisual, false);
         _normals.Checked += (_, _) => Show(_normalVisual, true);
         _normals.Unchecked += (_, _) => Show(_normalVisual, false);
-        _paint.Checked += (_, _) => _solidVisual.Content = _scene.Painted;
-        _paint.Unchecked += (_, _) => _solidVisual.Content = _scene.Solid;
+        _paint.Checked += (_, _) => ApplyContent();
+        _paint.Unchecked += (_, _) => ApplyContent();
         var reset = new Button { Content = "reset view", Padding = new Thickness(8, 1, 8, 1), VerticalAlignment = VerticalAlignment.Center };
         reset.Click += (_, _) => ResetView();
         _info.Text = InfoText(scene);
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4) };
+        if (uses.Count > 0)
+        {
+            _sets.Items.Add(new ComboBoxItem { Content = "untextured" });
+            foreach (var use in uses) _sets.Items.Add(new ComboBoxItem { Content = UseLabel(use), Tag = use });
+            _sets.SelectionChanged += (_, _) => ShowUse((_sets.SelectedItem as ComboBoxItem)?.Tag as RendererUse);
+            bar.Children.Add(_sets);
+        }
         bar.Children.Add(_wireframe);
         bar.Children.Add(_paint);
         bar.Children.Add(_normals);
@@ -72,12 +89,20 @@ public sealed class MeshViewport : Grid, IDisposable
         Children.Add(_surface);
         Children.Add(bar);
         SetRow(bar, 1);
+        ApplyContent();
         ResetView();
+        if (uses.Count > 0) _sets.SelectedIndex = 1;
     }
 
     public void Dispose()
     {
         _viewport.Children.Clear();
+    }
+
+    private static string UseLabel(RendererUse use)
+    {
+        string name = use.GameObject?.Name ?? use.Renderer.Name;
+        return $"{(string.IsNullOrEmpty(name) ? "renderer" : name)} ({use.Materials.Count} materials)";
     }
 
     private static string InfoText(MeshScene scene)
@@ -86,6 +111,36 @@ public sealed class MeshViewport : Grid, IDisposable
         if (scene.SkippedSubMeshes > 0) text += $", {scene.SkippedSubMeshes} skipped";
         if (scene.Wire is null) text += ", wireframe is off for this mesh";
         return text;
+    }
+
+    private void ApplyContent()
+    {
+        _solidVisual.Content = _paint.IsChecked == true && _scene.Painted is not null ? _scene.Painted : _textured ?? _scene.Solid;
+    }
+
+    private async void ShowUse(RendererUse? use)
+    {
+        int generation = ++_generation;
+        if (use is null)
+        {
+            _textured = null;
+            ApplyContent();
+            return;
+        }
+        try
+        {
+            var built = await Task.Run(() => MeshTextured.Build(_mesh, use, _catalog, _index));
+            if (generation != _generation) return;
+            _textured = built.IsOk ? built.Value : null;
+            if (!built.IsOk) _info.Text = InfoText(_scene) + "; " + built.Error;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            if (generation != _generation) return;
+            _textured = null;
+            _info.Text = InfoText(_scene) + "; failed to build textures: " + exception.Message;
+        }
+        ApplyContent();
     }
 
     private void Show(ModelVisual3D visual, bool on)

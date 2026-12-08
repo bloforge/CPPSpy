@@ -17,8 +17,8 @@ public sealed class MeshViewer : IAssetViewer
         int triangles = mesh.Value!.Triangles.Count / 3;
         if (triangles > MeshModel.MaxTriangles) return Result<FrameworkElement>.Fail($"mesh has {triangles} triangles, the viewer shows up to {MeshModel.MaxTriangles}");
         var scene = await Task.Run(() => MeshModel.Build(mesh.Value!));
-        return scene.IsOk
-            ? Result<FrameworkElement>.Ok(new MeshViewport(scene.Value!))
-            : Result<FrameworkElement>.Fail(scene.Error!);
+        if (!scene.IsOk) return Result<FrameworkElement>.Fail(scene.Error!);
+        var index = await RendererIndexCache.For(context.Catalog);
+        return Result<FrameworkElement>.Ok(new MeshViewport(scene.Value!, mesh.Value!, context.Catalog, index, index.UsesOf(row)));
     }
 }
