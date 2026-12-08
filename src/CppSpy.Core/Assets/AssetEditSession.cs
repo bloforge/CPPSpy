@@ -98,6 +98,7 @@ public sealed class AssetEditSession
     public Result<IReadOnlyList<string>> Save(IReadOnlyList<(string Name, UnityBundle Bundle)> bundles, string folder, IReadOnlySet<string> protectedPaths)
     {
         if (_edits.Count == 0) return Result<IReadOnlyList<string>>.Fail("no changes to save");
+        if (_streamAppends.Count > 0) return Result<IReadOnlyList<string>>.Fail("replaced sounds are saved only as a new APK for now");
         var planned = Plan(bundles, folder, EditedName);
         if (!planned.IsOk) return Result<IReadOnlyList<string>>.Fail(planned.Error!);
         foreach (var output in planned.Value!)
