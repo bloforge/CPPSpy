@@ -24,6 +24,8 @@ public class SceneInspectorTests
         return writer.I32(0).I64(father).ToArray();
     }
 
+    private static Func<ObjectPointer, AssetRow?> Resolve(SerializedFile file) => pointer => PointerTargets.Find(null, file, "test", pointer);
+
     private static SerializedFile Open(params (long PathId, int TypeIndex, byte[] Payload)[] objects) =>
         SerializedFile.Open(BuildSerialized(17, [(4, false), (1, false), (33, false)], objects)).Value!;
 
@@ -54,7 +56,7 @@ public class SceneInspectorTests
             (10, 1, GameObject("Crate", 0, 0, false, 1, 99)),
             (1, 0, Transform(10, new Vector3(1, 2, 3), 0)));
 
-        var inspected = SceneInspector.Describe(file, "test", 10, null).Value!;
+        var inspected = SceneInspector.Describe(file, "test", 10, null, Resolve(file)).Value!;
 
         Assert.Equal("Crate", inspected.Info.Name);
         Assert.False(inspected.Info.IsActive);
@@ -71,7 +73,7 @@ public class SceneInspectorTests
             (10, 1, GameObject("Crate", 0, 0, true, 1)),
             (1, 0, Transform(10, new Vector3(0, 0, 0), 0)));
 
-        var inspected = SceneInspector.Describe(file, "test", 10, null).Value!;
+        var inspected = SceneInspector.Describe(file, "test", 10, null, Resolve(file)).Value!;
 
         Assert.Equal([1L], inspected.ReferencedBy.Select(reference => reference.PathId));
     }
@@ -81,7 +83,7 @@ public class SceneInspectorTests
     {
         var file = Open((10, 1, GameObject("Crate", 0, 0, true, 1)), (1, 0, Transform(10, new Vector3(0, 0, 0), 0)));
 
-        var inspected = SceneInspector.Describe(file, "test", 1, null).Value!;
+        var inspected = SceneInspector.Describe(file, "test", 1, null, Resolve(file)).Value!;
 
         Assert.Equal(10, inspected.PathId);
         Assert.Equal("Crate", inspected.Info.Name);
@@ -92,20 +94,34 @@ public class SceneInspectorTests
     {
         var file = Open((10, 1, GameObject("Crate", 0, 0, true)));
 
-        Assert.False(SceneInspector.Describe(file, "test", 42, null).IsOk);
+        Assert.False(SceneInspector.Describe(file, "test", 42, null, Resolve(file)).IsOk);
     }
 
     [Fact]
-    public void MeshFilterShowsItsMeshPointer()
+    public void MeshFilterNamesItsMeshWhenTheFileHasIt()
+    {
+        var file = Open(
+            (10, 1, GameObject("Crate", 0, 0, true, 2)),
+            (2, 2, new Writer().I32(0).I64(10).I32(0).I64(7).ToArray()),
+            (7, 0, Transform(10, new Vector3(0, 0, 0), 0)));
+
+        var section = SceneInspector.Describe(file, "test", 10, null, Resolve(file)).Value!.Sections[0];
+
+        Assert.Equal("MeshFilter", section.Title);
+        Assert.Equal(["mesh: Transform  in test [7]"], section.Lines);
+        Assert.Equal([7L], section.References.Select(reference => reference.Object.PathId));
+    }
+
+    [Fact]
+    public void MeshFilterWithMissingMeshSaysSo()
     {
         var file = Open(
             (10, 1, GameObject("Crate", 0, 0, true, 2)),
             (2, 2, new Writer().I32(0).I64(10).I32(0).I64(7).ToArray()));
 
-        var section = SceneInspector.Describe(file, "test", 10, null).Value!.Sections[0];
+        var section = SceneInspector.Describe(file, "test", 10, null, Resolve(file)).Value!.Sections[0];
 
-        Assert.Equal("MeshFilter", section.Title);
-        Assert.Equal(["mesh: this file, path id 7"], section.Lines);
-        Assert.Equal([7L], section.References.Select(reference => reference.PathId));
+        Assert.Equal(["mesh: path id 7 not in this file"], section.Lines);
+        Assert.Empty(section.References);
     }
 }

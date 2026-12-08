@@ -100,7 +100,7 @@ public partial class MainWindow
         string key = script is null ? $"assets:{title}" : $"assets:{title}:{script.Namespace}.{script.ClassName}";
         OpenDoc(key, () =>
         {
-            var doc = new AssetBrowserDocument(title, catalog, () => workspace.Il2Cpp, OpenHierarchy, loaded.Paths, script);
+            var doc = new AssetBrowserDocument(title, catalog, () => workspace.Il2Cpp, row => OpenHierarchy(row, catalog), loaded.Paths, script);
             doc.OpenClassRequested += OpenClassOfScript;
             return (doc, doc.Title);
         }, preview: false);
@@ -132,14 +132,14 @@ public partial class MainWindow
     private void OpenSceneHierarchy(AssetCatalog catalog, BuildScene scene)
     {
         if (catalog.Rows.FirstOrDefault(row => string.Equals(row.File, scene.LevelFile, StringComparison.OrdinalIgnoreCase)) is { } level)
-            OpenHierarchy(level);
+            OpenHierarchy(level, catalog);
     }
 
-    private void OpenHierarchy(AssetRow row)
+    private void OpenHierarchy(AssetRow row, AssetCatalog catalog)
     {
         OpenDoc($"hierarchy:{row.File}", () =>
         {
-            var doc = new SceneHierarchyDocument(row.File, row.Serialized, () => _ws?.Il2Cpp);
+            var doc = new SceneHierarchyDocument(row.File, row.Serialized, () => _ws?.Il2Cpp, catalog, target => OpenHierarchy(target, catalog));
             return (doc, doc.Title);
         }, preview: false);
     }

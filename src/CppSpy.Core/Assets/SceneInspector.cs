@@ -18,7 +18,7 @@ public static class SceneInspector
     private const int RectTransformClassId = 224;
     private const int ReferrerLimit = 500;
 
-    public static Result<InspectedGameObject> Describe(SerializedFile file, string fileName, long pathId, Il2CppProgram? program, CancellationToken token = default)
+    public static Result<InspectedGameObject> Describe(SerializedFile file, string fileName, long pathId, Il2CppProgram? program, Func<ObjectPointer, AssetRow?> resolve, CancellationToken token = default)
     {
         if (!file.ObjectsByPathId.TryGetValue(pathId, out var start)) return Result<InspectedGameObject>.Fail("object is not in this file");
         if (ResolveGameObject(file, start) is not { } obj) return Result<InspectedGameObject>.Fail("object is not a GameObject or Transform");
@@ -40,7 +40,7 @@ public static class SceneInspector
                 continue;
             }
             components.Add(Ref(file, component));
-            sections.Add(ComponentValues.Describe(file, fileName, component, program));
+            sections.Add(ComponentValues.Describe(file, fileName, component, program, resolve));
             transform ??= ReadTransform(file, component);
         }
 

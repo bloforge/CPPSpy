@@ -20,6 +20,8 @@ public sealed class SceneHierarchyDocument : UserControl, IDocumentView
     private readonly TextBlock _inspectorText = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 8) };
     private readonly StackPanel _sections = new();
     private readonly Func<Il2CppProgram?> _program;
+    private readonly AssetCatalog? _catalog;
+    private readonly Action<AssetRow> _openFile;
     private readonly TextBlock _componentsTitle = new() { FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 2) };
     private readonly ListBox _components = new() { MinHeight = 40, MaxHeight = 220 };
     private readonly TextBlock _referrersTitle = new() { FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 2) };
@@ -30,10 +32,12 @@ public sealed class SceneHierarchyDocument : UserControl, IDocumentView
     private int _searchGeneration;
     private bool _filtering;
 
-    public SceneHierarchyDocument(string fileName, SerializedFile file, Func<Il2CppProgram?> program)
+    public SceneHierarchyDocument(string fileName, SerializedFile file, Func<Il2CppProgram?> program, AssetCatalog? catalog, Action<AssetRow> openFile)
     {
         _file = file;
         _program = program;
+        _catalog = catalog;
+        _openFile = openFile;
         _fileName = fileName;
         Title = $"hierarchy: {fileName}";
         Key = $"hierarchy:{fileName}";
@@ -118,7 +122,8 @@ public sealed class SceneHierarchyDocument : UserControl, IDocumentView
         _inspectorTitle.Text = "reading object...";
         string fileName = _fileName;
         var program = _program();
-        var result = await Task.Run(() => SceneInspector.Describe(file, fileName, pathId, program));
+        var catalog = _catalog;
+        var result = await Task.Run(() => SceneInspector.Describe(file, fileName, pathId, program, pointer => PointerTargets.Find(catalog, file, fileName, pointer)));
         if (generation != _inspectGeneration) return;
         if (!result.IsOk)
         {
@@ -181,9 +186,18 @@ public sealed class SceneHierarchyDocument : UserControl, IDocumentView
         _sections.Children.Clear();
         foreach (var section in sections)
         {
-            var text = new TextBlock { Text = string.Join("\n", section.Lines), TextWrapping = TextWrapping.Wrap, FontFamily = new System.Windows.Media.FontFamily("Consolas") };
-            _sections.Children.Add(new Expander { Header = section.Title, Content = text, Margin = new Thickness(0, 4, 0, 0) });
+            var content = new StackPanel();
+            content.Children.Add(new TextBlock { Text = string.Join("\n", section.Lines), TextWrapping = TextWrapping.Wrap, FontFamily = new System.Windows.Media.FontFamily("Consolas") });
+            foreach (var target in section.References.Where(target => target.TypeName is "Transform" or "RectTransform" or "GameObject")) content.Children.Add(OpenButton(target));
+            _sections.Children.Add(new Expander { Header = section.Title, Content = content, Margin = new Thickness(0, 4, 0, 0) });
         }
+    }
+
+    private Button OpenButton(AssetRow target)
+    {
+        var button = new Button { Content = $"open {target.File} tree", Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        button.Click += (_, _) => _openFile(target);
+        return button;
     }
 
     private void JumpTo(object? selected)
