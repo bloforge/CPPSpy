@@ -27,7 +27,7 @@ internal static class BcDecoder
         [-3, -5, -7, -9, 2, 4, 6, 8],
     ];
 
-    private delegate void BlockDecoder(ReadOnlySpan<byte> block, Span<byte> tile);
+    internal delegate void BlockDecoder(ReadOnlySpan<byte> block, Span<byte> tile);
 
     public static Result<byte[]> Bc4(int width, int height, ReadOnlySpan<byte> data) =>
         Decode(width, height, data, Bc4BlockBytes, (block, tile) => WriteGrey(tile, block, Bc4Values));
@@ -49,7 +49,7 @@ internal static class BcDecoder
 
     private delegate void ChannelDecoder(ReadOnlySpan<byte> block, Span<byte> values);
 
-    private static Result<byte[]> Decode(int width, int height, ReadOnlySpan<byte> data, int blockBytes, BlockDecoder decode)
+    internal static Result<byte[]> Decode(int width, int height, ReadOnlySpan<byte> data, int blockBytes, BlockDecoder decode)
     {
         if (width < 1 || height < 1) return Result<byte[]>.Fail("texture size is not valid");
         long blocks = (long)((width + 3) / 4) * ((height + 3) / 4);

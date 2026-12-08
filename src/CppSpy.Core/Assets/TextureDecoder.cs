@@ -25,6 +25,7 @@ internal static class TextureDecoder
     private const int EacRSignedFormat = 42;
     private const int EacRgFormat = 43;
     private const int EacRgSignedFormat = 44;
+    private const int Bc7Format = 25;
     private const int Bgr24Format = 8;
     private const int R16Format = 9;
     private const int Rg16Format = 62;
@@ -115,7 +116,7 @@ internal static class TextureDecoder
     private static (int Side, int Bytes)? BlockOf(int format) => format switch
     {
         Etc1Format or Etc2RgbFormat or Etc2Rgba1Format or Dxt1Format => (4, 8),
-        Etc2Rgba8Format or Dxt5Format or Bc5Format or EacRgFormat or EacRgSignedFormat => (4, 16),
+        Etc2Rgba8Format or Dxt5Format or Bc5Format or Bc7Format or EacRgFormat or EacRgSignedFormat => (4, 16),
         Bc4Format or EacRFormat or EacRSignedFormat => (4, 8),
         _ => AstcBlockSize(format) is { } side ? (side, 16) : null,
     };
@@ -136,6 +137,7 @@ internal static class TextureDecoder
             case Dxt5Format: return DxtDecoder.Dxt5(texture.Width, texture.Height, data);
             case Bc4Format: return BcDecoder.Bc4(texture.Width, texture.Height, data);
             case Bc5Format: return BcDecoder.Bc5(texture.Width, texture.Height, data);
+            case Bc7Format: return Bc7Decoder.Decode(texture.Width, texture.Height, data);
             case EacRFormat: return BcDecoder.EacR(texture.Width, texture.Height, data);
             case EacRSignedFormat: return BcDecoder.EacRSigned(texture.Width, texture.Height, data);
             case EacRgFormat: return BcDecoder.EacRg(texture.Width, texture.Height, data);
