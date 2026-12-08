@@ -26,6 +26,7 @@
 - Opening another file frees the assets of the previous one. Before, they stayed in memory.
 - Script export writes the C# and C++ files into separate folders named `c#` and `cpp`, and gives each script its own decompiling time. Before, both kinds were in one folder, and all scripts shared ten minutes, so later scripts in a large game had no code.
 - A script view decompiles on its own. Before, another view that opened or finished at the same time could change its time limit.
+- Exports and asset loading use every processor core, and script export spends at most two minutes on one script. Before, one core was left free.
 
 ## 1.0.0 - 2026-12-07
 
