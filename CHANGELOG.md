@@ -25,10 +25,10 @@
 - An unexpected error shows a window with details to copy, and the app keeps running. Help > Open Crash Log opens the log. After a crash, the welcome page offers to reopen the last file. Before, the app closed.
 - Opening another file frees the assets of the previous one. Before, they stayed in memory.
 - Script export writes the C# and C++ files into separate folders named `c#` and `cpp`, and gives each script its own decompiling time. Before, both kinds were in one folder, and all scripts shared ten minutes, so later scripts in a large game had no code.
-- A script view decompiles on its own. Before, another view that opened or finished at the same time could change its time limit.
+- Opening a script tries every method again. Before, a method that had taken too long in another view was left out.
 - Exports and asset loading use every processor core, and script export spends at most two minutes on one script. Before, one core was left free.
 - C++ script and type views have the same size and time limits for each method as C# views. Before, one very large method could hold up the C++ view.
-- Decompiled C# and C++ have fewer needless casts, and whole numbers are written with the sign and size of their type, such as `5U` or `5L`.
+- Decompiled C# and C++ have fewer needless casts and brackets, and whole numbers are written with the sign and size of their type, such as `5U` or `5L`.
 - Jumps to the next line, and labels that nothing jumps to, are left out of decompiled code.
 - Cleanup of decompiled code covers the inside of `for`, `foreach` and `do` loops, and `throw;` is recognised inside loops and nested `try` blocks.
 - A widening that the surrounding calculation drops again is left out of decompiled code.

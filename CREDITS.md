@@ -45,7 +45,7 @@ These projects were read to learn file formats. No code was copied from them, ex
 
 ## Contributors
 
-- [freshbreadd](https://github.com/freshbreadd): native string cross-references, ARM64 BTI function entries, symbol aliases, generic method table validation, native signature inference, structuring fixes and the Unity Scripts export, merged in 0.8.0.
+- [freshbreadd](https://github.com/freshbreadd): native string cross-references, ARM64 BTI function entries, symbol aliases, generic method table validation, native signature inference, structuring fixes and the Unity Scripts export, merged in 0.8.0. After 1.0.0: separate folders and time limits in script export, limits for the C++ view, and cleaner numbers, casts, jumps and loops in decompiled code.
 
 ## Background images and video
 
