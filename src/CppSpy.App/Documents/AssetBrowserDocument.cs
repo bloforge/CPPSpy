@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using CppSpy.App.AssetViews;
 using CppSpy.App.Dialogs;
 using CppSpy.Core;
 using CppSpy.Core.Assets;
@@ -32,7 +33,8 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
     private readonly DataGrid _grid = new();
     private readonly TextBox _preview = new();
-    private readonly Image _picture = new() { Stretch = Stretch.Uniform, MaxWidth = 480, Margin = new Thickness(4) };
+    private readonly ContentControl _viewer = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+    private readonly ColumnDefinition _viewerColumn = new() { Width = new GridLength(0) };
     private readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private readonly AssetEditSession _edits = new();
     private readonly IReadOnlySet<string> _loadedPaths;
@@ -97,8 +99,15 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         };
         var openClass = MenuEntry("Open Class", () => { if (SelectedRow() is { } selected && ScriptLinks.ScriptOfRow(selected) is { } selectedScript) OpenClassRequested?.Invoke(selectedScript); });
         var menu = new ContextMenu();
-        menu.Opened += (_, _) => openClass.IsEnabled = SelectedRow() is { } selected && ScriptLinks.ScriptOfRow(selected) is not null;
         menu.Items.Add(openClass);
+        var actions = AssetViewRegistry.Actions.Select(action => (Action: action, Item: MenuEntry(action.Header, async () => await action.RunAsync(ActionContext())))).ToList();
+        foreach (var (_, item) in actions) menu.Items.Add(item);
+        menu.Opened += (_, _) =>
+        {
+            openClass.IsEnabled = SelectedRow() is { } selected && ScriptLinks.ScriptOfRow(selected) is not null;
+            var rows = SelectedRows();
+            foreach (var (action, item) in actions) item.Visibility = rows.Count > 0 && action.CanRun(rows) ? Visibility.Visible : Visibility.Collapsed;
+        };
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuEntry("Replace from File...", async () => await ReplaceFromFileAsync()));
         menu.Items.Add(MenuEntry("Edit Text...", async () => await EditTextAsync()));
@@ -126,9 +135,13 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         var previewRow = new Grid();
         previewRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         previewRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(_picture, 1);
+        previewRow.ColumnDefinitions.Add(_viewerColumn);
+        var viewerSplitter = new GridSplitter { Width = 5, HorizontalAlignment = HorizontalAlignment.Center, Background = Brushes.Transparent };
+        Grid.SetColumn(viewerSplitter, 1);
+        Grid.SetColumn(_viewer, 2);
         previewRow.Children.Add(_preview);
-        previewRow.Children.Add(_picture);
+        previewRow.Children.Add(viewerSplitter);
+        previewRow.Children.Add(_viewer);
         Grid.SetRow(previewRow, 3);
         layout.Children.Add(toolbar);
         layout.Children.Add(_grid);
@@ -165,22 +178,52 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         if (_grid.SelectedItem is not AssetRow row)
         {
             _preview.Text = string.Empty;
-            _picture.Source = null;
+            ShowViewer(null);
             return;
         }
         _preview.Text = "loading...";
-        _picture.Source = null;
+        ShowViewer(null);
         var program = _program();
         string text = await Task.Run(() => AssetPreview.Describe(row, program));
         if (generation != _previewGeneration) return;
         _preview.Text = text;
-        if (row.TypeName != "Texture2D") return;
-        var streams = _catalog.Streams;
-        var picture = await Task.Run(() => TexturePicture.Create(row, streams));
-        if (generation != _previewGeneration) return;
-        if (picture.IsOk) _picture.Source = picture.Value;
-        else _preview.Text = text + "\n\npicture: " + picture.Error;
+        if (AssetViewRegistry.Viewers.FirstOrDefault(viewer => viewer.CanShow(row)) is not { } found) return;
+        var created = await found.CreateAsync(new AssetViewContext(row, _catalog, program, SelectRow));
+        if (generation != _previewGeneration)
+        {
+            (created.Value as IDisposable)?.Dispose();
+            return;
+        }
+        if (created.IsOk) ShowViewer(created.Value);
+        else _preview.Text = text + "\n\npreview: " + created.Error;
     }
+
+    private void ShowViewer(FrameworkElement? element)
+    {
+        (_viewer.Content as IDisposable)?.Dispose();
+        bool wasHidden = _viewer.Content is null;
+        _viewer.Content = element;
+        if (element is null) return;
+        if (wasHidden && _viewerColumn.Width.Value == 0) _viewerColumn.Width = new GridLength(2, GridUnitType.Star);
+    }
+
+    private void SelectRow(AssetRow row)
+    {
+        if (!_grid.Items.Contains(row))
+        {
+            ResetReferences();
+            _filter.Text = string.Empty;
+            _type.SelectedIndex = 0;
+            ApplyFilter();
+        }
+        _grid.SelectedItem = row;
+        _grid.ScrollIntoView(row);
+    }
+
+    private IReadOnlyList<AssetRow> SelectedRows() => _grid.SelectedItems.Cast<AssetRow>().ToList();
+
+    private AssetActionContext ActionContext() =>
+        new(Window.GetWindow(this), SelectedRows(), _catalog, _program(), _edits, text => _status.Text = text, () => { MarkRows(); ShowPreview(); });
 
     private void ResetReferences()
     {
