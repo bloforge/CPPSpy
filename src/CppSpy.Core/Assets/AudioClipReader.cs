@@ -89,6 +89,7 @@ public static class AudioClipReader
             case Fsb5.Format.Pcm24: width = 24; break;
             case Fsb5.Format.Pcm32: width = 32; break;
             case Fsb5.Format.PcmFloat: width = 32; isFloat = true; break;
+            case Fsb5.Format.Vorbis: return VorbisExport(data, sample);
             default:
                 return Result<Export>.Ok(new Export(data, ".fsb",
                     $"{Fsb5.Describe(bank.Format)} audio is not decoded here. The fsb bank was written as it is; open it with another tool, such as fsbext or vgmstream"));
@@ -97,5 +98,13 @@ public static class AudioClipReader
         int length = (int)Math.Min(wanted, sample.Data.Length);
         var wav = WaveWriter.Write(sample.Channels, sample.Frequency, width, isFloat, sample.Data.AsSpan(0, length));
         return wav.IsOk ? Result<Export>.Ok(new Export(wav.Value!, ".wav", null)) : Result<Export>.Fail(wav.Error!);
+    }
+
+    private static Result<Export> VorbisExport(byte[] bank, Fsb5.Sample sample)
+    {
+        var ogg = FsbVorbisOgg.Build(sample);
+        if (ogg.IsOk) return Result<Export>.Ok(new Export(ogg.Value!, ".ogg", null));
+        return Result<Export>.Ok(new Export(bank, ".fsb",
+            $"vorbis audio could not be rebuilt as ogg ({ogg.Error}). The fsb bank was written as it is"));
     }
 }

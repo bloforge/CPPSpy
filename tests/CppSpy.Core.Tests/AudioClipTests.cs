@@ -161,7 +161,7 @@ public class AudioClipTests
 
         Assert.Equal(".fsb", export.Extension);
         Assert.Equal(bank, export.Bytes);
-        Assert.StartsWith("Vorbis audio is not decoded here.", export.Note);
+        Assert.StartsWith("vorbis audio could not be rebuilt as ogg (sample has no vorbis chunk)", export.Note);
     }
 
     private static byte[] Bank(int version, int mode, byte[][] sampleHeaders, byte[] data)
