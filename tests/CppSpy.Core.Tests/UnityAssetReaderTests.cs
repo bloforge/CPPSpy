@@ -102,10 +102,10 @@ public class UnityAssetReaderTests
         byte[] file = new Writer().Str("UnityFS").U32(7).Str("5.x.x").Str("2020.3.0f1").I64(0)
             .U32((uint)info.Length).U32(60).U32(0x41).Pad16().Raw(info).Raw(payload).ToArray();
 
-        var bundle = UnityBundle.Open(file);
+        var read = UnityBundle.Open(file).Value!.Read(0);
 
-        Assert.False(bundle.IsOk);
-        Assert.Contains("lzma", bundle.Error);
+        Assert.False(read.IsOk);
+        Assert.Contains("lzma", read.Error);
     }
 
     [Fact]

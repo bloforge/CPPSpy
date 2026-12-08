@@ -4,15 +4,16 @@ public sealed record BundleEntry(string Name, long Size, long Offset, uint Flags
 
 public sealed class UnityBundle
 {
-    private const uint CompressionMask = 0x3F;
     private const uint BlockInfoAtEnd = 0x80;
     private const uint BlockInfoPadding = 0x200;
     private const int BlockRecordSize = 10;
     private const int DirectoryRecordSize = 21;
+    private const int MaxHeaderBytes = 1024;
+    private const int MaxInfoBytes = 256 << 20;
 
-    private readonly byte[] _data;
+    private readonly BundleBlocks _data;
 
-    private UnityBundle(string signature, uint formatVersion, string playerVersion, string engineVersion, byte[] data, IReadOnlyList<BundleEntry> entries)
+    private UnityBundle(string signature, uint formatVersion, string playerVersion, string engineVersion, BundleBlocks data, IReadOnlyList<BundleEntry> entries)
     {
         Signature = signature;
         FormatVersion = formatVersion;
@@ -32,7 +33,9 @@ public sealed class UnityBundle
 
     public IReadOnlyList<BundleEntry> Entries { get; }
 
-    public static Result<UnityBundle> Open(byte[] file)
+    public static Result<UnityBundle> Open(byte[] file) => Open(StreamSource.FromBytes("bundle", file));
+
+    public static Result<UnityBundle> Open(StreamSource file)
     {
         try { return Result<UnityBundle>.Ok(Parse(file)); }
         catch (AssetFormatException exception)
@@ -45,7 +48,7 @@ public sealed class UnityBundle
     {
         if ((uint)index >= (uint)Entries.Count) return Result<byte[]>.Fail("bundle entry index is out of range");
         var entry = Entries[index];
-        return Result<byte[]>.Ok(_data.AsSpan((int)entry.Offset, (int)entry.Size).ToArray());
+        return _data.Read(entry.Offset, entry.Size);
     }
 
     public Result<byte[]> ReadRange(int index, long offset, int count)
@@ -53,12 +56,19 @@ public sealed class UnityBundle
         if ((uint)index >= (uint)Entries.Count) return Result<byte[]>.Fail("bundle entry index is out of range");
         var entry = Entries[index];
         if (offset < 0 || count < 0 || offset > entry.Size - count) return Result<byte[]>.Fail($"the range asked for is outside '{entry.Name}'");
-        return Result<byte[]>.Ok(_data.AsSpan((int)(entry.Offset + offset), count).ToArray());
+        return _data.Read(entry.Offset + offset, count);
     }
 
-    private static UnityBundle Parse(byte[] file)
+    private static byte[] Take(StreamSource file, long offset, long count)
     {
-        var header = new ByteCursor(file, 0, file.Length, true);
+        var read = file.ReadRange(offset, (int)count);
+        return read.IsOk ? read.Value! : throw new AssetFormatException(read.Error!);
+    }
+
+    private static UnityBundle Parse(StreamSource file)
+    {
+        byte[] start = Take(file, 0, Math.Min(MaxHeaderBytes, file.Length));
+        var header = new ByteCursor(start, 0, start.Length, true);
         string signature = header.ReadNullTerminated();
         if (signature != "UnityFS") throw new AssetFormatException($"'{signature}' bundles are not supported");
         uint formatVersion = header.ReadUInt32();
@@ -77,12 +87,13 @@ public sealed class UnityBundle
         if (infoOffset < 0 || compressedInfoSize > file.Length || infoOffset + compressedInfoSize > file.Length)
             throw new AssetFormatException("bundle block info runs past the end of the file");
 
-        byte[] info = Decompress(file, infoOffset, compressedInfoSize, decompressedInfoSize, flags);
+        if (compressedInfoSize > MaxInfoBytes || decompressedInfoSize > MaxInfoBytes) throw new AssetFormatException("bundle block info is too large");
+        byte[] info = BundleBlocks.Decompress(Take(file, infoOffset, compressedInfoSize), (int)decompressedInfoSize, flags);
         var (blocks, entries) = ReadBlockAndDirectoryInfo(info);
 
         long dataOffset = header.Position + (infoAtEnd ? 0 : compressedInfoSize);
         if ((flags & BlockInfoPadding) != 0) dataOffset = AlignUp16(dataOffset);
-        byte[] data = DecompressBlocks(file, dataOffset, blocks);
+        var data = new BundleBlocks(file, dataOffset, blocks);
 
         foreach (var entry in entries)
             if (entry.Offset < 0 || entry.Size < 0 || entry.Offset > data.Length - entry.Size)
@@ -119,56 +130,6 @@ public sealed class UnityBundle
             entries.Add(new BundleEntry(name, size, offset, entryFlags));
         }
         return (blocks, entries);
-    }
-
-    private static byte[] DecompressBlocks(byte[] file, long dataOffset, List<(long Decompressed, long Compressed, uint Flags)> blocks)
-    {
-        long total = 0;
-        foreach (var block in blocks)
-        {
-            total += block.Decompressed;
-            if (total > Array.MaxLength) throw new AssetFormatException("bundle is too large to load");
-        }
-
-        var data = new byte[total];
-        long source = dataOffset;
-        long destination = 0;
-        var places = new (long Source, long Destination)[blocks.Count];
-        for (int i = 0; i < places.Length; i++)
-        {
-            if (source < 0 || blocks[i].Compressed > file.Length - source)
-                throw new AssetFormatException("bundle data block runs past the end of the file");
-            places[i] = (source, destination);
-            source += blocks[i].Compressed;
-            destination += blocks[i].Decompressed;
-        }
-        try
-        {
-            Parallel.For(0, places.Length, i => Decompress(file, places[i].Source, blocks[i].Compressed, blocks[i].Decompressed, blocks[i].Flags).CopyTo(data, places[i].Destination));
-        }
-        catch (AggregateException exception) when (exception.InnerExceptions[0] is AssetFormatException first)
-        {
-            throw new AssetFormatException(first.Message);
-        }
-        return data;
-    }
-
-    private static byte[] Decompress(byte[] file, long offset, long compressedSize, long decompressedSize, uint flags)
-    {
-        var compressed = file.AsSpan((int)offset, (int)compressedSize);
-        switch (flags & CompressionMask)
-        {
-            case 0:
-                if (compressedSize != decompressedSize) throw new AssetFormatException("uncompressed bundle block has mismatched sizes");
-                return compressed.ToArray();
-            case 2:
-            case 3:
-                return Lz4Decoder.Decompress(compressed, (int)decompressedSize);
-            case 1:
-                return LzmaDecoder.Decompress(compressed, (int)decompressedSize);
-            default:
-                throw new AssetFormatException("bundle uses an unknown compression");
-        }
     }
 
     private static long AlignUp16(long value) => (value + 15) & ~15L;

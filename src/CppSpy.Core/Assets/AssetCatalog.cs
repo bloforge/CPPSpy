@@ -23,15 +23,21 @@ public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<st
         var bundles = new List<(string Name, UnityBundle Bundle)>();
         var streams = new Dictionary<string, StreamSource>(StringComparer.OrdinalIgnoreCase);
         var assets = new List<(string Name, byte[] Bytes)>();
+        var parts = new List<(string Name, byte[] Bytes)>();
+        var large = new List<StreamSource>();
         foreach (var file in files)
         {
             if (IsStreamName(file.Name)) streams.TryAdd(Path.GetFileName(file.Name), StreamSource.FromBytes(Path.GetFileName(file.Name), file.Bytes));
             else assets.Add(file);
         }
         foreach (var source in streamSources ?? [])
+        {
             if (IsStreamName(source.Name)) streams.TryAdd(Path.GetFileName(source.Name), source);
-        var joined = JoinSplits(assets).ToList();
-        OrderedParallel.Run(joined.Count, () => 0, (_, i) => LoadOne(joined[i].Name, joined[i].Bytes), (_, one) =>
+            else if (SplitPattern.IsMatch(source.Name) && source.Length <= Array.MaxLength && source.ReadRange(0, (int)source.Length) is { IsOk: true } part) parts.Add((source.Name, part.Value!));
+            else large.Add(source);
+        }
+        var joined = JoinSplits(assets.Concat(parts)).Select(file => StreamSource.FromBytes(file.Name, file.Bytes)).Concat(large).ToList();
+        OrderedParallel.Run(joined.Count, () => 0, (_, i) => LoadOne(joined[i]), (_, one) =>
         {
             rows.AddRange(one.Rows);
             skipped.AddRange(one.Skipped);
@@ -41,15 +47,28 @@ public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<st
         return new AssetCatalog(ResolveScripts(rows), skipped, streams, bundles);
     }
 
-    private static AssetCatalog LoadOne(string name, byte[] bytes)
+    private static AssetCatalog LoadOne(StreamSource source)
     {
+        string name = source.Name;
         var rows = new List<AssetRow>();
         var skipped = new List<string>();
         var bundles = new List<(string Name, UnityBundle Bundle)>();
         var streams = new Dictionary<string, StreamSource>(StringComparer.OrdinalIgnoreCase);
-        if (bytes.AsSpan().StartsWith(BundleSignature)) AddBundle(name, bytes, rows, skipped, bundles, streams);
-        else if (IsStreamName(name)) streams.TryAdd(Path.GetFileName(name), StreamSource.FromBytes(Path.GetFileName(name), bytes));
-        else AddSerialized(name, bytes, rows, skipped, reportFailure: true);
+        var start = source.ReadRange(0, (int)Math.Min(BundleSignature.Length, source.Length));
+        if (start.IsOk && start.Value.AsSpan().SequenceEqual(BundleSignature))
+        {
+            AddBundle(source, rows, skipped, bundles, streams);
+        }
+        else if (IsStreamName(name))
+        {
+            streams.TryAdd(Path.GetFileName(name), source);
+        }
+        else
+        {
+            var all = source.Length > Array.MaxLength ? Result<byte[]>.Fail("file is too large to load") : source.ReadRange(0, (int)source.Length);
+            if (all.IsOk) AddSerialized(name, all.Value!, rows, skipped, reportFailure: true);
+            else skipped.Add($"{name}: {all.Error}");
+        }
         return new AssetCatalog(rows, skipped, streams, bundles);
     }
 
@@ -98,9 +117,10 @@ public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<st
             .ToList();
     }
 
-    private static void AddBundle(string name, byte[] bytes, List<AssetRow> rows, List<string> skipped, List<(string Name, UnityBundle Bundle)> bundles, Dictionary<string, StreamSource> streams)
+    private static void AddBundle(StreamSource file, List<AssetRow> rows, List<string> skipped, List<(string Name, UnityBundle Bundle)> bundles, Dictionary<string, StreamSource> streams)
     {
-        var opened = UnityBundle.Open(bytes);
+        string name = file.Name;
+        var opened = UnityBundle.Open(file);
         if (!opened.IsOk)
         {
             skipped.Add($"{name}: {opened.Error}");
@@ -118,7 +138,11 @@ public sealed record AssetCatalog(IReadOnlyList<AssetRow> Rows, IReadOnlyList<st
                 continue;
             }
             var read = bundle.Read(i);
-            if (!read.IsOk) continue;
+            if (!read.IsOk)
+            {
+                skipped.Add($"{name}/{bundle.Entries[i].Name}: {read.Error}");
+                continue;
+            }
             AddSerialized($"{name}/{bundle.Entries[i].Name}", read.Value!, rows, skipped, reportFailure: false);
         }
     }
