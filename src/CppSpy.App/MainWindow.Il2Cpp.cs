@@ -508,6 +508,22 @@ public partial class MainWindow
 
     private void OnCancelBusy(object sender, RoutedEventArgs e) => _irDumpCancel?.Cancel();
 
+    internal CancellationTokenSource BeginCancellable(string state)
+    {
+        var cancel = new CancellationTokenSource();
+        _irDumpCancel = cancel;
+        CancelBusy.Visibility = Visibility.Visible;
+        SetBusy(true, state);
+        return cancel;
+    }
+
+    internal void EndCancellable(CancellationTokenSource cancel, string state)
+    {
+        if (_irDumpCancel == cancel) _irDumpCancel = null;
+        CancelBusy.Visibility = Visibility.Collapsed;
+        SetBusy(false, state);
+    }
+
     private async Task ExportTextAsync(string defaultName, string title, string filter, Func<Workspace, string> generate)
     {
         if (_ws is null) return;

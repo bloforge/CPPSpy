@@ -242,4 +242,19 @@ public class ApkRewriterTests : IDisposable
 
         Assert.False(result.IsOk);
     }
+
+    [Fact]
+    public void CancelledSaveFailsAndLeavesNoPackage()
+    {
+        string source = Path.Combine(_folder, "game.apk");
+        File.WriteAllBytes(source, Package());
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+
+        var result = ApkRewriter.Write(source, Output("new.apk"), new Dictionary<string, string>(), cancel.Token);
+
+        Assert.False(result.IsOk);
+        Assert.Equal("cancelled", result.Error);
+        Assert.False(File.Exists(Output("new.apk")));
+    }
 }

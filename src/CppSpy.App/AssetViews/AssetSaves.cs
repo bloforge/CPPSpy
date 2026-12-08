@@ -1,5 +1,7 @@
 using System.IO;
+using System.Threading;
 using Microsoft.Win32;
+using CppSpy.Core;
 using CppSpy.Core.Assets;
 
 namespace CppSpy.App.AssetViews;
@@ -57,12 +59,10 @@ public static class AssetSaves
                 context.Status(problem);
                 return;
             }
-            context.Status($"saving {Path.GetFileName(output)}...");
+            var cancel = Begin(context, $"saving {Path.GetFileName(output)}...");
             var progress = new Progress<long>(done => context.Status($"saving {Path.GetFileName(output)}... {Percent(done, needed)}%"));
-            var saved = await Task.Run(() => context.Edits.SaveBundle(context.Catalog.Bundles, name, output, CancellationToken.None, progress));
-            context.Status(saved.IsOk
-                ? $"saved {Path.GetFileName(output)}; the input is unchanged. The bundle is not in a signed package, so check it in the game"
-                : saved.Error!);
+            var saved = await Task.Run(() => context.Edits.SaveBundle(context.Catalog.Bundles, name, output, cancel.Token, progress));
+            End(context, cancel, saved, $"saved {Path.GetFileName(output)}; the input is unchanged. The bundle is not in a signed package, so check it in the game");
         }
     }
 
@@ -94,11 +94,20 @@ public static class AssetSaves
             context.Status(problem);
             return;
         }
-        context.Status($"saving {Path.GetFileName(output)}...");
-        var saved = await Task.Run(() => context.Edits.SaveAsArchive(context.Catalog.Bundles, source, output));
-        context.Status(saved.IsOk
-            ? $"saved {Path.GetFileName(output)}; the package is not signed. Sign it before you install it, the input is unchanged"
-            : saved.Error!);
+        var cancel = Begin(context, $"saving {Path.GetFileName(output)}...");
+        var saved = await Task.Run(() => context.Edits.SaveAsArchive(context.Catalog.Bundles, source, output, cancel.Token));
+        End(context, cancel, saved, $"saved {Path.GetFileName(output)}; the package is not signed. Sign it before you install it, the input is unchanged");
+    }
+
+    private static CancellationTokenSource Begin(AssetActionContext context, string state) =>
+        context.Owner is MainWindow window ? window.BeginCancellable(state) : new CancellationTokenSource();
+
+    private static void End<T>(AssetActionContext context, CancellationTokenSource cancel, Result<T> result, string success)
+    {
+        string state = cancel.IsCancellationRequested ? "save cancelled" : result.IsOk ? success : result.Error!;
+        if (context.Owner is MainWindow window) window.EndCancellable(cancel, state);
+        context.Status(state);
+        cancel.Dispose();
     }
 
     private static string? Problem(AssetActionContext context, string output, long needed)

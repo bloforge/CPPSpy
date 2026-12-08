@@ -42,7 +42,7 @@ public sealed class AssetEditSession
         return Result<IReadOnlyList<string>>.Ok(written);
     }
 
-    public Result<long> SaveAsArchive(IReadOnlyList<(string Name, UnityBundle Bundle)> bundles, string archivePath, string outputPath)
+    public Result<long> SaveAsArchive(IReadOnlyList<(string Name, UnityBundle Bundle)> bundles, string archivePath, string outputPath, CancellationToken token = default)
     {
         if (_edits.Count == 0) return Result<long>.Fail("no changes to save");
         string folder = Path.Combine(Path.GetTempPath(), "cppspy-apk-" + Guid.NewGuid().ToString("N"));
@@ -54,11 +54,11 @@ public sealed class AssetEditSession
             var replacements = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var output in planned.Value!)
             {
-                var result = WriteOutput(bundles, output);
+                var result = WriteOutput(bundles, output, token);
                 if (!result.IsOk) return Result<long>.Fail(result.Error!);
                 replacements[output.Source] = output.Target;
             }
-            return ApkRewriter.Write(archivePath, outputPath, replacements);
+            return ApkRewriter.Write(archivePath, outputPath, replacements, token);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -122,7 +122,7 @@ public sealed class AssetEditSession
         return Result<List<Output>>.Ok(outputs);
     }
 
-    private static Result<bool> WriteOutput(IReadOnlyList<(string Name, UnityBundle Bundle)> bundles, Output output)
+    private static Result<bool> WriteOutput(IReadOnlyList<(string Name, UnityBundle Bundle)> bundles, Output output, CancellationToken token = default)
     {
         if (output.Bytes is not null)
         {
@@ -136,12 +136,12 @@ public sealed class AssetEditSession
             }
             return Result<bool>.Ok(true);
         }
-        return WriteBundle(bundles[output.Bundle].Bundle, output.Entries!, output.Target);
+        return WriteBundle(bundles[output.Bundle].Bundle, output.Entries!, output.Target, token);
     }
 
-    private static Result<bool> WriteBundle(UnityBundle bundle, IReadOnlyDictionary<int, byte[]> entries, string path)
+    private static Result<bool> WriteBundle(UnityBundle bundle, IReadOnlyDictionary<int, byte[]> entries, string path, CancellationToken token = default)
     {
-        var written = BundleWriter.WriteFile(bundle, entries, path);
+        var written = BundleWriter.WriteFile(bundle, entries, path, token);
         return written.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(written.Error!);
     }
 

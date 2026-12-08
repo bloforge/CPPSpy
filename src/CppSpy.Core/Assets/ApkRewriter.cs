@@ -27,7 +27,7 @@ public static class ApkRewriter
 
     private static readonly uint[] CrcTable = BuildCrcTable();
 
-    public static Result<long> Write(string sourcePath, string outputPath, IReadOnlyDictionary<string, string> replacements)
+    public static Result<long> Write(string sourcePath, string outputPath, IReadOnlyDictionary<string, string> replacements, CancellationToken token = default)
     {
         if (Path.GetFullPath(sourcePath) == Path.GetFullPath(outputPath)) return Result<long>.Fail("the new package must be a different file");
         try
@@ -47,9 +47,14 @@ public static class ApkRewriter
             }
             Result<long> written;
             using (var output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                written = WriteArchive(source, output, entries, replacements, sizes);
+                written = WriteArchive(source, output, entries, replacements, sizes, token);
             if (!written.IsOk) DeleteQuietly(outputPath);
             return written;
+        }
+        catch (OperationCanceledException)
+        {
+            DeleteQuietly(outputPath);
+            return Result<long>.Fail("cancelled");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -57,7 +62,7 @@ public static class ApkRewriter
         }
     }
 
-    private static Result<long> WriteArchive(SafeFileHandle source, FileStream output, List<Entry> entries, IReadOnlyDictionary<string, string> replacements, Dictionary<string, (long Size, uint Crc)> sizes)
+    private static Result<long> WriteArchive(SafeFileHandle source, FileStream output, List<Entry> entries, IReadOnlyDictionary<string, string> replacements, Dictionary<string, (long Size, uint Crc)> sizes, CancellationToken token)
     {
         var directory = new MemoryStream();
         long written = 0;
@@ -65,6 +70,7 @@ public static class ApkRewriter
         var buffer = new byte[CopyBuffer];
         foreach (var entry in entries)
         {
+            token.ThrowIfCancellationRequested();
             if (IsSignatureFile(entry.Name)) continue;
             if ((entry.Flags & EncryptedFlag) != 0) return Result<long>.Fail($"{entry.Name} is encrypted and cannot be copied");
             bool replaced = replacements.TryGetValue(entry.Name, out var path);
@@ -97,12 +103,16 @@ public static class ApkRewriter
             if (replaced)
             {
                 using var file = File.OpenRead(path!);
-                for (int read; (read = file.Read(buffer)) > 0;) output.Write(buffer, 0, read);
+                for (int read; (read = file.Read(buffer)) > 0;)
+                {
+                    token.ThrowIfCancellationRequested();
+                    output.Write(buffer, 0, read);
+                }
                 written += size;
             }
             else
             {
-                if (!CopyRange(source, entry.DataOffset, compressed, output, buffer)) return Result<long>.Fail($"{entry.Name} is cut short in the package");
+                if (!CopyRange(source, entry.DataOffset, compressed, output, buffer, token)) return Result<long>.Fail($"{entry.Name} is cut short in the package");
                 written += compressed;
             }
 
@@ -183,10 +193,11 @@ public static class ApkRewriter
             || file.EndsWith(".EC", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool CopyRange(SafeFileHandle source, long offset, long count, FileStream output, byte[] buffer)
+    private static bool CopyRange(SafeFileHandle source, long offset, long count, FileStream output, byte[] buffer, CancellationToken token)
     {
         for (long done = 0; done < count;)
         {
+            token.ThrowIfCancellationRequested();
             int take = (int)Math.Min(buffer.Length, count - done);
             int read = RandomAccess.Read(source, buffer.AsSpan(0, take), offset + done);
             if (read <= 0) return false;
