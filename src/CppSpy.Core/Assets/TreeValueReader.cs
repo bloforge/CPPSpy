@@ -6,10 +6,13 @@ internal sealed class TreeValueReader
 {
     private const int AlignFlag = 0x4000;
     private const int MaxDepth = 64;
+    private const int MaxListedBytes = 256;
+    private const string ShaderForm = "m_ParsedForm";
 
     private readonly IReadOnlyList<TypeTreeNode> _nodes;
     private readonly ByteCursor _cursor;
     private readonly List<string> _notes = [];
+    private readonly Dictionary<int, List<int>> _children = [];
     private bool _stopped;
     private bool _nameOnly;
     private AssetValue? _name;
@@ -113,7 +116,13 @@ internal sealed class TreeValueReader
         if (dataIndex < 0) throw new AssetFormatException($"array {node.Name} has no data node");
         int count = _cursor.ReadInt32();
         if (count < 0 || count > _cursor.Remaining) throw new AssetFormatException($"array length {count} is larger than the bytes left at {node.Name}");
-        var elements = new List<AssetValue>(count);
+        if (count > MaxListedBytes && !HasFlag(_nodes[dataIndex]) && PrimitiveKind(_nodes[dataIndex].Type) is AssetKind.U8 or AssetKind.I8)
+        {
+            _cursor.Skip(count);
+            Align(HasFlag(node) || HasFlag(arrayNode));
+            return new AssetValue(node.Name, AssetKind.Struct, node.Type, null, [new AssetValue("length", AssetKind.I32, "int", count, null)]);
+        }
+        var elements = new List<AssetValue>(Math.Min(count, 1 << 16));
         for (int i = 0; i < count && !_stopped; i++)
         {
             var element = ReadNode(dataIndex, depth + 1);
@@ -157,7 +166,7 @@ internal sealed class TreeValueReader
             if (_stopped) break;
             var value = ReadNode(child, depth + 1);
             if (value is not null) values.Add(value);
-            if (_nameOnly && depth == 1 && value is { Name: "m_Name", Kind: AssetKind.String })
+            if (_nameOnly && value is { Name: "m_Name", Kind: AssetKind.String } && (node.Name == ShaderForm || (depth == 1 && children.All(other => _nodes[other].Name != ShaderForm))))
             {
                 _name = value;
                 _stopped = true;
@@ -178,6 +187,7 @@ internal sealed class TreeValueReader
 
     private List<int> DirectChildren(int index)
     {
+        if (_children.TryGetValue(index, out var known)) return known;
         var children = new List<int>();
         int end = SubtreeEnd(index);
         int level = _nodes[index].Level;
@@ -186,6 +196,7 @@ internal sealed class TreeValueReader
             if (_nodes[child].Level != level + 1) throw new AssetFormatException($"type tree level jumps at {_nodes[child].Name}");
             children.Add(child);
         }
+        _children[index] = children;
         return children;
     }
 

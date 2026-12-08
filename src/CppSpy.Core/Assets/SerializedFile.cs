@@ -16,6 +16,7 @@ public sealed class SerializedFile
     private const int MonoScriptClassId = 115;
     private const int TextAssetClassId = 49;
     private const int GameObjectClassId = 1;
+    private const int ShaderClassId = 48;
     private static readonly HashSet<int> NamedClassIds = [21, 28, 43, 49, 74, 83, 89, 90, 115, 128, 213];
     private static readonly HashSet<int> ComponentClassIds =
     [
@@ -172,7 +173,7 @@ public sealed class SerializedFile
     }
 
     private string? TreeName(SerializedObject obj) =>
-        TypeTreeOf(obj) is { } tree ? TreeValueReader.ReadName(tree, ObjectCursor(obj)) : null;
+        (TypeTreeOf(obj) ?? (obj.ClassId == ShaderClassId ? NativeLayouts.TreeFor(obj.ClassId, UnityVersion) : null)) is { } tree ? TreeValueReader.ReadName(tree, ObjectCursor(obj)) : null;
 
     public MonoScriptInfo? MonoScriptAt(long pathId) => _byPathId.TryGetValue(pathId, out var target) ? MonoScript(target) : null;
 
