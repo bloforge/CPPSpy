@@ -19,6 +19,12 @@ internal static class TextureDecoder
     private const int Dxt5Format = 12;
     private const int Rgba4444Format = 13;
     private const int RgbaHalfFormat = 17;
+    private const int Bc4Format = 26;
+    private const int Bc5Format = 27;
+    private const int EacRFormat = 41;
+    private const int EacRSignedFormat = 42;
+    private const int EacRgFormat = 43;
+    private const int EacRgSignedFormat = 44;
 
     private static readonly Dictionary<int, (int BytesPerPixel, int[] Source)> Layouts = new()
     {
@@ -66,7 +72,8 @@ internal static class TextureDecoder
     private static (int Side, int Bytes)? BlockOf(int format) => format switch
     {
         Etc1Format or Etc2RgbFormat or Etc2Rgba1Format or Dxt1Format => (4, 8),
-        Etc2Rgba8Format or Dxt5Format => (4, 16),
+        Etc2Rgba8Format or Dxt5Format or Bc5Format or EacRgFormat or EacRgSignedFormat => (4, 16),
+        Bc4Format or EacRFormat or EacRSignedFormat => (4, 8),
         _ => AstcBlockSize(format) is { } side ? (side, 16) : null,
     };
 
@@ -84,6 +91,12 @@ internal static class TextureDecoder
             case RgbaHalfFormat: return PackedDecoder.RgbaHalf(texture.Width, texture.Height, data);
             case Dxt1Format: return DxtDecoder.Dxt1(texture.Width, texture.Height, data);
             case Dxt5Format: return DxtDecoder.Dxt5(texture.Width, texture.Height, data);
+            case Bc4Format: return BcDecoder.Bc4(texture.Width, texture.Height, data);
+            case Bc5Format: return BcDecoder.Bc5(texture.Width, texture.Height, data);
+            case EacRFormat: return BcDecoder.EacR(texture.Width, texture.Height, data);
+            case EacRSignedFormat: return BcDecoder.EacRSigned(texture.Width, texture.Height, data);
+            case EacRgFormat: return BcDecoder.EacRg(texture.Width, texture.Height, data);
+            case EacRgSignedFormat: return BcDecoder.EacRgSigned(texture.Width, texture.Height, data);
         }
         if (AstcBlockSize(texture.Format) is { } block) return AstcDecoder.Decode(texture.Width, texture.Height, block, block, data);
         if (!Layouts.TryGetValue(texture.Format, out var layout))
