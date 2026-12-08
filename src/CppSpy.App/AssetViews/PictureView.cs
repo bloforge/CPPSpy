@@ -1,9 +1,12 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
+using CppSpy.App.Documents;
+using CppSpy.Core.Assets;
 
 namespace CppSpy.App.AssetViews;
 
@@ -13,32 +16,41 @@ public sealed class PictureView : DockPanel, IDisposable
     private const double MaxScale = 64;
     private const double ZoomStep = 1.25;
     private static readonly DrawingBrush Checker = CreateChecker();
+    private static readonly (string Text, TextureChannel Channel)[] ChannelButtons =
+    [
+        ("rgb", TextureChannel.Color),
+        ("r", TextureChannel.Red),
+        ("g", TextureChannel.Green),
+        ("b", TextureChannel.Blue),
+        ("a", TextureChannel.Alpha),
+    ];
 
-    private readonly BitmapSource _source;
+    private readonly PictureData _data;
     private readonly Canvas _canvas = new() { ClipToBounds = true, Background = Brushes.Transparent };
     private readonly Grid _stage = new();
     private readonly Image _image = new();
     private readonly MatrixTransform _transform = new();
     private readonly TextBlock _info = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+    private readonly List<ToggleButton> _channels = [];
     private double _scale = 1;
     private double _offsetX;
     private double _offsetY;
     private bool _fitted;
+    private int _generation;
     private Point _dragStart;
     private bool _disposed;
 
-    public PictureView(BitmapSource source)
+    public PictureView(PictureData data, BitmapSource bitmap)
     {
-        _source = source;
-        int width = source.PixelWidth, height = source.PixelHeight;
-        _image.Source = source;
-        _image.Width = width;
-        _image.Height = height;
+        _data = data;
+        _image.Source = bitmap;
+        _image.Width = data.Width;
+        _image.Height = data.Height;
         _image.Stretch = Stretch.Fill;
-        _stage.Width = width;
-        _stage.Height = height;
+        _stage.Width = data.Width;
+        _stage.Height = data.Height;
         _stage.RenderTransform = _transform;
-        _stage.Children.Add(new Rectangle { Width = width, Height = height, Fill = Checker });
+        _stage.Children.Add(new Rectangle { Width = data.Width, Height = data.Height, Fill = Checker });
         _stage.Children.Add(_image);
         _canvas.Children.Add(_stage);
         _canvas.SizeChanged += (_, _) => FitIfNeeded();
@@ -49,10 +61,17 @@ public sealed class PictureView : DockPanel, IDisposable
         _canvas.MouseLeave += OnMouseUp;
         MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) Fit(); };
         var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4) };
-        toolbar.Children.Add(Button("fit", Fit));
-        toolbar.Children.Add(Button("100%", () => ZoomTo(1)));
-        toolbar.Children.Add(Button("+", () => ZoomAround(ZoomStep, ViewCenter())));
-        toolbar.Children.Add(Button("-", () => ZoomAround(1 / ZoomStep, ViewCenter())));
+        toolbar.Children.Add(ToolButton("fit", Fit));
+        toolbar.Children.Add(ToolButton("100%", () => ZoomTo(1)));
+        toolbar.Children.Add(ToolButton("+", () => ZoomAround(ZoomStep, ViewCenter())));
+        toolbar.Children.Add(ToolButton("-", () => ZoomAround(1 / ZoomStep, ViewCenter())));
+        foreach (var (text, channel) in ChannelButtons)
+        {
+            var toggle = new ToggleButton { Content = text, Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 4, 0), IsChecked = channel == TextureChannel.Color, Tag = channel };
+            toggle.Click += (_, _) => ShowChannel(channel);
+            _channels.Add(toggle);
+            toolbar.Children.Add(toggle);
+        }
         toolbar.Children.Add(_info);
         DockPanel.SetDock(toolbar, Dock.Top);
         Children.Add(toolbar);
@@ -68,7 +87,7 @@ public sealed class PictureView : DockPanel, IDisposable
         _image.Source = null;
     }
 
-    private static Button Button(string text, Action click)
+    private static Button ToolButton(string text, Action click)
     {
         var button = new Button { Content = text, Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 4, 0) };
         button.Click += (_, _) => click();
@@ -97,6 +116,20 @@ public sealed class PictureView : DockPanel, IDisposable
         return brush;
     }
 
+    private void ShowChannel(TextureChannel channel)
+    {
+        foreach (var toggle in _channels) toggle.IsChecked = Equals(toggle.Tag, channel);
+        ShowChannelAsync(channel);
+    }
+
+    private async void ShowChannelAsync(TextureChannel channel)
+    {
+        int generation = ++_generation;
+        var bitmap = await Task.Run(() => TexturePicture.Render(_data, channel));
+        if (generation != _generation || _disposed) return;
+        _image.Source = bitmap;
+    }
+
     private void FitIfNeeded()
     {
         if (!_fitted) Fit();
@@ -106,9 +139,9 @@ public sealed class PictureView : DockPanel, IDisposable
     {
         double availableWidth = _canvas.ActualWidth, availableHeight = _canvas.ActualHeight;
         if (availableWidth <= 0 || availableHeight <= 0) return;
-        double scale = Math.Clamp(Math.Min(availableWidth / _source.PixelWidth, availableHeight / _source.PixelHeight), MinScale, MaxScale);
+        double scale = Math.Clamp(Math.Min(availableWidth / _data.Width, availableHeight / _data.Height), MinScale, MaxScale);
         _fitted = true;
-        Place(scale, (availableWidth - _source.PixelWidth * scale) / 2, (availableHeight - _source.PixelHeight * scale) / 2);
+        Place(scale, (availableWidth - _data.Width * scale) / 2, (availableHeight - _data.Height * scale) / 2);
     }
 
     private void ZoomTo(double scale)
@@ -138,7 +171,7 @@ public sealed class PictureView : DockPanel, IDisposable
 
     private void UpdateInfo()
     {
-        _info.Text = $"{_source.PixelWidth} x {_source.PixelHeight} px    {_scale * 100:0.#}%";
+        _info.Text = $"{_data.Width} x {_data.Height} px    {TextureFormatLabel.Name(_data.Format)}    mip levels {_data.MipCount}    {_scale * 100:0.#}%";
     }
 
     private void OnMouseWheel(object sender, MouseWheelEventArgs e)

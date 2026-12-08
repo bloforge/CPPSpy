@@ -11,9 +11,10 @@ public sealed class TextureViewer : IAssetViewer
 
     public async Task<Result<FrameworkElement>> CreateAsync(AssetViewContext context)
     {
-        var picture = await Task.Run(() => TexturePicture.Create(context.Row, context.Catalog.Streams));
-        return picture.IsOk
-            ? Result<FrameworkElement>.Ok(new PictureView(picture.Value!))
-            : Result<FrameworkElement>.Fail(picture.Error!);
+        var picture = await Task.Run(() => TexturePicture.Decode(context.Row, context.Catalog.Streams));
+        if (!picture.IsOk) return Result<FrameworkElement>.Fail(picture.Error!);
+        var data = picture.Value!;
+        var bitmap = await Task.Run(() => TexturePicture.Render(data, TextureChannel.Color));
+        return Result<FrameworkElement>.Ok(new PictureView(data, bitmap));
     }
 }

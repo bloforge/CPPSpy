@@ -9,14 +9,21 @@ public static class TexturePicture
 {
     public const int MaxPreviewSide = 8192;
 
-    public static Result<BitmapSource> Create(AssetRow row, IReadOnlyDictionary<string, StreamSource> streams)
+    public static Result<PictureData> Decode(AssetRow row, IReadOnlyDictionary<string, StreamSource> streams)
     {
+        var summary = TextureSummary.Read(row);
+        if (!summary.IsOk) return Result<PictureData>.Fail(summary.Error!);
         var image = TextureImage.Decode(row, streams, MaxPreviewSide);
-        if (!image.IsOk) return Result<BitmapSource>.Fail(image.Error!);
-        byte[] bgra = image.Value!.Rgba;
-        for (int i = 0; i < bgra.Length; i += 4) (bgra[i], bgra[i + 2]) = (bgra[i + 2], bgra[i]);
-        var bitmap = BitmapSource.Create(image.Value.Width, image.Value.Height, 96, 96, PixelFormats.Bgra32, null, bgra, image.Value.Width * 4);
+        if (!image.IsOk) return Result<PictureData>.Fail(image.Error!);
+        var texture = image.Value!;
+        return Result<PictureData>.Ok(new PictureData(row.Name, texture.Width, texture.Height, summary.Value!.Format, summary.Value.MipCount, texture.Rgba));
+    }
+
+    public static BitmapSource Render(PictureData data, TextureChannel channel)
+    {
+        byte[] bgra = TextureChannels.ToBgra(TextureChannels.Select(data.Rgba, channel));
+        var bitmap = BitmapSource.Create(data.Width, data.Height, 96, 96, PixelFormats.Bgra32, null, bgra, data.Width * 4);
         bitmap.Freeze();
-        return Result<BitmapSource>.Ok(bitmap);
+        return bitmap;
     }
 }
