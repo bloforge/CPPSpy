@@ -20,6 +20,8 @@ public static class AssetViewRegistry
     public static readonly IReadOnlyList<IAssetAction> Actions =
     [
         new SaveVideoAction(),
+        new SaveSoundsAction(".wav"),
+        new SaveSoundsAction(".ogg"),
         new FindMaterialsAction(),
         new SpriteExportAction(),
         new ReplaceTextureAction(),
