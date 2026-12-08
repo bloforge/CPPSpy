@@ -105,7 +105,10 @@
                         <MenuItem x:Name="ThemeLight" Header="Light" IsCheckable="True" Click="OnTheme"/>
                         <MenuItem x:Name="ThemeDark" Header="Dark" IsCheckable="True" Click="OnTheme"/>
                     </MenuItem>
-                    <MenuItem x:Name="BackgroundMenu" Header="_Background"/>
+                    <MenuItem x:Name="BackgroundMenu" Header="_Background">
+                        <MenuItem Header="Browse Backgrounds..." Click="OnBrowseBackgrounds"/>
+                        <Separator/>
+                    </MenuItem>
                     <MenuItem Header="_Wallpaper">
                         <MenuItem Header="Choose Wallpaper..." Click="OnChooseWallpaper"/>
                         <MenuItem Header="Remove Wallpaper" Click="OnRemoveWallpaper"/>

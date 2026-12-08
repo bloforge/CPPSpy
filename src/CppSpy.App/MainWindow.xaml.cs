@@ -610,6 +610,15 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnBrowseBackgrounds(object sender, RoutedEventArgs e) =>
+        BackgroundPickerDialog.Ask(this, _settings.BackgroundTheme, name =>
+        {
+            _settings.BackgroundTheme = name;
+            _settings.Wallpaper = null;
+            _settings.Save();
+            ApplyBackground();
+        });
+
     private void OnBackgroundTheme(object sender, RoutedEventArgs e)
     {
         _settings.BackgroundTheme = (string)((MenuItem)sender).Tag;

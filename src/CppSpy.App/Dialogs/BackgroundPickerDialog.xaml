@@ -1,0 +1,9 @@
+<Window x:Class="CppSpy.App.Dialogs.BackgroundPickerDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Backgrounds" Width="720" Height="560" Background="#F01A1D22"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <ScrollViewer Margin="12" VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="Groups"/>
+    </ScrollViewer>
+</Window>

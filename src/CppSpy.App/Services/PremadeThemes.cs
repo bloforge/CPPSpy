@@ -6,6 +6,8 @@ public sealed record PremadeTheme(string Name, string Media, string Stars, strin
 {
     public string Source => "pack://application:,,,/Backgrounds/" + Media;
 
+    public string ThumbSource => "pack://application:,,,/Backgrounds/" + (Media.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ? "sunset.jpg" : Media);
+
     public Color StarColor => (Color)ColorConverter.ConvertFromString(Stars);
 }
 
