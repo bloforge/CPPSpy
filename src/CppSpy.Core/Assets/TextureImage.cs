@@ -4,7 +4,7 @@ public sealed record DecodedTexture(int Width, int Height, byte[] Rgba);
 
 public static class TextureImage
 {
-    public static Result<DecodedTexture> Decode(AssetRow row, IReadOnlyDictionary<string, StreamSource>? streams, int maxSide, int layer = 0, int mip = 0)
+    public static Result<DecodedTexture> Decode(AssetRow row, IReadOnlyDictionary<string, StreamSource>? streams, int maxSide, int layer = 0, int mip = 0, float exposure = 1f)
     {
         if (row.TypeName is not ("Texture2D" or "Cubemap")) return Result<DecodedTexture>.Fail("only Texture2D and Cubemap objects can be decoded");
         var bytes = row.Serialized.ObjectBytes(row.Object);
@@ -31,7 +31,7 @@ public static class TextureImage
             if (!part.IsOk) return Result<DecodedTexture>.Fail(part.Error!);
             (texture, offset, length) = (part.Value!.Texture, offset + part.Value!.Offset, part.Value!.Length);
         }
-        var rgba = TextureDecoder.ToRgba(texture, source.AsSpan(offset, length));
+        var rgba = TextureDecoder.ToRgba(texture, source.AsSpan(offset, length), exposure);
         if (!rgba.IsOk) return Result<DecodedTexture>.Fail(rgba.Error!);
         FlipRows(rgba.Value!, texture.Width, texture.Height);
         return Result<DecodedTexture>.Ok(new DecodedTexture(texture.Width, texture.Height, rgba.Value!));

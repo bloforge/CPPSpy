@@ -84,6 +84,38 @@ public class FloatFormatDecoderTests
     }
 
     [Fact]
+    public void ExposureScalesValuesBeforeClamping()
+    {
+        byte[] data = [0x00, 0x00, 0x80, 0x3E];
+
+        Assert.Equal([64, 64, 64, 255], FloatFormatDecoder.RFloat(1, 1, data).Value!);
+        Assert.Equal([255, 255, 255, 255], FloatFormatDecoder.RFloat(1, 1, data, 4f).Value!);
+        Assert.Equal([32, 32, 32, 255], FloatFormatDecoder.RFloat(1, 1, data, 0.5f).Value!);
+    }
+
+    [Fact]
+    public void ArgbFloatReadsAlphaFirst()
+    {
+        byte[] data =
+        [
+            0x00, 0x00, 0x80, 0x3E,
+            0x00, 0x00, 0x80, 0x3F,
+            0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00,
+        ];
+
+        Assert.Equal([255, 0, 0, 64], FloatFormatDecoder.ArgbFloat(1, 1, data).Value!);
+    }
+
+    [Fact]
+    public void RgbaHalfKeepsItsAlphaChannel()
+    {
+        byte[] data = [0x00, 0x3C, 0x00, 0x00, 0x00, 0x00, 0x00, 0x34];
+
+        Assert.Equal([255, 0, 0, 64], FloatFormatDecoder.RgbaHalf(1, 1, data).Value!);
+    }
+
+    [Fact]
     public void ShortDataFails()
     {
         var result = FloatFormatDecoder.RFloat(4, 4, new byte[63]);

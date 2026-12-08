@@ -39,6 +39,7 @@ internal static class TextureDecoder
     private const int Rgb9e5Format = 22;
     private const int RgbFloatFormat = 23;
     private const int RgbaFloatFormat = 20;
+    private const int ArgbFloatFormat = 6;
 
     private static readonly Dictionary<int, (int BytesPerPixel, int[] Source)> Layouts = new()
     {
@@ -59,16 +60,16 @@ internal static class TextureDecoder
         return null;
     }
 
-    public static Result<byte[]> ToRgba(TextureInfo texture, ReadOnlySpan<byte> data)
+    public static Result<byte[]> ToRgba(TextureInfo texture, ReadOnlySpan<byte> data, float exposure = 1f)
     {
-        if (BlockOf(texture.Format) is not { } block || texture.Width < 1 || texture.Height <= BandRows) return DecodeBand(texture, data);
+        if (BlockOf(texture.Format) is not { } block || texture.Width < 1 || texture.Height <= BandRows) return DecodeBand(texture, data, exposure);
         int rows = BandRows / block.Side * block.Side;
         long bandBytes = (long)((texture.Width + block.Side - 1) / block.Side) * (rows / block.Side) * block.Bytes;
         int bands = (texture.Height + rows - 1) / rows;
         int lastRows = texture.Height - (bands - 1) * rows;
         long needed = bandBytes * (bands - 1) + bandBytes / (rows / block.Side) * ((lastRows + block.Side - 1) / block.Side);
         long size = (long)texture.Width * texture.Height * 4;
-        if (needed > data.Length || size > Array.MaxLength) return DecodeBand(texture, data);
+        if (needed > data.Length || size > Array.MaxLength) return DecodeBand(texture, data, exposure);
 
         byte[] source = data[..(int)needed].ToArray();
         var rgba = new byte[size];
@@ -77,7 +78,7 @@ internal static class TextureDecoder
         {
             int from = (int)(i * bandBytes);
             int length = (int)Math.Min(bandBytes, needed - from);
-            var part = DecodeBand(texture with { Height = i == bands - 1 ? lastRows : rows }, source.AsSpan(from, length));
+            var part = DecodeBand(texture with { Height = i == bands - 1 ? lastRows : rows }, source.AsSpan(from, length), exposure);
             if (part.IsOk) part.Value!.CopyTo(rgba, (long)i * rows * texture.Width * 4);
             else errors[i] = part.Error;
         });
@@ -121,7 +122,7 @@ internal static class TextureDecoder
         _ => AstcBlockSize(format) is { } side ? (side, 16) : null,
     };
 
-    private static Result<byte[]> DecodeBand(TextureInfo texture, ReadOnlySpan<byte> data)
+    private static Result<byte[]> DecodeBand(TextureInfo texture, ReadOnlySpan<byte> data, float exposure)
     {
         switch (texture.Format)
         {
@@ -132,7 +133,8 @@ internal static class TextureDecoder
             case Rgb565Format: return PackedDecoder.Rgb565(texture.Width, texture.Height, data);
             case Argb4444Format: return PackedDecoder.Argb4444(texture.Width, texture.Height, data);
             case Rgba4444Format: return PackedDecoder.Rgba4444(texture.Width, texture.Height, data);
-            case RgbaHalfFormat: return PackedDecoder.RgbaHalf(texture.Width, texture.Height, data);
+            case RgbaHalfFormat: return FloatFormatDecoder.RgbaHalf(texture.Width, texture.Height, data, exposure);
+            case ArgbFloatFormat: return FloatFormatDecoder.ArgbFloat(texture.Width, texture.Height, data, exposure);
             case Dxt1Format: return DxtDecoder.Dxt1(texture.Width, texture.Height, data);
             case Dxt5Format: return DxtDecoder.Dxt5(texture.Width, texture.Height, data);
             case Bc4Format: return BcDecoder.Bc4(texture.Width, texture.Height, data);
@@ -147,13 +149,13 @@ internal static class TextureDecoder
             case Rg32Format: return IntegerFormatDecoder.Rg32(texture.Width, texture.Height, data);
             case Rgb48Format: return IntegerFormatDecoder.Rgb48(texture.Width, texture.Height, data);
             case Rgba64Format: return IntegerFormatDecoder.Rgba64(texture.Width, texture.Height, data);
-            case RHalfFormat: return FloatFormatDecoder.RHalf(texture.Width, texture.Height, data);
-            case RgHalfFormat: return FloatFormatDecoder.RgHalf(texture.Width, texture.Height, data);
-            case RFloatFormat: return FloatFormatDecoder.RFloat(texture.Width, texture.Height, data);
-            case RgFloatFormat: return FloatFormatDecoder.RgFloat(texture.Width, texture.Height, data);
-            case RgbFloatFormat: return FloatFormatDecoder.RgbFloat(texture.Width, texture.Height, data);
-            case RgbaFloatFormat: return FloatFormatDecoder.RgbaFloat(texture.Width, texture.Height, data);
-            case Rgb9e5Format: return FloatFormatDecoder.Rgb9e5(texture.Width, texture.Height, data);
+            case RHalfFormat: return FloatFormatDecoder.RHalf(texture.Width, texture.Height, data, exposure);
+            case RgHalfFormat: return FloatFormatDecoder.RgHalf(texture.Width, texture.Height, data, exposure);
+            case RFloatFormat: return FloatFormatDecoder.RFloat(texture.Width, texture.Height, data, exposure);
+            case RgFloatFormat: return FloatFormatDecoder.RgFloat(texture.Width, texture.Height, data, exposure);
+            case RgbFloatFormat: return FloatFormatDecoder.RgbFloat(texture.Width, texture.Height, data, exposure);
+            case RgbaFloatFormat: return FloatFormatDecoder.RgbaFloat(texture.Width, texture.Height, data, exposure);
+            case Rgb9e5Format: return FloatFormatDecoder.Rgb9e5(texture.Width, texture.Height, data, exposure);
         }
         if (AstcBlockSize(texture.Format) is { } block) return AstcDecoder.Decode(texture.Width, texture.Height, block, block, data);
         if (!Layouts.TryGetValue(texture.Format, out var layout))
