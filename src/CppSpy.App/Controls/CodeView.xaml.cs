@@ -60,8 +60,7 @@ public partial class CodeView : UserControl
     {
         _doc = document;
         Overlay.Visibility = Visibility.Collapsed;
-        Editor.Document = new TextDocument(document.Text);
-        InstallFolding();
+        ReplaceText(document.Text, fold: true);
         Editor.ScrollToHome();
     }
 
@@ -69,15 +68,14 @@ public partial class CodeView : UserControl
     {
         _doc = null;
         Overlay.Visibility = Visibility.Collapsed;
-        Editor.Document = new TextDocument(text);
-        InstallFolding();
+        ReplaceText(text, fold: true);
         Editor.ScrollToHome();
     }
 
     public void ShowMessage(string message)
     {
         _doc = null;
-        Editor.Document = new TextDocument();
+        ReplaceText("", fold: false);
         Overlay.Text = message;
         Overlay.Visibility = Visibility.Visible;
     }
@@ -178,11 +176,15 @@ public partial class CodeView : UserControl
 
     private int _foldGeneration;
 
-    private void InstallFolding()
+    private void ReplaceText(string text, bool fold)
     {
+        _foldGeneration++;
         if (_folding is not null) FoldingManager.Uninstall(_folding);
+        _folding = null;
+        Editor.Document = new TextDocument(text);
+        if (!fold) return;
         _folding = FoldingManager.Install(Editor.TextArea);
-        _ = UpdateFoldingsAsync(_folding, Editor.Document.Text);
+        _ = UpdateFoldingsAsync(_folding, text);
     }
 
     private async Task UpdateFoldingsAsync(FoldingManager folding, string text)
