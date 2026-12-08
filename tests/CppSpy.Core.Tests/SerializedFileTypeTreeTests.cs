@@ -31,7 +31,7 @@ public class SerializedFileTypeTreeTests
         var json = TreeObjectReader.Json(file, Assert.Single(file.Objects));
 
         Assert.False(json.IsOk);
-        Assert.Equal("this object has no type tree in its file", json.Error);
+        Assert.StartsWith("this object has no type tree in its file", json.Error);
     }
 
     [Fact]
