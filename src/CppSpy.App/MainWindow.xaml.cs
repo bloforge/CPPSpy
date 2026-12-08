@@ -334,6 +334,10 @@ public partial class MainWindow : Window
     {
         _search?.Close();
         _search = null;
+        _loadedAssets = null;
+        _hierarchy = null;
+        _hierarchyProgram = null;
+        _undoOwner = null;
         if (_ws is not null) _ws.Project.Changed -= UpdateProjectStatus;
         _ws?.Dispose();
         _ws = workspace;
