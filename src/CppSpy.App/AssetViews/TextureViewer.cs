@@ -1,6 +1,4 @@
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
 using CppSpy.App.Documents;
 using CppSpy.Core;
 using CppSpy.Core.Assets;
@@ -15,7 +13,7 @@ public sealed class TextureViewer : IAssetViewer
     {
         var picture = await Task.Run(() => TexturePicture.Create(context.Row, context.Catalog.Streams));
         return picture.IsOk
-            ? Result<FrameworkElement>.Ok(new Image { Source = picture.Value, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(4) })
+            ? Result<FrameworkElement>.Ok(new PictureView(picture.Value!))
             : Result<FrameworkElement>.Fail(picture.Error!);
     }
 }
