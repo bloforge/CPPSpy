@@ -21,7 +21,7 @@ public static class ApkRewriter
     private const ushort DataDescriptorFlag = 0x08;
     private const ushort AlignmentExtraId = 0xD935;
     private const int WordAlignment = 4;
-    private const int PageAlignment = 4096;
+    private const int LibraryAlignment = 16384;
 
     private sealed record Entry(string Name, byte[] NameBytes, ushort VersionMade, ushort Flags, ushort Method, ushort Time, ushort Date, uint Crc, long Compressed, long Size, ushort InternalAttributes, uint ExternalAttributes, long DataOffset);
 
@@ -148,9 +148,9 @@ public static class ApkRewriter
         directory.Write(extra);
     }
 
-    private static byte[] AlignmentExtra(long dataStart, bool page)
+    private static byte[] AlignmentExtra(long dataStart, bool library)
     {
-        int alignment = page ? PageAlignment : WordAlignment;
+        int alignment = library ? LibraryAlignment : WordAlignment;
         int pad = (int)((alignment - dataStart % alignment) % alignment);
         if (pad == 0) return [];
         if (pad < 4) pad += alignment;

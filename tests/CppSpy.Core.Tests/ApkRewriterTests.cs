@@ -159,7 +159,7 @@ public class ApkRewriterTests : IDisposable
     }
 
     [Fact]
-    public void StoredEntriesStartOnAWordBoundaryAndSharedLibrariesOnAPage()
+    public void StoredEntriesStartOnAWordBoundaryAndSharedLibrariesOn16KbPages()
     {
         string source = Path.Combine(_folder, "game.apk");
         string replacement = Path.Combine(_folder, "level0.edited");
@@ -171,7 +171,7 @@ public class ApkRewriterTests : IDisposable
         var entries = Locals(File.ReadAllBytes(Output("new.apk")));
         foreach (var entry in entries.Where(entry => entry.Method == 0))
             Assert.Equal(0, entry.Data % 4);
-        Assert.Equal(0, entries.Single(entry => entry.Name.EndsWith(".so", StringComparison.Ordinal)).Data % 4096);
+        Assert.Equal(0, entries.Single(entry => entry.Name.EndsWith(".so", StringComparison.Ordinal)).Data % 16384);
     }
 
     [Fact]
