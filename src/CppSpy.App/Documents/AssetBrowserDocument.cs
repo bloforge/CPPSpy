@@ -2,6 +2,7 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Threading;
 using CppSpy.App.AssetViews;
@@ -27,6 +28,9 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private IReadOnlyList<AssetRow>? _referenceRows;
     private int _referenceGeneration;
     private readonly IReadOnlyList<AssetRow> _source;
+    private readonly StackPanel _categoryBar = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 4, 4, 0) };
+    private readonly Dictionary<string, ToggleButton> _categoryButtons = new(StringComparer.Ordinal);
+    private string _category = AssetCategory.All;
     private readonly TextBox _filter = new() { Width = 240, Margin = new Thickness(0, 0, 8, 0) };
     private readonly ComboBox _type = new() { Width = 180, Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _export = new() { Content = "export \u25BE", Padding = new Thickness(8, 2, 8, 2) };
@@ -81,6 +85,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         foreach (var typeName in _catalog.Rows.Select(r => r.TypeName).Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal))
             _type.Items.Add(typeName);
         _type.SelectedIndex = 0;
+        BuildCategories();
 
         _grid.IsReadOnly = true;
         _grid.AutoGenerateColumns = false;
@@ -129,7 +134,10 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(3, GridUnitType.Star) });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star) });
-        Grid.SetRow(toolbar, 0);
+        var top = new StackPanel();
+        top.Children.Add(_categoryBar);
+        top.Children.Add(toolbar);
+        Grid.SetRow(top, 0);
         Grid.SetRow(_grid, 1);
         Grid.SetRow(splitter, 2);
         var previewRow = new Grid();
@@ -143,7 +151,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         previewRow.Children.Add(viewerSplitter);
         previewRow.Children.Add(_viewer);
         Grid.SetRow(previewRow, 3);
-        layout.Children.Add(toolbar);
+        layout.Children.Add(top);
         layout.Children.Add(_grid);
         layout.Children.Add(splitter);
         layout.Children.Add(previewRow);
@@ -166,10 +174,40 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private void ApplyFilter()
     {
         string? typeName = _type.SelectedItem is string selected && selected != AllTypes ? selected : null;
-        var shown = _referenceRows ?? AssetCatalog.Filter(_source, _filter.Text, typeName);
+        var shown = _referenceRows ?? new AssetQuery(_filter.Text, _category, typeName).Apply(_source);
         _grid.ItemsSource = shown;
         _status.Text = $"{shown.Count:N0} of {_source.Count:N0} objects" +
                        (_catalog.Skipped.Count > 0 ? $"; {_catalog.Skipped.Count:N0} file(s) could not be read" : string.Empty);
+    }
+
+    private void BuildCategories()
+    {
+        var counts = AssetCategory.Counts(_source);
+        _category = AssetCategory.Initial(counts);
+        foreach (var name in AssetCategory.Order.Append(AssetCategory.All))
+        {
+            int count = counts[name];
+            var button = new ToggleButton
+            {
+                Content = $"{name} {count:N0}",
+                Padding = new Thickness(8, 2, 8, 2),
+                Margin = new Thickness(0, 0, 4, 0),
+                IsEnabled = count > 0 || name == AssetCategory.All,
+                IsChecked = name == _category,
+            };
+            string category = name;
+            button.Click += (_, _) => SelectCategory(category);
+            _categoryButtons[name] = button;
+            _categoryBar.Children.Add(button);
+        }
+    }
+
+    private void SelectCategory(string category)
+    {
+        _category = category;
+        foreach (var (name, button) in _categoryButtons) button.IsChecked = name == category;
+        ResetReferences();
+        ApplyFilter();
     }
 
     private async void ShowPreview()
@@ -214,7 +252,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
             ResetReferences();
             _filter.Text = string.Empty;
             _type.SelectedIndex = 0;
-            ApplyFilter();
+            SelectCategory(AssetCategory.All);
         }
         _grid.SelectedItem = row;
         _grid.ScrollIntoView(row);
