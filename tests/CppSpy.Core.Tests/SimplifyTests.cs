@@ -55,4 +55,13 @@ public class SimplifyTests
 
         Assert.Equal(expression, Simplify.Fold(expression));
     }
+
+    [Fact]
+    public void ExtensionOfAWiderValueIsKeptInANarrowShift()
+    {
+        Expr extension = new Ext(false, 32, new VarRef(new Var(RegClass.Int, 0) { Bits = 64 }));
+        Expr expression = new Bin(BinOp.AShr, extension, new Const(3, 32), 32);
+
+        Assert.Equal(expression, Simplify.Fold(expression));
+    }
 }
