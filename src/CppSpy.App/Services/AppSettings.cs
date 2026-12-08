@@ -5,6 +5,8 @@ namespace CppSpy.App.Services;
 
 public sealed class AppSettings
 {
+    public const int MinWallpaperIntensity = 10;
+
     private const int MaxRecent = 12;
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
@@ -38,7 +40,9 @@ public sealed class AppSettings
         if (!File.Exists(FilePath)) return new AppSettings();
         try
         {
-            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+            var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+            if (settings.WallpaperIntensity < MinWallpaperIntensity) settings.WallpaperIntensity = 100;
+            return settings;
         }
         catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException)
         {

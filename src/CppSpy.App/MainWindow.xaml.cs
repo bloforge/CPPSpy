@@ -639,7 +639,7 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(() => Glass.Capture(Backdrop, this), DispatcherPriority.Loaded);
     }
 
-    private double WallpaperOpacity => Math.Clamp(_settings.WallpaperIntensity, 0, 100) / 100.0;
+    private double WallpaperOpacity => Math.Clamp(_settings.WallpaperIntensity, AppSettings.MinWallpaperIntensity, 100) / 100.0;
 
     private static BitmapSource Blurred(BitmapSource picture)
     {
