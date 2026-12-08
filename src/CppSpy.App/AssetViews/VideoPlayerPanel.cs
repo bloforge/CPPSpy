@@ -1,4 +1,6 @@
 using System.Globalization;
+using CppSpy.Core;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -8,7 +10,8 @@ namespace CppSpy.App.AssetViews;
 
 public sealed class VideoPlayerPanel : Grid, IDisposable
 {
-    private readonly string _path;
+    private readonly Func<IProgress<double>, CancellationToken, Result<string>> _prepare;
+    private readonly CancellationTokenSource _cancel = new();
     private readonly MediaElement _media = new()
     {
         LoadedBehavior = MediaState.Manual,
@@ -19,6 +22,7 @@ public sealed class VideoPlayerPanel : Grid, IDisposable
         MaxHeight = 480,
         Margin = new Thickness(0, 0, 0, 6),
     };
+    private readonly ProgressBar _loading = new() { Height = 6, Maximum = 100, Margin = new Thickness(0, 0, 0, 6) };
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private readonly TextBlock _summary = new() { Margin = new Thickness(0, 0, 0, 6), TextWrapping = TextWrapping.Wrap };
     private readonly Button _play = new() { Content = "play", Width = 70, Margin = new Thickness(0, 0, 6, 0) };
@@ -27,21 +31,25 @@ public sealed class VideoPlayerPanel : Grid, IDisposable
     private readonly TextBlock _time = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
     private readonly Slider _volume = new() { Minimum = 0, Maximum = 1, Value = 1, Width = 120, VerticalAlignment = VerticalAlignment.Center };
     private readonly Slider _seek = new() { Minimum = 0, Margin = new Thickness(0, 6, 0, 0) };
+    private string? _path;
     private bool _playing;
     private bool _syncing;
     private bool _disposed;
 
-    public VideoPlayerPanel(string path, string summary)
+    public VideoPlayerPanel(string summary, Func<IProgress<double>, CancellationToken, Result<string>> prepare)
     {
-        _path = path;
+        _prepare = prepare;
         Margin = new Thickness(4);
         _summary.Text = summary;
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition());
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Children.Add(_summary);
-        Grid.SetRow(_media, 1);
+        Grid.SetRow(_loading, 1);
+        Children.Add(_loading);
+        Grid.SetRow(_media, 2);
         Children.Add(_media);
         var controls = new StackPanel { Orientation = Orientation.Horizontal };
         controls.Children.Add(_play);
@@ -50,15 +58,37 @@ public sealed class VideoPlayerPanel : Grid, IDisposable
         controls.Children.Add(_time);
         controls.Children.Add(new TextBlock { Text = "volume", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
         controls.Children.Add(_volume);
-        Grid.SetRow(controls, 2);
+        Grid.SetRow(controls, 3);
         Children.Add(controls);
-        Grid.SetRow(_seek, 3);
+        Grid.SetRow(_seek, 4);
         Children.Add(_seek);
         _time.Text = FormatTime(0, 0);
         Wire();
         Unloaded += (_, _) => Dispose();
-        _media.Source = new Uri(path, UriKind.Absolute);
         _timer.Start();
+        _ = LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var progress = new Progress<double>(value => _loading.Value = value);
+        var token = _cancel.Token;
+        var result = await Task.Run(() => _prepare(progress, token));
+        if (_disposed)
+        {
+            if (result.IsOk) _path = result.Value;
+            DeleteFile();
+            return;
+        }
+        if (!result.IsOk)
+        {
+            _loading.Visibility = Visibility.Collapsed;
+            _summary.Text = result.Error!;
+            return;
+        }
+        _path = result.Value!;
+        _loading.Visibility = Visibility.Collapsed;
+        _media.Source = new Uri(_path, UriKind.Absolute);
     }
 
     private void Wire()
@@ -79,6 +109,9 @@ public sealed class VideoPlayerPanel : Grid, IDisposable
     private void OnOpened()
     {
         if (_media.NaturalDuration.HasTimeSpan) _seek.Maximum = Math.Max(_media.NaturalDuration.TimeSpan.TotalSeconds, 0.001);
+        if (_playing) return;
+        _media.Play();
+        _media.Pause();
     }
 
     private void OnEnded()
@@ -135,6 +168,7 @@ public sealed class VideoPlayerPanel : Grid, IDisposable
         if (_disposed) return;
         _disposed = true;
         _timer.Stop();
+        _cancel.Cancel();
         _media.Stop();
         _media.Close();
         _media.Source = null;
@@ -143,6 +177,7 @@ public sealed class VideoPlayerPanel : Grid, IDisposable
 
     private void DeleteFile()
     {
+        if (_path is null) return;
         try
         {
             System.IO.File.Delete(_path);
