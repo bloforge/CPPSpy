@@ -38,8 +38,15 @@ public partial class MainWindow
     {
         if (_announcementCheckRunning) return;
         _announcementCheckRunning = true;
-        var result = await _announcements.FetchAsync(conditional: true);
-        _announcementCheckRunning = false;
+        Result<AnnouncementDocument?> result;
+        try
+        {
+            result = await _announcements.FetchAsync(conditional: true);
+        }
+        finally
+        {
+            _announcementCheckRunning = false;
+        }
         if (!result.IsOk || result.Value is not { } document) return;
 
         if (_settings.AnnouncementHash is null)
