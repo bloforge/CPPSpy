@@ -57,8 +57,20 @@ public class TextureImageSelectionTests
     {
         var texture = new TextureInfo("cube", 8, 8, 34, 2, 6, 240, 0, string.Empty, 0, 0);
 
-        Assert.Equal("face 6 is not in the texture", TextureImage.SelectImage(texture, 6, 0).Error);
+        Assert.Equal("layer 6 is not in the texture", TextureImage.SelectImage(texture, 6, 0).Error);
         Assert.Equal("mip 2 is not in the texture", TextureImage.SelectImage(texture, 0, 2).Error);
+    }
+
+    [Fact]
+    public void VolumeSlicesSitInsideEachMip()
+    {
+        var volume = new TextureInfo("volume", 4, 4, 34, 2, 1, 24, 0, string.Empty, 0, 0) { Volume = true, Depth = 2 };
+
+        Assert.Equal(24, TextureImage.ChainBytes(volume));
+        Assert.Equal(8, TextureImage.SelectImage(volume, 1, 0).Value!.Offset);
+        Assert.Equal(16, TextureImage.SelectImage(volume, 0, 1).Value!.Offset);
+        Assert.Equal(8, TextureImage.SelectImage(volume, 0, 1).Value!.Length);
+        Assert.Equal("layer 2 is not in the texture", TextureImage.SelectImage(volume, 2, 0).Error);
     }
 
     [Fact]

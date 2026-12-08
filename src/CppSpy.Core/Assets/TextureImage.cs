@@ -6,10 +6,13 @@ public static class TextureImage
 {
     public static Result<DecodedTexture> Decode(AssetRow row, IReadOnlyDictionary<string, StreamSource>? streams, int maxSide, int layer = 0, int mip = 0, float exposure = 1f)
     {
-        if (row.TypeName is not ("Texture2D" or "Cubemap")) return Result<DecodedTexture>.Fail("only Texture2D and Cubemap objects can be decoded");
+        if (row.TypeName is not ("Texture2D" or "Cubemap" or "Texture2DArray" or "CubemapArray" or "Texture3D"))
+            return Result<DecodedTexture>.Fail("only texture objects can be decoded");
         var bytes = row.Serialized.ObjectBytes(row.Object);
         if (!bytes.IsOk) return Result<DecodedTexture>.Fail(bytes.Error!);
-        var read = TextureReader.Read(bytes.Value!, row.Serialized.UnityVersion, row.Serialized.BigEndian);
+        var read = row.TypeName is "Texture2D" or "Cubemap"
+            ? TextureReader.Read(bytes.Value!, row.Serialized.UnityVersion, row.Serialized.BigEndian)
+            : TextureReader.ReadArray(bytes.Value!, row.Serialized.UnityVersion, row.Serialized.BigEndian, row.TypeName);
         if (!read.IsOk) return Result<DecodedTexture>.Fail(read.Error!);
         var texture = read.Value!;
         if (texture.Width > maxSide || texture.Height > maxSide)
@@ -37,12 +40,22 @@ public static class TextureImage
         return Result<DecodedTexture>.Ok(new DecodedTexture(texture.Width, texture.Height, rgba.Value!));
     }
 
+    internal static int Levels(TextureInfo texture) => Math.Max(1, texture.MipCount);
+
+    internal static int Layers(TextureInfo texture) => texture.Volume ? 1 : Math.Max(1, texture.ImageCount);
+
+    internal static long? LevelBytes(TextureInfo texture, int level)
+    {
+        if (TextureDecoder.DataBytes(texture.Format, MipSide(texture.Width, level), MipSide(texture.Height, level)) is not { } slice) return null;
+        return texture.Volume ? slice * MipSide(texture.Depth, level) : slice;
+    }
+
     internal static long? ChainBytes(TextureInfo texture)
     {
         long total = 0;
-        for (int level = 0; level < Math.Max(1, texture.MipCount); level++)
+        for (int level = 0; level < Levels(texture); level++)
         {
-            if (TextureDecoder.DataBytes(texture.Format, MipSide(texture.Width, level), MipSide(texture.Height, level)) is not { } bytes) return null;
+            if (LevelBytes(texture, level) is not { } bytes) return null;
             total += bytes;
         }
         return total;
@@ -52,19 +65,19 @@ public static class TextureImage
 
     internal static Result<(TextureInfo Texture, int Offset, int Length)> SelectImage(TextureInfo texture, int layer, int mip)
     {
-        int layers = Math.Max(1, texture.ImageCount);
-        int levels = Math.Max(1, texture.MipCount);
-        if (layer < 0 || layer >= layers) return Result<(TextureInfo, int, int)>.Fail($"face {layer} is not in the texture");
-        if (mip < 0 || mip >= levels) return Result<(TextureInfo, int, int)>.Fail($"mip {mip} is not in the texture");
+        int layers = texture.Volume ? MipSide(texture.Depth, mip) : Layers(texture);
+        if (layer < 0 || layer >= layers) return Result<(TextureInfo, int, int)>.Fail($"layer {layer} is not in the texture");
+        if (mip < 0 || mip >= Levels(texture)) return Result<(TextureInfo, int, int)>.Fail($"mip {mip} is not in the texture");
         if (ChainBytes(texture) is not { } chain) return Result<(TextureInfo, int, int)>.Fail($"{TextureFormats.Name(texture.Format)} textures with mips cannot be selected yet");
         long before = 0;
-        for (int level = 0; level < mip; level++) before += TextureDecoder.DataBytes(texture.Format, MipSide(texture.Width, level), MipSide(texture.Height, level)) ?? 0;
-        long size = TextureDecoder.DataBytes(texture.Format, MipSide(texture.Width, mip), MipSide(texture.Height, mip)) ?? 0;
-        long start = layer * chain + before;
+        for (int level = 0; level < mip; level++) before += LevelBytes(texture, level) ?? 0;
+        if (TextureDecoder.DataBytes(texture.Format, MipSide(texture.Width, mip), MipSide(texture.Height, mip)) is not { } slice)
+            return Result<(TextureInfo, int, int)>.Fail($"{TextureFormats.Name(texture.Format)} textures with mips cannot be selected yet");
+        long start = texture.Volume ? before + layer * slice : layer * chain + before;
         long available = texture.IsStreamed ? texture.StreamSize : texture.DataSize;
-        if (start + size > available || start + size > int.MaxValue) return Result<(TextureInfo, int, int)>.Fail("texture data is shorter than its size");
-        var selected = texture with { Width = MipSide(texture.Width, mip), Height = MipSide(texture.Height, mip), MipCount = 1, ImageCount = 1 };
-        return Result<(TextureInfo, int, int)>.Ok((selected, (int)start, (int)size));
+        if (start + slice > available || start + slice > int.MaxValue) return Result<(TextureInfo, int, int)>.Fail("texture data is shorter than its size");
+        var selected = texture with { Width = MipSide(texture.Width, mip), Height = MipSide(texture.Height, mip), MipCount = 1, ImageCount = 1, Volume = false, Depth = 1 };
+        return Result<(TextureInfo, int, int)>.Ok((selected, (int)start, (int)slice));
     }
 
     internal static void FlipRows(byte[] rgba, int width, int height)

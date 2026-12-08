@@ -14,4 +14,8 @@ public sealed record TextureInfo(
     uint StreamSize)
 {
     public bool IsStreamed => StreamPath.Length > 0;
+
+    public bool Volume { get; init; }
+
+    public int Depth { get; init; } = 1;
 }
