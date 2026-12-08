@@ -17,5 +17,6 @@ public static class AssetViewRegistry
         new SaveVideoAction(),
         new FindMaterialsAction(),
         new SpriteExportAction(),
+        new ReplaceTextureAction(),
     ];
 }
