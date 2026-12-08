@@ -49,10 +49,12 @@ public partial class App : Application
         }
     }
 
-    private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    private void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
     {
         CrashLog.Write("background task", e.Exception);
         e.SetObserved();
+        string message = e.Exception.GetBaseException().Message;
+        Dispatcher.BeginInvoke(() => (MainWindow as MainWindow)?.ReportBackgroundFailure(message));
     }
 
     private static void OnDomainException(object sender, UnhandledExceptionEventArgs e)

@@ -324,6 +324,11 @@ public partial class MainWindow : Window
         }
     }
 
+    public void ReportBackgroundFailure(string message)
+    {
+        SetBusy(false, $"background task failed: {message}");
+    }
+
     private void SetBusy(bool busy, string state)
     {
         Busy.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
@@ -334,6 +339,7 @@ public partial class MainWindow : Window
     {
         _search?.Close();
         _search = null;
+        _irDumpCancel?.Cancel();
         _loadedAssets = null;
         _hierarchy = null;
         _hierarchyProgram = null;
