@@ -75,10 +75,17 @@ public sealed class AssetThumbnails(AssetCatalog catalog)
         if (!made.IsOk) return Result<Loaded>.Fail(made.Error!);
         var image = made.Value!;
         var pixels = image.Image;
-        var bitmap = BitmapSource.Create(pixels.Width, pixels.Height, 96, 96, PixelFormats.Bgra32, null, TextureThumbnail.Bgra(pixels), pixels.Width * 4);
-        bitmap.Freeze();
-        string info = $"{row.Name}  {image.SourceWidth}x{image.SourceHeight}  {image.Format}  {SizeText(row.Object.Size)}";
-        return Result<Loaded>.Ok(new Loaded(bitmap, info));
+        try
+        {
+            var bitmap = BitmapSource.Create(pixels.Width, pixels.Height, 96, 96, PixelFormats.Bgra32, null, TextureThumbnail.Bgra(pixels), pixels.Width * 4);
+            bitmap.Freeze();
+            string info = $"{row.Name}  {image.SourceWidth}x{image.SourceHeight}  {image.Format}  {SizeText(row.Object.Size)}";
+            return Result<Loaded>.Ok(new Loaded(bitmap, info));
+        }
+        catch (ArgumentException exception)
+        {
+            return Result<Loaded>.Fail($"preview failed: {exception.Message}");
+        }
     }
 
     public static string SizeText(long bytes) => bytes switch
