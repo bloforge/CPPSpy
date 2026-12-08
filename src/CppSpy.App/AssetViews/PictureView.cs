@@ -1,3 +1,5 @@
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -6,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using CppSpy.App.Documents;
+using CppSpy.Core;
 using CppSpy.Core.Assets;
 
 namespace CppSpy.App.AssetViews;
@@ -37,6 +40,7 @@ public sealed class PictureView : DockPanel, IDisposable
     private double _offsetY;
     private bool _fitted;
     private int _generation;
+    private string _status = string.Empty;
     private Point _dragStart;
     private bool _disposed;
 
@@ -72,6 +76,8 @@ public sealed class PictureView : DockPanel, IDisposable
             _channels.Add(toggle);
             toolbar.Children.Add(toggle);
         }
+        toolbar.Children.Add(ToolButton("copy", CopyImage));
+        toolbar.Children.Add(ToolButton("save png", SavePng));
         toolbar.Children.Add(_info);
         DockPanel.SetDock(toolbar, Dock.Top);
         Children.Add(toolbar);
@@ -130,6 +136,65 @@ public sealed class PictureView : DockPanel, IDisposable
         _image.Source = bitmap;
     }
 
+    private void CopyImage()
+    {
+        if (_image.Source is not BitmapSource source) return;
+        try
+        {
+            Clipboard.SetImage(source);
+            SetStatus("copied to clipboard");
+        }
+        catch (Exception exception) when (exception is ExternalException)
+        {
+            SetStatus("failed to copy to clipboard");
+        }
+    }
+
+    private void SavePng()
+    {
+        if (_image.Source is not BitmapSource source) return;
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Save picture as PNG",
+            Filter = "PNG image (*.png)|*.png|All files (*.*)|*.*",
+            FileName = SafeFileName(_data.Name) + ".png",
+        };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        SavePngAsync(source, dialog.FileName);
+    }
+
+    private async void SavePngAsync(BitmapSource source, string path)
+    {
+        SetStatus("saving png...");
+        try
+        {
+            await Task.Run(() =>
+            {
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(source));
+                using var file = File.Create(path);
+                encoder.Save(file);
+            });
+            SetStatus($"saved {PathDisplay.Mask(path)}");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            SetStatus($"failed to save {PathDisplay.Mask(path)}");
+        }
+    }
+
+    private static string SafeFileName(string name)
+    {
+        foreach (char character in System.IO.Path.GetInvalidFileNameChars()) name = name.Replace(character, '_');
+        return string.IsNullOrWhiteSpace(name) ? "texture" : name;
+    }
+
+    private void SetStatus(string text)
+    {
+        _status = text;
+        UpdateInfo();
+    }
+
     private void FitIfNeeded()
     {
         if (!_fitted) Fit();
@@ -171,7 +236,8 @@ public sealed class PictureView : DockPanel, IDisposable
 
     private void UpdateInfo()
     {
-        _info.Text = $"{_data.Width} x {_data.Height} px    {TextureFormatLabel.Name(_data.Format)}    mip levels {_data.MipCount}    {_scale * 100:0.#}%";
+        string text = $"{_data.Width} x {_data.Height} px    {TextureFormatLabel.Name(_data.Format)}    mip levels {_data.MipCount}    {_scale * 100:0.#}%";
+        _info.Text = _status.Length == 0 ? text : text + "    " + _status;
     }
 
     private void OnMouseWheel(object sender, MouseWheelEventArgs e)
