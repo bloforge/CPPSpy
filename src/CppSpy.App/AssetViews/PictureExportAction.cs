@@ -14,7 +14,7 @@ public sealed class PictureExportAction : IAssetAction
 
     public string Header => "Save pictures...";
 
-    public bool CanRun(IReadOnlyList<AssetRow> rows) => rows.Count > 0 && rows.All(row => row.TypeName is "Texture2D" or "Cubemap");
+    public bool CanRun(IReadOnlyList<AssetRow> rows) => rows.Count > 0 && rows.All(row => TextureImage.CanDecode(row.TypeName));
 
     public async Task RunAsync(AssetActionContext context)
     {

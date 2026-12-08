@@ -12,6 +12,7 @@ public static class ThumbnailDecoder
             {
                 "Texture2D" or "Cubemap" => FromTexture(row, catalog.Streams, side),
                 "Sprite" => FromSprite(row, catalog, side),
+                _ when TextureImage.CanDecode(row.TypeName) => WholeTexture(row, catalog.Streams, side),
                 _ => Result<ThumbnailImage>.Fail($"{row.TypeName} has no preview"),
             };
         }

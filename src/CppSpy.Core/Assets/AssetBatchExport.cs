@@ -13,7 +13,7 @@ public static class AssetBatchExport
 
     public static string FolderFor(AssetRow row) => row.TypeName switch
     {
-        "Texture2D" or "Sprite" => "pictures",
+        "Texture2D" or "Cubemap" or "Texture2DArray" or "CubemapArray" or "Texture3D" or "Sprite" => "pictures",
         "AudioClip" => "sounds",
         "Mesh" => "models",
         "Font" => "fonts",

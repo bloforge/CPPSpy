@@ -4,15 +4,19 @@ public sealed record DecodedTexture(int Width, int Height, byte[] Rgba);
 
 public static class TextureImage
 {
+    public static bool CanDecode(string typeName) => typeName is "Texture2D" or "Cubemap" or "Texture2DArray" or "CubemapArray" or "Texture3D";
+
+    internal static Result<TextureInfo> ReadInfo(AssetRow row, byte[] bytes) => row.TypeName is "Texture2D" or "Cubemap"
+        ? TextureReader.Read(bytes, row.Serialized.UnityVersion, row.Serialized.BigEndian)
+        : TextureReader.ReadArray(bytes, row.Serialized.UnityVersion, row.Serialized.BigEndian, row.TypeName);
+
     public static Result<DecodedTexture> Decode(AssetRow row, IReadOnlyDictionary<string, StreamSource>? streams, int maxSide, int layer = 0, int mip = 0, float exposure = 1f)
     {
-        if (row.TypeName is not ("Texture2D" or "Cubemap" or "Texture2DArray" or "CubemapArray" or "Texture3D"))
+        if (!CanDecode(row.TypeName))
             return Result<DecodedTexture>.Fail("only texture objects can be decoded");
         var bytes = row.Serialized.ObjectBytes(row.Object);
         if (!bytes.IsOk) return Result<DecodedTexture>.Fail(bytes.Error!);
-        var read = row.TypeName is "Texture2D" or "Cubemap"
-            ? TextureReader.Read(bytes.Value!, row.Serialized.UnityVersion, row.Serialized.BigEndian)
-            : TextureReader.ReadArray(bytes.Value!, row.Serialized.UnityVersion, row.Serialized.BigEndian, row.TypeName);
+        var read = ReadInfo(row, bytes.Value!);
         if (!read.IsOk) return Result<DecodedTexture>.Fail(read.Error!);
         var texture = read.Value!;
         if (texture.Width > maxSide || texture.Height > maxSide)

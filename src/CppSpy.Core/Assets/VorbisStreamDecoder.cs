@@ -27,7 +27,7 @@ internal sealed class VorbisStreamDecoder
     private readonly int[] _floorFinal = new int[VorbisFloorDecoder.MaxPoints];
     private readonly bool[] _floorUsed = new bool[VorbisFloorDecoder.MaxPoints];
     private float[][] _raw;
-    private float[][] _previousRaw;
+    private float[][]? _previousRaw;
     private float[][] _spare;
     private int _previousSize;
     private int _previousLeftSlope;
@@ -142,7 +142,7 @@ internal sealed class VorbisStreamDecoder
         long currentOffset = from - start;
         for (int ch = 0; ch < _channels; ch++)
         {
-            float[] previousRaw = _previousRaw[ch];
+            float[] previousRaw = _previousRaw![ch];
             float[] currentRaw = _raw[ch];
             float[] output = _out[ch];
             for (int i = 0; i < frames; i++)

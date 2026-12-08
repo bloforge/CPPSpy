@@ -7,7 +7,7 @@ namespace CppSpy.App.AssetViews;
 
 public sealed class TextureViewer : IAssetViewer
 {
-    public bool CanShow(AssetRow row) => row.TypeName is "Texture2D" or "Cubemap";
+    public bool CanShow(AssetRow row) => TextureImage.CanDecode(row.TypeName);
 
     public async Task<Result<FrameworkElement>> CreateAsync(AssetViewContext context)
     {

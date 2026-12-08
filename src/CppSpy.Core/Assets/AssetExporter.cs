@@ -9,7 +9,7 @@ public static class AssetExporter
 
     private static readonly UTF8Encoding Utf8 = new(false);
 
-    public static bool CanConvert(AssetRow row) => row.TypeName is "Texture2D" or "AudioClip" or "Mesh" or "Font" or "TextAsset";
+    public static bool CanConvert(AssetRow row) => TextureImage.CanDecode(row.TypeName) || row.TypeName is "AudioClip" or "Mesh" or "Font" or "TextAsset";
 
     public static string FileNameFor(AssetRow row, ISet<string> used, string extension = ".bin")
     {
@@ -42,7 +42,7 @@ public static class AssetExporter
     {
         switch (row.TypeName)
         {
-            case "Texture2D":
+            case "Texture2D" or "Cubemap" or "Texture2DArray" or "CubemapArray" or "Texture3D":
                 return Wrap(TextureExporter.Png(row, streams), ".png");
             case "TextAsset":
                 return Wrap(row.Serialized.TextAssetBytes(row.Object), ".bytes");

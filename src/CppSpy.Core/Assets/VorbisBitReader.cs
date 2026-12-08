@@ -2,7 +2,7 @@ namespace CppSpy.Core.Assets;
 
 internal sealed class VorbisBitReader
 {
-    private byte[] _data;
+    private byte[] _data = [];
     private long _bitLength;
     private int _nextByte;
     private ulong _cache;
