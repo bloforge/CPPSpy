@@ -12,6 +12,7 @@ public static class MeshModel
     public const int MaxTriangles = 1_000_000;
     public const int MaxOverlayBars = 50_000;
     private const int PaintWidth = 2048;
+    private const int GridLinesPerSide = 40;
     private const int MaxPaintHeight = 4096;
 
     private const double BarWidthRatio = 0.0015;
@@ -262,6 +263,54 @@ public static class MeshModel
             indices.Add(start + 4 + next);
             indices.Add(start + 4 + k);
         }
+    }
+
+    internal static Model3DGroup FlatLights()
+    {
+        var group = new Model3DGroup();
+        group.Children.Add(new AmbientLight(Color.FromRgb(235, 235, 235)));
+        group.Freeze();
+        return group;
+    }
+
+    public static Model3DGroup Unlit(Model3DGroup source)
+    {
+        var group = new Model3DGroup();
+        foreach (var child in source.Children)
+        {
+            if (child is GeometryModel3D { Material: DiffuseMaterial diffuse } geometry)
+            {
+                var material = new EmissiveMaterial(diffuse.Brush);
+                material.Freeze();
+                group.Children.Add(new GeometryModel3D(geometry.Geometry, material) { BackMaterial = material });
+            }
+            else
+            {
+                group.Children.Add(child);
+            }
+        }
+        group.Freeze();
+        return group;
+    }
+
+    public static Model3DGroup Grid(Rect3D bounds)
+    {
+        double size = Math.Max(Math.Max(bounds.SizeX, bounds.SizeZ), 1e-6);
+        double step = Math.Pow(10, Math.Floor(Math.Log10(size)));
+        while (size * 1.5 / step > GridLinesPerSide) step *= 2;
+        double extent = Math.Ceiling(size * 1.5 / step) * step;
+        double centerX = bounds.X + bounds.SizeX / 2;
+        double centerZ = bounds.Z + bounds.SizeZ / 2;
+        double y = bounds.Y;
+        double width = size * BarWidthRatio;
+        var positions = new Point3DCollection();
+        var indices = new Int32Collection();
+        for (double offset = -extent; offset <= extent + step / 2; offset += step)
+        {
+            AddBar(positions, indices, new Point3D(centerX + offset, y, centerZ - extent), new Point3D(centerX + offset, y, centerZ + extent), width);
+            AddBar(positions, indices, new Point3D(centerX - extent, y, centerZ + offset), new Point3D(centerX + extent, y, centerZ + offset), width);
+        }
+        return Overlay(positions, indices, new SolidColorBrush(Color.FromRgb(120, 120, 120)));
     }
 
     internal static Model3DGroup Lights()

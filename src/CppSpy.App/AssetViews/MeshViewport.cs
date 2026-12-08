@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -25,12 +26,19 @@ public sealed class MeshViewport : Grid, IDisposable
     private readonly ModelVisual3D _wireVisual = new();
     private readonly ModelVisual3D _normalVisual = new();
     private readonly ModelVisual3D _skeletonVisual = new();
+    private readonly ModelVisual3D _lightVisual = new();
+    private readonly ModelVisual3D _gridVisual = new();
+    private readonly Model3DGroup _flatLights = MeshModel.FlatLights();
     private readonly Border _surface;
     private readonly ComboBox _sets = new() { MinWidth = 180, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _wireframe = new() { Content = "wireframe", Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _paint = new() { Content = "vertex colours", Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _skeletonBox = new() { Content = "skeleton", Margin = new Thickness(0, 0, 12, 0), IsEnabled = false, VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _normals = new() { Content = "normals", Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly ComboBox _lighting = new() { MinWidth = 90, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly ComboBox _background = new() { MinWidth = 80, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly CheckBox _grid = new() { Content = "grid", Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _save = new() { Content = "save png", Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _info = new() { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private Point _last;
     private bool _orbiting;
@@ -51,10 +59,12 @@ public sealed class MeshViewport : Grid, IDisposable
         _target = scene.Center;
         _viewport.Camera = _camera;
         _viewport.Children.Add(_solidVisual);
-        _viewport.Children.Add(new ModelVisual3D { Content = scene.Lights });
+        _viewport.Children.Add(_lightVisual);
+        _viewport.Children.Add(_gridVisual);
+        _gridVisual.Content = MeshModel.Grid(scene.Solid.Bounds);
         _wireVisual.Content = scene.Wire;
         _normalVisual.Content = scene.Normals;
-        _surface = new Border { Background = Brushes.Transparent, Child = _viewport };
+        _surface = new Border { Background = BackgroundBrush(0), Child = _viewport };
         _surface.MouseLeftButtonDown += OnLeftDown;
         _surface.MouseRightButtonDown += OnRightDown;
         _surface.MouseLeftButtonUp += OnButtonUp;
@@ -72,6 +82,19 @@ public sealed class MeshViewport : Grid, IDisposable
         _normals.Unchecked += (_, _) => Show(_normalVisual, false);
         _paint.Checked += (_, _) => ApplyContent();
         _paint.Unchecked += (_, _) => ApplyContent();
+        _grid.Checked += (_, _) => Show(_gridVisual, true);
+        _grid.Unchecked += (_, _) => Show(_gridVisual, false);
+        _save.Click += (_, _) => SavePng();
+        _lighting.Items.Add(new ComboBoxItem { Content = "studio" });
+        _lighting.Items.Add(new ComboBoxItem { Content = "flat" });
+        _lighting.Items.Add(new ComboBoxItem { Content = "unlit" });
+        _lighting.SelectedIndex = 0;
+        _lighting.SelectionChanged += (_, _) => ApplyContent();
+        _background.Items.Add(new ComboBoxItem { Content = "dark" });
+        _background.Items.Add(new ComboBoxItem { Content = "grey" });
+        _background.Items.Add(new ComboBoxItem { Content = "light" });
+        _background.SelectedIndex = 0;
+        _background.SelectionChanged += (_, _) => _surface.Background = BackgroundBrush(_background.SelectedIndex);
         var reset = new Button { Content = "reset view", Padding = new Thickness(8, 1, 8, 1), VerticalAlignment = VerticalAlignment.Center };
         reset.Click += (_, _) => ResetView();
         _info.Text = InfoText(scene);
@@ -87,6 +110,10 @@ public sealed class MeshViewport : Grid, IDisposable
         bar.Children.Add(_paint);
         bar.Children.Add(_skeletonBox);
         bar.Children.Add(_normals);
+        bar.Children.Add(_grid);
+        bar.Children.Add(_lighting);
+        bar.Children.Add(_background);
+        bar.Children.Add(_save);
         bar.Children.Add(reset);
         bar.Children.Add(_info);
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -116,12 +143,40 @@ public sealed class MeshViewport : Grid, IDisposable
         if (scene.SkippedSubMeshes > 0) text += $", {scene.SkippedSubMeshes} skipped";
         if (scene.Wire is null) text += ", wireframe is off for this mesh";
         if (scene.Note is not null) text += "; " + scene.Note;
-        return text;
+        var size = scene.Solid.Bounds.Size;
+        return text + $", size {size.X:0.###} x {size.Y:0.###} x {size.Z:0.###} units";
     }
 
     private void ApplyContent()
     {
-        _solidVisual.Content = _paint.IsChecked == true && _scene.Painted is not null ? _scene.Painted : _textured ?? _scene.Solid;
+        var content = _paint.IsChecked == true && _scene.Painted is not null ? _scene.Painted : _textured ?? _scene.Solid;
+        _solidVisual.Content = _lighting.SelectedIndex == 2 ? MeshModel.Unlit(content) : content;
+        _lightVisual.Content = _lighting.SelectedIndex switch
+        {
+            0 => _scene.Lights,
+            1 => _flatLights,
+            _ => null,
+        };
+    }
+
+    private static Brush BackgroundBrush(int index)
+    {
+        var brush = new SolidColorBrush(index switch
+        {
+            1 => Color.FromRgb(120, 120, 120),
+            2 => Color.FromRgb(232, 232, 232),
+            _ => Color.FromRgb(30, 30, 30),
+        });
+        brush.Freeze();
+        return brush;
+    }
+
+    private void SavePng()
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "png image|*.png", FileName = "model.png", AddExtension = true, DefaultExt = ".png" };
+        if (dialog.ShowDialog() != true) return;
+        var saved = MeshSnapshot.Save(_surface, dialog.FileName);
+        _info.Text = saved.IsOk ? "saved " + Path.GetFileName(dialog.FileName) : saved.Error!;
     }
 
     private async void ShowUse(RendererUse? use)
