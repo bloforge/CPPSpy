@@ -25,7 +25,7 @@ public sealed class AppSettings
     public bool WallpaperBlur { get; set; } = true;
     public int WallpaperIntensity { get; set; } = 100;
     public int WallpaperDim { get; set; }
-    public int PanelOpacity { get; set; } = 100;
+    public int? PanelOpacity { get; set; }
     public string? StarColor { get; set; }
     public string? Accent { get; set; }
     public string CodeScheme { get; set; } = "Default";
@@ -50,7 +50,7 @@ public sealed class AppSettings
             var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
             if (settings.WallpaperIntensity < MinWallpaperIntensity) settings.WallpaperIntensity = 100;
             settings.WallpaperDim = Math.Clamp(settings.WallpaperDim, 0, 90);
-            settings.PanelOpacity = Math.Clamp(settings.PanelOpacity, 0, 100);
+            if (settings.PanelOpacity is { } panel) settings.PanelOpacity = Math.Clamp(panel, 0, 100);
             return settings;
         }
         catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException)

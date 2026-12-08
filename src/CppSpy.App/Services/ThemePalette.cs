@@ -43,7 +43,7 @@ public static class ThemePalette
         (FieldKey, "#33000000", "#D9FFFFFF"),
         (FieldBorderKey, "#55FFFFFF", "#88000000"),
         (SurfaceKey, "#F01A1D22", "#F4F6F7FA"),
-        (PanelKey, "#40000000", "#B8FFFFFF"),
+        (PanelKey, "#B8000000", "#B8FFFFFF"),
         (OverlayKey, "#99000000", "#66FFFFFF"),
     };
 

@@ -586,6 +586,7 @@ public partial class MainWindow : Window
         ThemeDark.IsChecked = mode == "Dark";
         Application.Current.ThemeMode = mode == "Light" ? ThemeMode.Light : mode == "Dark" ? ThemeMode.Dark : ThemeMode.System;
         ThemePalette.Apply(ThemePalette.IsDark(Application.Current.ThemeMode), AccentColor());
+        ApplyLook();
     }
 
     private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -916,17 +917,22 @@ public partial class MainWindow : Window
     private void ApplyLook()
     {
         DimLayer.Opacity = _settings.WallpaperDim / 100.0;
-        PanelTint.Opacity = _settings.PanelOpacity / 100.0;
+        PanelTint.Opacity = PanelOpacityNow / 100.0;
     }
+
+    private int PanelOpacityNow => _settings.PanelOpacity ?? (ThemeBus.IsDark ? 0 : 100);
 
     private void OnWallpaperOptions(object sender, RoutedEventArgs e)
     {
-        var current = new WallpaperOptionsDialog.Look(_settings.WallpaperBlur, _settings.WallpaperIntensity, _settings.WallpaperDim, _settings.PanelOpacity);
-        if (WallpaperOptionsDialog.Ask(this, current, PreviewWallpaperOptions) is not { } options) return;
+        var current = new WallpaperOptionsDialog.Look(_settings.WallpaperBlur, _settings.WallpaperIntensity, _settings.WallpaperDim, PanelOpacityNow);
+        int? panel = _settings.PanelOpacity;
+        var chosen = WallpaperOptionsDialog.Ask(this, current, PreviewWallpaperOptions);
+        _settings.PanelOpacity = panel;
+        if (chosen is not { } options) return;
         _settings.WallpaperBlur = options.Blur;
         _settings.WallpaperIntensity = options.Intensity;
         _settings.WallpaperDim = options.Dim;
-        _settings.PanelOpacity = options.Panel;
+        if (options.Panel != PanelOpacityNow) _settings.PanelOpacity = options.Panel;
         _settings.Save();
         ApplyBackground();
     }
