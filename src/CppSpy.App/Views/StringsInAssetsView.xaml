@@ -3,9 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DockPanel Margin="10">
         <DockPanel DockPanel.Dock="Top">
+            <Button x:Name="ShowCodeButton" DockPanel.Dock="Right" Content="Show in code" Margin="8,0,0,0" Padding="12,2" Click="OnShowInCode"/>
             <Button x:Name="ExportButton" DockPanel.Dock="Right" Content="Export CSV..." Margin="8,0,0,0" Padding="12,2" Click="OnExport"/>
             <CheckBox x:Name="SecretsOnly" DockPanel.Dock="Right" Margin="12,6,0,0" Content="secrets only" Checked="OnFilterChanged" Unchecked="OnFilterChanged"/>
-            <TextBox x:Name="Filter" MinHeight="26" TextChanged="OnFilterChanged" ToolTip="filter by text, file, object or field"/>
+            <TextBox x:Name="Filter" MinHeight="26" TextChanged="OnFilterChanged"/>
         </DockPanel>
         <TextBlock x:Name="CountText" DockPanel.Dock="Top" Margin="0,8,0,8" TextWrapping="Wrap" FontWeight="SemiBold"/>
         <DataGrid x:Name="Grid" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"

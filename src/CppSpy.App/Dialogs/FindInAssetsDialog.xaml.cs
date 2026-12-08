@@ -16,7 +16,7 @@ public partial class FindInAssetsDialog : Window
     private readonly Func<AssetSearchHit, bool> _open;
     private CancellationTokenSource? _scan;
 
-    public FindInAssetsDialog(Window owner, IReadOnlyList<AssetRow> rows, Il2CppProgram? program, Func<AssetSearchHit, bool> open)
+    public FindInAssetsDialog(Window owner, IReadOnlyList<AssetRow> rows, Il2CppProgram? program, Func<AssetSearchHit, bool> open, string? initialQuery = null)
     {
         InitializeComponent();
         Owner = owner;
@@ -24,7 +24,13 @@ public partial class FindInAssetsDialog : Window
         _program = program;
         _open = open;
         Closed += (_, _) => _scan?.Cancel();
-        Loaded += (_, _) => Query.Focus();
+        Loaded += (_, _) =>
+        {
+            Query.Focus();
+            if (initialQuery is null) return;
+            Query.Text = initialQuery;
+            _ = RunAsync();
+        };
         Status.Text = program is null
             ? "no il2cpp metadata is loaded, so scripts are searched as raw bytes"
             : $"{rows.Count:N0} object(s) in the loaded files";

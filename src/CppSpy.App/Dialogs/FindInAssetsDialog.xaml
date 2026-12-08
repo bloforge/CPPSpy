@@ -6,7 +6,7 @@
         <DockPanel DockPanel.Dock="Top">
             <Button x:Name="CancelButton" DockPanel.Dock="Right" Content="Cancel" Margin="8,0,0,0" Padding="12,2" IsEnabled="False" Click="OnCancel"/>
             <Button x:Name="SearchButton" DockPanel.Dock="Right" Content="Search" Margin="8,0,0,0" Padding="12,2" IsDefault="True" Click="OnSearch"/>
-            <TextBox x:Name="Limit" DockPanel.Dock="Right" Width="70" Margin="8,0,0,0" Text="1000" ToolTip="result limit"/>
+            <TextBox x:Name="Limit" DockPanel.Dock="Right" Width="70" Margin="8,0,0,0" Text="1000"/>
             <CheckBox x:Name="HexBox" DockPanel.Dock="Right" Margin="8,6,0,0" Content="hex bytes"/>
             <TextBox x:Name="Query" FontSize="14" MinHeight="28"/>
         </DockPanel>

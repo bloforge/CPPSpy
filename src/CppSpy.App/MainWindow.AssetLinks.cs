@@ -26,6 +26,11 @@ public partial class MainWindow
     private async Task FindAssetsForTypeAsync(object? tag)
     {
         if (_ws is null || _ws.Il2Cpp is not { } program) return;
+        if (tag is LiteralTag literal)
+        {
+            await FindAssetsForLiteralAsync(literal.Index);
+            return;
+        }
         int typeDef = tag switch
         {
             TypeTag type => type.TypeDef,

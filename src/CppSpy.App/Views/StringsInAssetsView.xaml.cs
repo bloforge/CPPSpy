@@ -14,11 +14,13 @@ public partial class StringsInAssetsView : UserControl
     private const int DisplayLength = 300;
 
     private readonly List<AssetStringRow> _rows;
+    private readonly Action<string>? _showInCode;
     private List<AssetStringRow> _shown = [];
 
-    public StringsInAssetsView(IReadOnlyList<AssetText> texts, bool limitReached)
+    public StringsInAssetsView(IReadOnlyList<AssetText> texts, bool limitReached, Action<string>? showInCode)
     {
         InitializeComponent();
+        _showInCode = showInCode;
         _rows = texts.Select(Row).ToList();
         CountText.Text = limitReached
             ? $"{_rows.Count:N0} string(s) shown, the limit was reached so the list is incomplete"
@@ -51,6 +53,11 @@ public partial class StringsInAssetsView : UserControl
             .ToList();
         Grid.ItemsSource = shown;
         _shown = shown;
+    }
+
+    private void OnShowInCode(object sender, RoutedEventArgs e)
+    {
+        if (Grid.SelectedItem is AssetStringRow row) _showInCode?.Invoke(row.FullText);
     }
 
     private void OnExport(object sender, RoutedEventArgs e)

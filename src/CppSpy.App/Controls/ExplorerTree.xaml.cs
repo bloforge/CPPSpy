@@ -160,7 +160,7 @@ public partial class ExplorerTree : UserControl
         bool managedMethod = tag is MethodTag or Function { Il2CppMethod: >= 0 };
         FindUsagesItem.Visibility = tag is MethodTag or FieldTag or TypeTag or ScriptTag or LiteralTag or PropertyTag or EventTag ? Visibility.Visible : Visibility.Collapsed;
         HierarchyItem.Visibility = tag is MethodTag or TypeTag or ScriptTag ? Visibility.Visible : Visibility.Collapsed;
-        FindAssetsItem.Visibility = tag is TypeTag or ScriptTag ? Visibility.Visible : Visibility.Collapsed;
+        FindAssetsItem.Visibility = tag is TypeTag or ScriptTag or LiteralTag ? Visibility.Visible : Visibility.Collapsed;
         HookItem.Visibility = managedMethod || tag is PropertyTag or FieldTag or ScriptTag or TypeTag or LiteralTag ? Visibility.Visible : Visibility.Collapsed;
         HookReturnItem.Visibility = managedMethod ? Visibility.Visible : Visibility.Collapsed;
         HookCustomItem.Visibility = HookReturnItem.Visibility;
