@@ -46,6 +46,7 @@ public class RendererReaderTests
         var payload = RendererBase(10, 20)
             .I32(0).Byte(0).Byte(0).Zeros(2)
             .I32(0).I64(77)
+            .I32(0)
             .ToArray();
         var file = Open((6, 1, payload));
 

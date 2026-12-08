@@ -7,7 +7,7 @@ public static class RendererReader
     private const int PointerSize = 12;
     private const int MinimumMajor = 2018;
 
-    public sealed record RendererData(IReadOnlyList<ObjectPointer> Materials, ObjectPointer? Mesh);
+    public sealed record RendererData(IReadOnlyList<ObjectPointer> Materials, ObjectPointer? Mesh, IReadOnlyList<ObjectPointer>? Bones = null);
 
     public static Result<RendererData> Read(SerializedFile file, SerializedObject obj)
     {
@@ -27,7 +27,12 @@ public static class RendererReader
                 cursor.ReadBool();
                 cursor.ReadBool();
                 cursor.Align4();
-                return Result<RendererData>.Ok(new RendererData(materials, ReadPointer(cursor)));
+                var mesh = ReadPointer(cursor);
+                int boneCount = cursor.ReadInt32();
+                if (boneCount < 0 || (long)boneCount * PointerSize > cursor.Remaining) throw new AssetFormatException("bone count is out of range");
+                var bones = new List<ObjectPointer>(boneCount);
+                for (int i = 0; i < boneCount; i++) bones.Add(ReadPointer(cursor));
+                return Result<RendererData>.Ok(new RendererData(materials, mesh, bones));
             }
             ReadPointer(cursor);
             ReadPointer(cursor);

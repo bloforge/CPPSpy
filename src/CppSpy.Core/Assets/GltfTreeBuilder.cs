@@ -4,7 +4,7 @@ namespace CppSpy.Core.Assets;
 
 public static class GltfTreeBuilder
 {
-    public sealed record Export(GltfScene Scene, int SkippedMeshes, int Materials, int Images);
+    public sealed record Export(GltfScene Scene, int SkippedMeshes, int Materials, int Images, int Skins);
 
     private const int GameObjectClassId = 1;
     private const int TransformClassId = 4;
@@ -23,18 +23,17 @@ public static class GltfTreeBuilder
     {
         if (roots.Count == 0) return Result<Export>.Fail("no objects selected");
         var builder = new Builder(FileIndex(catalog), catalog.Streams, new GltfImages(catalog.Streams, maxTextureSide), token);
-        var rootNodes = new List<int>();
         foreach (var root in roots)
         {
             if (root.Object.ClassId != GameObjectClassId) return Result<Export>.Fail("object is not a GameObject");
             var transform = TransformOf(root.Serialized, root.Object);
             if (!transform.IsOk) return Result<Export>.Fail(transform.Error!);
-            if (builder.Transform(root.Serialized, transform.Value!, 0) is { } index) rootNodes.Add(index);
+            if (builder.NodeFor(root.Serialized, transform.Value!, 0) is { } index && !builder.Roots.Contains(index)) builder.Roots.Add(index);
             if (builder.Overflowed) return Result<Export>.Fail($"game object tree has more than {MaxNodes:N0} objects");
         }
-        if (rootNodes.Count == 0) return Result<Export>.Fail("game object has no readable transform");
-        var scene = new GltfScene(builder.Nodes, rootNodes, builder.Meshes, builder.Materials, builder.Images.Items);
-        return Result<Export>.Ok(new Export(scene, builder.SkippedMeshes, builder.Materials.Count, builder.Images.Items.Count));
+        if (builder.Roots.Count == 0) return Result<Export>.Fail("game object has no readable transform");
+        var scene = new GltfScene(builder.Nodes, builder.Roots, builder.Meshes, builder.Materials, builder.Images.Items, builder.Skins);
+        return Result<Export>.Ok(new Export(scene, builder.SkippedMeshes, builder.Materials.Count, builder.Images.Items.Count, builder.Skins.Count));
     }
 
     private static bool IsTransform(SerializedObject obj) => obj.ClassId is TransformClassId or RectTransformClassId;
@@ -89,21 +88,28 @@ public static class GltfTreeBuilder
 
     private sealed record Piece(uint[] Indices, int SubMesh);
 
-    private sealed record Geometry(string Name, float[] Positions, float[]? Normals, float[]? Uvs, IReadOnlyList<Piece> Pieces);
+    private sealed record Geometry(string Name, float[] Positions, float[]? Normals, float[]? Uvs, IReadOnlyList<Piece> Pieces, ushort[]? Joints, float[]? Weights, float[]? BindPoses);
 
-    private sealed record Target(SerializedFile MeshFile, SerializedObject Mesh, SerializedFile RendererFile, IReadOnlyList<ObjectPointer> Materials);
+    private sealed record Target(SerializedFile MeshFile, SerializedObject Mesh, SerializedFile RendererFile, IReadOnlyList<ObjectPointer> Materials, IReadOnlyList<ObjectPointer> Bones);
 
     private sealed class Builder(Dictionary<string, SerializedFile> files, IReadOnlyDictionary<string, StreamSource> streams, GltfImages images, CancellationToken token)
     {
         private readonly Dictionary<(SerializedFile, long), Geometry?> _geometry = [];
         private readonly Dictionary<(SerializedFile, long), int?> _materials = [];
+        private readonly Dictionary<(SerializedFile, long), int> _nodeOf = [];
+        private readonly Dictionary<int, List<int>> _extraChildren = [];
+        private readonly HashSet<int> _finished = [];
         private readonly HashSet<(SerializedFile, long)> _visited = [];
 
         public List<GltfScene.Node> Nodes { get; } = [];
 
+        public List<int> Roots { get; } = [];
+
         public List<GltfScene.Mesh> Meshes { get; } = [];
 
         public List<GltfScene.Material> Materials { get; } = [];
+
+        public List<GltfScene.Skin> Skins { get; } = [];
 
         public GltfImages Images => images;
 
@@ -111,7 +117,13 @@ public static class GltfTreeBuilder
 
         public int SkippedMeshes { get; private set; }
 
-        public int? Transform(SerializedFile file, SerializedObject transformObject, int depth)
+        public int? NodeFor(SerializedFile file, SerializedObject transformObject, int depth)
+        {
+            if (_nodeOf.TryGetValue((file, transformObject.PathId), out int built)) return built;
+            return Transform(file, transformObject, depth);
+        }
+
+        private int? Transform(SerializedFile file, SerializedObject transformObject, int depth)
         {
             token.ThrowIfCancellationRequested();
             if (depth > MaxDepth || !_visited.Add((file, transformObject.PathId))) return null;
@@ -127,7 +139,8 @@ public static class GltfTreeBuilder
             var value = info.Value!;
             int index = Nodes.Count;
             Nodes.Add(new GltfScene.Node("", Vector3.Zero, Quaternion.Identity, Vector3.One, null, []));
-            var (name, mesh) = GameObjectParts(file, value.GameObject);
+            _nodeOf[(file, transformObject.PathId)] = index;
+            var (name, mesh, skin) = GameObjectParts(file, value.GameObject);
             var children = new List<int>();
             foreach (var child in value.Children)
             {
@@ -136,18 +149,21 @@ public static class GltfTreeBuilder
                     && Transform(file, childObject, depth + 1) is { } childIndex)
                     children.Add(childIndex);
             }
-            Nodes[index] = new GltfScene.Node(name, value.LocalPosition, value.LocalRotation, value.LocalScale, mesh, children);
+            if (_extraChildren.Remove(index, out var extra)) children.AddRange(extra);
+            Nodes[index] = new GltfScene.Node(name, value.LocalPosition, value.LocalRotation, value.LocalScale, mesh, children, skin);
+            _finished.Add(index);
             return index;
         }
 
-        private (string Name, int? Mesh) GameObjectParts(SerializedFile file, ObjectPointer pointer)
+        private (string Name, int? Mesh, int? Skin) GameObjectParts(SerializedFile file, ObjectPointer pointer)
         {
-            if (Resolve(file, pointer, files) is not { } go || go.Object.ClassId != GameObjectClassId) return ("missing game object", null);
+            if (Resolve(file, pointer, files) is not { } go || go.Object.ClassId != GameObjectClassId) return ("missing game object", null, null);
             string name = go.File.ObjectName(go.Object);
             var components = ComponentPointers(go.File, go.Object);
-            if (!components.IsOk) return (name, null);
-            if (RendererTarget(go.File, components.Value!) is not { } target) return (name, null);
-            return (name, MeshIndex(target));
+            if (!components.IsOk) return (name, null, null);
+            if (RendererTarget(go.File, components.Value!) is not { } target) return (name, null, null);
+            var (mesh, skin) = MeshIndex(target);
+            return (name, mesh, skin);
         }
 
         private Target? RendererTarget(SerializedFile file, IReadOnlyList<ObjectPointer> components)
@@ -163,7 +179,9 @@ public static class GltfTreeBuilder
                     return null;
                 }
                 var mesh = data.Value!.Mesh is { } skinned ? Resolve(renderer.File, skinned, files) : FilterMesh(file, components);
-                return mesh is { } found ? new Target(found.File, found.Object, renderer.File, data.Value.Materials) : null;
+                return mesh is { } found
+                    ? new Target(found.File, found.Object, renderer.File, data.Value.Materials, data.Value.Bones ?? [])
+                    : null;
             }
             return null;
         }
@@ -181,20 +199,91 @@ public static class GltfTreeBuilder
             return null;
         }
 
-        private int? MeshIndex(Target target)
+        private (int? Mesh, int? Skin) MeshIndex(Target target)
         {
             var geometry = GeometryOf(target.MeshFile, target.Mesh);
             if (geometry is null)
             {
                 SkippedMeshes++;
-                return null;
+                return (null, null);
             }
             var materials = target.Materials.Select(pointer => MaterialIndex(target.RendererFile, pointer)).ToList();
+            int? skin = target.Bones.Count > 0 ? SkinFor(target, geometry) : null;
+            bool skinned = skin is not null;
             var primitives = geometry.Pieces.Select(piece =>
                 new GltfScene.Primitive(geometry.Positions, geometry.Normals, geometry.Uvs, piece.Indices,
-                    piece.SubMesh < materials.Count ? materials[piece.SubMesh] : null)).ToList();
+                    piece.SubMesh < materials.Count ? materials[piece.SubMesh] : null,
+                    skinned ? geometry.Joints : null, skinned ? geometry.Weights : null)).ToList();
             Meshes.Add(new GltfScene.Mesh(geometry.Name, primitives));
-            return Meshes.Count - 1;
+            return (Meshes.Count - 1, skin);
+        }
+
+        private int? SkinFor(Target target, Geometry geometry)
+        {
+            if (geometry.Joints is null || geometry.Weights is null || geometry.BindPoses is null) return null;
+            if (geometry.BindPoses.Length != target.Bones.Count * 16) return null;
+            if (geometry.Joints.Any(joint => joint >= target.Bones.Count)) return null;
+            var joints = new List<int>();
+            foreach (var bone in target.Bones)
+            {
+                if (Resolve(target.RendererFile, bone, files) is not { } transform || !IsTransform(transform.Object)) return null;
+                if (EnsureNode(transform.File, transform.Object) is not { } index) return null;
+                joints.Add(index);
+            }
+            Skins.Add(new GltfScene.Skin(joints, null, ConvertMatrices(geometry.BindPoses)));
+            return Skins.Count - 1;
+        }
+
+        private int? EnsureNode(SerializedFile file, SerializedObject transform)
+        {
+            if (_nodeOf.TryGetValue((file, transform.PathId), out int built)) return built;
+            var top = (File: file, Object: transform);
+            for (int hops = 0; hops < MaxDepth; hops++)
+            {
+                if (ParentOf(top.File, top.Object) is not { } parent || _nodeOf.ContainsKey((parent.File, parent.Object.PathId))) break;
+                top = parent;
+            }
+            if (Transform(top.File, top.Object, 0) is not { } node) return null;
+            if (ParentOf(top.File, top.Object) is { } attach && _nodeOf.TryGetValue((attach.File, attach.Object.PathId), out int parentNode)) Attach(parentNode, node);
+            else Roots.Add(node);
+            return _nodeOf.TryGetValue((file, transform.PathId), out int found) ? found : null;
+        }
+
+        private (SerializedFile File, SerializedObject Object)? ParentOf(SerializedFile file, SerializedObject transform)
+        {
+            var bytes = file.ObjectBytes(transform);
+            if (!bytes.IsOk) return null;
+            var info = TransformInfo.Read(bytes.Value!, file.BigEndian);
+            if (!info.IsOk || info.Value!.Father.PathId == 0) return null;
+            if (Resolve(file, info.Value.Father, files) is not { } father || !IsTransform(father.Object)) return null;
+            return father;
+        }
+
+        private void Attach(int parentNode, int child)
+        {
+            if (_finished.Contains(parentNode))
+            {
+                var record = Nodes[parentNode];
+                Nodes[parentNode] = record with { Children = record.Children.Append(child).ToList() };
+                return;
+            }
+            if (!_extraChildren.TryGetValue(parentNode, out var list)) _extraChildren[parentNode] = list = [];
+            list.Add(child);
+        }
+
+        private static float[] ConvertMatrices(float[] poses)
+        {
+            var result = (float[])poses.Clone();
+            for (int matrix = 0; matrix < poses.Length / 16; matrix++)
+            {
+                for (int element = 0; element < 16; element++)
+                {
+                    int column = element / 4;
+                    int row = element % 4;
+                    if ((row == 0) != (column == 0)) result[matrix * 16 + element] = -poses[matrix * 16 + element];
+                }
+            }
+            return result;
         }
 
         private Geometry? GeometryOf(SerializedFile file, SerializedObject obj)
@@ -211,10 +300,22 @@ public static class GltfTreeBuilder
                         .Select(range => new Piece(triangles.AsSpan(range.FirstIndex, range.IndexCount).ToArray(), range.SubMesh)).ToList()
                     : [new Piece(triangles, 0)];
                 if (pieces.Count > 0)
-                    result = new Geometry(data.Name.Length == 0 ? "mesh" : data.Name, data.Vertices, data.Normals, data.Uv, pieces);
+                {
+                    var (joints, weights) = SkinOf(data);
+                    result = new Geometry(data.Name.Length == 0 ? "mesh" : data.Name, data.Vertices, data.Normals, data.Uv, pieces, joints, weights, data.BindPoses);
+                }
             }
             _geometry[(file, obj.PathId)] = result;
             return result;
+        }
+
+        private static (ushort[]? Joints, float[]? Weights) SkinOf(MeshReader.MeshData data)
+        {
+            if (data.BoneIndices is not { } indices || data.BoneWeights is not { } weights) return (null, null);
+            int expected = data.VertexCount * 4;
+            if (indices.Length != expected || weights.Length != expected) return (null, null);
+            if (indices.Any(index => index < 0 || index > ushort.MaxValue)) return (null, null);
+            return (indices.Select(index => (ushort)index).ToArray(), weights);
         }
 
         private int? MaterialIndex(SerializedFile file, ObjectPointer pointer)
