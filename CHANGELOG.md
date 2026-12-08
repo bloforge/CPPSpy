@@ -30,6 +30,7 @@
 - C++ script and type views have the same size and time limits for each method as C# views. Before, one very large method could hold up the C++ view.
 - Decompiled C# and C++ have fewer needless casts, and whole numbers are written with the sign and size of their type, such as `5U` or `5L`.
 - Jumps to the next line, and labels that nothing jumps to, are left out of decompiled code.
+- Cleanup of decompiled code covers the inside of `for`, `foreach` and `do` loops, and `throw;` is recognised inside loops and nested `try` blocks.
 
 ## 1.0.0 - 2026-12-07
 
