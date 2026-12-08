@@ -104,21 +104,25 @@ public partial class ScriptDocument : UserControl, IDocumentView
         {
             var (csDoc, cppDoc) = await Task.Run(() =>
             {
+                var localDecompiler = decompiler.Separate();
+                localDecompiler.Renames = decompiler.Renames;
                 var writer = new CSharpWriter(program, new CSharpOptions
                 {
                     Annotations = options.Annotations,
                     ShowAccessorMethods = true,
-                    BodyWriter = options.BodyWriter,
+                    BodyWriter = options.BodyWriter is null
+                        ? null
+                        : (method, builder, sourceWriter) => localDecompiler.WriteBody(method, builder, sourceWriter),
                     ParameterRenames = _ws.VariableRenamesFor,
                 });
-                decompiler.BeginDocument(TimeSpan.FromSeconds(60), maxBytes: 96 * 1024);
+                localDecompiler.BeginDocument(TimeSpan.FromSeconds(60), maxBytes: 96 * 1024);
                 try
                 {
                     var cs = writer.WriteType(TypeDef);
-                    var cpp = new CppWriter(program, decompiler) { ParameterRenames = _ws.VariableRenamesFor }.WriteType(TypeDef);
+                    var cpp = new CppWriter(program, localDecompiler) { ParameterRenames = _ws.VariableRenamesFor }.WriteType(TypeDef);
                     return (cs, cpp);
                 }
-                finally { decompiler.EndDocument(); }
+                finally { localDecompiler.EndDocument(); }
             });
             if (generation != _generation) return;
             _cs.SetDocument(csDoc);

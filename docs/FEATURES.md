@@ -205,7 +205,7 @@ All exports ask where to write. Nothing is written without a save dialog or a fo
 | IDA Script (Python) | `il2cpp_names_ida.py` | A script that sets names, method prototypes and string-literal comments in IDA. |
 | Ghidra Script (Python) | `il2cpp_names_ghidra.py` | The same for Ghidra. |
 | rizin Script | `il2cpp_names_rizin.r2` | Names as flags and strings as comments, for rizin or radare2. Run it with `-i`. |
-| All Scripts or selected scripts | One `.cs` and one `.cpp` per script | Recovered C# and C++, with or without method bodies. |
+| All Scripts or selected scripts | One `.cs` per script in a `c#` folder and one `.cpp` in a `cpp` folder | Recovered C# and C++, with or without method bodies. |
 | Unity Scripts (Assets) | `Assets/CppSpy/Generated/`, one `.cs` per script | Recovered C# sorted into namespace folders, with an assembly definition and a syntax report. Code that could not be recovered becomes `throw new NotSupportedException(...)` so the files parse. |
 | Build report | `build-report.md` | See above. |
 
