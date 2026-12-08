@@ -184,6 +184,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.BrowseUnityAssets, async () => await BrowseUnityAssetsAsync(), () => _ws is not null);
         Bind(AppCommands.BrowseScenes, async () => await BrowseScenesAsync(), () => _ws is not null);
         Bind(AppCommands.FindInAssets, async () => await FindInAssetsAsync(), () => _ws is not null);
+        Bind(AppCommands.StringsInAssets, async () => await StringsInAssetsAsync(), () => _ws is not null);
         Bind(AppCommands.ShowManifest, async () => await ShowManifestAsync(), () => _ws?.ArchivePath is not null);
         Bind(AppCommands.ExportManifest, async () => await ExportManifestAsync(), () => _ws?.ArchivePath is not null);
         Bind(AppCommands.ShowManifestSummary, async () => await ShowManifestSummaryAsync(), () => _ws?.ArchivePath is not null);

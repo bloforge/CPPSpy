@@ -22,6 +22,14 @@ public static class SecretScanner
             new Regex("https?://[^\\s\"']*webhook[^\\s\"']*", RegexOptions.Compiled | RegexOptions.IgnoreCase)),
     };
 
+    public static string? CategoryOf(string text)
+    {
+        if (text.Length < 8) return null;
+        foreach (var (category, _, pattern) in Rules)
+            if (pattern.IsMatch(text)) return category;
+        return null;
+    }
+
     public static List<SecretFinding> Scan(BinaryImage image)
     {
         var findings = new List<SecretFinding>();

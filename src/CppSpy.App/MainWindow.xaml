@@ -147,6 +147,7 @@
                         <MenuItem Command="{x:Static local:AppCommands.BrowseUnityAssets}"/>
                         <MenuItem Command="{x:Static local:AppCommands.BrowseScenes}"/>
                         <MenuItem Command="{x:Static local:AppCommands.FindInAssets}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.StringsInAssets}"/>
                     </MenuItem>
                     <MenuItem Header="_Export">
                         <MenuItem Header="_C# Code">
