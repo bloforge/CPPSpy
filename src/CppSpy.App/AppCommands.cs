@@ -50,6 +50,7 @@ public static class AppCommands
     public static readonly RoutedUICommand TypeHierarchy = Make("Type Hierarchy...", nameof(TypeHierarchy));
     public static readonly RoutedUICommand BrowseUnityAssets = Make("Browse Unity Assets...", nameof(BrowseUnityAssets));
     public static readonly RoutedUICommand BrowseScenes = Make("Browse Scenes...", nameof(BrowseScenes));
+    public static readonly RoutedUICommand FindInAssets = Make("Find in Unity Assets...", nameof(FindInAssets));
     public static readonly RoutedUICommand ShowManifest = Make("Show Android Manifest...", nameof(ShowManifest));
     public static readonly RoutedUICommand ExportManifest = Make("Export Android Manifest...", nameof(ExportManifest));
     public static readonly RoutedUICommand ShowManifestSummary = Make("Show Manifest Summary...", nameof(ShowManifestSummary));

@@ -1,0 +1,28 @@
+<Window x:Class="CppSpy.App.Dialogs.FindInAssetsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Find in Unity Assets" Width="980" Height="580" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="12">
+        <DockPanel DockPanel.Dock="Top">
+            <Button x:Name="CancelButton" DockPanel.Dock="Right" Content="Cancel" Margin="8,0,0,0" Padding="12,2" IsEnabled="False" Click="OnCancel"/>
+            <Button x:Name="SearchButton" DockPanel.Dock="Right" Content="Search" Margin="8,0,0,0" Padding="12,2" IsDefault="True" Click="OnSearch"/>
+            <TextBox x:Name="Limit" DockPanel.Dock="Right" Width="70" Margin="8,0,0,0" Text="1000" ToolTip="result limit"/>
+            <CheckBox x:Name="HexBox" DockPanel.Dock="Right" Margin="8,6,0,0" Content="hex bytes"/>
+            <TextBox x:Name="Query" FontSize="14" MinHeight="28"/>
+        </DockPanel>
+        <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="0,8,0,0" TextWrapping="Wrap"/>
+        <DataGrid x:Name="Results" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
+                  GridLinesVisibility="None" SelectionMode="Single" BorderThickness="0"
+                  MouseDoubleClick="OnResultDoubleClick" PreviewKeyDown="OnResultsKeyDown">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="File" Binding="{Binding File}" Width="170"/>
+                <DataGridTextColumn Header="Object" Binding="{Binding ObjectName}" Width="150"/>
+                <DataGridTextColumn Header="Type" Binding="{Binding TypeName}" Width="110"/>
+                <DataGridTextColumn Header="Script" Binding="{Binding Script}" Width="120"/>
+                <DataGridTextColumn Header="Field" Binding="{Binding Field}" Width="130"/>
+                <DataGridTextColumn Header="Match" Binding="{Binding Kind}" Width="60"/>
+                <DataGridTextColumn Header="Text around it" Binding="{Binding Snippet}" Width="*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</Window>
