@@ -11,6 +11,7 @@ public static class AssetViewRegistry
         new MaterialViewer(),
         new AnimationClipViewer(),
         new AnimatorControllerViewer(),
+        new PhysicMaterialViewer(),
         new SpriteViewer(),
     ];
 
