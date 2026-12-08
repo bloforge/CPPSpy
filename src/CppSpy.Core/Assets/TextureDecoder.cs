@@ -83,6 +83,35 @@ internal static class TextureDecoder
         return errors.FirstOrDefault(error => error is not null) is { } failure ? Result<byte[]>.Fail(failure) : Result<byte[]>.Ok(rgba);
     }
 
+    private static readonly Dictionary<int, int> PackedBytesPerPixel = new()
+    {
+        [2] = 2,
+        [7] = 2,
+        [9] = 2,
+        [13] = 2,
+        [15] = 2,
+        [16] = 4,
+        [17] = 8,
+        [18] = 4,
+        [19] = 8,
+        [20] = 16,
+        [22] = 4,
+        [23] = 12,
+        [62] = 2,
+        [72] = 4,
+        [73] = 6,
+        [74] = 8,
+    };
+
+    public static long? DataBytes(int format, int width, int height)
+    {
+        if (width < 1 || height < 1) return null;
+        if (BlockOf(format) is { } block)
+            return (long)((width + block.Side - 1) / block.Side) * ((height + block.Side - 1) / block.Side) * block.Bytes;
+        if (Layouts.TryGetValue(format, out var layout)) return (long)width * height * layout.BytesPerPixel;
+        return PackedBytesPerPixel.TryGetValue(format, out int bytesPerPixel) ? (long)width * height * bytesPerPixel : null;
+    }
+
     private static (int Side, int Bytes)? BlockOf(int format) => format switch
     {
         Etc1Format or Etc2RgbFormat or Etc2Rgba1Format or Dxt1Format => (4, 8),
