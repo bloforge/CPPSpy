@@ -6,6 +6,17 @@
              ThemeMode="System">
     <Application.Resources>
         <SolidColorBrush x:Key="ThemeTextBrush" Color="#EBFFFFFF"/>
+        <SolidColorBrush x:Key="ThemeMutedTextBrush" Color="#B3FFFFFF"/>
+        <SolidColorBrush x:Key="ThemeControlBrush" Color="#26FFFFFF"/>
+        <SolidColorBrush x:Key="ThemeControlHoverBrush" Color="#22FFFFFF"/>
+        <SolidColorBrush x:Key="ThemeControlPressedBrush" Color="#38FFFFFF"/>
+        <SolidColorBrush x:Key="ThemeControlBorderBrush" Color="#59FFFFFF"/>
+        <SolidColorBrush x:Key="ThemeFieldBrush" Color="#33000000"/>
+        <SolidColorBrush x:Key="ThemeFieldBorderBrush" Color="#55FFFFFF"/>
+        <SolidColorBrush x:Key="ThemeSurfaceBrush" Color="#F01A1D22"/>
+        <SolidColorBrush x:Key="ThemePanelBrush" Color="#40000000"/>
+        <SolidColorBrush x:Key="ThemeOverlayBrush" Color="#99000000"/>
+        <SolidColorBrush x:Key="ThemeSelectionBrush" Color="#4D3B82D6"/>
         <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Courier New</FontFamily>
         <local:BoolToHiddenConverter x:Key="BoolToHidden"/>
         <BooleanToVisibilityConverter x:Key="BoolToCollapsed"/>
@@ -20,8 +31,8 @@
         <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
             <Setter Property="CaretBrush" Value="{DynamicResource ThemeTextBrush}"/>
-            <Setter Property="Background" Value="#33000000"/>
-            <Setter Property="BorderBrush" Value="#55FFFFFF"/>
+            <Setter Property="Background" Value="{DynamicResource ThemeFieldBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeFieldBorderBrush}"/>
         </Style>
 
         <Style TargetType="GridViewColumnHeader" BasedOn="{StaticResource {x:Type GridViewColumnHeader}}">
@@ -29,9 +40,9 @@
         </Style>
 
         <Style TargetType="Button">
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Background" Value="#26FFFFFF"/>
-            <Setter Property="BorderBrush" Value="#59FFFFFF"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource ThemeControlBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeControlBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="10,5"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -51,10 +62,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Shade" Property="Background" Value="#22FFFFFF"/>
+                                <Setter TargetName="Shade" Property="Background" Value="{DynamicResource ThemeControlHoverBrush}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Shade" Property="Background" Value="#38FFFFFF"/>
+                                <Setter TargetName="Shade" Property="Background" Value="{DynamicResource ThemeControlPressedBrush}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.5"/>
@@ -66,9 +77,9 @@
         </Style>
 
         <Style TargetType="ToggleButton">
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Background" Value="#26FFFFFF"/>
-            <Setter Property="BorderBrush" Value="#59FFFFFF"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource ThemeControlBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeControlBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="10,5"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -88,13 +99,13 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Shade" Property="Background" Value="#38FFFFFF"/>
+                                <Setter TargetName="Shade" Property="Background" Value="{DynamicResource ThemeControlPressedBrush}"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Shade" Property="Background" Value="#22FFFFFF"/>
+                                <Setter TargetName="Shade" Property="Background" Value="{DynamicResource ThemeControlHoverBrush}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Shade" Property="Background" Value="#38FFFFFF"/>
+                                <Setter TargetName="Shade" Property="Background" Value="{DynamicResource ThemeControlPressedBrush}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.5"/>

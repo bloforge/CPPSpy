@@ -20,7 +20,7 @@
                     <Setter Property="Padding" Value="2,0"/>
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding IsMultiSelected}" Value="True">
-                            <Setter Property="Background" Value="#4D3B82D6"/>
+                            <Setter Property="Background" Value="{DynamicResource ThemeSelectionBrush}"/>
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>

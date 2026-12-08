@@ -47,7 +47,7 @@ public partial class BackgroundPickerDialog : Window
             Margin = new Thickness(0, 0, 10, 10),
             Padding = new Thickness(4),
             BorderThickness = new Thickness(selected ? 2 : 1),
-            BorderBrush = selected ? Brushes.White : null,
+            BorderBrush = selected ? (Brush)Application.Current.FindResource(ThemePalette.TextKey) : null,
             Content = new StackPanel
             {
                 Children =

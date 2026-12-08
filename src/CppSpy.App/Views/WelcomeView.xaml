@@ -23,7 +23,7 @@
             </UniformGrid>
 
             <Border x:Name="RecoveryPanel" Visibility="Collapsed" Margin="0,0,0,28" Padding="16,14" BorderThickness="1"
-                    BorderBrush="#59FFFFFF" CornerRadius="2">
+                    BorderBrush="{DynamicResource ThemeControlBorderBrush}" CornerRadius="2">
                 <StackPanel>
                     <TextBlock Text="CPPSpy did not close cleanly last time" FontWeight="SemiBold" FontSize="14"/>
                     <TextBlock x:Name="RecoveryName" TextWrapping="Wrap" Margin="0,4,0,10"/>

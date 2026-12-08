@@ -12,7 +12,7 @@ namespace CppSpy.App.Views;
 public partial class AnnouncementOverlay : UserControl
 {
     private static readonly MarkdownPipeline Pipeline = Markdig.Wpf.MarkdownExtensions.UseSupportedExtensions(new MarkdownPipelineBuilder()).Build();
-    private static readonly Brush TextBrush = Brushes.White;
+    private static Brush TextBrush => (Brush)Application.Current.FindResource(ThemePalette.TextKey);
     private static readonly Brush LinkBrush = new SolidColorBrush(Color.FromRgb(0x8A, 0xB4, 0xFF));
 
     public AnnouncementOverlay()

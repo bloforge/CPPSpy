@@ -14,7 +14,7 @@
             <Setter Property="Height" Value="32"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
             <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
             <Setter Property="FontSize" Value="10"/>
             <Setter Property="Template">
@@ -28,7 +28,7 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#33FFFFFF"/>
+                    <Setter Property="Background" Value="{DynamicResource ThemeControlPressedBrush}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -46,6 +46,7 @@
         <MediaElement x:Name="WallpaperVideo" Stretch="UniformToFill" LoadedBehavior="Manual" UnloadedBehavior="Manual"
                       IsMuted="True" IsHitTestVisible="False" Visibility="Collapsed"/>
         <ctl:StarField x:Name="Stars"/>
+        <Border x:Name="PanelTint" Background="{DynamicResource ThemePanelBrush}" IsHitTestVisible="False"/>
         <DockPanel>
 
             <Border x:Name="TitleBar" DockPanel.Dock="Top" Height="32" Background="Transparent">
