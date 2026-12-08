@@ -534,7 +534,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
         if (generation != _previewGeneration) return;
         _preview.Text = text;
         if (AssetViewRegistry.Viewers.FirstOrDefault(viewer => viewer.CanShow(row)) is not { } found) return;
-        var created = await found.CreateAsync(new AssetViewContext(row, _catalog, program, SelectRow));
+        var created = await found.CreateAsync(new AssetViewContext(row, _catalog, program, SelectRow, () => _grid.Items.OfType<AssetLine>().Select(line => line.Row).ToList()));
         if (generation != _previewGeneration)
         {
             (created.Value as IDisposable)?.Dispose();

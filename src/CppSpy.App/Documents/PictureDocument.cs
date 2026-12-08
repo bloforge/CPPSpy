@@ -18,7 +18,7 @@ public sealed class PictureDocument : DockPanel, IDocumentView
     public PictureDocument(AssetRow row, IReadOnlyList<AssetRow> shown, AssetCatalog catalog)
     {
         _catalog = catalog;
-        _rows = shown.ToList();
+        _rows = shown.Where(item => ReferenceEquals(item, row) || item.TypeName is "Texture2D" or "Cubemap").ToList();
         _index = _rows.FindIndex(item => ReferenceEquals(item, row));
         if (_index < 0)
         {
