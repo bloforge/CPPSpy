@@ -95,7 +95,7 @@ public static class AssetSaves
             return;
         }
         var cancel = Begin(context, $"saving {Path.GetFileName(output)}...");
-        var saved = await Task.Run(() => context.Edits.SaveAsArchive(context.Catalog.Bundles, source, output, cancel.Token));
+        var saved = await Task.Run(() => context.Edits.SaveAsArchive(context.Catalog.Bundles, context.Catalog.Streams, source, output, cancel.Token));
         End(context, cancel, saved, $"saved {Path.GetFileName(output)}; the package is not signed. Sign it before you install it, the input is unchanged");
     }
 

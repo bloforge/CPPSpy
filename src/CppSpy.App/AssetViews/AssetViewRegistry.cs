@@ -25,6 +25,7 @@ public static class AssetViewRegistry
         new FindMaterialsAction(),
         new SpriteExportAction(),
         new ReplaceTextureAction(),
+        new ReplaceSoundAction(),
         new MeshGltfAction(),
         new GameObjectGltfAction(),
         new SaveAsNewApkAction(),

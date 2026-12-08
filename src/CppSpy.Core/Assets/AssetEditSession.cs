@@ -12,6 +12,69 @@ public sealed class AssetEditSession
 
     public void Stage(AssetRow row, byte[] bytes) => _edits[(row.File, row.Object.PathId)] = (row, bytes);
 
+    private readonly Dictionary<string, long> _streamEnds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<(long Offset, byte[] Bytes)>> _streamAppends = new(StringComparer.OrdinalIgnoreCase);
+
+    public Result<bool> StageSound(AssetRow row, byte[] wav, IReadOnlyDictionary<string, StreamSource> streams)
+    {
+        if (row.TypeName != "AudioClip") return Result<bool>.Fail("object is not an AudioClip");
+        var info = AudioClipReader.Read(row.Serialized, row.Object);
+        if (!info.IsOk) return Result<bool>.Fail(info.Error!);
+        string stream = Path.GetFileName(info.Value!.Source);
+        if (stream.Length == 0 || !streams.TryGetValue(stream, out var source)) return Result<bool>.Fail($"the sound's data is in {stream}, which is not loaded");
+        var pcm = WavReader.ToPcm16(wav);
+        if (!pcm.IsOk) return Result<bool>.Fail(pcm.Error!);
+        var bank = SoundBankWriter.Build(pcm.Value!);
+        if (!bank.IsOk) return Result<bool>.Fail(bank.Error!);
+        var original = row.Serialized.ObjectBytes(row.Object);
+        if (!original.IsOk) return Result<bool>.Fail(original.Error!);
+        long offset = AudioClipEncoder.AlignResource(_streamEnds.TryGetValue(stream, out long end) ? end : source.Length);
+        var rewritten = AudioClipEncoder.Rewrite(original.Value!, row.Serialized.BigEndian, pcm.Value!, info.Value.Source, offset, bank.Value!.Length);
+        if (!rewritten.IsOk) return Result<bool>.Fail(rewritten.Error!);
+        Stage(row, rewritten.Value!);
+        if (!_streamAppends.TryGetValue(stream, out var appends)) _streamAppends[stream] = appends = [];
+        appends.Add((offset, bank.Value!));
+        _streamEnds[stream] = offset + bank.Value!.Length;
+        return Result<bool>.Ok(true);
+    }
+
+    private Result<bool> WriteStreams(IReadOnlyDictionary<string, StreamSource> streams, string folder, Dictionary<string, string> replacements, ApkArchive archive)
+    {
+        foreach (var (stream, appends) in _streamAppends)
+        {
+            if (!streams.TryGetValue(stream, out var source)) return Result<bool>.Fail($"{stream} is not loaded");
+            string entry = archive.FileNames().FirstOrDefault(name => string.Equals(Path.GetFileName(name), stream, StringComparison.OrdinalIgnoreCase)) ?? "";
+            if (entry.Length == 0) return Result<bool>.Fail($"{stream} is not a file of the package");
+            string target = Path.Combine(folder, "stream-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                long copied = 0;
+                while (copied < source.Length)
+                {
+                    int take = (int)Math.Min(StreamCopy, source.Length - copied);
+                    var read = source.ReadRange(copied, take);
+                    if (!read.IsOk) return Result<bool>.Fail(read.Error!);
+                    output.Write(read.Value!);
+                    copied += take;
+                }
+                foreach (var (offset, bytes) in appends.OrderBy(append => append.Offset))
+                {
+                    output.Write(new byte[offset - output.Length]);
+                    output.Write(bytes);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return Result<bool>.Fail($"cannot write {stream}: {exception.Message}");
+            }
+            replacements[entry] = target;
+        }
+        return Result<bool>.Ok(true);
+    }
+
+    private const int StreamCopy = 16 << 20;
+
     public bool Undo(AssetRow row) => _edits.Remove((row.File, row.Object.PathId));
 
     public static Result<byte[]> EncodeText(AssetRow row, byte[] text)
@@ -42,7 +105,7 @@ public sealed class AssetEditSession
         return Result<IReadOnlyList<string>>.Ok(written);
     }
 
-    public Result<long> SaveAsArchive(IReadOnlyList<(string Name, UnityBundle Bundle)> bundles, string archivePath, string outputPath, CancellationToken token = default)
+    public Result<long> SaveAsArchive(IReadOnlyList<(string Name, UnityBundle Bundle)> bundles, IReadOnlyDictionary<string, StreamSource> streams, string archivePath, string outputPath, CancellationToken token = default)
     {
         if (_edits.Count == 0) return Result<long>.Fail("no changes to save");
         string folder = Path.Combine(Path.GetTempPath(), "cppspy-apk-" + Guid.NewGuid().ToString("N"));
@@ -57,6 +120,13 @@ public sealed class AssetEditSession
                 var result = WriteOutput(bundles, output, token);
                 if (!result.IsOk) return Result<long>.Fail(result.Error!);
                 replacements[output.Source] = output.Target;
+            }
+            var opened = ApkArchive.Open(archivePath);
+            if (!opened.IsOk) return Result<long>.Fail(opened.Error!);
+            using (var archive = opened.Value!)
+            {
+                var streamed = WriteStreams(streams, folder, replacements, archive);
+                if (!streamed.IsOk) return Result<long>.Fail(streamed.Error!);
             }
             return ApkRewriter.Write(archivePath, outputPath, replacements, token);
         }

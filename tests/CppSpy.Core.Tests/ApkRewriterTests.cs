@@ -221,7 +221,7 @@ public class ApkRewriterTests : IDisposable
         var session = new AssetEditSession();
         session.Stage(row, AssetEditSession.EncodeText(row, Bytes("hello world")).Value!);
 
-        var saved = session.SaveAsArchive(catalog.Bundles, source, Output("new.apk"));
+        var saved = session.SaveAsArchive(catalog.Bundles, catalog.Streams, source, Output("new.apk"));
 
         Assert.True(saved.IsOk, saved.Error);
         using var zip = ZipFile.OpenRead(Output("new.apk"));
@@ -230,6 +230,55 @@ public class ApkRewriterTests : IDisposable
         zip.GetEntry("level0")!.Open().CopyTo(stream);
         var reopened = SerializedFile.Open(stream.ToArray()).Value!;
         Assert.Equal(Bytes("hello world"), reopened.TextAssetBytes(reopened.Objects[0]).Value);
+    }
+
+    [Fact]
+    public void ReplacedSoundIsAppendedToItsResourceFileAndReadsBack()
+    {
+        byte[] clip = Writer_Clip("res.resource");
+        byte[] level = BuildSerialized(17, [(83, false)], [(1, 0, clip)]);
+        byte[] stream = Enumerable.Range(0, 40).Select(i => (byte)i).ToArray();
+        byte[] pcmData = [1, 0, 2, 0, 3, 0, 4, 0];
+        var wavData = new List<byte>(Bytes("RIFF\0\0\0\0WAVEfmt "));
+        wavData.AddRange(new byte[] { 16, 0, 0, 0, 1, 0, 2, 0, 0x22, 0x56, 0, 0, 0x88, 0x58, 1, 0, 4, 0, 16, 0, (byte)'d', (byte)'a', (byte)'t', (byte)'a', 8, 0, 0, 0 });
+        wavData.AddRange(pcmData);
+        string source = Path.Combine(_folder, "game.apk");
+        File.WriteAllBytes(source, Zip(("level0", level, false), ("res.resource", stream, false)));
+        var catalog = AssetCatalog.Load([("level0", level), ("res.resource", stream)]);
+        var row = catalog.Rows.Single(r => r.TypeName == "AudioClip");
+        var session = new AssetEditSession();
+
+        var staged = session.StageSound(row, wavData.ToArray(), catalog.Streams);
+        Assert.True(staged.IsOk, staged.Error);
+        var saved = session.SaveAsArchive(catalog.Bundles, catalog.Streams, source, Output("new.apk"));
+
+        Assert.True(saved.IsOk, saved.Error);
+        using var zip = ZipFile.OpenRead(Output("new.apk"));
+        byte[] newLevel = ReadEntry(zip, "level0");
+        byte[] newStream = ReadEntry(zip, "res.resource");
+        Assert.Equal(stream, newStream[..stream.Length]);
+        var file = SerializedFile.Open(newLevel).Value!;
+        var info = AudioClipReader.Read(file, file.Objects[0]).Value!;
+        Assert.Equal("res.resource", info.Source);
+        Assert.Equal(48, info.Offset);
+        Assert.Equal(newStream.Length - 48, info.Size);
+        Assert.Equal(pcmData, Fsb5.Parse(newStream[48..]).Value!.Samples[0].Data);
+        var streams = new Dictionary<string, StreamSource> { ["res.resource"] = StreamSource.FromBytes("res.resource", newStream) };
+        var wav = AudioClipReader.ToWave(info, streams);
+        Assert.True(wav.IsOk, wav.Error);
+        Assert.Equal(pcmData, wav.Value![44..]);
+    }
+
+    private static byte[] Writer_Clip(string source) =>
+        new Writer().Prefixed("clip").I32(0).I32(1).I32(44100).I32(16).U32(BitConverter.SingleToUInt32Bits(0f)).Byte(0).Pad4()
+            .I32(0).Byte(0).Byte(0).Byte(0).Pad4()
+            .Prefixed(source).I64(0).I64(0).I32(1).ToArray();
+
+    private static byte[] ReadEntry(ZipArchive zip, string name)
+    {
+        using var stream = new MemoryStream();
+        zip.GetEntry(name)!.Open().CopyTo(stream);
+        return stream.ToArray();
     }
 
     [Fact]
