@@ -5,6 +5,7 @@ public static class AssetViewRegistry
     public static readonly IReadOnlyList<IAssetViewer> Viewers =
     [
         new TextureViewer(),
+        new MeshViewer(),
     ];
 
     public static readonly IReadOnlyList<IAssetAction> Actions =
