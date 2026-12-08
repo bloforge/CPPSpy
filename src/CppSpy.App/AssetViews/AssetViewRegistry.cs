@@ -19,5 +19,6 @@ public static class AssetViewRegistry
         new SpriteExportAction(),
         new ReplaceTextureAction(),
         new MeshGltfAction(),
+        new GameObjectGltfAction(),
     ];
 }
