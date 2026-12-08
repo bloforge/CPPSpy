@@ -10,7 +10,7 @@ public static class ThumbnailDecoder
         {
             return row.TypeName switch
             {
-                "Texture2D" => FromTexture(row, catalog.Streams, side),
+                "Texture2D" or "Cubemap" => FromTexture(row, catalog.Streams, side),
                 "Sprite" => FromSprite(row, catalog, side),
                 _ => Result<ThumbnailImage>.Fail($"{row.TypeName} has no preview"),
             };

@@ -7,7 +7,7 @@ namespace CppSpy.App.Documents;
 public sealed class AssetThumbnail(AssetRow row) : INotifyPropertyChanged
 {
     private ImageSource? _picture;
-    private string _detail = row.TypeName is "Texture2D" or "Sprite" ? "loading..." : $"{row.TypeName}: no preview";
+    private string _detail = row.TypeName is "Texture2D" or "Cubemap" or "Sprite" ? "loading..." : $"{row.TypeName}: no preview";
     private int _side = 128;
 
     public event PropertyChangedEventHandler? PropertyChanged;

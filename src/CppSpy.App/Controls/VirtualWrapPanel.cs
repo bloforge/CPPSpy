@@ -166,8 +166,8 @@ public sealed class VirtualWrapPanel : VirtualizingPanel, IScrollInfo
             {
                 if (childIndex >= InternalChildren.Count) AddInternalChild(child);
                 else InsertInternalChild(childIndex, child);
+                generator.PrepareItemContainer(child);
             }
-            generator.PrepareItemContainer(child);
             child.Measure(new Size(ItemWidth, ItemHeight));
         }
     }
