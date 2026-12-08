@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -5,6 +6,8 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using CppSpy.App.Services;
+using CppSpy.Core;
+using CppSpy.Core.Assets;
 
 namespace CppSpy.App.AssetViews;
 
@@ -12,10 +15,13 @@ public sealed class SoundPlayerPanel : Grid, IDisposable
 {
     private const double SeekStepSeconds = 5;
 
-    private readonly string _path;
-    private readonly float[] _peaks;
+    private readonly Func<CancellationToken, Result<SoundLoad>> _load;
+    private readonly CancellationTokenSource _cancel = new();
     private readonly AppSettings _settings;
     private readonly Action<int> _step;
+    private readonly ProgressBar _loading = new() { Height = 6, IsIndeterminate = true, Margin = new Thickness(0, 0, 0, 6) };
+    private string? _path;
+    private float[] _peaks = [];
     private readonly MediaPlayer _player = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly TextBlock _summary = new() { Margin = new Thickness(0, 0, 0, 6), TextWrapping = TextWrapping.Wrap };
@@ -35,17 +41,17 @@ public sealed class SoundPlayerPanel : Grid, IDisposable
     private bool _syncing;
     private bool _disposed;
 
-    public SoundPlayerPanel(string path, float[] peaks, double seconds, string summary, AppSettings settings, Action<int> step)
+    public sealed record SoundLoad(string Path, float[] Peaks, double Seconds, string Summary);
+
+    public SoundPlayerPanel(string summary, Func<CancellationToken, Result<SoundLoad>> load, AppSettings settings, Action<int> step)
     {
-        _path = path;
-        _peaks = peaks;
+        _load = load;
         _settings = settings;
         _step = step;
         Margin = new Thickness(4);
         Focusable = true;
-        _seek.Maximum = Math.Max(seconds, 0.001);
         _summary.Text = summary;
-        _time.Text = FormatTime(0, seconds);
+        _time.Text = FormatTime(0, 0);
         _volume.Value = Math.Clamp(settings.SoundVolume, 0, 1);
         _loop.IsChecked = settings.SoundLoop;
         _autoPlay.IsChecked = settings.SoundAutoPlay;
@@ -54,22 +60,50 @@ public sealed class SoundPlayerPanel : Grid, IDisposable
         Wire();
         Loaded += (_, _) => Focus();
         Unloaded += (_, _) => Dispose();
-        _player.Open(new Uri(path, UriKind.Absolute));
         _timer.Start();
-        if (settings.SoundAutoPlay) TogglePlay();
+        _ = LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var token = _cancel.Token;
+        var result = await Task.Run(() => _load(token));
+        if (_disposed)
+        {
+            if (result.IsOk) _path = result.Value!.Path;
+            DeleteFile();
+            return;
+        }
+        _loading.Visibility = Visibility.Collapsed;
+        if (!result.IsOk)
+        {
+            _summary.Text = result.Error!;
+            return;
+        }
+        var sound = result.Value!;
+        _path = sound.Path;
+        _peaks = sound.Peaks;
+        _summary.Text = sound.Summary;
+        _seek.Maximum = Math.Max(sound.Seconds, 0.001);
+        DrawWave();
+        _player.Open(new Uri(sound.Path, UriKind.Absolute));
+        if (_settings.SoundAutoPlay) TogglePlay();
     }
 
     private void BuildLayout()
     {
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition());
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Children.Add(_summary);
         Grid.SetRow(_summary, 0);
+        Grid.SetRow(_loading, 1);
+        Children.Add(_loading);
         _canvas.Children.Add(_wave);
         _canvas.Children.Add(_head);
-        Grid.SetRow(_canvas, 1);
+        Grid.SetRow(_canvas, 2);
         Children.Add(_canvas);
         var controls = new StackPanel { Orientation = Orientation.Horizontal };
         controls.Children.Add(_previous);
@@ -81,9 +115,9 @@ public sealed class SoundPlayerPanel : Grid, IDisposable
         controls.Children.Add(_time);
         controls.Children.Add(new TextBlock { Text = "volume", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
         controls.Children.Add(_volume);
-        Grid.SetRow(controls, 2);
+        Grid.SetRow(controls, 3);
         Children.Add(controls);
-        Grid.SetRow(_seek, 3);
+        Grid.SetRow(_seek, 4);
         Children.Add(_seek);
     }
 
@@ -236,6 +270,7 @@ public sealed class SoundPlayerPanel : Grid, IDisposable
         if (_disposed) return;
         _disposed = true;
         _timer.Stop();
+        _cancel.Cancel();
         _settings.SoundVolume = _volume.Value;
         _settings.Save();
         _player.Stop();
@@ -245,6 +280,7 @@ public sealed class SoundPlayerPanel : Grid, IDisposable
 
     private void DeleteFile()
     {
+        if (_path is null) return;
         try
         {
             System.IO.File.Delete(_path);

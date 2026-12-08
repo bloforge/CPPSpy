@@ -12,33 +12,31 @@ public sealed class SoundViewer : IAssetViewer
     private const int WaveformBuckets = 640;
     private static int _cleaned;
 
-    private sealed record Prepared(string Path, float[] Peaks, double Seconds, string Summary);
-
     public bool CanShow(AssetRow row) => row.TypeName == "AudioClip";
 
-    public async Task<Result<FrameworkElement>> CreateAsync(AssetViewContext context)
+    public Task<Result<FrameworkElement>> CreateAsync(AssetViewContext context)
     {
-        var prepared = await Task.Run(() => Prepare(context));
-        if (!prepared.IsOk) return Result<FrameworkElement>.Fail(prepared.Error!);
-        var value = prepared.Value!;
-        return Result<FrameworkElement>.Ok(new SoundPlayerPanel(value.Path, value.Peaks, value.Seconds, value.Summary,
-            AppSettings.Shared, direction => Step(context, direction)));
+        string name = string.IsNullOrWhiteSpace(context.Row.Name) ? "sound" : context.Row.Name;
+        var panel = new SoundPlayerPanel($"loading {name}...", token => Prepare(context, token), AppSettings.Shared,
+            direction => Step(context, direction));
+        return Task.FromResult(Result<FrameworkElement>.Ok(panel));
     }
 
-    private static Result<Prepared> Prepare(AssetViewContext context)
+    private static Result<SoundPlayerPanel.SoundLoad> Prepare(AssetViewContext context, CancellationToken token)
     {
         if (Interlocked.Exchange(ref _cleaned, 1) == 0) DeleteOldPreviews();
         var info = AudioClipReader.Read(context.Row.Serialized, context.Row.Object);
-        if (!info.IsOk) return Result<Prepared>.Fail(info.Error!);
+        if (!info.IsOk) return Result<SoundPlayerPanel.SoundLoad>.Fail(info.Error!);
         var wave = AudioClipReader.ToWave(info.Value!, context.Catalog.Streams);
-        if (!wave.IsOk) return Result<Prepared>.Fail(wave.Error!);
+        if (!wave.IsOk) return Result<SoundPlayerPanel.SoundLoad>.Fail(wave.Error!);
+        if (token.IsCancellationRequested) return Result<SoundPlayerPanel.SoundLoad>.Fail("preview cancelled");
         var peaks = AudioWaveform.FromWave(wave.Value!, WaveformBuckets);
-        if (!peaks.IsOk) return Result<Prepared>.Fail(peaks.Error!);
+        if (!peaks.IsOk) return Result<SoundPlayerPanel.SoundLoad>.Fail(peaks.Error!);
         var written = WritePreview(wave.Value!);
-        if (!written.IsOk) return Result<Prepared>.Fail(written.Error!);
+        if (!written.IsOk) return Result<SoundPlayerPanel.SoundLoad>.Fail(written.Error!);
         var clip = info.Value!;
         string summary = $"{clip.Name}   {clip.Channels} ch   {clip.Frequency} hz   {clip.BitsPerSample} bit";
-        return Result<Prepared>.Ok(new Prepared(written.Value!, peaks.Value!, clip.Length, summary));
+        return Result<SoundPlayerPanel.SoundLoad>.Ok(new SoundPlayerPanel.SoundLoad(written.Value!, peaks.Value!, clip.Length, summary));
     }
 
     private static void Step(AssetViewContext context, int direction)
