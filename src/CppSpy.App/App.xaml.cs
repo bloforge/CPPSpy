@@ -4,6 +4,9 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Data;
+using System.Windows.Threading;
+using CppSpy.App.Dialogs;
+using CppSpy.App.Services;
 using CppSpy.Core;
 using CppSpy.Core.Cli;
 
@@ -11,15 +14,50 @@ namespace CppSpy.App;
 
 public partial class App : Application
 {
+    private readonly HashSet<string> _seenCrashes = new(StringComparer.Ordinal);
+    private bool _showingCrash;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         var parsed = CommandLine.Parse(e.Args);
         if (parsed.IsOk && parsed.Value!.Mode == CliMode.Gui)
         {
+            DispatcherUnhandledException += OnDispatcherException;
+            TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+            AppDomain.CurrentDomain.UnhandledException += OnDomainException;
             base.OnStartup(e);
             return;
         }
         Environment.Exit(RunCommandLine(parsed));
+    }
+
+    private void OnDispatcherException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        e.Handled = true;
+        string key = $"{e.Exception.GetType().FullName}:{e.Exception.Message}";
+        if (!_seenCrashes.Add(key)) return;
+        string details = CrashLog.Write("ui thread", e.Exception);
+        if (_showingCrash) return;
+        _showingCrash = true;
+        try
+        {
+            CrashDialog.ShowFor(MainWindow, details);
+        }
+        finally
+        {
+            _showingCrash = false;
+        }
+    }
+
+    private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        CrashLog.Write("background task", e.Exception);
+        e.SetObserved();
+    }
+
+    private static void OnDomainException(object sender, UnhandledExceptionEventArgs e)
+    {
+        if (e.ExceptionObject is Exception exception) CrashLog.Write("unhandled", exception);
     }
 
     private static int RunCommandLine(Result<CliRequest> parsed)
