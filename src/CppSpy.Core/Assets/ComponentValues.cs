@@ -14,7 +14,14 @@ public static class ComponentValues
     {
         if (obj.ClassId == MonoBehaviourClassId) return DescribeScript(file, fileName, obj, program);
         if (obj.ClassId == MeshFilterClassId) return DescribeMeshFilter(file, obj, resolve);
+        if (NativeLayouts.Covers(obj.ClassId)) return DescribeNative(file, obj);
         return new ComponentSection(SerializedFile.ClassName(obj.ClassId), ["no value reader for this class"], []);
+    }
+
+    private static ComponentSection DescribeNative(SerializedFile file, SerializedObject obj)
+    {
+        var json = TreeObjectReader.Json(file, obj);
+        return new ComponentSection(SerializedFile.ClassName(obj.ClassId), [json.IsOk ? json.Value! : json.Error!], []);
     }
 
     private static ComponentSection DescribeScript(SerializedFile file, string fileName, SerializedObject obj, Il2CppProgram? program)
