@@ -8,6 +8,7 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
 using CppSpy.App.AssetViews;
+using CppSpy.App.Controls;
 using CppSpy.App.Dialogs;
 using CppSpy.Core;
 using CppSpy.Core.Assets;
@@ -20,7 +21,6 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
 {
     private const string AllTypes = "all types";
     private const string AllFiles = "all files";
-    private const int ThumbnailLimit = 1000;
 
     private static readonly Brush ChangedRowBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xC1, 0x07));
 
@@ -41,6 +41,8 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
     private IReadOnlyList<AssetThumbnail> _thumbItems = [];
     private int _thumbGeneration;
     private bool _thumbScheduled;
+    private readonly Slider _thumbSize = new() { Minimum = 64, Maximum = 256, Value = 128, Width = 140, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 8, 0) };
+    private AssetThumbnail? _hovered;
     private readonly TextBox _filter = new() { Width = 240, Margin = new Thickness(0, 0, 8, 0) };
     private readonly ComboBox _type = new() { Width = 180, Margin = new Thickness(0, 0, 8, 0) };
     private readonly ComboBox _file = new() { Width = 170, Margin = new Thickness(0, 0, 8, 0) };
@@ -66,7 +68,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
         _loadedPaths = loadedPaths;
         _archivePath = archivePath;
         _source = script is null ? catalog.Rows : ScriptLinks.RowsOf(catalog.Rows, script);
-        _thumbLoader = new AssetThumbnails(catalog.Streams);
+        _thumbLoader = new AssetThumbnails(catalog);
         Title = script is null ? title : $"{script.ClassName} assets";
         Key = script is null ? $"assets:{title}" : $"assets:{title}:{script.Namespace}.{script.ClassName}";
         BuildLayout();
@@ -117,6 +119,10 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
             _file.Items.Add(fileName);
         _file.SelectedIndex = 0;
         BuildCategories();
+        _categoryBar.Children.Add(new TextBlock { Text = "thumbnail size", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) });
+        _categoryBar.Children.Add(_thumbSize);
+        _thumbSize.ValueChanged += (_, _) => ApplyThumbSide();
+        _thumbnails.PreviewMouseMove += (_, e) => ShowHover(e.OriginalSource as DependencyObject);
 
         _grid.IsReadOnly = true;
         _grid.AutoGenerateColumns = false;
@@ -240,29 +246,57 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
         _grid.ItemsSource = shown;
         ShowThumbnails(shown, thumbnails);
         _status.Text = $"{shown.Count:N0} of {_source.Count:N0} objects" +
-                       (thumbnails && shown.Count > ThumbnailLimit ? $"; thumbnails show the first {ThumbnailLimit:N0}" : string.Empty) +
                        (_catalog.Skipped.Count > 0 ? $"; {_catalog.Skipped.Count:N0} file(s) could not be read" : string.Empty);
     }
 
     private void ShowThumbnails(IReadOnlyList<AssetRow> shown, bool enabled)
     {
         _thumbGeneration++;
-        _thumbItems = enabled ? shown.Take(ThumbnailLimit).Select(row => new AssetThumbnail(row)).ToList() : Array.Empty<AssetThumbnail>();
+        _thumbLoader.Clear();
+        _thumbItems = enabled ? shown.Select(row => new AssetThumbnail(row) { Side = (int)_thumbSize.Value }).ToList() : Array.Empty<AssetThumbnail>();
         _thumbnails.ItemsSource = enabled ? _thumbItems : null;
-        if (enabled) ScheduleVisibleThumbnails();
+        if (!enabled) return;
+        ApplyThumbSide();
+    }
+
+    private void ApplyThumbSide()
+    {
+        int side = (int)_thumbSize.Value;
+        foreach (var item in _thumbItems) item.Side = side;
+        if (FindPanel(_thumbnails) is { } panel)
+        {
+            panel.ItemWidth = side + 16;
+            panel.ItemHeight = side + 56;
+        }
+        ScheduleVisibleThumbnails();
+    }
+
+    private static VirtualWrapPanel? FindPanel(DependencyObject root)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is VirtualWrapPanel panel) return panel;
+            if (FindPanel(child) is { } found) return found;
+        }
+        return null;
     }
 
     private static ListBox CreateThumbnailList() => (ListBox)XamlReader.Parse("""
-        <ListBox xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Visibility="Collapsed" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:c="clr-namespace:CppSpy.App.Controls;assembly=CppSpy"
+                 Visibility="Collapsed" Background="Transparent" BorderThickness="0"
+                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                 ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
           <ListBox.ItemsPanel>
             <ItemsPanelTemplate>
-              <WrapPanel />
+              <c:VirtualWrapPanel />
             </ItemsPanelTemplate>
           </ListBox.ItemsPanel>
           <ListBox.ItemTemplate>
             <DataTemplate>
-              <StackPanel Width="136" Margin="4">
-                <Border Width="128" Height="128" Background="#22808080">
+              <StackPanel Width="{Binding Frame}" Margin="4">
+                <Border Width="{Binding Side}" Height="{Binding Side}" Background="#22808080">
                   <Image Source="{Binding Picture}" Stretch="Uniform" />
                 </Border>
                 <TextBlock Text="{Binding Caption}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
@@ -272,6 +306,14 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
           </ListBox.ItemTemplate>
         </ListBox>
         """);
+
+    private void ShowHover(DependencyObject? source)
+    {
+        if (ItemsControl.ContainerFromElement(_thumbnails, source) is not ListBoxItem { Content: AssetThumbnail item }) return;
+        if (ReferenceEquals(item, _hovered)) return;
+        _hovered = item;
+        _status.Text = item.Info ?? $"{item.Row.Name}  {item.Row.TypeName}  {AssetThumbnails.SizeText(item.Row.Object.Size)}";
+    }
 
     private void ScheduleVisibleThumbnails()
     {
@@ -288,31 +330,31 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
     {
         if (_thumbnails.Visibility != Visibility.Visible) return;
         var viewport = new Rect(0, 0, _thumbnails.ActualWidth, _thumbnails.ActualHeight);
+        var visible = new List<AssetThumbnail>();
         foreach (var item in _thumbItems)
         {
-            if (item.Requested || item.Row.TypeName != "Texture2D") continue;
-            if (_thumbnails.ItemContainerGenerator.ContainerFromItem(item) is not FrameworkElement element || !element.IsVisible) continue;
-            var bounds = element.TransformToAncestor(_thumbnails).TransformBounds(new Rect(new Point(0, 0), element.RenderSize));
-            if (bounds.IntersectsWith(viewport)) _ = RequestThumbnailAsync(item);
+            bool inView = ItemBounds(item) is { } bounds && bounds.IntersectsWith(viewport);
+            item.InView = inView;
+            if (inView) visible.Add(item);
         }
+        _thumbLoader.Replace(visible);
     }
 
-    private async Task RequestThumbnailAsync(AssetThumbnail item)
+    private Rect? ItemBounds(AssetThumbnail item)
     {
-        item.Requested = true;
-        int generation = _thumbGeneration;
-        var loaded = await _thumbLoader.LoadAsync(item.Row);
-        if (generation != _thumbGeneration) return;
-        if (loaded.IsOk) item.Picture = loaded.Value;
-        else item.Detail = loaded.Error!;
+        if (_thumbnails.ItemContainerGenerator.ContainerFromItem(item) is not FrameworkElement element || !element.IsVisible) return null;
+        return element.TransformToAncestor(_thumbnails).TransformBounds(new Rect(new Point(0, 0), element.RenderSize));
     }
 
     private void SyncThumbnailSelection()
     {
         if (_thumbnails.Visibility != Visibility.Visible || _grid.SelectedItem is not AssetRow row) return;
         if (_thumbnails.SelectedItem is AssetThumbnail current && ReferenceEquals(current.Row, row)) return;
-        _thumbnails.SelectedItem = _thumbItems.FirstOrDefault(item => ReferenceEquals(item.Row, row));
-        if (_thumbnails.SelectedItem is not null) _thumbnails.ScrollIntoView(_thumbnails.SelectedItem);
+        int index = -1;
+        for (int i = 0; i < _thumbItems.Count && index < 0; i++)
+            if (ReferenceEquals(_thumbItems[i].Row, row)) index = i;
+        _thumbnails.SelectedItem = index < 0 ? null : _thumbItems[index];
+        if (index >= 0) FindPanel(_thumbnails)?.ShowIndex(index);
     }
 
     private void BuildCategories()
