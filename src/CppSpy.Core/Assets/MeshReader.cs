@@ -268,14 +268,21 @@ public static class MeshReader
             if (channel.Dimension == 0 || chn is not (VertexChannel or NormalChannel or ColorChannel or Uv0Channel or Uv1Channel or BoneWeightChannel or BoneIndexChannel)) continue;
             int size = ComponentSize(channel.Format);
             bool isIndex = chn == BoneIndexChannel;
-            if (!IsFloatFormat(channel.Format) && !(isIndex && IsIntegerFormat(channel.Format))) return Result<MeshData>.Fail($"mesh {name} channel {chn} format {channel.Format} is not supported");
+            if (!IsFloatFormat(channel.Format) && !(isIndex && IsIntegerFormat(channel.Format)))
+            {
+                if (chn != VertexChannel) continue;
+                return Result<MeshData>.Fail($"mesh {name} channel {chn} format {channel.Format} is not supported");
+            }
             int kept = chn is Uv0Channel or Uv1Channel ? 2 : chn is ColorChannel or BoneWeightChannel or BoneIndexChannel ? 4 : 3;
-            if (channel.Dimension < kept) return Result<MeshData>.Fail($"mesh {name} channel {chn} has {channel.Dimension} components");
+            int stored = Math.Min(kept, (int)channel.Dimension);
+            if (stored < kept && chn == VertexChannel) return Result<MeshData>.Fail($"mesh {name} channel {chn} has {channel.Dimension} components");
+            if (stored < kept && chn is (NormalChannel or Uv0Channel or Uv1Channel)) continue;
             var target = new float[vertexCount * kept];
+            if (stored < kept && chn == ColorChannel) Array.Fill(target, 1f);
             for (int v = 0; v < vertexCount; v++)
             {
                 long at = streamBase[channel.Stream] + channel.Offset + streamStride[channel.Stream] * v;
-                for (int d = 0; d < kept; d++)
+                for (int d = 0; d < stored; d++)
                 {
                     long component = at + (long)d * size;
                     if (component < 0 || component + size > data.Length) return Result<MeshData>.Fail("mesh vertex data is out of range");
@@ -473,7 +480,7 @@ public static class MeshReader
         return Result<TriangleList>.Ok(new TriangleList(triangles, skipped, ranges));
     }
 
-    private static bool IsIntegerFormat(int format) => format is 6 or 7 or 8 or 9;
+    private static bool IsIntegerFormat(int format) => format is 6 or 7 or 8 or 9 or 10 or 11;
 
     private static bool IsFloatFormat(int format) => format is FormatFloat or FormatFloat16 or FormatUNorm8 or FormatSNorm8 or FormatUNorm16 or FormatSNorm16;
 
@@ -502,6 +509,7 @@ public static class MeshReader
         7 => (sbyte)data[at],
         8 => BitConverter.ToUInt16(data, (int)at),
         9 => BitConverter.ToInt16(data, (int)at),
+        10 or 11 => BitConverter.ToInt32(data, (int)at),
         _ => 0f,
     };
 
