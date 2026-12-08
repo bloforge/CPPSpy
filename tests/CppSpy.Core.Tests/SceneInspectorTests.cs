@@ -108,7 +108,7 @@ public class SceneInspectorTests
         var section = SceneInspector.Describe(file, "test", 10, null, Resolve(file)).Value!.Sections[0];
 
         Assert.Equal("MeshFilter", section.Title);
-        Assert.Equal(["mesh: Transform  in test [7]"], section.Lines);
+        Assert.Equal(["mesh: Transform Crate in test [7]"], section.Lines);
         Assert.Equal([7L], section.References.Select(reference => reference.Object.PathId));
     }
 

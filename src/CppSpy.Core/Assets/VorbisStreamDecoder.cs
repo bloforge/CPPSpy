@@ -97,7 +97,7 @@ internal sealed class VorbisStreamDecoder
     {
         int channels = _identification.Channels;
         int submapCount = mapping.SubmapFloor.Length;
-        var curves = new float[channels][];
+        var curves = new float[]?[channels];
         for (int ch = 0; ch < channels; ch++)
         {
             var floor = _setup.Floors[mapping.SubmapFloor[mapping.Mux[ch]]];
