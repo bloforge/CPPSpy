@@ -66,6 +66,9 @@ public sealed class SceneHierarchyDocument : UserControl, IDocumentView
         _status.Text = "reading hierarchy...";
         ClearInspector();
         _export.Click += async (_, _) => await ExportAsync();
+        _tree.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(VirtualizingStackPanel)));
+        VirtualizingPanel.SetIsVirtualizing(_tree, true);
+        VirtualizingPanel.SetVirtualizationMode(_tree, VirtualizationMode.Recycling);
         _search.TextChanged += async (_, _) => await FilterAsync();
         _tree.SelectedItemChanged += (_, e) => SelectedChanged(e.NewValue);
         _components.MouseDoubleClick += (_, _) => JumpTo(_components.SelectedItem);
