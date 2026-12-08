@@ -2,7 +2,17 @@ namespace CppSpy.Core.Assets;
 
 public static class MeshReader
 {
-    public sealed record MeshData(string Name, int VertexCount, float[] Vertices, float[]? Normals, float[]? Uv, IReadOnlyList<uint> Triangles, int SkippedSubMeshes);
+    public sealed record MeshData(string Name, int VertexCount, float[] Vertices, float[]? Normals, float[]? Uv, IReadOnlyList<uint> Triangles, int SkippedSubMeshes, float[]? Colors = null, float[]? Uv1 = null, IReadOnlyList<SubMeshRange>? SubMeshes = null);
+
+    public sealed record SubMeshRange(int SubMesh, int FirstIndex, int IndexCount);
+
+    private sealed record SubMesh(uint FirstByte, uint IndexCount, int Topology, uint BaseVertex);
+
+    private sealed record TriangleList(List<uint> Triangles, int Skipped, List<SubMeshRange> Ranges);
+
+    private sealed record PackedVector(long Count, float Range, float Start, byte[] Data, int BitSize);
+
+    private sealed record CompressedMesh(PackedVector Vertices, PackedVector Uv, PackedVector Normals, PackedVector NormalSigns, PackedVector Colors, PackedVector Triangles, uint UvInfo);
 
     private const int MeshClassId = 43;
     private const int MinimumMajor = 2018;
@@ -10,13 +20,17 @@ public static class MeshReader
     private const int TriangleStripTopology = 1;
     private const int VertexChannel = 0;
     private const int NormalChannel = 1;
+    private const int ColorChannel = 3;
     private const int Uv0Channel = 4;
+    private const int Uv1Channel = 5;
     private const int FormatFloat = 0;
     private const int FormatFloat16 = 1;
     private const int FormatUNorm8 = 2;
     private const int FormatSNorm8 = 3;
     private const int FormatUNorm16 = 4;
     private const int FormatSNorm16 = 5;
+    private const int MaxPackedItems = 1 << 24;
+    private const int MaxPackedBits = 32;
 
     public static Result<MeshData> Read(SerializedFile file, SerializedObject obj, IReadOnlyDictionary<string, StreamSource> streams)
     {
@@ -65,7 +79,7 @@ public static class MeshReader
             var channels = ReadChannels(c, unity.Major);
             byte[] vertexData = c.ReadBytes(Count(c, 1));
             c.Align4();
-            SkipCompressedMesh(c);
+            var compressed = ReadCompressedMesh(c);
             c.Skip(24);
             c.ReadInt32();
             if (unity.Major > 2022 || (unity.Major == 2022 && unity.Minor >= 1)) c.ReadInt32();
@@ -87,6 +101,7 @@ public static class MeshReader
                 streamSize = c.ReadUInt32();
                 path = c.ReadLengthPrefixedString();
             }
+            if (compressed.Vertices.Count > 0) return DecodeCompressed(name, (int)vertexCount, compressed, subMeshes, indices, use16Bit);
             if (compression != 0) return Result<MeshData>.Fail($"compressed mesh {name} is not supported (compression {compression})");
             if (path.Length > 0 && vertexCount > 0)
             {
@@ -102,10 +117,10 @@ public static class MeshReader
         }
     }
 
-    private static List<(uint FirstByte, uint IndexCount, int Topology, uint BaseVertex)> ReadSubMeshes(ByteCursor c)
+    private static List<SubMesh> ReadSubMeshes(ByteCursor c)
     {
         int count = Count(c, 48);
-        var result = new List<(uint, uint, int, uint)>(count);
+        var result = new List<SubMesh>(count);
         for (int i = 0; i < count; i++)
         {
             uint firstByte = c.ReadUInt32();
@@ -115,7 +130,7 @@ public static class MeshReader
             c.ReadUInt32();
             c.ReadUInt32();
             c.Skip(24);
-            result.Add((firstByte, indexCount, topology, baseVertex));
+            result.Add(new SubMesh(firstByte, indexCount, topology, baseVertex));
         }
         return result;
     }
@@ -149,33 +164,47 @@ public static class MeshReader
         return channels;
     }
 
-    private static void SkipCompressedMesh(ByteCursor c)
+    private static CompressedMesh ReadCompressedMesh(ByteCursor c)
     {
-        for (int i = 0; i < 4; i++) SkipPackedFloats(c);
-        for (int i = 0; i < 3; i++) SkipPackedInts(c);
+        var vertices = ReadPackedFloats(c);
+        var uv = ReadPackedFloats(c);
+        var normals = ReadPackedFloats(c);
         SkipPackedFloats(c);
-        for (int i = 0; i < 2; i++) SkipPackedInts(c);
-        c.ReadUInt32();
+        SkipPackedInts(c);
+        var normalSigns = ReadPackedInts(c);
+        SkipPackedInts(c);
+        var colors = ReadPackedFloats(c);
+        SkipPackedInts(c);
+        var triangles = ReadPackedInts(c);
+        uint uvInfo = c.ReadUInt32();
+        return new CompressedMesh(vertices, uv, normals, normalSigns, colors, triangles, uvInfo);
     }
 
-    private static void SkipPackedFloats(ByteCursor c)
+    private static PackedVector ReadPackedFloats(ByteCursor c)
     {
-        c.ReadUInt32();
-        c.Skip(8);
-        c.Skip(Count(c, 1));
+        long count = c.ReadUInt32();
+        float range = BitConverter.UInt32BitsToSingle(c.ReadUInt32());
+        float start = BitConverter.UInt32BitsToSingle(c.ReadUInt32());
+        byte[] data = c.ReadBytes(Count(c, 1));
         c.Align4();
-        c.ReadByte();
+        int bitSize = c.ReadByte();
         c.Align4();
+        return new PackedVector(count, range, start, data, bitSize);
     }
 
-    private static void SkipPackedInts(ByteCursor c)
+    private static PackedVector ReadPackedInts(ByteCursor c)
     {
-        c.ReadUInt32();
-        c.Skip(Count(c, 1));
+        long count = c.ReadUInt32();
+        byte[] data = c.ReadBytes(Count(c, 1));
         c.Align4();
-        c.ReadByte();
+        int bitSize = c.ReadByte();
         c.Align4();
+        return new PackedVector(count, 0, 0, data, bitSize);
     }
+
+    private static void SkipPackedFloats(ByteCursor c) => ReadPackedFloats(c);
+
+    private static void SkipPackedInts(ByteCursor c) => ReadPackedInts(c);
 
     private static uint[] ReadIndices(byte[] bytes, bool use16Bit)
     {
@@ -187,7 +216,7 @@ public static class MeshReader
     }
 
     private static Result<MeshData> DecodeVertices(string name, int vertexCount, List<(byte Stream, byte Offset, byte Format, byte Dimension)> channels, byte[] data,
-        List<(uint FirstByte, uint IndexCount, int Topology, uint BaseVertex)> subMeshes, uint[] indices, bool use16Bit)
+        List<SubMesh> subMeshes, uint[] indices, bool use16Bit)
     {
         if (vertexCount > data.Length) return Result<MeshData>.Fail("mesh vertex data is out of range");
         if (vertexCount <= 0) return Result<MeshData>.Fail($"mesh {name} has no vertices");
@@ -207,13 +236,15 @@ public static class MeshReader
         float[]? vertices = null;
         float[]? normals = null;
         float[]? uv = null;
+        float[]? colors = null;
+        float[]? uv1 = null;
         for (int chn = 0; chn < channels.Count; chn++)
         {
             var channel = channels[chn];
-            if (channel.Dimension == 0 || chn is not (VertexChannel or NormalChannel or Uv0Channel)) continue;
+            if (channel.Dimension == 0 || chn is not (VertexChannel or NormalChannel or ColorChannel or Uv0Channel or Uv1Channel)) continue;
             int size = ComponentSize(channel.Format);
             if (!IsFloatFormat(channel.Format)) return Result<MeshData>.Fail($"mesh {name} channel {chn} format {channel.Format} is not supported");
-            int kept = chn == Uv0Channel ? 2 : 3;
+            int kept = chn is Uv0Channel or Uv1Channel ? 2 : chn == ColorChannel ? 4 : 3;
             if (channel.Dimension < kept) return Result<MeshData>.Fail($"mesh {name} channel {chn} has {channel.Dimension} components");
             var target = new float[vertexCount * kept];
             for (int v = 0; v < vertexCount; v++)
@@ -228,22 +259,171 @@ public static class MeshReader
             }
             if (chn == VertexChannel) vertices = target;
             else if (chn == NormalChannel) normals = target;
-            else uv = target;
+            else if (chn == ColorChannel) colors = target;
+            else if (chn == Uv0Channel) uv = target;
+            else uv1 = target;
         }
 
         if (vertices is null) return Result<MeshData>.Fail($"mesh {name} has no vertex positions");
-        var triangles = new List<uint>();
-        int skipped = 0;
-        foreach (var sub in subMeshes)
+        var built = BuildTriangles(name, subMeshes, indices, use16Bit);
+        return built.IsOk
+            ? Result<MeshData>.Ok(new MeshData(name, vertexCount, vertices, normals, uv, built.Value!.Triangles, built.Value.Skipped, colors, uv1, built.Value.Ranges))
+            : Result<MeshData>.Fail(built.Error!);
+    }
+
+    private static Result<MeshData> DecodeCompressed(string name, int vertexCount, CompressedMesh packed, List<SubMesh> subMeshes, uint[] indices, bool use16Bit)
+    {
+        if (vertexCount <= 0 || packed.Vertices.Count != vertexCount * 3L) return Result<MeshData>.Fail($"mesh {name} compressed positions do not match its vertex count");
+        var vertices = UnpackFloats(packed.Vertices, 0, packed.Vertices.Count);
+        if (vertices is null) return Result<MeshData>.Fail($"mesh {name} compressed positions are out of range");
+        float[]? normals = null;
+        if (packed.Normals.Count > 0)
         {
+            normals = DecodeCompressedNormals(packed, vertexCount);
+            if (normals is null) return Result<MeshData>.Fail($"mesh {name} compressed normals are out of range");
+        }
+        float[]? uv0 = null;
+        float[]? uv1 = null;
+        if (packed.Uv.Count > 0)
+        {
+            foreach (var (channel, dimension, start) in CompressedUvLayout(packed.UvInfo, packed.Uv.Count, vertexCount))
+            {
+                if (channel > 1) continue;
+                var values = UnpackFloats(packed.Uv, start, (long)dimension * vertexCount);
+                if (values is null) return Result<MeshData>.Fail($"mesh {name} compressed uvs are out of range");
+                if (channel == 0) uv0 = TwoComponents(values, dimension, vertexCount);
+                else uv1 = TwoComponents(values, dimension, vertexCount);
+            }
+        }
+        float[]? colors = null;
+        if (packed.Colors.Count == vertexCount * 4L)
+        {
+            colors = UnpackFloats(packed.Colors, 0, packed.Colors.Count);
+            if (colors is null) return Result<MeshData>.Fail($"mesh {name} compressed colors are out of range");
+        }
+        uint[] source = indices;
+        if (source.Length == 0 && packed.Triangles.Count > 0)
+        {
+            var triangles = UnpackInts(packed.Triangles, 0, packed.Triangles.Count);
+            if (triangles is null) return Result<MeshData>.Fail($"mesh {name} compressed triangles are out of range");
+            source = triangles;
+        }
+        var built = BuildTriangles(name, subMeshes, source, use16Bit);
+        return built.IsOk
+            ? Result<MeshData>.Ok(new MeshData(name, vertexCount, vertices, normals, uv0, built.Value!.Triangles, built.Value.Skipped, colors, uv1, built.Value.Ranges))
+            : Result<MeshData>.Fail(built.Error!);
+    }
+
+    private static float[]? DecodeCompressedNormals(CompressedMesh packed, int vertexCount)
+    {
+        var xy = UnpackFloats(packed.Normals, 0, vertexCount * 2L);
+        var signs = UnpackInts(packed.NormalSigns, 0, vertexCount);
+        if (xy is null || signs is null) return null;
+        var normals = new float[vertexCount * 3];
+        for (int v = 0; v < vertexCount; v++)
+        {
+            float x = xy[v * 2];
+            float y = xy[v * 2 + 1];
+            float zsqr = 1 - x * x - y * y;
+            float z;
+            if (zsqr >= 0)
+            {
+                z = MathF.Sqrt(zsqr);
+            }
+            else
+            {
+                float length = MathF.Sqrt(x * x + y * y);
+                x /= length;
+                y /= length;
+                z = 0;
+            }
+            if (signs[v] == 0) z = -z;
+            normals[v * 3] = x;
+            normals[v * 3 + 1] = y;
+            normals[v * 3 + 2] = z;
+        }
+        return normals;
+    }
+
+    private static List<(int Channel, int Dimension, long Start)> CompressedUvLayout(uint info, long count, int vertexCount)
+    {
+        var layout = new List<(int, int, long)>();
+        if (info == 0)
+        {
+            layout.Add((0, 2, 0));
+            if (count >= vertexCount * 4L) layout.Add((1, 2, vertexCount * 2L));
+            return layout;
+        }
+        long start = 0;
+        for (int channel = 0; channel < 8; channel++)
+        {
+            uint bits = (info >> (channel * 4)) & 0xF;
+            if ((bits & 4) == 0) continue;
+            int dimension = 1 + (int)(bits & 3);
+            layout.Add((channel, dimension, start));
+            start += (long)dimension * vertexCount;
+        }
+        return layout;
+    }
+
+    private static float[] TwoComponents(float[] values, int dimension, int vertexCount)
+    {
+        var target = new float[vertexCount * 2];
+        for (int v = 0; v < vertexCount; v++)
+        {
+            target[v * 2] = values[v * dimension];
+            if (dimension > 1) target[v * 2 + 1] = values[v * dimension + 1];
+        }
+        return target;
+    }
+
+    private static uint[]? UnpackInts(PackedVector packed, long start, long count)
+    {
+        if (count < 0 || count > MaxPackedItems || packed.BitSize < 0 || packed.BitSize > MaxPackedBits) return null;
+        long firstBit = start * packed.BitSize;
+        if (start < 0 || firstBit + count * packed.BitSize > packed.Data.Length * 8L) return null;
+        var result = new uint[count];
+        for (int i = 0; i < count; i++)
+        {
+            long bit = firstBit + (long)i * packed.BitSize;
+            uint value = 0;
+            for (int b = 0; b < packed.BitSize; b++)
+            {
+                long position = bit + b;
+                value |= (uint)((packed.Data[position >> 3] >> (int)(position & 7)) & 1) << b;
+            }
+            result[i] = value;
+        }
+        return result;
+    }
+
+    private static float[]? UnpackFloats(PackedVector packed, long start, long count)
+    {
+        var quantized = UnpackInts(packed, start, count);
+        if (quantized is null) return null;
+        double scale = packed.BitSize == 0 ? 0 : packed.Range / ((1L << packed.BitSize) - 1);
+        var result = new float[quantized.Length];
+        for (int i = 0; i < quantized.Length; i++) result[i] = (float)(quantized[i] * scale + packed.Start);
+        return result;
+    }
+
+    private static Result<TriangleList> BuildTriangles(string name, List<SubMesh> subMeshes, uint[] indices, bool use16Bit)
+    {
+        var triangles = new List<uint>();
+        var ranges = new List<SubMeshRange>();
+        int skipped = 0;
+        for (int subIndex = 0; subIndex < subMeshes.Count; subIndex++)
+        {
+            var sub = subMeshes[subIndex];
             if (sub.Topology is not (TrianglesTopology or TriangleStripTopology))
             {
                 skipped++;
                 continue;
             }
             long first = sub.FirstByte / (use16Bit ? 2 : 4);
-            if (first + sub.IndexCount > indices.Length) return Result<MeshData>.Fail($"mesh {name} submesh indices are out of range");
+            if (first + sub.IndexCount > indices.Length) return Result<TriangleList>.Fail($"mesh {name} submesh indices are out of range");
             var sequence = indices.AsSpan((int)first, (int)sub.IndexCount);
+            int firstTriangle = triangles.Count;
             if (sub.Topology == TrianglesTopology)
             {
                 for (int i = 0; i + 2 < sequence.Length; i += 3)
@@ -261,8 +441,9 @@ public static class MeshReader
                     else triangles.AddRange([b, a, c]);
                 }
             }
+            ranges.Add(new SubMeshRange(subIndex, firstTriangle, triangles.Count - firstTriangle));
         }
-        return Result<MeshData>.Ok(new MeshData(name, vertexCount, vertices, normals, uv, triangles, skipped));
+        return Result<TriangleList>.Ok(new TriangleList(triangles, skipped, ranges));
     }
 
     private static bool IsFloatFormat(int format) => format is FormatFloat or FormatFloat16 or FormatUNorm8 or FormatSNorm8 or FormatUNorm16 or FormatSNorm16;

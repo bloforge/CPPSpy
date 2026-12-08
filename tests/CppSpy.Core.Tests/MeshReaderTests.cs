@@ -90,6 +90,132 @@ public class MeshReaderTests
     private static int MeshUvLength(Result<MeshReader.MeshData> mesh) => mesh.IsOk ? mesh.Value!.Uv!.Length : -1;
 
     [Fact]
+    public void ReadsVertexColoursFromAUnorm8Channel()
+    {
+        byte[] channels = [0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 2, 4, 0, 16, 0, 2];
+        var rows = new List<byte>();
+        byte[] colours = [255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 0];
+        for (int v = 0; v < 3; v++)
+        {
+            rows.AddRange(Floats([Positions[v * 3], Positions[v * 3 + 1], Positions[v * 3 + 2]]));
+            rows.AddRange(colours[(v * 4)..(v * 4 + 4)]);
+            rows.AddRange(Floats([Uvs[v * 2], Uvs[v * 2 + 1]]));
+        }
+        var bytes = MeshBytes(2019, 4, channelTable: channels, vertexRows: rows.ToArray());
+
+        var mesh = MeshReader.ParseFields(bytes, false, (2019, 4), new Dictionary<string, StreamSource>());
+
+        Assert.True(mesh.IsOk, mesh.Error);
+        Assert.Equal(Uvs, mesh.Value!.Uv);
+        Assert.Equal(new float[] { 1, 0, 0, 1, 0, 1, 0, 128 / 255f, 0, 0, 1, 0 }, mesh.Value.Colors);
+    }
+
+    [Fact]
+    public void ReadsTheSecondUvSet()
+    {
+        byte[] channels = [0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 2, 0, 20, 0, 2];
+        var rows = new List<byte>();
+        float[] uv1 = [0.5f, 0.5f, 0.25f, 0.75f, 1f, 1f];
+        for (int v = 0; v < 3; v++)
+        {
+            rows.AddRange(Floats([Positions[v * 3], Positions[v * 3 + 1], Positions[v * 3 + 2]]));
+            rows.AddRange(Floats([Uvs[v * 2], Uvs[v * 2 + 1]]));
+            rows.AddRange(Floats([uv1[v * 2], uv1[v * 2 + 1]]));
+        }
+        var bytes = MeshBytes(2019, 4, channelTable: channels, vertexRows: rows.ToArray());
+
+        var mesh = MeshReader.ParseFields(bytes, false, (2019, 4), new Dictionary<string, StreamSource>());
+
+        Assert.True(mesh.IsOk, mesh.Error);
+        Assert.Equal(Uvs, mesh.Value!.Uv);
+        Assert.Equal(uv1, mesh.Value.Uv1);
+        Assert.Null(mesh.Value.Colors);
+    }
+
+    [Fact]
+    public void ReportsTheTriangleRangeOfEachSubMesh()
+    {
+        var mesh = MeshReader.ParseFields(MeshBytes(2019, 4), false, (2019, 4), new Dictionary<string, StreamSource>()).Value!;
+
+        Assert.Equal(new[] { new MeshReader.SubMeshRange(0, 0, 3) }, mesh.SubMeshes);
+    }
+
+    [Fact]
+    public void DecodesACompressedMeshFromItsPackedVectors()
+    {
+        var bytes = MeshBytes(2019, 4, compression: 1, compressedBlock: CompressedBlock());
+
+        var result = MeshReader.ParseFields(bytes, false, (2019, 4), new Dictionary<string, StreamSource>());
+
+        Assert.True(result.IsOk, result.Error);
+        var mesh = result.Value!;
+        Assert.Equal(new float[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }, mesh.Vertices);
+        Assert.Equal(new float[] { 10, 20, 30, 40, 50, 60 }, mesh.Uv);
+        Assert.Equal(new uint[] { 0, 1, 2 }, mesh.Triangles);
+        float third = MathF.Sqrt(7f / 9f);
+        float diagonal = 1 / MathF.Sqrt(2);
+        AssertNear([1f / 3, 1f / 3, third, 1f / 3, 1f / 3, -third, -diagonal, -diagonal, 0], mesh.Normals!);
+    }
+
+    [Fact]
+    public void RefusesPackedVectorsThatAreShorterThanTheirItemCount()
+    {
+        var bytes = MeshBytes(2019, 4, compression: 1, compressedBlock: CompressedBlock(positions: [1]));
+
+        var result = MeshReader.ParseFields(bytes, false, (2019, 4), new Dictionary<string, StreamSource>());
+
+        Assert.Equal("mesh Tri compressed positions are out of range", result.Error);
+    }
+
+    private static void AssertNear(float[] expected, float[] actual)
+    {
+        Assert.Equal(expected.Length, actual.Length);
+        for (int i = 0; i < expected.Length; i++) Assert.True(MathF.Abs(expected[i] - actual[i]) < 1e-5f, $"index {i}: expected {expected[i]} got {actual[i]}");
+    }
+
+    private static byte[] CompressedBlock(byte[]? positions = null)
+    {
+        var bytes = new List<byte>();
+        bytes.AddRange(PackedFloats(9, 255, 0, positions ?? [1, 2, 3, 4, 5, 6, 7, 8, 9], 8));
+        bytes.AddRange(PackedFloats(6, 255, 0, [10, 20, 30, 40, 50, 60], 8));
+        bytes.AddRange(PackedFloats(6, 2, -1, [0xAA, 0x00], 2));
+        bytes.AddRange(PackedFloats(0, 0, 0, [], 0));
+        bytes.AddRange(PackedInts(0, [], 0));
+        bytes.AddRange(PackedInts(3, [5], 1));
+        bytes.AddRange(PackedInts(0, [], 0));
+        bytes.AddRange(PackedFloats(0, 0, 0, [], 0));
+        bytes.AddRange(PackedInts(0, [], 0));
+        bytes.AddRange(PackedInts(0, [], 0));
+        bytes.AddRange(U32(5));
+        return bytes.ToArray();
+    }
+
+    private static byte[] PackedFloats(uint count, float range, float start, byte[] data, byte bitSize)
+    {
+        var bytes = new List<byte>(U32(count));
+        bytes.AddRange(Floats([range, start]));
+        bytes.AddRange(PackedTail(data, bitSize));
+        return bytes.ToArray();
+    }
+
+    private static byte[] PackedInts(uint count, byte[] data, byte bitSize)
+    {
+        var bytes = new List<byte>(U32(count));
+        bytes.AddRange(PackedTail(data, bitSize));
+        return bytes.ToArray();
+    }
+
+    private static byte[] PackedTail(byte[] data, byte bitSize)
+    {
+        var bytes = new List<byte>(Int32(data.Length));
+        bytes.AddRange(data);
+        while (bytes.Count % 4 != 0) bytes.Add(0);
+        bytes.Add(bitSize);
+        while (bytes.Count % 4 != 0) bytes.Add(0);
+        return bytes.ToArray();
+    }
+
+    [Fact]
     public void RefusesCompressedMeshes()
     {
         var result = MeshReader.ParseFields(MeshBytes(2019, 4, compression: 4), false, (2019, 4), new Dictionary<string, StreamSource>());
@@ -115,7 +241,7 @@ public class MeshReaderTests
         Assert.Equal((major, minor), MeshReader.UnityVersion(version));
     }
 
-    private static byte[] MeshBytes(int major, int minor, byte compression = 0, byte[]? uvChannel = null, string path = "", long streamOffset = 0, long streamSize = 0, bool inlineVertices = true)
+    private static byte[] MeshBytes(int major, int minor, byte compression = 0, byte[]? uvChannel = null, string path = "", long streamOffset = 0, long streamSize = 0, bool inlineVertices = true, byte[]? channelTable = null, byte[]? vertexRows = null, byte[]? compressedBlock = null)
     {
         var bytes = new List<byte>();
         bytes.AddRange(Text("Tri"));
@@ -139,22 +265,21 @@ public class MeshReaderTests
         bytes.AddRange(Int32(6));
         bytes.AddRange([0, 0, 1, 0, 2, 0, 0, 0]);
         bytes.AddRange(U32(3));
-        bytes.AddRange(Int32(5));
-        bytes.AddRange([0, 0, 0, 3]);
-        bytes.AddRange([0, 0, 0, 0]);
-        bytes.AddRange([0, 0, 0, 0]);
-        bytes.AddRange([0, 0, 0, 0]);
-        bytes.AddRange(uvChannel ?? [0, 12, 0, 2]);
+        byte[] defaultChannels = [0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        byte[] channelBytes = channelTable ?? [.. defaultChannels, .. uvChannel ?? new byte[] { 0, 12, 0, 2 }];
+        bytes.AddRange(Int32(channelBytes.Length / 4));
+        bytes.AddRange(channelBytes);
+        byte[] rows = vertexRows ?? VertexRows();
         if (inlineVertices)
         {
-            bytes.AddRange(Int32(60));
-            bytes.AddRange(VertexRows());
+            bytes.AddRange(Int32(rows.Length));
+            bytes.AddRange(rows);
         }
         else
         {
             bytes.AddRange(Int32(0));
         }
-        bytes.AddRange(new byte[164]);
+        bytes.AddRange(compressedBlock ?? new byte[164]);
         bytes.AddRange(new byte[24]);
         bytes.AddRange(Int32(0));
         if (major >= 5)
