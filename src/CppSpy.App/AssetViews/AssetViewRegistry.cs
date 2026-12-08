@@ -20,5 +20,7 @@ public static class AssetViewRegistry
         new ReplaceTextureAction(),
         new MeshGltfAction(),
         new GameObjectGltfAction(),
+        new SaveAsNewApkAction(),
+        new SaveEditedBundleAction(),
     ];
 }

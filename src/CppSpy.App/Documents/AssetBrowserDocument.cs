@@ -55,14 +55,16 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
     private readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private readonly AssetEditSession _edits = new();
     private readonly IReadOnlySet<string> _loadedPaths;
+    private readonly string? _archivePath;
     private int _previewGeneration;
 
-    public AssetBrowserDocument(string title, AssetCatalog catalog, Func<Il2CppProgram?> program, Action<AssetRow> openHierarchy, IReadOnlySet<string> loadedPaths, MonoScriptInfo? script = null)
+    public AssetBrowserDocument(string title, AssetCatalog catalog, Func<Il2CppProgram?> program, Action<AssetRow> openHierarchy, IReadOnlySet<string> loadedPaths, MonoScriptInfo? script = null, string? archivePath = null)
     {
         _catalog = catalog;
         _program = program;
         _openHierarchy = openHierarchy;
         _loadedPaths = loadedPaths;
+        _archivePath = archivePath;
         _source = script is null ? catalog.Rows : ScriptLinks.RowsOf(catalog.Rows, script);
         _thumbLoader = new AssetThumbnails(catalog.Streams);
         Title = script is null ? title : $"{script.ClassName} assets";
@@ -147,7 +149,11 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
         {
             openClass.IsEnabled = SelectedRow() is { } selected && ScriptLinks.ScriptOfRow(selected) is not null;
             var rows = SelectedRows();
-            foreach (var (action, item) in actions) item.Visibility = rows.Count > 0 && action.CanRun(rows) ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var (action, item) in actions)
+            {
+                bool shown = action is IEditSaveAction ? _edits.Count > 0 && action.CanRun(rows) : rows.Count > 0 && action.CanRun(rows);
+                item.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+            }
         };
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuEntry("Replace from File...", async () => await ReplaceFromFileAsync()));
@@ -421,7 +427,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
     private IReadOnlyList<AssetRow> SelectedRows() => _grid.SelectedItems.Cast<AssetRow>().ToList();
 
     private AssetActionContext ActionContext() =>
-        new(Window.GetWindow(this), SelectedRows(), _catalog, _program(), _edits, text => _status.Text = text, () => { MarkRows(); ShowPreview(); });
+        new(Window.GetWindow(this), SelectedRows(), _catalog, _program(), _edits, text => _status.Text = text, () => { MarkRows(); ShowPreview(); }, _archivePath, _loadedPaths);
 
     private void ResetReferences()
     {
@@ -590,22 +596,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
         Changed(_status.Text);
     }
 
-    private async Task SaveEditsAsync()
-    {
-        if (_edits.Count == 0)
-        {
-            _status.Text = "no changes to save";
-            return;
-        }
-        var dialog = new OpenFolderDialog { Title = "Choose a folder for the edited file" };
-        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
-        string folder = dialog.FolderName;
-        _status.Text = "saving edited file...";
-        var saved = await Task.Run(() => _edits.Save(_catalog.Bundles, folder, _loadedPaths));
-        _status.Text = saved.IsOk
-            ? $"saved {string.Join(", ", saved.Value!.Select(path => Path.GetFileName(path)))} as new file(s); the input is unchanged. A package must be re-signed, so put the file into it yourself"
-            : saved.Error!;
-    }
+    private async Task SaveEditsAsync() => await AssetSaves.SaveFilesAsync(ActionContext());
 
     private async Task ExportBundlesAsync()
     {

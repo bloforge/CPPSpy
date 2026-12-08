@@ -100,7 +100,7 @@ public partial class MainWindow
         string key = script is null ? $"assets:{title}" : $"assets:{title}:{script.Namespace}.{script.ClassName}";
         OpenDoc(key, () =>
         {
-            var doc = new AssetBrowserDocument(title, catalog, () => workspace.Il2Cpp, row => OpenHierarchy(row, catalog), loaded.Paths, script);
+            var doc = new AssetBrowserDocument(title, catalog, () => workspace.Il2Cpp, row => OpenHierarchy(row, catalog), loaded.Paths, script, workspace.ArchivePath);
             doc.OpenClassRequested += OpenClassOfScript;
             return (doc, doc.Title);
         }, preview: false);

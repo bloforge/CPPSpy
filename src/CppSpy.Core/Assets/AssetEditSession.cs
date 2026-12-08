@@ -70,6 +70,21 @@ public sealed class AssetEditSession
         }
     }
 
+    public IReadOnlyList<string> ChangedBundles(IReadOnlyList<(string Name, UnityBundle Bundle)> bundles) =>
+        Plan(bundles, Path.GetTempPath(), Path.GetFileName) is { IsOk: true } planned
+            ? planned.Value!.Where(output => output.Entries is not null).Select(output => output.Source).ToList()
+            : [];
+
+    public Result<long> SaveBundle(IReadOnlyList<(string Name, UnityBundle Bundle)> bundles, string bundleName, string outputPath, CancellationToken token = default, IProgress<long>? progress = null)
+    {
+        if (_edits.Count == 0) return Result<long>.Fail("no changes to save");
+        var planned = Plan(bundles, Path.GetTempPath(), Path.GetFileName);
+        if (!planned.IsOk) return Result<long>.Fail(planned.Error!);
+        if (planned.Value!.FirstOrDefault(output => output.Entries is not null && output.Source == bundleName) is not { } target)
+            return Result<long>.Fail($"{Path.GetFileName(bundleName)} has no edited objects");
+        return BundleWriter.WriteFile(bundles[target.Bundle].Bundle, target.Entries!, outputPath, token, progress);
+    }
+
     private Result<List<Output>> Plan(IReadOnlyList<(string Name, UnityBundle Bundle)> bundles, string folder, Func<string, string> naming)
     {
         var groups = new Dictionary<SerializedFile, (string File, Dictionary<long, byte[]> Objects)>(ReferenceEqualityComparer.Instance);

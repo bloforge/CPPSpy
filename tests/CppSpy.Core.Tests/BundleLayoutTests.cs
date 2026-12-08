@@ -6,7 +6,7 @@ namespace CppSpy.Core.Tests;
 
 public class BundleLayoutTests
 {
-    private static byte[] Write(UnityBundle bundle, Dictionary<int, byte[]> replacements)
+    internal static byte[] Write(UnityBundle bundle, Dictionary<int, byte[]> replacements)
     {
         using var output = new MemoryStream();
         var result = BundleWriter.WriteTo(bundle, replacements, output, new MemoryStream());
@@ -19,7 +19,7 @@ public class BundleLayoutTests
         for (int i = width - 1; i >= 0; i--) bytes.Add((byte)(value >> (i * 8)));
     }
 
-    private static byte[] SimpleBundle()
+    internal static byte[] SimpleBundle()
     {
         var info = new List<byte>();
         info.AddRange(new byte[16]);
