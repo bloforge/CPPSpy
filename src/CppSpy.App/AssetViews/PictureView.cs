@@ -29,6 +29,7 @@ public sealed class PictureView : DockPanel, IDisposable
     ];
 
     private readonly Func<int, int, Task<Result<PictureData>>> _load;
+    private readonly Action? _openTab;
     private readonly Canvas _canvas = new() { ClipToBounds = true, Background = Brushes.Transparent };
     private readonly Grid _stage = new();
     private readonly Rectangle _backdrop = new() { Fill = Checker };
@@ -61,10 +62,11 @@ public sealed class PictureView : DockPanel, IDisposable
     private bool _moved;
     private bool _disposed;
 
-    public PictureView(PictureData data, BitmapSource bitmap, Func<int, int, Task<Result<PictureData>>> load)
+    public PictureView(PictureData data, BitmapSource bitmap, Func<int, int, Task<Result<PictureData>>> load, Action? openTab = null)
     {
         _data = data;
         _load = load;
+        _openTab = openTab;
         _image.Source = bitmap;
         _image.Stretch = Stretch.Fill;
         _stage.RenderTransform = _transform;
@@ -77,7 +79,7 @@ public sealed class PictureView : DockPanel, IDisposable
         _canvas.MouseMove += OnMouseMove;
         _canvas.MouseLeftButtonUp += OnMouseLeftUp;
         _canvas.MouseLeave += OnMouseLeave;
-        MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) Fit(); };
+        MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) OpenOrFit(); };
         var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4) };
         toolbar.Children.Add(ToolButton("fit", Fit));
         toolbar.Children.Add(ToolButton("100%", () => ZoomTo(1)));
@@ -101,6 +103,7 @@ public sealed class PictureView : DockPanel, IDisposable
         _backgroundBox.SelectedIndex = 0;
         _backgroundBox.SelectionChanged += (_, _) => _backdrop.Fill = _backgroundBox.SelectedIndex switch { 1 => Brushes.Black, 2 => Brushes.White, _ => Checker };
         toolbar.Children.Add(_backgroundBox);
+        if (openTab is not null) toolbar.Children.Add(ToolButton("open tab", openTab));
         toolbar.Children.Add(ToolButton("copy", CopyImage));
         toolbar.Children.Add(ToolButton("save png", SavePng));
         toolbar.Children.Add(_info);
@@ -319,6 +322,12 @@ public sealed class PictureView : DockPanel, IDisposable
     {
         _status = text;
         UpdateInfo();
+    }
+
+    private void OpenOrFit()
+    {
+        if (_openTab is null) Fit();
+        else _openTab();
     }
 
     private void FitIfNeeded()

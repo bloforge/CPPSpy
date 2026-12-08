@@ -18,6 +18,7 @@ public sealed class TextureViewer : IAssetViewer
         if (!picture.IsOk) return Result<FrameworkElement>.Fail(picture.Error!);
         var data = picture.Value!;
         var bitmap = await Task.Run(() => TexturePicture.Render(data, TextureChannel.Color, PictureMode.AsIs));
-        return Result<FrameworkElement>.Ok(new PictureView(data, bitmap, Load));
+        void OpenTab() => (System.Windows.Application.Current.MainWindow as MainWindow)?.OpenPicture(row, context.Shown?.Invoke() ?? new[] { row }, context.Catalog);
+        return Result<FrameworkElement>.Ok(new PictureView(data, bitmap, Load, OpenTab));
     }
 }
