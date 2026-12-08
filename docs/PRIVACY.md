@@ -24,20 +24,23 @@ The app does not read other files or your documents, and it does not list other 
 | Exports | The file or folder you choose in a save dialog or folder dialog | When you press an export command. |
 | Single-file extraction | A temporary folder, made by the .NET single-file host | When the release exe starts. The build uses `IncludeNativeLibrariesForSelfExtract`, so native libraries are unpacked to a temp folder and loaded from there. Each version gets its own folder under `%TEMP%\.net\CppSpy`. On start, CPPSpy deletes the folders of other versions, skipping any with a file in use. |
 | Video cache | `%TEMP%\CPPSpy\sunset-video.mp4` | When the sunset video wallpaper is shown. The video is copied out of the exe, because the player needs a file. |
+| Crash log | `%APPDATA%\CPPSpy\crash.log`, 1 MB at most | When an unexpected error happens. It holds the time, the error and the place in the code. The text can hold file paths. It is never sent. Help > Open Crash Log opens it. |
+| Sound and video previews | `%TEMP%\CPPSpy` | When you select a sound or video in the asset browser, because the player needs a file. The file is deleted when you select something else, and leftover sound previews older than a day are deleted the next time you select a sound. |
+| Temporary save files | `%TEMP%`, and next to the file you save | While an edited bundle or APK is written. They are deleted when the save ends. |
 | Update download | `%TEMP%\CPPSpy-update\CppSpy.exe` | When you press Update. The file is checked against the published hash before anything is replaced. |
 | Previous exe | `CppSpy.exe.old`, next to `CppSpy.exe` | When you press Update. It is deleted on the next start. |
 
 On the first start after an update, CPPSpy deletes the other, older CPPSpy exes in its own folder. It recognizes them by their version information, whatever their file name, and never touches a newer copy or a file outside that folder. A copy that is open is skipped. The status bar names what was deleted. Help > Remove Older Copies of CPPSpy... lists them at any time and moves them to the Recycle Bin if you press Yes.
 
-The exports are: C# dump, `script.json`, the IDA and Ghidra scripts, the per-script `.cs` and `.cpp` files, the build report, the anti-cheat report, the repaired `global-metadata.dat`, the patched `.so`, a function view's text, and the CFG as a `.dot` file.
+The exports are: C# dump, `script.json`, the IDA and Ghidra scripts, the per-script `.cs` and `.cpp` files, the build report, the anti-cheat report, the Unity assets and packages you save, the repaired `global-metadata.dat`, the patched `.so`, a function view's text, and the CFG as a `.dot` file.
 
-The settings file holds: the recent file list (12 paths at most), the last folder, the theme, the wallpaper path and options, the window size and whether it is maximized, the panel widths, the code font size, whether the first-run note was done, the star rating from the first-run note, whether the automatic update check is on, the release whose update popup you dismissed, whether the announcement watch is on, and a hash of the last announcement you closed. It holds no analysis results.
+The settings file holds: the recent file list (12 paths at most), the last folder, the theme, the wallpaper path and options, the window size and whether it is maximized, the panel widths, the code font size, whether the first-run note was done, the star rating from the first-run note, whether the automatic update check is on, the release whose update popup you dismissed, whether the announcement watch is on, a hash of the last announcement you closed, the colours and sound options you chose, the file that is open and whether CPPSpy closed normally, so that it can offer to reopen it. It holds no analysis results.
 
 A project file stores the full path of the opened binary (and the archive path for an APK), its SHA-256, and the metadata path. Remove it or check it before you share a project.
 
 The opened binary is never changed. Patches are made to a copy in memory. The patched file is written only when you use **Export Patched .so**, to the path you choose.
 
-CPPSpy keeps no log file and no crash report. It makes no files other than the ones in these tables.
+CPPSpy sends no crash report. It makes no files other than the ones in these tables.
 
 Two developer variables exist. `CPPSPY_SHOT` makes the app save a screenshot of its own window as a PNG to the path in the variable, then use `CPPSPY_VIEW` to pick the view. `CPPSPY_UPDATE_PREVIEW=1` shows the update popup with sample text and skips the network check, for screenshots. `CPPSPY_DEBUG` adds the full exception text to a decompiler error message. None of them is set by default.
 
