@@ -25,13 +25,11 @@ public sealed class SoundViewer : IAssetViewer
     {
         var info = AudioClipReader.Read(context.Row.Serialized, context.Row.Object);
         if (!info.IsOk) return Result<Prepared>.Fail(info.Error!);
-        var export = AudioClipReader.ToExport(info.Value!, context.Catalog.Streams);
-        if (!export.IsOk) return Result<Prepared>.Fail(export.Error!);
-        var sound = export.Value!;
-        if (sound.Extension != ".wav") return Result<Prepared>.Fail(sound.Note ?? "this clip cannot be played here");
-        var peaks = AudioWaveform.FromWave(sound.Bytes, WaveformBuckets);
+        var wave = AudioClipReader.ToWave(info.Value!, context.Catalog.Streams);
+        if (!wave.IsOk) return Result<Prepared>.Fail(wave.Error!);
+        var peaks = AudioWaveform.FromWave(wave.Value!, WaveformBuckets);
         if (!peaks.IsOk) return Result<Prepared>.Fail(peaks.Error!);
-        var written = WritePreview(sound.Bytes);
+        var written = WritePreview(wave.Value!);
         if (!written.IsOk) return Result<Prepared>.Fail(written.Error!);
         var clip = info.Value!;
         string summary = $"{clip.Name}   {clip.Channels} ch   {clip.Frequency} hz   {clip.BitsPerSample} bit";

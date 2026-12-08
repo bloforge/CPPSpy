@@ -72,6 +72,18 @@ public static class AudioClipReader
         return wav.IsOk ? Result<Export>.Ok(new Export(wav.Value!, ".wav", null)) : Result<Export>.Fail(wav.Error!);
     }
 
+    public static Result<byte[]> ToWave(Info info, IReadOnlyDictionary<string, StreamSource> streams)
+    {
+        var export = ToExport(info, streams);
+        if (!export.IsOk) return Result<byte[]>.Fail(export.Error!);
+        return export.Value!.Extension switch
+        {
+            ".wav" => Result<byte[]>.Ok(export.Value.Bytes),
+            ".ogg" => VorbisOgg.DecodeToWav(export.Value.Bytes),
+            _ => Result<byte[]>.Fail(export.Value.Note ?? "this sound cannot be decoded"),
+        };
+    }
+
     private static Result<Export> FromBank(Info info, byte[] data)
     {
         var parsed = Fsb5.Parse(data);
