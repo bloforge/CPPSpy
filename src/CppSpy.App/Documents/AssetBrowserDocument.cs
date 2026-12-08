@@ -48,6 +48,8 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
     private readonly List<DataGridColumn> _soundColumns = [];
     private readonly List<DataGridColumn> _modelColumns = [];
     private CancellationTokenSource? _statsCancel;
+    private CancellationTokenSource? _exportCancel;
+    private readonly Button _cancelExport = new() { Content = "cancel export", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(8, 2, 8, 2), Visibility = Visibility.Collapsed };
     private readonly TextBox _filter = new() { Width = 240, Margin = new Thickness(0, 0, 8, 0) };
     private readonly ComboBox _type = new() { Width = 180, Margin = new Thickness(0, 0, 8, 0) };
     private readonly ComboBox _file = new() { Width = 170, Margin = new Thickness(0, 0, 8, 0) };
@@ -111,6 +113,8 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
         toolbar.Children.Add(_thumbnailToggle);
         toolbar.Children.Add(_hierarchy);
         toolbar.Children.Add(_references);
+        DockPanel.SetDock(_cancelExport, Dock.Right);
+        toolbar.Children.Add(_cancelExport);
         toolbar.Children.Add(_export);
         toolbar.Children.Add(_status);
 
@@ -235,11 +239,13 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
         _references.Click += async (_, _) => await ToggleReferencesAsync();
         var exportMenu = new ContextMenu { PlacementTarget = _export, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
         exportMenu.Items.Add(MenuEntry("Selected as Pictures, Sounds, Models and Fonts...", async () => await ExportConvertedAsync()));
+        exportMenu.Items.Add(MenuEntry("All Shown as Pictures, Sounds, Models and Fonts...", async () => await ExportShownAsync()));
         exportMenu.Items.Add(MenuEntry("Selected as JSON...", async () => await ExportJsonAsync()));
         exportMenu.Items.Add(MenuEntry("Selected as Raw Data...", async () => await ExportSelectedAsync()));
         exportMenu.Items.Add(new Separator());
         exportMenu.Items.Add(MenuEntry("All Files in the Bundles...", async () => await ExportBundlesAsync()));
         _export.Click += (_, _) => exportMenu.IsOpen = true;
+        _cancelExport.Click += (_, _) => _exportCancel?.Cancel();
         _debounce.Tick += (_, _) => { _debounce.Stop(); ResetReferences(); ApplyFilter(); };
     }
 
@@ -739,6 +745,46 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
     }
 
     private async Task SaveEditsAsync() => await AssetSaves.SaveFilesAsync(ActionContext());
+
+    private async Task ExportShownAsync()
+    {
+        var shown = _grid.ItemsSource as IEnumerable<AssetLine> ?? [];
+        var rows = shown.Select(line => line.Row).Where(row => AssetBatchExport.FolderFor(row).Length > 0).ToList();
+        if (rows.Count == 0)
+        {
+            _status.Text = "nothing shown can be exported; pictures, sounds, models, fonts and text assets can";
+            return;
+        }
+        var dialog = new OpenFolderDialog { Title = "Choose a folder for the exported files" };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        string folder = dialog.FolderName;
+        var cancel = new CancellationTokenSource();
+        _exportCancel = cancel;
+        _export.IsEnabled = false;
+        _cancelExport.Visibility = Visibility.Visible;
+        var progress = new Progress<int>(done => _status.Text = $"exporting {done:N0} of {rows.Count:N0}...");
+        AssetBatchExport.Summary summary;
+        try
+        {
+            summary = await Task.Run(() => AssetBatchExport.Run(rows, _catalog, folder, progress, cancel.Token));
+        }
+        finally
+        {
+            _exportCancel = null;
+            cancel.Dispose();
+            _export.IsEnabled = true;
+            _cancelExport.Visibility = Visibility.Collapsed;
+        }
+        _status.Text = summary.Cancelled
+            ? $"cancelled after {summary.Attempted:N0} of {rows.Count:N0}; {summary.Written:N0} written"
+            : $"exported {summary.Written:N0} of {rows.Count:N0} object(s)";
+        if (summary.Failures.Count == 0) return;
+        _status.Text += $"; {summary.Failures.Count:N0} failed";
+        var lines = summary.Failures.Take(12).Select(failure => $"{failure.Name}: {failure.Reason}").ToList();
+        if (summary.Failures.Count > lines.Count) lines.Add($"and {summary.Failures.Count - lines.Count:N0} more");
+        if (summary.ReportPath is not null) lines.Add($"full list: {PathDisplay.Mask(summary.ReportPath)}");
+        MessageBox.Show(Window.GetWindow(this), string.Join("\n", lines), "Some objects were not exported", MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
 
     private async Task ExportBundlesAsync()
     {

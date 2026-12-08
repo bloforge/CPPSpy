@@ -32,6 +32,12 @@ public static class AssetExporter
     public static Result<int> ExportConverted(IReadOnlyList<AssetRow> rows, string folder, IReadOnlyDictionary<string, StreamSource> streams) =>
         WriteAll(rows, folder, row => Convert(row, streams));
 
+    public static Result<(byte[] Bytes, string Extension)> ConvertOne(AssetRow row, IReadOnlyDictionary<string, StreamSource> streams)
+    {
+        var output = Convert(row, streams);
+        return output.IsOk ? Result<(byte[], string)>.Ok((output.Value!.Bytes, output.Value.Extension)) : Result<(byte[], string)>.Fail(output.Error!);
+    }
+
     private static Result<Output> Convert(AssetRow row, IReadOnlyDictionary<string, StreamSource> streams)
     {
         switch (row.TypeName)
