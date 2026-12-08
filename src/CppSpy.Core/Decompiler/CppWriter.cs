@@ -10,6 +10,8 @@ public sealed class CppWriter
     private readonly Il2CppModel _m;
     private SourceBuilder _sb = new();
 
+    public Func<int, IReadOnlyDictionary<string, string>>? ParameterRenames { get; init; }
+
     public CppWriter(Il2CppProgram program, MethodDecompiler decompiler)
     {
         _p = program;
@@ -169,12 +171,15 @@ public sealed class CppWriter
             if (_p.Types[signature.DeclaringType].IsValueType) _sb.Write("*");
             _sb.Write(" __this");
         }
+        var renames = ParameterRenames?.Invoke(methodInfo.Index);
         foreach (var parameter in signature.Params)
         {
             Sep();
             CppNames.WriteType(_sb, _p, parameter.Type);
             if (parameter.ByRef) _sb.Write("*");
-            _sb.Write(" " + Il2CppLowering.Sanitize(parameter.Name));
+            string shown = renames is not null && renames.TryGetValue(parameter.Name, out var renamed) ? renamed : parameter.Name;
+            _sb.Write(" ");
+            _sb.Ref(Il2CppLowering.Sanitize(shown), RefKind.Variable, methodInfo.Index, parameter.Name);
         }
         Sep();
         _sb.Write("const RuntimeMethod* method");
@@ -186,6 +191,6 @@ public sealed class CppWriter
             return;
         }
         _sb.Line();
-        if (!includeBodies || !_dec.WriteBodyCpp(methodInfo, _sb)) _sb.Line("{ }");
+        if (!includeBodies || !_dec.WriteBodyCpp(methodInfo, _sb, renameParameters: ParameterRenames is not null)) _sb.Line("{ }");
     }
 }

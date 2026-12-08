@@ -153,14 +153,14 @@ public sealed class MethodDecompiler
         return true;
     }
 
-    public bool WriteBodyCpp(MethodInfo method, SourceBuilder builder)
+    public bool WriteBodyCpp(MethodInfo method, SourceBuilder builder, bool renameParameters = false)
     {
         if (method.Address == 0) return false;
         if (IsDelegateBoilerplate(method)) { Stub(builder, "implemented by the runtime (delegate member)"); return true; }
         if (WriteStateMachineHeader(ref method, builder, false)) return true;
         var cached = Get(method.Index);
         if (cached.Ctx is null || cached.Nodes is null) { Stub(builder, "cannot decompile: " + cached.Error); return true; }
-        try { new BodyEmitter(cached.Ctx, null, builder, cpp: true, renames: Renames.ForMethod(method.Index)).WriteBody(cached.Nodes); }
+        try { new BodyEmitter(cached.Ctx, null, builder, cpp: true, renames: Renames.ForMethod(method.Index), renameParameters: renameParameters).WriteBody(cached.Nodes); }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException or NullReferenceException or InvalidCastException)
         {
             Stub(builder, "cannot write the body: " + exception.Message);

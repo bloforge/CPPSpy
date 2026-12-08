@@ -115,7 +115,7 @@ public partial class ScriptDocument : UserControl, IDocumentView
                 try
                 {
                     var cs = writer.WriteType(TypeDef);
-                    var cpp = new CppWriter(program, decompiler).WriteType(TypeDef);
+                    var cpp = new CppWriter(program, decompiler) { ParameterRenames = _ws.VariableRenamesFor }.WriteType(TypeDef);
                     return (cs, cpp);
                 }
                 finally { decompiler.EndDocument(); }

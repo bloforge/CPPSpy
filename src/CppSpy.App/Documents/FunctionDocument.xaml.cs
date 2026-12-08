@@ -250,7 +250,7 @@ public partial class FunctionDocument : UserControl, IDocumentView
         {
             var doc = await Task.Run(() =>
             {
-                if (managed is { } method) return new CppWriter(program, decompiler).WriteMethod(method.Index);
+                if (managed is { } method) return new CppWriter(program, decompiler) { ParameterRenames = _ws.VariableRenamesFor }.WriteMethod(method.Index);
                 var builder = new SourceBuilder();
                 builder.Line($"// {function.DisplayName}   0x{function.Addr:X}  {function.Size} bytes");
                 decompiler.WriteNativeCpp(function, builder);
