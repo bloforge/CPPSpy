@@ -15,7 +15,11 @@ namespace CppSpy.App;
 public partial class App : Application
 {
     private readonly HashSet<string> _seenCrashes = new(StringComparer.Ordinal);
+    private readonly Queue<DateTime> _recentCrashes = new();
+    private string? _recentCrashKey;
     private bool _showingCrash;
+    private static readonly TimeSpan RepeatWindow = TimeSpan.FromSeconds(5);
+    private const int RepeatLimit = 20;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -31,11 +35,30 @@ public partial class App : Application
         Environment.Exit(RunCommandLine(parsed));
     }
 
+    private bool CountRepeat(string key)
+    {
+        var now = DateTime.UtcNow;
+        if (key != _recentCrashKey)
+        {
+            _recentCrashKey = key;
+            _recentCrashes.Clear();
+        }
+        _recentCrashes.Enqueue(now);
+        while (_recentCrashes.Count > 0 && now - _recentCrashes.Peek() > RepeatWindow) _recentCrashes.Dequeue();
+        return _recentCrashes.Count >= RepeatLimit;
+    }
+
     private void OnDispatcherException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         e.Handled = true;
         string key = $"{e.Exception.GetType().FullName}:{e.Exception.Message}";
-        if (!_seenCrashes.Add(key)) return;
+        if (CountRepeat(key) && MainWindow is MainWindow window)
+        {
+            _recentCrashes.Clear();
+            window.CloseTabAfterRepeatedError();
+        }
+        bool first = _seenCrashes.Add(key);
+        if (!first) return;
         string details = CrashLog.Write("ui thread", e.Exception);
         if (_showingCrash) return;
         _showingCrash = true;

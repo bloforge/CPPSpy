@@ -225,6 +225,7 @@
                         <MenuItem Command="{x:Static local:AppCommands.Announcements}"/>
                         <MenuItem x:Name="AnnouncementsWatchMenu" Header="Watch for announcements" IsCheckable="True" IsChecked="True" Click="OnToggleAnnouncementsWatch"/>
                     </MenuItem>
+                    <MenuItem Command="{x:Static local:AppCommands.OpenCrashLog}"/>
                     <Separator/>
                     <MenuItem Header="_About" Click="OnAbout"/>
                 </MenuItem>

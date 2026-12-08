@@ -97,4 +97,5 @@ public static class AppCommands
     public static readonly RoutedUICommand CheckForUpdates = Make("Check for updates", nameof(CheckForUpdates));
     public static readonly RoutedUICommand RemoveOldCopies = Make("Remove Older Copies of CPPSpy...", nameof(RemoveOldCopies));
     public static readonly RoutedUICommand Announcements = Make("Announcements...", nameof(Announcements));
+    public static readonly RoutedUICommand OpenCrashLog = Make("Open Crash Log", nameof(OpenCrashLog));
 }

@@ -225,6 +225,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.CheckForUpdates, async () => await CheckForUpdatesNowAsync(), () => CanCheckForUpdates);
         Bind(AppCommands.RemoveOldCopies, OfferToRemoveOldCopies);
         Bind(AppCommands.Announcements, async () => await ShowAnnouncementsNowAsync(), () => true);
+        Bind(AppCommands.OpenCrashLog, OpenCrashLog, () => true);
     }
 
     private async Task OpenBinaryDialogAsync()
@@ -327,6 +328,30 @@ public partial class MainWindow : Window
     public void ReportBackgroundFailure(string message)
     {
         SetBusy(false, $"background task failed: {message}");
+    }
+
+    public void CloseTabAfterRepeatedError()
+    {
+        CloseCurrentTab();
+        StatusState.Text = "closed the tab after the same error repeated";
+    }
+
+    private void OpenCrashLog()
+    {
+        string path = CrashLog.FilePath;
+        if (!File.Exists(path))
+        {
+            StatusState.Text = "no crash log yet";
+            return;
+        }
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            StatusState.Text = $"cannot open {PathDisplay.Mask(path)}";
+        }
     }
 
     private void SetBusy(bool busy, string state)
