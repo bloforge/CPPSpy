@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using CppSpy.App.Dialogs;
 using CppSpy.App.Services;
 using CppSpy.Core.Il2Cpp;
 using ICSharpCode.AvalonEdit.Document;
@@ -138,6 +139,11 @@ public partial class CodeView : UserControl
             e.Handled = true;
             RequestRename(variable);
         }
+        else if (e.Key == Key.G && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            GoToLine();
+        }
         else if (e.Key == Key.OemPlus && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { CodeFontSize += 1; e.Handled = true; }
         else if (e.Key == Key.OemMinus && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { CodeFontSize -= 1; e.Handled = true; }
         else if (e.Key == Key.D0 && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { CodeFontSize = 13; e.Handled = true; }
@@ -153,6 +159,15 @@ public partial class CodeView : UserControl
         var item = new MenuItem { Header = "Rename Variable..." };
         item.Click += (_, _) => RequestRename(reference);
         Editor.ContextMenu = new ContextMenu { Items = { item } };
+    }
+
+    private void GoToLine()
+    {
+        int lines = Editor.Document.LineCount;
+        string? text = InputDialog.Ask(Window.GetWindow(this), "Go to Line", $"line number (1 to {lines}):", "", null,
+            value => CodeLine.Parse(value, lines).Error);
+        if (text is null || CodeLine.Parse(text, lines) is not { IsOk: true, Value: { } line }) return;
+        ScrollToOffset(Editor.Document.GetLineByNumber(line).Offset);
     }
 
     private void RequestRename(CodeRef reference)
