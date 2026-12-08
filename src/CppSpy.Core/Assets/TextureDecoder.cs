@@ -31,6 +31,13 @@ internal static class TextureDecoder
     private const int Rg32Format = 72;
     private const int Rgb48Format = 73;
     private const int Rgba64Format = 74;
+    private const int RHalfFormat = 15;
+    private const int RgHalfFormat = 16;
+    private const int RFloatFormat = 18;
+    private const int RgFloatFormat = 19;
+    private const int Rgb9e5Format = 22;
+    private const int RgbFloatFormat = 23;
+    private const int RgbaFloatFormat = 20;
 
     private static readonly Dictionary<int, (int BytesPerPixel, int[] Source)> Layouts = new()
     {
@@ -109,6 +116,13 @@ internal static class TextureDecoder
             case Rg32Format: return IntegerFormatDecoder.Rg32(texture.Width, texture.Height, data);
             case Rgb48Format: return IntegerFormatDecoder.Rgb48(texture.Width, texture.Height, data);
             case Rgba64Format: return IntegerFormatDecoder.Rgba64(texture.Width, texture.Height, data);
+            case RHalfFormat: return FloatFormatDecoder.RHalf(texture.Width, texture.Height, data);
+            case RgHalfFormat: return FloatFormatDecoder.RgHalf(texture.Width, texture.Height, data);
+            case RFloatFormat: return FloatFormatDecoder.RFloat(texture.Width, texture.Height, data);
+            case RgFloatFormat: return FloatFormatDecoder.RgFloat(texture.Width, texture.Height, data);
+            case RgbFloatFormat: return FloatFormatDecoder.RgbFloat(texture.Width, texture.Height, data);
+            case RgbaFloatFormat: return FloatFormatDecoder.RgbaFloat(texture.Width, texture.Height, data);
+            case Rgb9e5Format: return FloatFormatDecoder.Rgb9e5(texture.Width, texture.Height, data);
         }
         if (AstcBlockSize(texture.Format) is { } block) return AstcDecoder.Decode(texture.Width, texture.Height, block, block, data);
         if (!Layouts.TryGetValue(texture.Format, out var layout))
