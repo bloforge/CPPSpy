@@ -18,5 +18,6 @@ public static class AssetViewRegistry
         new FindMaterialsAction(),
         new SpriteExportAction(),
         new ReplaceTextureAction(),
+        new MeshGltfAction(),
     ];
 }
