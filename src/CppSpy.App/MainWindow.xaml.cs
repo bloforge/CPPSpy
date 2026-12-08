@@ -41,6 +41,7 @@ public partial class MainWindow : Window
             WallpaperVideo.Play();
         };
         WallpaperVideo.MediaOpened += (_, _) => Glass.Capture(Backdrop, this);
+        WallpaperVideo.MediaFailed += (_, _) => StatusState.Text = "could not play the wallpaper video";
         WindowChrome.SetWindowChrome(this, new WindowChrome
         {
             CaptionHeight = 32,
@@ -624,18 +625,23 @@ public partial class MainWindow : Window
         Stars.Tint = theme.StarColor;
         foreach (var item in BackgroundMenu.Items.OfType<MenuItem>().SelectMany(group => group.Items.OfType<MenuItem>()))
             item.IsChecked = (string)item.Tag == theme.Name;
-        if (_settings.Wallpaper is not { } custom || !ApplyWallpaper(custom))
+        if (_settings.Wallpaper is { } custom)
         {
+            if (ApplyWallpaper(custom)) return;
             _settings.Wallpaper = null;
-            ApplyWallpaper(theme.Source);
+            _settings.Save();
+            StatusState.Text = $"{Path.GetFileName(custom)} is missing, showing {theme.Name}";
         }
+        ApplyWallpaper(theme.Source);
     }
 
     private bool ApplyWallpaper(string path)
     {
+        bool packed = path.StartsWith("pack://", StringComparison.OrdinalIgnoreCase);
+        if (!packed && !File.Exists(path)) return false;
         if (Path.GetExtension(path).Equals(".mp4", StringComparison.OrdinalIgnoreCase))
         {
-            if (path.StartsWith("pack://", StringComparison.OrdinalIgnoreCase))
+            if (packed)
             {
                 var cached = VideoCache.Extract(path);
                 if (cached is null) return false;

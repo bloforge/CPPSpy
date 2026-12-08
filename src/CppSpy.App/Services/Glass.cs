@@ -30,6 +30,8 @@ public static class Glass
 
     public static void Track(Border border) => Borders.Add(border);
 
+    public static void Untrack(Border border) => Borders.Remove(border);
+
     public static void Capture(FrameworkElement backdrop, Window owner)
     {
         backdrop.UpdateLayout();
