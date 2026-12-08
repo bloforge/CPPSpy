@@ -17,7 +17,7 @@ public sealed class TextureViewer : IAssetViewer
         var picture = await Load(0, 0);
         if (!picture.IsOk) return Result<FrameworkElement>.Fail(picture.Error!);
         var data = picture.Value!;
-        var bitmap = await Task.Run(() => TexturePicture.Render(data, TextureChannel.Color));
+        var bitmap = await Task.Run(() => TexturePicture.Render(data, TextureChannel.Color, PictureMode.AsIs));
         return Result<FrameworkElement>.Ok(new PictureView(data, bitmap, Load));
     }
 }

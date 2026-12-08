@@ -20,9 +20,16 @@ public static class TexturePicture
         return Result<PictureData>.Ok(new PictureData(row.Name, texture.Width, texture.Height, info.Format, info.MipCount, info.ImageCount, row.TypeName == "Cubemap", texture.Rgba));
     }
 
-    public static BitmapSource Render(PictureData data, TextureChannel channel)
+    public static BitmapSource Render(PictureData data, TextureChannel channel, PictureMode mode)
     {
-        byte[] bgra = TextureChannels.ToBgra(TextureChannels.Select(data.Rgba, channel));
+        byte[] source = mode switch
+        {
+            PictureMode.NoAlpha => NormalMaps.Opaque(data.Rgba),
+            PictureMode.NormalRedGreen => NormalMaps.Rebuild(data.Rgba, NormalLayout.RedGreen),
+            PictureMode.NormalAlphaGreen => NormalMaps.Rebuild(data.Rgba, NormalLayout.AlphaGreen),
+            _ => data.Rgba,
+        };
+        byte[] bgra = TextureChannels.ToBgra(TextureChannels.Select(source, channel));
         var bitmap = BitmapSource.Create(data.Width, data.Height, 96, 96, PixelFormats.Bgra32, null, bgra, data.Width * 4);
         bitmap.Freeze();
         return bitmap;

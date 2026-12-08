@@ -31,7 +31,7 @@ public static class MeshTextured
         if (!images.TryGetValue(key, out var image))
         {
             var picture = TexturePicture.Decode(texture, catalog.Streams);
-            image = picture.IsOk ? TexturePicture.Render(picture.Value!, TextureChannel.Color) : null;
+            image = picture.IsOk ? TexturePicture.Render(picture.Value!, TextureChannel.Color, PictureMode.AsIs) : null;
             images[key] = image;
         }
         return image is null ? null : new SubMaterial(image, slot.Scale.X, slot.Scale.Y, slot.Offset.X, slot.Offset.Y);

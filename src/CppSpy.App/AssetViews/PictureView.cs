@@ -39,9 +39,13 @@ public sealed class PictureView : DockPanel, IDisposable
     private readonly ComboBox _mipBox = new() { Width = 80, Margin = new Thickness(0, 0, 4, 0), Visibility = Visibility.Collapsed };
     private readonly ComboBox _layerBox = new() { Width = 80, Margin = new Thickness(0, 0, 4, 0), Visibility = Visibility.Collapsed };
     private readonly TextBlock _pixel = new() { Margin = new Thickness(8, 2, 8, 4), FontFamily = new FontFamily("Consolas") };
+    private readonly ComboBox _viewBox = new() { Width = 110, Margin = new Thickness(0, 0, 4, 0) };
+    private readonly ComboBox _backgroundBox = new() { Width = 90, Margin = new Thickness(0, 0, 4, 0) };
     private readonly ToggleButton _crossToggle = new() { Content = "cross", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 4, 0), Visibility = Visibility.Collapsed };
     private PictureData _data;
     private TextureChannel _channel = TextureChannel.Color;
+    private PictureMode _mode = PictureMode.AsIs;
+    private NormalLayout _normal;
     private int _layer;
     private int _mip;
     private bool _cross;
@@ -89,6 +93,14 @@ public sealed class PictureView : DockPanel, IDisposable
         toolbar.Children.Add(_mipBox);
         toolbar.Children.Add(_layerBox);
         toolbar.Children.Add(_crossToggle);
+        foreach (var item in new[] { "as is", "no alpha", "normal rg", "normal ag" }) _viewBox.Items.Add(item);
+        _viewBox.SelectedIndex = 0;
+        _viewBox.SelectionChanged += (_, _) => ChooseMode((PictureMode)_viewBox.SelectedIndex);
+        toolbar.Children.Add(_viewBox);
+        foreach (var item in new[] { "checker", "black", "white" }) _backgroundBox.Items.Add(item);
+        _backgroundBox.SelectedIndex = 0;
+        _backgroundBox.SelectionChanged += (_, _) => _backdrop.Fill = _backgroundBox.SelectedIndex switch { 1 => Brushes.Black, 2 => Brushes.White, _ => Checker };
+        toolbar.Children.Add(_backgroundBox);
         toolbar.Children.Add(ToolButton("copy", CopyImage));
         toolbar.Children.Add(ToolButton("save png", SavePng));
         toolbar.Children.Add(_info);
@@ -98,6 +110,7 @@ public sealed class PictureView : DockPanel, IDisposable
         Children.Add(_pixel);
         Children.Add(_canvas);
         SetupLevels();
+        _normal = NormalMaps.Detect(data.Rgba);
         ShowBitmap(bitmap, data);
     }
 
@@ -177,6 +190,12 @@ public sealed class PictureView : DockPanel, IDisposable
         Refresh(true);
     }
 
+    private void ChooseMode(PictureMode mode)
+    {
+        _mode = mode;
+        Refresh(false);
+    }
+
     private void ShowChannel(TextureChannel channel)
     {
         _channel = channel;
@@ -197,10 +216,12 @@ public sealed class PictureView : DockPanel, IDisposable
                 return;
             }
             _data = loaded.Value!;
+            _normal = NormalMaps.Detect(_data.Rgba);
         }
         var data = _data;
         var channel = _channel;
-        var bitmap = await Task.Run(() => TexturePicture.Render(data, channel));
+        var mode = _mode;
+        var bitmap = await Task.Run(() => TexturePicture.Render(data, channel, mode));
         if (generation != _generation || _disposed) return;
         ShowBitmap(bitmap, data);
     }
@@ -342,6 +363,7 @@ public sealed class PictureView : DockPanel, IDisposable
     private void UpdateInfo()
     {
         string text = $"{_data.Width} x {_data.Height} px    {TextureFormatLabel.Name(_data.Format)}    mip levels {_data.MipCount}    {_scale * 100:0.#}%";
+        if (_normal != NormalLayout.None) text += _normal == NormalLayout.RedGreen ? "    normal map rg" : "    normal map ag";
         _info.Text = _status.Length == 0 ? text : text + "    " + _status;
     }
 
