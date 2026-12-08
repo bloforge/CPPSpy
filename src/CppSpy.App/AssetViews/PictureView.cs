@@ -38,6 +38,7 @@ public sealed class PictureView : DockPanel, IDisposable
     private readonly List<ToggleButton> _channels = [];
     private readonly ComboBox _mipBox = new() { Width = 80, Margin = new Thickness(0, 0, 4, 0), Visibility = Visibility.Collapsed };
     private readonly ComboBox _layerBox = new() { Width = 80, Margin = new Thickness(0, 0, 4, 0), Visibility = Visibility.Collapsed };
+    private readonly TextBlock _pixel = new() { Margin = new Thickness(8, 2, 8, 4), FontFamily = new FontFamily("Consolas") };
     private readonly ToggleButton _crossToggle = new() { Content = "cross", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 4, 0), Visibility = Visibility.Collapsed };
     private PictureData _data;
     private TextureChannel _channel = TextureChannel.Color;
@@ -53,6 +54,7 @@ public sealed class PictureView : DockPanel, IDisposable
     private int _generation;
     private string _status = string.Empty;
     private Point _dragStart;
+    private bool _moved;
     private bool _disposed;
 
     public PictureView(PictureData data, BitmapSource bitmap, Func<int, int, Task<Result<PictureData>>> load)
@@ -69,8 +71,8 @@ public sealed class PictureView : DockPanel, IDisposable
         _canvas.MouseWheel += OnMouseWheel;
         _canvas.MouseLeftButtonDown += OnMouseDown;
         _canvas.MouseMove += OnMouseMove;
-        _canvas.MouseLeftButtonUp += OnMouseUp;
-        _canvas.MouseLeave += OnMouseUp;
+        _canvas.MouseLeftButtonUp += OnMouseLeftUp;
+        _canvas.MouseLeave += OnMouseLeave;
         MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) Fit(); };
         var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4) };
         toolbar.Children.Add(ToolButton("fit", Fit));
@@ -92,6 +94,8 @@ public sealed class PictureView : DockPanel, IDisposable
         toolbar.Children.Add(_info);
         DockPanel.SetDock(toolbar, Dock.Top);
         Children.Add(toolbar);
+        DockPanel.SetDock(_pixel, Dock.Bottom);
+        Children.Add(_pixel);
         Children.Add(_canvas);
         SetupLevels();
         ShowBitmap(bitmap, data);
@@ -352,21 +356,71 @@ public sealed class PictureView : DockPanel, IDisposable
     {
         if (e.ClickCount != 1) return;
         _dragStart = e.GetPosition(_canvas);
+        _moved = false;
         _canvas.CaptureMouse();
         _canvas.Cursor = Cursors.SizeAll;
     }
 
     private void OnMouseMove(object sender, MouseEventArgs e)
     {
-        if (!_canvas.IsMouseCaptured) return;
         var now = e.GetPosition(_canvas);
+        if (!_canvas.IsMouseCaptured)
+        {
+            ShowPixel(now);
+            return;
+        }
+        if (Math.Abs(now.X - _dragStart.X) + Math.Abs(now.Y - _dragStart.Y) > 4) _moved = true;
         Place(_scale, _offsetX + now.X - _dragStart.X, _offsetY + now.Y - _dragStart.Y);
         _dragStart = now;
     }
 
-    private void OnMouseUp(object sender, MouseEventArgs e)
+    private void OnMouseLeftUp(object sender, MouseButtonEventArgs e)
+    {
+        bool click = _canvas.IsMouseCaptured && !_moved;
+        if (_canvas.IsMouseCaptured) _canvas.ReleaseMouseCapture();
+        _canvas.Cursor = null;
+        if (click) CopyPixel(e.GetPosition(_canvas));
+    }
+
+    private void OnMouseLeave(object sender, MouseEventArgs e)
     {
         if (_canvas.IsMouseCaptured) _canvas.ReleaseMouseCapture();
         _canvas.Cursor = null;
+        _pixel.Text = string.Empty;
+    }
+
+    private (int X, int Y, int Index)? PixelAt(Point point)
+    {
+        if (!_fitted || _scale <= 0) return null;
+        int x = (int)Math.Floor((point.X - _offsetX) / _scale);
+        int y = (int)Math.Floor((point.Y - _offsetY) / _scale);
+        return PixelProbe.Index(_data.Width, _data.Height, x, y) is { } index ? (x, y, index) : null;
+    }
+
+    private void ShowPixel(Point point)
+    {
+        if (PixelAt(point) is not { } pixel)
+        {
+            _pixel.Text = string.Empty;
+            return;
+        }
+        var rgba = _data.Rgba;
+        int i = pixel.Index;
+        _pixel.Text = $"x {pixel.X}  y {pixel.Y}  {PixelProbe.Hex(rgba, i)}  r {rgba[i]}  g {rgba[i + 1]}  b {rgba[i + 2]}  a {rgba[i + 3]}    click to copy the hex value";
+    }
+
+    private void CopyPixel(Point point)
+    {
+        if (PixelAt(point) is not { } pixel) return;
+        string hex = PixelProbe.Hex(_data.Rgba, pixel.Index);
+        try
+        {
+            Clipboard.SetText(hex);
+            SetStatus($"copied {hex}");
+        }
+        catch (Exception exception) when (exception is ExternalException)
+        {
+            SetStatus("failed to copy to clipboard");
+        }
     }
 }
