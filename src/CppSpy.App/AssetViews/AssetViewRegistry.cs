@@ -27,9 +27,11 @@ public static class AssetViewRegistry
         new ReplaceTextureAction(),
         new ReplaceSoundAction(),
         new MeshGltfAction(),
-        new GameObjectGltfAction(),
         new SaveAsNewApkAction(),
         new SaveEditedBundleAction(),
         new PictureExportAction(),
+        new GltfSceneAction(),
+        new GltfSelectionAction(false),
+        new GltfSelectionAction(true),
     ];
 }

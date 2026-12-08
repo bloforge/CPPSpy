@@ -15,21 +15,25 @@ public static class GltfTreeBuilder
     private const int MaxDepth = 256;
     private const int PointerSize = 12;
     public const int DefaultTextureSide = 2048;
+    public const int DefaultMaxNodes = MaxNodes;
 
     public static Result<Export> Build(AssetCatalog catalog, AssetRow root, int maxTextureSide = DefaultTextureSide, CancellationToken token = default) =>
         Build(catalog, [root], maxTextureSide, token);
 
-    public static Result<Export> Build(AssetCatalog catalog, IReadOnlyList<AssetRow> roots, int maxTextureSide = DefaultTextureSide, CancellationToken token = default)
+    public static Result<Export> Build(AssetCatalog catalog, IReadOnlyList<AssetRow> roots, int maxTextureSide = DefaultTextureSide, CancellationToken token = default,
+        IProgress<string>? progress = null, int maxNodes = MaxNodes)
     {
         if (roots.Count == 0) return Result<Export>.Fail("no objects selected");
-        var builder = new Builder(FileIndex(catalog), catalog.Streams, new GltfImages(catalog.Streams, maxTextureSide), token);
-        foreach (var root in roots)
+        var builder = new Builder(FileIndex(catalog), catalog.Streams, new GltfImages(catalog.Streams, maxTextureSide), maxNodes, token);
+        for (int i = 0; i < roots.Count; i++)
         {
+            var root = roots[i];
+            progress?.Report($"reading object {i + 1:N0} of {roots.Count:N0}");
             if (root.Object.ClassId != GameObjectClassId) return Result<Export>.Fail("object is not a GameObject");
             var transform = TransformOf(root.Serialized, root.Object);
             if (!transform.IsOk) return Result<Export>.Fail(transform.Error!);
             if (builder.NodeFor(root.Serialized, transform.Value!, 0) is { } index && !builder.Roots.Contains(index)) builder.Roots.Add(index);
-            if (builder.Overflowed) return Result<Export>.Fail($"game object tree has more than {MaxNodes:N0} objects");
+            if (builder.Overflowed) return Result<Export>.Fail($"game object tree has more than {maxNodes:N0} objects");
         }
         if (builder.Roots.Count == 0) return Result<Export>.Fail("game object has no readable transform");
         var scene = new GltfScene(builder.Nodes, builder.Roots, builder.Meshes, builder.Materials, builder.Images.Items, builder.Skins);
@@ -92,7 +96,7 @@ public static class GltfTreeBuilder
 
     private sealed record Target(SerializedFile MeshFile, SerializedObject Mesh, SerializedFile RendererFile, IReadOnlyList<ObjectPointer> Materials, IReadOnlyList<ObjectPointer> Bones);
 
-    private sealed class Builder(Dictionary<string, SerializedFile> files, IReadOnlyDictionary<string, StreamSource> streams, GltfImages images, CancellationToken token)
+    private sealed class Builder(Dictionary<string, SerializedFile> files, IReadOnlyDictionary<string, StreamSource> streams, GltfImages images, int maxNodes, CancellationToken token)
     {
         private readonly Dictionary<(SerializedFile, long), Geometry?> _geometry = [];
         private readonly Dictionary<(SerializedFile, long), int?> _materials = [];
@@ -127,7 +131,7 @@ public static class GltfTreeBuilder
         {
             token.ThrowIfCancellationRequested();
             if (depth > MaxDepth || !_visited.Add((file, transformObject.PathId))) return null;
-            if (Nodes.Count >= MaxNodes)
+            if (Nodes.Count >= maxNodes)
             {
                 Overflowed = true;
                 return null;
