@@ -16,7 +16,8 @@
         <SolidColorBrush x:Key="ThemeSurfaceBrush" Color="#F01A1D22"/>
         <SolidColorBrush x:Key="ThemePanelBrush" Color="#40000000"/>
         <SolidColorBrush x:Key="ThemeOverlayBrush" Color="#99000000"/>
-        <SolidColorBrush x:Key="ThemeSelectionBrush" Color="#4D3B82D6"/>
+        <SolidColorBrush x:Key="ThemeSelectionBrush" Color="#4D4C9EEB"/>
+        <SolidColorBrush x:Key="ThemeAccentBrush" Color="#FF4C9EEB"/>
         <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Courier New</FontFamily>
         <local:BoolToHiddenConverter x:Key="BoolToHidden"/>
         <BooleanToVisibilityConverter x:Key="BoolToCollapsed"/>
@@ -67,6 +68,9 @@
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Shade" Property="Background" Value="{DynamicResource ThemeControlPressedBrush}"/>
                             </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
+                            </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.5"/>
                             </Trigger>
@@ -74,6 +78,10 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+
+        <Style TargetType="ProgressBar">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}"/>
         </Style>
 
         <Style TargetType="ToggleButton">
@@ -99,7 +107,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Shade" Property="Background" Value="{DynamicResource ThemeControlPressedBrush}"/>
+                                <Setter TargetName="Shade" Property="Background" Value="{DynamicResource ThemeSelectionBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Shade" Property="Background" Value="{DynamicResource ThemeControlHoverBrush}"/>

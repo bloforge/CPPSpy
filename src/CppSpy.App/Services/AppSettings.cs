@@ -25,6 +25,7 @@ public sealed class AppSettings
     public bool WallpaperBlur { get; set; } = true;
     public int WallpaperIntensity { get; set; } = 100;
     public string? StarColor { get; set; }
+    public string? Accent { get; set; }
     public bool FirstRunDone { get; set; }
     public int Rating { get; set; }
     public bool CheckForAnnouncements { get; set; } = true;

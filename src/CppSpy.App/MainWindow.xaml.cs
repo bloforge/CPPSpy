@@ -96,6 +96,7 @@ public partial class MainWindow : Window
         ApplyThemeSetting(_settings.Theme);
         BuildBackgroundMenu();
         BuildStarMenu();
+        BuildAccentMenu();
         ApplyBackground();
         if (_settings.FirstRunDone) FirstRun.Visibility = Visibility.Collapsed;
         else ShowFirstRunPage();
@@ -582,7 +583,7 @@ public partial class MainWindow : Window
         ThemeLight.IsChecked = mode == "Light";
         ThemeDark.IsChecked = mode == "Dark";
         Application.Current.ThemeMode = mode == "Light" ? ThemeMode.Light : mode == "Dark" ? ThemeMode.Dark : ThemeMode.System;
-        ThemePalette.Apply(ThemePalette.IsDark(Application.Current.ThemeMode));
+        ThemePalette.Apply(ThemePalette.IsDark(Application.Current.ThemeMode), AccentColor());
     }
 
     private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -630,9 +631,78 @@ public partial class MainWindow : Window
     private void ApplyStars()
     {
         var theme = PremadeThemes.Find(_settings.BackgroundTheme);
-        Stars.Tint = PremadeThemes.ParseStarColor(_settings.StarColor) ?? theme.StarColor;
+        Stars.Tint = PremadeThemes.ParseColor(_settings.StarColor) ?? theme.StarColor;
         foreach (var item in StarMenu.Items.OfType<MenuItem>())
             item.IsChecked = (string)item.Tag == (_settings.StarColor ?? "");
+    }
+
+    private Color AccentColor() => PremadeThemes.ParseColor(_settings.Accent) ?? ThemePalette.DefaultAccent;
+
+    private void BuildAccentMenu()
+    {
+        AddAccentItem("Default", "");
+        foreach (var (name, hex) in ThemePalette.AccentPresets) AddAccentItem(name, hex);
+        AccentMenu.Items.Add(new Separator());
+        AddAccentItem("From Background", "background");
+        AddAccentItem("Custom...", "custom");
+        ApplyAccent();
+    }
+
+    private void AddAccentItem(string header, string tag)
+    {
+        var item = new MenuItem { Header = header, Tag = tag, IsCheckable = tag is not ("background" or "custom") };
+        item.Click += OnAccentColor;
+        AccentMenu.Items.Add(item);
+    }
+
+    private void OnAccentColor(object sender, RoutedEventArgs e)
+    {
+        switch ((string)((MenuItem)sender).Tag)
+        {
+            case "background":
+                _ = SetAccentFromBackgroundAsync();
+                break;
+            case "custom":
+                AskCustomAccent();
+                break;
+            case var hex:
+                SetAccent(hex);
+                break;
+        }
+    }
+
+    private async Task SetAccentFromBackgroundAsync()
+    {
+        string source = _settings.Wallpaper ?? PremadeThemes.Find(_settings.BackgroundTheme).ThumbSource;
+        var color = await AccentPicker.FromPictureAsync(source);
+        if (color is not { } picked)
+        {
+            StatusState.Text = "no picture to take a colour from";
+            return;
+        }
+        SetAccent(AccentPicker.ToHex(picked));
+    }
+
+    private void AskCustomAccent()
+    {
+        var hex = InputDialog.Ask(this, "Accent Colour", "hex colour", _settings.Accent ?? ThemePalette.AccentPresets[0].Hex,
+            "for example #4C9EEB", text => PremadeThemes.ParseColor(text.Trim()) is null ? "use a hex colour like #4C9EEB" : null);
+        if (hex is null) return;
+        SetAccent(hex.Trim());
+    }
+
+    private void SetAccent(string hex)
+    {
+        _settings.Accent = hex.Length == 0 ? null : hex;
+        _settings.Save();
+        ApplyAccent();
+    }
+
+    private void ApplyAccent()
+    {
+        ThemePalette.Apply(ThemeBus.IsDark, AccentColor());
+        foreach (var item in AccentMenu.Items.OfType<MenuItem>())
+            item.IsChecked = (string)item.Tag == (_settings.Accent ?? "");
     }
 
     private void OnBrowseBackgrounds(object sender, RoutedEventArgs e) =>

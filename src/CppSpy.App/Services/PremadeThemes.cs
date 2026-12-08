@@ -45,7 +45,7 @@ public static class PremadeThemes
 
     public static PremadeTheme Find(string? name) => All.FirstOrDefault(t => t.Name == name) ?? All.First(t => t.Name == Default);
 
-    public static Color? ParseStarColor(string? hex)
+    public static Color? ParseColor(string? hex)
     {
         if (string.IsNullOrEmpty(hex)) return null;
         try
