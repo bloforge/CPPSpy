@@ -3,6 +3,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
 using CppSpy.App.AssetViews;
@@ -17,6 +18,7 @@ namespace CppSpy.App.Documents;
 public sealed class AssetBrowserDocument : UserControl, IDocumentView
 {
     private const string AllTypes = "all types";
+    private const int ThumbnailLimit = 1000;
 
     private static readonly Brush ChangedRowBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xC1, 0x07));
 
@@ -31,6 +33,12 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     private readonly StackPanel _categoryBar = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 4, 4, 0) };
     private readonly Dictionary<string, ToggleButton> _categoryButtons = new(StringComparer.Ordinal);
     private string _category = AssetCategory.All;
+    private readonly ToggleButton _thumbnailToggle = new() { Content = "thumbnails", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(8, 2, 8, 2), IsChecked = true };
+    private readonly ListBox _thumbnails = CreateThumbnailList();
+    private readonly AssetThumbnails _thumbLoader;
+    private IReadOnlyList<AssetThumbnail> _thumbItems = [];
+    private int _thumbGeneration;
+    private bool _thumbScheduled;
     private readonly TextBox _filter = new() { Width = 240, Margin = new Thickness(0, 0, 8, 0) };
     private readonly ComboBox _type = new() { Width = 180, Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _export = new() { Content = "export \u25BE", Padding = new Thickness(8, 2, 8, 2) };
@@ -51,6 +59,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         _openHierarchy = openHierarchy;
         _loadedPaths = loadedPaths;
         _source = script is null ? catalog.Rows : ScriptLinks.RowsOf(catalog.Rows, script);
+        _thumbLoader = new AssetThumbnails(catalog.Streams);
         Title = script is null ? title : $"{script.ClassName} assets";
         Key = script is null ? $"assets:{title}" : $"assets:{title}:{script.Namespace}.{script.ClassName}";
         BuildLayout();
@@ -76,6 +85,8 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         DockPanel.SetDock(_export, Dock.Right);
         toolbar.Children.Add(_filter);
         toolbar.Children.Add(_type);
+        DockPanel.SetDock(_thumbnailToggle, Dock.Left);
+        toolbar.Children.Add(_thumbnailToggle);
         toolbar.Children.Add(_hierarchy);
         toolbar.Children.Add(_references);
         toolbar.Children.Add(_export);
@@ -96,7 +107,14 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         _grid.Columns.Add(new DataGridTextColumn { Header = "name", Binding = new System.Windows.Data.Binding(nameof(AssetRow.Name)), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
         _grid.Columns.Add(new DataGridTextColumn { Header = "script", Binding = new System.Windows.Data.Binding(nameof(AssetRow.ScriptName)), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
         _grid.Columns.Add(new DataGridTextColumn { Header = "size", Binding = new System.Windows.Data.Binding("Object.Size"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
-        _grid.SelectionChanged += (_, _) => ShowPreview();
+        _grid.SelectionChanged += (_, _) => { ShowPreview(); SyncThumbnailSelection(); };
+        _thumbnails.SelectionChanged += (_, _) =>
+        {
+            if (_thumbnails.SelectedItem is AssetThumbnail item && !ReferenceEquals(_grid.SelectedItem, item.Row)) _grid.SelectedItem = item.Row;
+        };
+        _thumbnails.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, _) => ScheduleVisibleThumbnails()));
+        _thumbnails.SizeChanged += (_, _) => ScheduleVisibleThumbnails();
+        _thumbnailToggle.Click += (_, _) => ApplyFilter();
         _grid.LoadingRow += (_, e) => MarkRow(e.Row);
         _grid.PreviewMouseRightButtonDown += (_, e) =>
         {
@@ -139,6 +157,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         top.Children.Add(toolbar);
         Grid.SetRow(top, 0);
         Grid.SetRow(_grid, 1);
+        Grid.SetRow(_thumbnails, 1);
         Grid.SetRow(splitter, 2);
         var previewRow = new Grid();
         previewRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -153,6 +172,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
         Grid.SetRow(previewRow, 3);
         layout.Children.Add(top);
         layout.Children.Add(_grid);
+        layout.Children.Add(_thumbnails);
         layout.Children.Add(splitter);
         layout.Children.Add(previewRow);
         Content = layout;
@@ -175,9 +195,86 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView
     {
         string? typeName = _type.SelectedItem is string selected && selected != AllTypes ? selected : null;
         var shown = _referenceRows ?? new AssetQuery(_filter.Text, _category, typeName).Apply(_source);
+        bool thumbnails = _category == AssetCategory.Pictures && _thumbnailToggle.IsChecked == true && _referenceRows is null;
+        _thumbnailToggle.IsEnabled = _category == AssetCategory.Pictures;
+        _grid.Visibility = thumbnails ? Visibility.Collapsed : Visibility.Visible;
+        _thumbnails.Visibility = thumbnails ? Visibility.Visible : Visibility.Collapsed;
         _grid.ItemsSource = shown;
+        ShowThumbnails(shown, thumbnails);
         _status.Text = $"{shown.Count:N0} of {_source.Count:N0} objects" +
+                       (thumbnails && shown.Count > ThumbnailLimit ? $"; thumbnails show the first {ThumbnailLimit:N0}" : string.Empty) +
                        (_catalog.Skipped.Count > 0 ? $"; {_catalog.Skipped.Count:N0} file(s) could not be read" : string.Empty);
+    }
+
+    private void ShowThumbnails(IReadOnlyList<AssetRow> shown, bool enabled)
+    {
+        _thumbGeneration++;
+        _thumbItems = enabled ? shown.Take(ThumbnailLimit).Select(row => new AssetThumbnail(row)).ToList() : Array.Empty<AssetThumbnail>();
+        _thumbnails.ItemsSource = enabled ? _thumbItems : null;
+        if (enabled) ScheduleVisibleThumbnails();
+    }
+
+    private static ListBox CreateThumbnailList() => (ListBox)XamlReader.Parse("""
+        <ListBox xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Visibility="Collapsed" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Width="136" Margin="4">
+                <Border Width="128" Height="128" Background="#22808080">
+                  <Image Source="{Binding Picture}" Stretch="Uniform" />
+                </Border>
+                <TextBlock Text="{Binding Caption}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+                <TextBlock Text="{Binding Detail}" Opacity="0.6" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        """);
+
+    private void ScheduleVisibleThumbnails()
+    {
+        if (_thumbScheduled) return;
+        _thumbScheduled = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            _thumbScheduled = false;
+            RequestVisibleThumbnails();
+        });
+    }
+
+    private void RequestVisibleThumbnails()
+    {
+        if (_thumbnails.Visibility != Visibility.Visible) return;
+        var viewport = new Rect(0, 0, _thumbnails.ActualWidth, _thumbnails.ActualHeight);
+        foreach (var item in _thumbItems)
+        {
+            if (item.Requested || item.Row.TypeName != "Texture2D") continue;
+            if (_thumbnails.ItemContainerGenerator.ContainerFromItem(item) is not FrameworkElement element || !element.IsVisible) continue;
+            var bounds = element.TransformToAncestor(_thumbnails).TransformBounds(new Rect(new Point(0, 0), element.RenderSize));
+            if (bounds.IntersectsWith(viewport)) _ = RequestThumbnailAsync(item);
+        }
+    }
+
+    private async Task RequestThumbnailAsync(AssetThumbnail item)
+    {
+        item.Requested = true;
+        int generation = _thumbGeneration;
+        var loaded = await _thumbLoader.LoadAsync(item.Row);
+        if (generation != _thumbGeneration) return;
+        if (loaded.IsOk) item.Picture = loaded.Value;
+        else item.Detail = loaded.Error!;
+    }
+
+    private void SyncThumbnailSelection()
+    {
+        if (_thumbnails.Visibility != Visibility.Visible || _grid.SelectedItem is not AssetRow row) return;
+        if (_thumbnails.SelectedItem is AssetThumbnail current && ReferenceEquals(current.Row, row)) return;
+        _thumbnails.SelectedItem = _thumbItems.FirstOrDefault(item => ReferenceEquals(item.Row, row));
+        if (_thumbnails.SelectedItem is not null) _thumbnails.ScrollIntoView(_thumbnails.SelectedItem);
     }
 
     private void BuildCategories()

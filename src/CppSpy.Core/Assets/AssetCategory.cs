@@ -4,11 +4,13 @@ public static class AssetCategory
 {
     public const string All = "all";
 
-    public static readonly IReadOnlyList<string> Order = ["pictures", "sounds", "models", "text", "scripts", "scenes", "other"];
+    public const string Pictures = "pictures";
+
+    public static readonly IReadOnlyList<string> Order = [Pictures, "sounds", "models", "text", "scripts", "scenes", "other"];
 
     public static string Of(string typeName) => typeName switch
     {
-        "Texture2D" or "Texture2DArray" or "Texture3D" or "Cubemap" or "Sprite" or "RenderTexture" => "pictures",
+        "Texture2D" or "Texture2DArray" or "Texture3D" or "Cubemap" or "Sprite" or "RenderTexture" => Pictures,
         "AudioClip" => "sounds",
         "Mesh" => "models",
         "TextAsset" => "text",
