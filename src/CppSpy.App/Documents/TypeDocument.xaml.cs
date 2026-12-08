@@ -103,6 +103,7 @@ public partial class TypeDocument : UserControl, IDocumentView
             Annotations = options.Annotations,
             ShowAccessorMethods = options.ShowAccessorMethods,
             BodyWriter = showBodies ? options.BodyWriter : null,
+            ParameterRenames = _ws.VariableRenamesFor,
         };
         int generation = ++_generation;
         if (showBodies) Code.ShowMessage($"Decompiling {Title}...");

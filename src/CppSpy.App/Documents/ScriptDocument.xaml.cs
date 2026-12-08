@@ -109,6 +109,7 @@ public partial class ScriptDocument : UserControl, IDocumentView
                     Annotations = options.Annotations,
                     ShowAccessorMethods = true,
                     BodyWriter = options.BodyWriter,
+                    ParameterRenames = _ws.VariableRenamesFor,
                 });
                 decompiler.BeginDocument(TimeSpan.FromSeconds(60), maxBytes: 96 * 1024);
                 try

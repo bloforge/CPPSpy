@@ -23,10 +23,12 @@ public sealed class BodyEmitter
 
     private static readonly IReadOnlyDictionary<string, string> EmptyRenames = new Dictionary<string, string>();
     private readonly IReadOnlyDictionary<string, string> _renames;
+    private readonly bool _renameParameters;
 
-    public BodyEmitter(LoweringContext context, CSharpWriter? writer, SourceBuilder builder, bool cpp = false, IReadOnlyDictionary<string, string>? renames = null)
+    public BodyEmitter(LoweringContext context, CSharpWriter? writer, SourceBuilder builder, bool cpp = false, IReadOnlyDictionary<string, string>? renames = null, bool renameParameters = false)
     {
         _renames = renames ?? EmptyRenames;
+        _renameParameters = renameParameters;
         _ctx = context;
         _w = writer;
         _cpp = cpp;
@@ -75,7 +77,19 @@ public sealed class BodyEmitter
         _operatorLookup = InfixPrecedence;
         StripDecls(body);
         if (body.Count > 0 && body[^1] is ReturnNode { Value: null }) body.RemoveAt(body.Count - 1);
-        foreach (var parameterVar in _ctx.ParamVars) { string parameterName = _cpp && parameterVar.Name == "this" ? "__this" : parameterVar.Name!; _names[parameterVar] = parameterName; _used.Add(parameterName); _declared.Add(parameterVar); }
+        for (int i = 0; i < _ctx.ParamVars.Count; i++)
+        {
+            var parameterVar = _ctx.ParamVars[i];
+            string parameterName = _cpp && parameterVar.Name == "this" ? "__this" : parameterVar.Name!;
+            if (ParameterOriginal(i) is { } original)
+            {
+                _original[parameterVar] = original;
+                if (_renameParameters && _renames.TryGetValue(original, out var renamed) && _used.Add(renamed)) parameterName = renamed;
+            }
+            _names[parameterVar] = parameterName;
+            _used.Add(parameterName);
+            _declared.Add(parameterVar);
+        }
         NameVariables(body);
         PlaceDeclarations(body);
         _sb.Line("{");
@@ -84,6 +98,14 @@ public sealed class BodyEmitter
         WriteNodes(body);
         _sb.Unindent();
         _sb.Line("}");
+    }
+
+    private string? ParameterOriginal(int index)
+    {
+        if (_ctx.IsNative) return null;
+        int first = _ctx.Sig.IsStatic ? 0 : 1;
+        if (index < first || index - first >= _ctx.Sig.Params.Length) return null;
+        return _ctx.Sig.Params[index - first].Name;
     }
 
     private void WriteVariable(Var variable)

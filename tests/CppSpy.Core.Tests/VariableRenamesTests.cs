@@ -83,4 +83,22 @@ public class VariableRenamesTests
         Assert.Empty(VariableRenames.Load("{not json").ForMethod(1));
         Assert.Empty(VariableRenames.Load(null).ForMethod(1));
     }
+
+    [Fact]
+    public void ParameterRenameIsSavedUnderItsMetadataName()
+    {
+        var renames = new VariableRenames();
+        Assert.True(renames.Rename(42, "amount", "damage", ["amount", "hits"]).IsOk);
+        Assert.Equal("{\"42\":{\"amount\":\"damage\"}}", renames.Save());
+    }
+
+    [Fact]
+    public void ParameterRenameToKeywordIsRefused()
+    {
+        var renames = new VariableRenames();
+        var result = renames.Rename(42, "amount", "class", ["amount"]);
+        Assert.False(result.IsOk);
+        Assert.Equal("name is a C# keyword", result.Error);
+        Assert.Empty(renames.ForMethod(42));
+    }
 }

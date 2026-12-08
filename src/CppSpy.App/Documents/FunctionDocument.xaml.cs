@@ -214,7 +214,7 @@ public partial class FunctionDocument : UserControl, IDocumentView
             var doc = await Task.Run(() =>
             {
                 if (managed is { } method)
-                    return new CSharpWriter(program, new CSharpOptions { Annotations = options.Annotations, ShowAccessorMethods = true, BodyWriter = options.BodyWriter }).WriteMethod(method.Index);
+                    return new CSharpWriter(program, new CSharpOptions { Annotations = options.Annotations, ShowAccessorMethods = true, BodyWriter = options.BodyWriter, ParameterRenames = _ws.VariableRenamesFor }).WriteMethod(method.Index);
                 var builder = new SourceBuilder();
                 builder.Line($"// {function.DisplayName}   0x{function.Addr:X}  {function.Size} bytes");
                 decompiler.WriteNative(function, builder, null);

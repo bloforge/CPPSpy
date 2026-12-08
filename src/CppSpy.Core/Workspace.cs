@@ -72,6 +72,8 @@ public sealed class Workspace : IDisposable
 
     private CSharpWriter? _writer;
 
+    public Func<int, IReadOnlyDictionary<string, string>> VariableRenamesFor => index => Decompiler?.Renames.ForMethod(index) ?? new Dictionary<string, string>();
+
     public CSharpOptions CSharpOptions => _csOptions ??= new CSharpOptions { BodyWriter = (method, builder, writer) => Decompiler?.WriteBody(method, builder, writer) ?? false };
     private CSharpOptions? _csOptions;
 

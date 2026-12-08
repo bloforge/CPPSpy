@@ -27,6 +27,8 @@ public sealed class CSharpOptions
     public bool Diffable { get; set; }
 
     public bool CompileSafe { get; set; }
+
+    public Func<int, IReadOnlyDictionary<string, string>>? ParameterRenames { get; set; }
 }
 
 public sealed class CSharpWriter
@@ -51,6 +53,8 @@ public sealed class CSharpWriter
     public Constants Constants => _consts;
 
     public bool CompileSafe => _o.CompileSafe;
+
+    public Func<int, IReadOnlyDictionary<string, string>>? ParameterRenames => _o.ParameterRenames;
 
     private SourceBuilder _sb = new();
     private HashSet<string> _qualify = new();
@@ -580,6 +584,7 @@ public sealed class CSharpWriter
     private void WriteParameters(MethodInfo method, bool skipLast = false)
     {
         int count = method.Def.ParameterCount - (skipLast ? 1 : 0);
+        var renames = _o.ParameterRenames?.Invoke(method.Index);
         for (int i = 0; i < count; i++)
         {
             int parameterIndex = method.Def.ParameterStart + i;
@@ -590,7 +595,10 @@ public sealed class CSharpWriter
             if (i > 0) _sb.Write(", ");
             if (type.ByRef) _sb.Write((attrs & 2) != 0 && (attrs & 1) == 0 ? "out " : (attrs & 1) != 0 && (attrs & 2) == 0 ? "in " : "ref ");
             WriteType(type, ignoreByRef: true);
-            _sb.Write(" " + SafeIdentifier(_p.Names.Param(parameterIndex, i)));
+            string original = _p.Names.Param(parameterIndex, i);
+            string shown = renames is not null && renames.TryGetValue(original, out var renamed) ? renamed : original;
+            _sb.Write(" ");
+            _sb.Ref(SafeIdentifier(shown), RefKind.Variable, method.Index, original);
             if (_consts.TryParamDefault(parameterIndex, out var defaultValue) && (attrs & 0x1000) != 0)
                 _sb.Write(" = " + _consts.Format(type, _consts.Read(type, defaultValue.DataIndex)));
         }
