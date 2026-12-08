@@ -36,7 +36,7 @@ public partial class MainWindow
         {
             if (!rows.TryGetValue((hit.File, hit.PathId), out var row)) return false;
             if (row.TypeName is "GameObject" or "Transform") OpenHierarchy(row, catalog);
-            else OpenAssetBrowser(loaded, null);
+            else OpenAsset(loaded, row);
             return true;
         }
         new FindInAssetsDialog(this, catalog.Rows, _ws?.Il2Cpp, Open, query).Show();

@@ -94,6 +94,12 @@ public partial class MainWindow
         return result;
     }
 
+    private void OpenAsset(LoadedAssets loaded, AssetRow row)
+    {
+        OpenAssetBrowser(loaded, null);
+        if (CurrentTab()?.Content is AssetBrowserDocument browser) browser.SelectRow(row);
+    }
+
     private void OpenAssetBrowser(LoadedAssets loaded, MonoScriptInfo? script)
     {
         var (workspace, catalog, title, _) = loaded;

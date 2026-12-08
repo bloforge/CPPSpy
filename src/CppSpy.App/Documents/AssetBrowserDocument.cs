@@ -559,13 +559,16 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
         if (wasHidden && _viewerColumn.Width.Value == 0) _viewerColumn.Width = new GridLength(2, GridUnitType.Star);
     }
 
-    private void SelectRow(AssetRow row)
+    public void SelectRow(AssetRow row)
     {
         if (!_grid.Items.Cast<object>().Any(item => ReferenceEquals(RowOf(item), row)))
         {
             ResetReferences();
             _filter.Text = string.Empty;
+            _minSize.Text = string.Empty;
+            _maxSize.Text = string.Empty;
             _type.SelectedIndex = 0;
+            _file.SelectedIndex = 0;
             SelectCategory(AssetCategory.All);
         }
         _grid.SelectedItem = LineFor(row);
