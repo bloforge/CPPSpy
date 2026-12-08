@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using CppSpy.Core;
 using CppSpy.Core.Assets;
+using CppSpy.Core.Il2Cpp;
 using Microsoft.Win32;
 
 namespace CppSpy.App.Documents;
@@ -17,6 +18,8 @@ public sealed class SceneHierarchyDocument : UserControl, IDocumentView
     private readonly TreeView _tree = new();
     private readonly TextBlock _inspectorTitle = new() { FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _inspectorText = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 8) };
+    private readonly StackPanel _sections = new();
+    private readonly Func<Il2CppProgram?> _program;
     private readonly TextBlock _componentsTitle = new() { FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 2) };
     private readonly ListBox _components = new() { MinHeight = 40, MaxHeight = 220 };
     private readonly TextBlock _referrersTitle = new() { FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 2) };
@@ -27,9 +30,10 @@ public sealed class SceneHierarchyDocument : UserControl, IDocumentView
     private int _searchGeneration;
     private bool _filtering;
 
-    public SceneHierarchyDocument(string fileName, SerializedFile file)
+    public SceneHierarchyDocument(string fileName, SerializedFile file, Func<Il2CppProgram?> program)
     {
         _file = file;
+        _program = program;
         _fileName = fileName;
         Title = $"hierarchy: {fileName}";
         Key = $"hierarchy:{fileName}";
@@ -44,6 +48,7 @@ public sealed class SceneHierarchyDocument : UserControl, IDocumentView
         inspector.Children.Add(_components);
         inspector.Children.Add(_referrersTitle);
         inspector.Children.Add(_referrers);
+        inspector.Children.Add(_sections);
         var side = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = inspector };
         var body = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = new GridLength(360) } } };
         Grid.SetColumn(side, 1);
@@ -111,7 +116,9 @@ public sealed class SceneHierarchyDocument : UserControl, IDocumentView
         int generation = ++_inspectGeneration;
         var file = _file;
         _inspectorTitle.Text = "reading object...";
-        var result = await Task.Run(() => SceneInspector.Describe(file, pathId));
+        string fileName = _fileName;
+        var program = _program();
+        var result = await Task.Run(() => SceneInspector.Describe(file, fileName, pathId, program));
         if (generation != _inspectGeneration) return;
         if (!result.IsOk)
         {
@@ -145,6 +152,7 @@ public sealed class SceneHierarchyDocument : UserControl, IDocumentView
         _referrersTitle.Text = $"referenced by ({inspected.ReferencedBy.Count:N0})";
         FillList(_components, inspected.Components);
         FillList(_referrers, inspected.ReferencedBy);
+        FillSections(inspected.Sections);
     }
 
     private static void FillList(ListBox list, IReadOnlyList<InspectedObjectRef> references)
@@ -165,6 +173,17 @@ public sealed class SceneHierarchyDocument : UserControl, IDocumentView
         _referrersTitle.Text = "referenced by";
         _components.Items.Clear();
         _referrers.Items.Clear();
+        _sections.Children.Clear();
+    }
+
+    private void FillSections(IReadOnlyList<ComponentSection> sections)
+    {
+        _sections.Children.Clear();
+        foreach (var section in sections)
+        {
+            var text = new TextBlock { Text = string.Join("\n", section.Lines), TextWrapping = TextWrapping.Wrap, FontFamily = new System.Windows.Media.FontFamily("Consolas") };
+            _sections.Children.Add(new Expander { Header = section.Title, Content = text, Margin = new Thickness(0, 4, 0, 0) });
+        }
     }
 
     private void JumpTo(object? selected)

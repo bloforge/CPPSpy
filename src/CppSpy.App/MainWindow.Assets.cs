@@ -139,7 +139,7 @@ public partial class MainWindow
     {
         OpenDoc($"hierarchy:{row.File}", () =>
         {
-            var doc = new SceneHierarchyDocument(row.File, row.Serialized);
+            var doc = new SceneHierarchyDocument(row.File, row.Serialized, () => _ws?.Il2Cpp);
             return (doc, doc.Title);
         }, preview: false);
     }

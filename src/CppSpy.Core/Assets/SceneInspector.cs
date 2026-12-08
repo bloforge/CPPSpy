@@ -1,4 +1,5 @@
 using System.Numerics;
+using CppSpy.Core.Il2Cpp;
 
 namespace CppSpy.Core.Assets;
 
@@ -7,7 +8,7 @@ public sealed record InspectedObjectRef(long PathId, string Label, string Name);
 public sealed record InspectedTransform(Vector3 Position, Quaternion Rotation, Vector3 Scale, int ChildCount, long ParentPathId);
 
 public sealed record InspectedGameObject(long PathId, GameObjectInfo Info, IReadOnlyList<InspectedObjectRef> Components,
-    InspectedTransform? Transform, IReadOnlyList<InspectedObjectRef> ReferencedBy);
+    InspectedTransform? Transform, IReadOnlyList<InspectedObjectRef> ReferencedBy, IReadOnlyList<ComponentSection> Sections);
 
 public static class SceneInspector
 {
@@ -17,7 +18,7 @@ public static class SceneInspector
     private const int RectTransformClassId = 224;
     private const int ReferrerLimit = 500;
 
-    public static Result<InspectedGameObject> Describe(SerializedFile file, long pathId, CancellationToken token = default)
+    public static Result<InspectedGameObject> Describe(SerializedFile file, string fileName, long pathId, Il2CppProgram? program, CancellationToken token = default)
     {
         if (!file.ObjectsByPathId.TryGetValue(pathId, out var start)) return Result<InspectedGameObject>.Fail("object is not in this file");
         if (ResolveGameObject(file, start) is not { } obj) return Result<InspectedGameObject>.Fail("object is not a GameObject or Transform");
@@ -28,6 +29,7 @@ public static class SceneInspector
         if (!info.IsOk) return Result<InspectedGameObject>.Fail(info.Error!);
 
         var components = new List<InspectedObjectRef>();
+        var sections = new List<ComponentSection>();
         InspectedTransform? transform = null;
         foreach (var pointer in info.Value!.Components)
         {
@@ -38,11 +40,12 @@ public static class SceneInspector
                 continue;
             }
             components.Add(Ref(file, component));
+            sections.Add(ComponentValues.Describe(file, fileName, component, program));
             transform ??= ReadTransform(file, component);
         }
 
         var referrers = ObjectReferences.Referrers(file, pathId, token).Take(ReferrerLimit).Select(referrer => Ref(file, referrer)).ToList();
-        return Result<InspectedGameObject>.Ok(new InspectedGameObject(pathId, info.Value!, components, transform, referrers));
+        return Result<InspectedGameObject>.Ok(new InspectedGameObject(pathId, info.Value!, components, transform, referrers, sections));
     }
 
     private static SerializedObject? ResolveGameObject(SerializedFile file, SerializedObject obj)
