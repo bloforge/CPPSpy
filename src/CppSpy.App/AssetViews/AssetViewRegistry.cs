@@ -29,5 +29,6 @@ public static class AssetViewRegistry
         new GameObjectGltfAction(),
         new SaveAsNewApkAction(),
         new SaveEditedBundleAction(),
+        new PictureExportAction(),
     ];
 }
