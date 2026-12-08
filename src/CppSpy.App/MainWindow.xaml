@@ -148,6 +148,7 @@
                         <MenuItem Command="{x:Static local:AppCommands.BrowseScenes}"/>
                         <MenuItem Command="{x:Static local:AppCommands.FindInAssets}"/>
                         <MenuItem Command="{x:Static local:AppCommands.StringsInAssets}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.SizeAndDuplicates}"/>
                     </MenuItem>
                     <MenuItem Header="_Export">
                         <MenuItem Header="_C# Code">
