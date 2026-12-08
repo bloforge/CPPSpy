@@ -49,6 +49,27 @@ public static class SpriteImage
             : Result<AssetRow>.Ok(found);
     }
 
+    public static IReadOnlyList<AssetRow> SpritesOn(AssetCatalog catalog, AssetRow texture)
+    {
+        var sprites = new List<AssetRow>();
+        foreach (var row in catalog.Rows)
+        {
+            if (row.TypeName != "Sprite") continue;
+            var sprite = ReadSprite(row);
+            if (!sprite.IsOk || sprite.Value!.Texture.PathId != texture.Object.PathId) continue;
+            if (UsesTexture(row, sprite.Value!.Texture, texture)) sprites.Add(row);
+        }
+        return sprites;
+    }
+
+    private static bool UsesTexture(AssetRow sprite, ObjectPointer pointer, AssetRow texture)
+    {
+        if (pointer.FileId == 0) return ReferenceEquals(sprite.Serialized, texture.Serialized);
+        if (pointer.FileId < 0 || pointer.FileId > sprite.Serialized.Externals.Count) return false;
+        string key = Path.GetFileName(sprite.Serialized.Externals[pointer.FileId - 1]);
+        return string.Equals(key, Path.GetFileName(texture.File), StringComparison.OrdinalIgnoreCase);
+    }
+
     public static Result<DecodedTexture> Cut(SpriteInfo sprite, DecodedTexture texture)
     {
         var rect = sprite.Rect;

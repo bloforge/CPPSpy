@@ -9,6 +9,7 @@ public static class AssetViewRegistry
         new SoundViewer(),
         new VideoViewer(),
         new MaterialViewer(),
+        new SpriteViewer(),
     ];
 
     public static readonly IReadOnlyList<IAssetAction> Actions =
