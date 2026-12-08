@@ -10,6 +10,7 @@ public static class AssetViewRegistry
         new VideoViewer(),
         new MaterialViewer(),
         new AnimationClipViewer(),
+        new AnimatorControllerViewer(),
         new SpriteViewer(),
     ];
 
