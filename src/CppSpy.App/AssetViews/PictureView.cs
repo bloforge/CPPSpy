@@ -28,13 +28,24 @@ public sealed class PictureView : DockPanel, IDisposable
         ("a", TextureChannel.Alpha),
     ];
 
-    private readonly PictureData _data;
+    private readonly Func<int, int, Task<Result<PictureData>>> _load;
     private readonly Canvas _canvas = new() { ClipToBounds = true, Background = Brushes.Transparent };
     private readonly Grid _stage = new();
+    private readonly Rectangle _backdrop = new() { Fill = Checker };
     private readonly Image _image = new();
     private readonly MatrixTransform _transform = new();
     private readonly TextBlock _info = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
     private readonly List<ToggleButton> _channels = [];
+    private readonly ComboBox _mipBox = new() { Width = 80, Margin = new Thickness(0, 0, 4, 0), Visibility = Visibility.Collapsed };
+    private readonly ComboBox _layerBox = new() { Width = 80, Margin = new Thickness(0, 0, 4, 0), Visibility = Visibility.Collapsed };
+    private readonly ToggleButton _crossToggle = new() { Content = "cross", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 4, 0), Visibility = Visibility.Collapsed };
+    private PictureData _data;
+    private TextureChannel _channel = TextureChannel.Color;
+    private int _layer;
+    private int _mip;
+    private bool _cross;
+    private int _stageWidth;
+    private int _stageHeight;
     private double _scale = 1;
     private double _offsetX;
     private double _offsetY;
@@ -44,17 +55,14 @@ public sealed class PictureView : DockPanel, IDisposable
     private Point _dragStart;
     private bool _disposed;
 
-    public PictureView(PictureData data, BitmapSource bitmap)
+    public PictureView(PictureData data, BitmapSource bitmap, Func<int, int, Task<Result<PictureData>>> load)
     {
         _data = data;
+        _load = load;
         _image.Source = bitmap;
-        _image.Width = data.Width;
-        _image.Height = data.Height;
         _image.Stretch = Stretch.Fill;
-        _stage.Width = data.Width;
-        _stage.Height = data.Height;
         _stage.RenderTransform = _transform;
-        _stage.Children.Add(new Rectangle { Width = data.Width, Height = data.Height, Fill = Checker });
+        _stage.Children.Add(_backdrop);
         _stage.Children.Add(_image);
         _canvas.Children.Add(_stage);
         _canvas.SizeChanged += (_, _) => FitIfNeeded();
@@ -76,13 +84,17 @@ public sealed class PictureView : DockPanel, IDisposable
             _channels.Add(toggle);
             toolbar.Children.Add(toggle);
         }
+        toolbar.Children.Add(_mipBox);
+        toolbar.Children.Add(_layerBox);
+        toolbar.Children.Add(_crossToggle);
         toolbar.Children.Add(ToolButton("copy", CopyImage));
         toolbar.Children.Add(ToolButton("save png", SavePng));
         toolbar.Children.Add(_info);
         DockPanel.SetDock(toolbar, Dock.Top);
         Children.Add(toolbar);
         Children.Add(_canvas);
-        UpdateInfo();
+        SetupLevels();
+        ShowBitmap(bitmap, data);
     }
 
     public void Dispose()
@@ -122,18 +134,107 @@ public sealed class PictureView : DockPanel, IDisposable
         return brush;
     }
 
-    private void ShowChannel(TextureChannel channel)
+    private void SetupLevels()
     {
-        foreach (var toggle in _channels) toggle.IsChecked = Equals(toggle.Tag, channel);
-        ShowChannelAsync(channel);
+        if (_data.MipCount > 1)
+        {
+            for (int mip = 0; mip < _data.MipCount; mip++) _mipBox.Items.Add($"mip {mip}");
+            _mipBox.SelectedIndex = 0;
+            _mipBox.Visibility = Visibility.Visible;
+            _mipBox.SelectionChanged += (_, _) => ChooseLevel(_mipBox.SelectedIndex, _layer);
+        }
+        if (_data.ImageCount > 1)
+        {
+            for (int layer = 0; layer < _data.ImageCount; layer++) _layerBox.Items.Add(_data.IsCube ? CubeCross.FaceName(layer) : $"layer {layer}");
+            _layerBox.SelectedIndex = 0;
+            _layerBox.Visibility = Visibility.Visible;
+            _layerBox.SelectionChanged += (_, _) => ChooseLevel(_mip, _layerBox.SelectedIndex);
+        }
+        if (_data.IsCube && _data.ImageCount == 6)
+        {
+            _crossToggle.Visibility = Visibility.Visible;
+            _crossToggle.Click += (_, _) => ChooseCross(_crossToggle.IsChecked == true);
+        }
     }
 
-    private async void ShowChannelAsync(TextureChannel channel)
+    private void ChooseLevel(int mip, int layer)
+    {
+        if (_disposed) return;
+        if (mip == _mip && layer == _layer && !_cross) return;
+        _mip = mip;
+        _layer = layer;
+        Refresh(true);
+    }
+
+    private void ChooseCross(bool cross)
+    {
+        _cross = cross;
+        _layerBox.IsEnabled = !cross;
+        Refresh(true);
+    }
+
+    private void ShowChannel(TextureChannel channel)
+    {
+        _channel = channel;
+        foreach (var toggle in _channels) toggle.IsChecked = Equals(toggle.Tag, channel);
+        Refresh(false);
+    }
+
+    private async void Refresh(bool reload)
     {
         int generation = ++_generation;
-        var bitmap = await Task.Run(() => TexturePicture.Render(_data, channel));
+        if (reload)
+        {
+            var loaded = _cross ? await LoadCrossAsync() : await _load(_layer, _mip);
+            if (generation != _generation || _disposed) return;
+            if (!loaded.IsOk)
+            {
+                SetStatus(loaded.Error!);
+                return;
+            }
+            _data = loaded.Value!;
+        }
+        var data = _data;
+        var channel = _channel;
+        var bitmap = await Task.Run(() => TexturePicture.Render(data, channel));
         if (generation != _generation || _disposed) return;
+        ShowBitmap(bitmap, data);
+    }
+
+    private async Task<Result<PictureData>> LoadCrossAsync()
+    {
+        var faces = new List<byte[]>();
+        int side = 0;
+        for (int face = 0; face < 6; face++)
+        {
+            var loaded = await _load(face, _mip);
+            if (!loaded.IsOk) return Result<PictureData>.Fail(loaded.Error!);
+            side = loaded.Value!.Width;
+            faces.Add(loaded.Value.Rgba);
+        }
+        var composed = await Task.Run(() => CubeCross.Compose(faces, side));
+        if (!composed.IsOk) return Result<PictureData>.Fail(composed.Error!);
+        var template = _data;
+        return Result<PictureData>.Ok(new PictureData(template.Name, side * 4, side * 3, template.Format, template.MipCount, template.ImageCount, true, composed.Value!));
+    }
+
+    private void ShowBitmap(BitmapSource bitmap, PictureData data)
+    {
         _image.Source = bitmap;
+        if (data.Width != _stageWidth || data.Height != _stageHeight)
+        {
+            _stageWidth = data.Width;
+            _stageHeight = data.Height;
+            _stage.Width = data.Width;
+            _stage.Height = data.Height;
+            _backdrop.Width = data.Width;
+            _backdrop.Height = data.Height;
+            _image.Width = data.Width;
+            _image.Height = data.Height;
+            _fitted = false;
+        }
+        FitIfNeeded();
+        UpdateInfo();
     }
 
     private void CopyImage()
@@ -203,10 +304,10 @@ public sealed class PictureView : DockPanel, IDisposable
     private void Fit()
     {
         double availableWidth = _canvas.ActualWidth, availableHeight = _canvas.ActualHeight;
-        if (availableWidth <= 0 || availableHeight <= 0) return;
-        double scale = Math.Clamp(Math.Min(availableWidth / _data.Width, availableHeight / _data.Height), MinScale, MaxScale);
+        if (availableWidth <= 0 || availableHeight <= 0 || _stageWidth == 0) return;
+        double scale = Math.Clamp(Math.Min(availableWidth / _stageWidth, availableHeight / _stageHeight), MinScale, MaxScale);
         _fitted = true;
-        Place(scale, (availableWidth - _data.Width * scale) / 2, (availableHeight - _data.Height * scale) / 2);
+        Place(scale, (availableWidth - _stageWidth * scale) / 2, (availableHeight - _stageHeight * scale) / 2);
     }
 
     private void ZoomTo(double scale)
