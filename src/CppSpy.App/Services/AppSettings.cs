@@ -37,10 +37,17 @@ public sealed class AppSettings
     public string? DismissedUpdate { get; set; }
     public string? OpenedPath { get; set; }
     public bool ExitedCleanly { get; set; } = true;
+    public bool SoundAutoPlay { get; set; }
+    public bool SoundLoop { get; set; }
+    public double SoundVolume { get; set; } = 1;
 
     private static string Folder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CPPSpy");
     public static string FilePath => Path.Combine(Folder, "settings.json");
+
+    private static AppSettings? _shared;
+
+    public static AppSettings Shared => _shared ??= Load();
 
     public static AppSettings Load()
     {

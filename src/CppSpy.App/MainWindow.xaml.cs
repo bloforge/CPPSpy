@@ -21,7 +21,7 @@ namespace CppSpy.App;
 
 public partial class MainWindow : Window
 {
-    private readonly AppSettings _settings = AppSettings.Load();
+    private readonly AppSettings _settings = AppSettings.Shared;
     private Workspace? _ws;
     private int _loadGeneration;
     private GridLength _xrefWidth = new(340);

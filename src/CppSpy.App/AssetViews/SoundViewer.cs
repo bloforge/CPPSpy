@@ -1,5 +1,7 @@
 using System.IO;
+using System.Threading;
 using System.Windows;
+using CppSpy.App.Services;
 using CppSpy.Core;
 using CppSpy.Core.Assets;
 
@@ -8,6 +10,7 @@ namespace CppSpy.App.AssetViews;
 public sealed class SoundViewer : IAssetViewer
 {
     private const int WaveformBuckets = 640;
+    private static int _cleaned;
 
     private sealed record Prepared(string Path, float[] Peaks, double Seconds, string Summary);
 
@@ -16,13 +19,15 @@ public sealed class SoundViewer : IAssetViewer
     public async Task<Result<FrameworkElement>> CreateAsync(AssetViewContext context)
     {
         var prepared = await Task.Run(() => Prepare(context));
-        return prepared.IsOk
-            ? Result<FrameworkElement>.Ok(new SoundPlayerPanel(prepared.Value!.Path, prepared.Value.Peaks, prepared.Value.Seconds, prepared.Value.Summary))
-            : Result<FrameworkElement>.Fail(prepared.Error!);
+        if (!prepared.IsOk) return Result<FrameworkElement>.Fail(prepared.Error!);
+        var value = prepared.Value!;
+        return Result<FrameworkElement>.Ok(new SoundPlayerPanel(value.Path, value.Peaks, value.Seconds, value.Summary,
+            AppSettings.Shared, direction => Step(context, direction)));
     }
 
     private static Result<Prepared> Prepare(AssetViewContext context)
     {
+        if (Interlocked.Exchange(ref _cleaned, 1) == 0) DeleteOldPreviews();
         var info = AudioClipReader.Read(context.Row.Serialized, context.Row.Object);
         if (!info.IsOk) return Result<Prepared>.Fail(info.Error!);
         var wave = AudioClipReader.ToWave(info.Value!, context.Catalog.Streams);
@@ -36,9 +41,43 @@ public sealed class SoundViewer : IAssetViewer
         return Result<Prepared>.Ok(new Prepared(written.Value!, peaks.Value!, clip.Length, summary));
     }
 
+    private static void Step(AssetViewContext context, int direction)
+    {
+        var rows = context.Catalog.Rows;
+        int index = -1;
+        for (int i = 0; i < rows.Count && index < 0; i++)
+            if (ReferenceEquals(rows[i], context.Row)) index = i;
+        if (index < 0) return;
+        for (int i = index + direction; i >= 0 && i < rows.Count; i += direction)
+        {
+            if (rows[i].TypeName != "AudioClip") continue;
+            context.Select(rows[i]);
+            return;
+        }
+    }
+
+    private static string PreviewFolder() => Path.Combine(Path.GetTempPath(), "CPPSpy", "sound");
+
+    private static void DeleteOldPreviews()
+    {
+        try
+        {
+            string folder = PreviewFolder();
+            if (!Directory.Exists(folder)) return;
+            var cutoff = DateTime.UtcNow.AddDays(-1);
+            foreach (string file in Directory.EnumerateFiles(folder, "*.wav"))
+            {
+                if (File.GetLastWriteTimeUtc(file) < cutoff) File.Delete(file);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
     private static Result<string> WritePreview(byte[] wav)
     {
-        string folder = Path.Combine(Path.GetTempPath(), "CPPSpy", "sound");
+        string folder = PreviewFolder();
         string path = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".wav");
         try
         {

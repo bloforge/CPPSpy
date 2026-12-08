@@ -4,42 +4,59 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using CppSpy.App.Services;
 
 namespace CppSpy.App.AssetViews;
 
 public sealed class SoundPlayerPanel : Grid, IDisposable
 {
+    private const double SeekStepSeconds = 5;
+
     private readonly string _path;
     private readonly float[] _peaks;
+    private readonly AppSettings _settings;
+    private readonly Action<int> _step;
     private readonly MediaPlayer _player = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly TextBlock _summary = new() { Margin = new Thickness(0, 0, 0, 6), TextWrapping = TextWrapping.Wrap };
     private readonly Canvas _canvas = new() { Height = 120, Background = Brushes.Transparent, Margin = new Thickness(0, 0, 0, 6) };
     private readonly Path _wave = new() { Stroke = SystemColors.ControlTextBrush, StrokeThickness = 1 };
     private readonly Rectangle _head = new() { Width = 2, Fill = SystemColors.HighlightBrush };
+    private readonly Button _previous = new() { Content = "previous", Margin = new Thickness(0, 0, 6, 0) };
     private readonly Button _play = new() { Content = "play", Width = 70, Margin = new Thickness(0, 0, 6, 0) };
-    private readonly Button _stop = new() { Content = "stop", Width = 60, Margin = new Thickness(0, 0, 12, 0) };
+    private readonly Button _stop = new() { Content = "stop", Width = 60, Margin = new Thickness(0, 0, 6, 0) };
+    private readonly Button _next = new() { Content = "next", Margin = new Thickness(0, 0, 12, 0) };
     private readonly CheckBox _loop = new() { Content = "loop", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+    private readonly CheckBox _autoPlay = new() { Content = "auto-play", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
     private readonly TextBlock _time = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-    private readonly Slider _volume = new() { Minimum = 0, Maximum = 1, Value = 1, Width = 120, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Slider _volume = new() { Minimum = 0, Maximum = 1, Width = 120, VerticalAlignment = VerticalAlignment.Center };
     private readonly Slider _seek = new() { Minimum = 0, Margin = new Thickness(0, 6, 0, 0) };
     private bool _playing;
     private bool _syncing;
     private bool _disposed;
 
-    public SoundPlayerPanel(string path, float[] peaks, double seconds, string summary)
+    public SoundPlayerPanel(string path, float[] peaks, double seconds, string summary, AppSettings settings, Action<int> step)
     {
         _path = path;
         _peaks = peaks;
+        _settings = settings;
+        _step = step;
         Margin = new Thickness(4);
+        Focusable = true;
         _seek.Maximum = Math.Max(seconds, 0.001);
         _summary.Text = summary;
         _time.Text = FormatTime(0, seconds);
+        _volume.Value = Math.Clamp(settings.SoundVolume, 0, 1);
+        _loop.IsChecked = settings.SoundLoop;
+        _autoPlay.IsChecked = settings.SoundAutoPlay;
+        _player.Volume = _volume.Value;
         BuildLayout();
         Wire();
+        Loaded += (_, _) => Focus();
         Unloaded += (_, _) => Dispose();
         _player.Open(new Uri(path, UriKind.Absolute));
         _timer.Start();
+        if (settings.SoundAutoPlay) TogglePlay();
     }
 
     private void BuildLayout()
@@ -55,9 +72,12 @@ public sealed class SoundPlayerPanel : Grid, IDisposable
         Grid.SetRow(_canvas, 1);
         Children.Add(_canvas);
         var controls = new StackPanel { Orientation = Orientation.Horizontal };
+        controls.Children.Add(_previous);
         controls.Children.Add(_play);
         controls.Children.Add(_stop);
+        controls.Children.Add(_next);
         controls.Children.Add(_loop);
+        controls.Children.Add(_autoPlay);
         controls.Children.Add(_time);
         controls.Children.Add(new TextBlock { Text = "volume", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
         controls.Children.Add(_volume);
@@ -71,17 +91,55 @@ public sealed class SoundPlayerPanel : Grid, IDisposable
     {
         _play.Click += (_, _) => TogglePlay();
         _stop.Click += (_, _) => StopPlayback();
+        _previous.Click += (_, _) => _step(-1);
+        _next.Click += (_, _) => _step(1);
         _volume.ValueChanged += (_, e) => _player.Volume = e.NewValue;
+        _loop.Click += (_, _) => _settings.SoundLoop = _loop.IsChecked == true;
+        _autoPlay.Click += (_, _) => _settings.SoundAutoPlay = _autoPlay.IsChecked == true;
         _seek.ValueChanged += (_, e) =>
         {
             if (!_syncing && _player.NaturalDuration.HasTimeSpan) _player.Position = TimeSpan.FromSeconds(e.NewValue);
         };
+        PreviewKeyDown += OnKeyDown;
         _canvas.SizeChanged += (_, _) => DrawWave();
         _canvas.MouseLeftButtonDown += OnCanvasClick;
         _player.MediaOpened += (_, _) => OnOpened();
         _player.MediaEnded += (_, _) => OnEnded();
         _player.MediaFailed += (_, _) => _summary.Text = "could not play this clip";
         _timer.Tick += (_, _) => Tick();
+    }
+
+    private void OnKeyDown(object sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Space:
+                TogglePlay();
+                break;
+            case Key.Left:
+                Seek(-SeekStepSeconds);
+                break;
+            case Key.Right:
+                Seek(SeekStepSeconds);
+                break;
+            case Key.PageUp:
+                _step(-1);
+                break;
+            case Key.PageDown:
+                _step(1);
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
+    }
+
+    private void Seek(double seconds)
+    {
+        if (!_player.NaturalDuration.HasTimeSpan) return;
+        double total = _player.NaturalDuration.TimeSpan.TotalSeconds;
+        double target = Math.Clamp(_player.Position.TotalSeconds + seconds, 0, total);
+        _player.Position = TimeSpan.FromSeconds(target);
     }
 
     private void OnOpened()
@@ -178,6 +236,8 @@ public sealed class SoundPlayerPanel : Grid, IDisposable
         if (_disposed) return;
         _disposed = true;
         _timer.Stop();
+        _settings.SoundVolume = _volume.Value;
+        _settings.Save();
         _player.Stop();
         _player.Close();
         DeleteFile();
