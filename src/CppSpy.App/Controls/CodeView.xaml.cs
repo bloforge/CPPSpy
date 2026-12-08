@@ -36,9 +36,8 @@ public partial class CodeView : UserControl
         Editor.PreviewMouseRightButtonDown += OnPreviewRightDown;
         PreviewKeyUp += (_, e) => { if (e.Key is Key.LeftCtrl or Key.RightCtrl) SetHover(null); };
 
-        ThemeBus.Changed += ApplyTheme;
-        Unloaded += (_, _) => ThemeBus.Changed -= ApplyTheme;
-        Loaded += (_, _) => ApplyTheme();
+        Loaded += OnThemeLoaded;
+        Unloaded += OnThemeUnloaded;
     }
 
     public event Action<CodeRef>? RefActivated;
@@ -194,6 +193,15 @@ public partial class CodeView : UserControl
         if (generation != _foldGeneration) return;
         folding.UpdateFoldings(folds.Select(fold => new NewFolding(fold.Start, fold.End)), -1);
     }
+
+    private void OnThemeLoaded(object sender, RoutedEventArgs e)
+    {
+        ThemeBus.Changed -= ApplyTheme;
+        ThemeBus.Changed += ApplyTheme;
+        ApplyTheme();
+    }
+
+    private void OnThemeUnloaded(object sender, RoutedEventArgs e) => ThemeBus.Changed -= ApplyTheme;
 
     private void ApplyTheme()
     {
