@@ -41,8 +41,15 @@ public class NativeLayoutsTests
     [Fact]
     public void UnknownClassHasNoLayout()
     {
-        Assert.False(NativeLayouts.Covers(1));
-        Assert.Null(NativeLayouts.TreeFor(1, "2021.3.45f2"));
+        Assert.False(NativeLayouts.Covers(999999));
+        Assert.Null(NativeLayouts.TreeFor(999999, "2021.3.45f2"));
+    }
+
+    [Fact]
+    public void DroppedEraHasNoLayout()
+    {
+        Assert.Null(NativeLayouts.TreeFor(129, "6000.0.78f1"));
+        Assert.NotNull(NativeLayouts.TreeFor(129, "2022.3.62f2"));
     }
 
     [Fact]

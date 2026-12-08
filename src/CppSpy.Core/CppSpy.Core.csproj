@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets/Data/FsbVorbisSetups.gz" LogicalName="FsbVorbisSetups.gz" />
+    <EmbeddedResource Include="Assets/Data/NativeLayouts.gz" LogicalName="NativeLayouts.gz" />
   </ItemGroup>
 
   <ItemGroup>
