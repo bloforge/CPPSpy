@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using CppSpy.Core.Assets;
 using static CppSpy.Core.Tests.AssetTestFiles;
 
@@ -45,52 +46,32 @@ public class BundleWriterTests
         return file.ToArray();
     }
 
-    [Fact]
-    public void ChangedEntryIsRewrittenWithItsBlockAndDirectoryUpdated()
+    private static byte[] Write(UnityBundle bundle, Dictionary<int, byte[]> replacements)
     {
-        var expected = new List<byte>();
-        expected.AddRange(Bytes("UnityFS\0"));
-        Be(expected, 7, 4);
-        expected.AddRange(Text("5.x.x"));
-        expected.AddRange(Text("2020.3.0f1"));
-        Be(expected, 160, 8);
-        Be(expected, 86, 4);
-        Be(expected, 86, 4);
-        Be(expected, 0x40, 4);
-        while (expected.Count < 64) expected.Add(0);
-        var info = new List<byte>();
-        info.AddRange(new byte[16]);
-        Be(info, 1, 4);
-        Be(info, 10, 4);
-        Be(info, 10, 4);
-        Be(info, 0, 2);
-        Be(info, 2, 4);
-        Be(info, 0, 8);
-        Be(info, 8, 8);
-        Be(info, 4, 4);
-        info.AddRange(Text("a.bin"));
-        Be(info, 8, 8);
-        Be(info, 2, 8);
-        Be(info, 4, 4);
-        info.AddRange(Text("b.txt"));
-        expected.AddRange(info);
-        expected.AddRange(Bytes("ABCDEFGHxy"));
-
-        var result = BundleWriter.Replace(UnityBundle.Open(BuildTwoEntries()).Value!, new Dictionary<int, byte[]> { [1] = Bytes("xy") });
-
+        using var stream = new MemoryStream();
+        var result = BundleWriter.WriteTo(bundle, replacements, stream);
         Assert.True(result.IsOk, result.Error);
-        Assert.Equal(expected.Count, result.Value!.Length);
-        Assert.Equal(expected.ToArray(), result.Value);
+        Assert.Equal(stream.Length, result.Value);
+        return stream.ToArray();
+    }
+
+    [Fact]
+    public void TotalSizeInTheHeaderIsTheLengthOfTheFile()
+    {
+        var output = Write(UnityBundle.Open(BuildTwoEntries()).Value!, new Dictionary<int, byte[]> { [1] = Bytes("xy") });
+
+        int at = 8 + 4 + "5.x.x".Length + 1 + "2020.3.0f1".Length + 1;
+        Assert.Equal(output.Length, BinaryPrimitives.ReadInt64BigEndian(output.AsSpan(at)));
     }
 
     [Fact]
     public void RewrittenBundleReadsBackTheEntries()
     {
-        var result = BundleWriter.Replace(UnityBundle.Open(BuildTwoEntries()).Value!, new Dictionary<int, byte[]> { [1] = Bytes("xy") });
+        var output = Write(UnityBundle.Open(BuildTwoEntries()).Value!, new Dictionary<int, byte[]> { [1] = Bytes("xy") });
 
-        var reopened = UnityBundle.Open(result.Value!);
+        var reopened = UnityBundle.Open(output);
 
-        Assert.True(reopened.IsOk);
+        Assert.True(reopened.IsOk, reopened.Error);
         Assert.Equal("5.x.x", reopened.Value!.PlayerVersion);
         Assert.Equal("2020.3.0f1", reopened.Value.EngineVersion);
         Assert.Equal(new[] { "a.bin", "b.txt" }, reopened.Value.Entries.Select(e => e.Name));
@@ -103,11 +84,27 @@ public class BundleWriterTests
     {
         var bundle = UnityBundle.Open(BuildTwoEntries()).Value!;
 
-        var result = BundleWriter.Replace(bundle, new Dictionary<int, byte[]>());
+        var reopened = UnityBundle.Open(Write(bundle, new Dictionary<int, byte[]>())).Value!;
 
-        var reopened = UnityBundle.Open(result.Value!).Value!;
         Assert.Equal(bundle.Read(0).Value, reopened.Read(0).Value);
         Assert.Equal(bundle.Read(1).Value, reopened.Read(1).Value);
+    }
+
+    [Fact]
+    public void LargeEntriesSpanManyBlocksAndStillReadBack()
+    {
+        var big = new byte[3 * 1024 * 1024 + 17];
+        for (int i = 0; i < big.Length; i++) big[i] = (byte)(i % 251 == 0 ? 7 : i % 13);
+        var source = UnityBundle.Open(BuildTwoEntries()).Value!;
+        var replacements = new Dictionary<int, byte[]> { [0] = big };
+
+        var output = Write(source, replacements);
+
+        var reopened = UnityBundle.Open(output).Value!;
+        Assert.Equal(big.Length, reopened.Entries[0].Size);
+        Assert.Equal(big, reopened.Read(0).Value);
+        Assert.Equal(Bytes("0123"), reopened.Read(1).Value);
+        Assert.True(output.Length < big.Length, "repetitive data should be stored in fewer bytes than its size");
     }
 
     [Fact]
@@ -128,7 +125,9 @@ public class BundleWriterTests
     [Fact]
     public void EntryIndexOutOfRangeIsRefused()
     {
-        var result = BundleWriter.Replace(UnityBundle.Open(BuildTwoEntries()).Value!, new Dictionary<int, byte[]> { [5] = Bytes("x") });
+        using var stream = new MemoryStream();
+
+        var result = BundleWriter.WriteTo(UnityBundle.Open(BuildTwoEntries()).Value!, new Dictionary<int, byte[]> { [5] = Bytes("x") }, stream);
 
         Assert.False(result.IsOk);
     }

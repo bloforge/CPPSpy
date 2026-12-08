@@ -5,67 +5,120 @@ namespace CppSpy.Core.Assets;
 
 public static class BundleWriter
 {
-    private const uint InfoAndDirectoryCombined = 0x40;
+    private const uint InfoAtEnd = 0x80;
+    private const uint InfoCombined = 0x40;
+    private const uint Lz4 = 2;
+    private const int BlockSize = 128 * 1024;
+    private const int CopyChunk = 1 << 20;
     private const int BlockAlign = 16;
     private const int FormatAlignedFrom = 7;
 
-    public static Result<byte[]> Replace(UnityBundle bundle, IReadOnlyDictionary<int, byte[]> replacements)
+    public static Result<long> WriteTo(UnityBundle bundle, IReadOnlyDictionary<int, byte[]> replacements, Stream output)
     {
+        if (!output.CanSeek || !output.CanWrite) return Result<long>.Fail("bundle output must be a seekable file");
         if (replacements.Keys.Any(index => (uint)index >= (uint)bundle.Entries.Count))
-            return Result<byte[]>.Fail("bundle entry index is out of range");
-
-        var contents = new List<byte[]>(bundle.Entries.Count);
-        for (int index = 0; index < bundle.Entries.Count; index++)
+            return Result<long>.Fail("bundle entry index is out of range");
+        try
         {
-            if (replacements.TryGetValue(index, out var replacement))
-            {
-                contents.Add(replacement);
-                continue;
-            }
-            var read = bundle.Read(index);
-            if (!read.IsOk) return Result<byte[]>.Fail(read.Error!);
-            contents.Add(read.Value!);
+            return Write(bundle, replacements, output);
         }
-
-        long dataSize = contents.Sum(content => (long)content.Length);
-        if (dataSize > Array.MaxLength - 1024 * 1024) return Result<byte[]>.Fail("bundle is too large to write");
-
-        var info = BlockInfo(bundle.Entries, contents, dataSize);
-        var output = new List<byte>();
-        output.AddRange("UnityFS\0"u8.ToArray());
-        PutBigEndian(output, bundle.FormatVersion, 4);
-        AddString(output, bundle.PlayerVersion);
-        AddString(output, bundle.EngineVersion);
-        int totalSizeAt = output.Count;
-        PutBigEndian(output, 0, 8);
-        PutBigEndian(output, info.Length, 4);
-        PutBigEndian(output, info.Length, 4);
-        PutBigEndian(output, InfoAndDirectoryCombined, 4);
-        if (bundle.FormatVersion >= FormatAlignedFrom)
-            while (output.Count % BlockAlign != 0) output.Add(0);
-        output.AddRange(info);
-        foreach (var content in contents) output.AddRange(content);
-        PutBigEndian(output, output.Count, 8, totalSizeAt);
-        return Result<byte[]>.Ok(output.ToArray());
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Result<long>.Fail($"cannot write the bundle: {exception.Message}");
+        }
     }
 
-    private static byte[] BlockInfo(IReadOnlyList<BundleEntry> entries, List<byte[]> contents, long dataSize)
+    private static Result<long> Write(UnityBundle bundle, IReadOnlyDictionary<int, byte[]> replacements, Stream output)
+    {
+        long origin = output.Position;
+        var header = new List<byte>();
+        header.AddRange("UnityFS\0"u8.ToArray());
+        PutBigEndian(header, bundle.FormatVersion, 4);
+        AddString(header, bundle.PlayerVersion);
+        AddString(header, bundle.EngineVersion);
+        int totalAt = header.Count;
+        PutBigEndian(header, 0, 8);
+        int compressedInfoAt = header.Count;
+        PutBigEndian(header, 0, 4);
+        int decompressedInfoAt = header.Count;
+        PutBigEndian(header, 0, 4);
+        int flagsAt = header.Count;
+        PutBigEndian(header, InfoAtEnd | InfoCombined | Lz4, 4);
+        if (bundle.FormatVersion >= FormatAlignedFrom)
+            while (header.Count % BlockAlign != 0) header.Add(0);
+        output.Write(header.ToArray());
+
+        var sink = new BlockSink(output);
+        var directory = new List<(long Offset, long Size)>(bundle.Entries.Count);
+        long logical = 0;
+        for (int index = 0; index < bundle.Entries.Count; index++)
+        {
+            long size;
+            if (replacements.TryGetValue(index, out var replacement))
+            {
+                sink.Write(replacement);
+                size = replacement.Length;
+            }
+            else
+            {
+                var copied = CopyEntry(bundle, index, sink);
+                if (!copied.IsOk) return Result<long>.Fail(copied.Error!);
+                size = bundle.Entries[index].Size;
+            }
+            directory.Add((logical, size));
+            logical += size;
+        }
+        sink.Finish();
+
+        byte[] rawInfo = BlockInfo(bundle.Entries, sink.Blocks, directory);
+        byte[] packedInfo = Lz4Encoder.Compress(rawInfo);
+        bool packed = packedInfo.Length < rawInfo.Length;
+        byte[] info = packed ? packedInfo : rawInfo;
+        output.Write(info);
+
+        long total = output.Position - origin;
+        PutBigEndian(header, total, 8, totalAt);
+        PutBigEndian(header, info.Length, 4, compressedInfoAt);
+        PutBigEndian(header, rawInfo.Length, 4, decompressedInfoAt);
+        PutBigEndian(header, InfoAtEnd | InfoCombined | (packed ? Lz4 : 0), 4, flagsAt);
+        output.Position = origin;
+        output.Write(header.ToArray());
+        output.Position = origin + total;
+        return Result<long>.Ok(total);
+    }
+
+    private static Result<bool> CopyEntry(UnityBundle bundle, int index, BlockSink sink)
+    {
+        long size = bundle.Entries[index].Size;
+        for (long done = 0; done < size;)
+        {
+            int count = (int)Math.Min(CopyChunk, size - done);
+            var read = bundle.ReadRange(index, done, count);
+            if (!read.IsOk) return Result<bool>.Fail(read.Error!);
+            sink.Write(read.Value!);
+            done += count;
+        }
+        return Result<bool>.Ok(true);
+    }
+
+    private static byte[] BlockInfo(IReadOnlyList<BundleEntry> entries, IReadOnlyList<(int Size, int Stored, uint Flags)> blocks, IReadOnlyList<(long Offset, long Size)> directory)
     {
         var info = new List<byte>();
         info.AddRange(new byte[16]);
-        PutBigEndian(info, 1, 4);
-        PutBigEndian(info, dataSize, 4);
-        PutBigEndian(info, dataSize, 4);
-        PutBigEndian(info, 0, 2);
+        PutBigEndian(info, blocks.Count, 4);
+        foreach (var block in blocks)
+        {
+            PutBigEndian(info, block.Size, 4);
+            PutBigEndian(info, block.Stored, 4);
+            PutBigEndian(info, block.Flags, 2);
+        }
         PutBigEndian(info, entries.Count, 4);
-        long offset = 0;
         for (int index = 0; index < entries.Count; index++)
         {
-            PutBigEndian(info, offset, 8);
-            PutBigEndian(info, contents[index].Length, 8);
+            PutBigEndian(info, directory[index].Offset, 8);
+            PutBigEndian(info, directory[index].Size, 8);
             PutBigEndian(info, entries[index].Flags, 4);
             AddString(info, entries[index].Name);
-            offset += contents[index].Length;
         }
         return info.ToArray();
     }
@@ -92,5 +145,46 @@ public static class BundleWriter
             return;
         }
         for (int i = 0; i < width; i++) bytes[at + i] = slice[i];
+    }
+
+    private sealed class BlockSink(Stream output)
+    {
+        private readonly byte[] _pending = new byte[BlockSize];
+        private int _filled;
+
+        public List<(int Size, int Stored, uint Flags)> Blocks { get; } = [];
+
+        public void Write(ReadOnlySpan<byte> data)
+        {
+            while (!data.IsEmpty)
+            {
+                int take = Math.Min(BlockSize - _filled, data.Length);
+                data[..take].CopyTo(_pending.AsSpan(_filled));
+                _filled += take;
+                data = data[take..];
+                if (_filled == BlockSize) Flush();
+            }
+        }
+
+        public void Finish()
+        {
+            if (_filled > 0) Flush();
+        }
+
+        private void Flush()
+        {
+            byte[] packed = Lz4Encoder.Compress(_pending.AsSpan(0, _filled));
+            if (packed.Length < _filled)
+            {
+                output.Write(packed);
+                Blocks.Add((_filled, packed.Length, Lz4));
+            }
+            else
+            {
+                output.Write(_pending, 0, _filled);
+                Blocks.Add((_filled, _filled, 0));
+            }
+            _filled = 0;
+        }
     }
 }

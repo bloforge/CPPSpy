@@ -50,14 +50,11 @@ public sealed class AssetEditSession
             }
         }
 
+        var bundleOutputs = new List<(string Path, int Bundle, Dictionary<int, byte[]> Entries)>();
         foreach (var (bundleIndex, entries) in bundleEntries)
-        {
-            var rewritten = BundleWriter.Replace(bundles[bundleIndex].Bundle, entries);
-            if (!rewritten.IsOk) return Result<IReadOnlyList<string>>.Fail(rewritten.Error!);
-            planned.Add((Path.Combine(folder, ModuleFileName.Pick(EditedName(bundles[bundleIndex].Name), names)), rewritten.Value!));
-        }
+            bundleOutputs.Add((Path.Combine(folder, ModuleFileName.Pick(EditedName(bundles[bundleIndex].Name), names)), bundleIndex, entries));
 
-        foreach (var (path, _) in planned)
+        foreach (var path in planned.Select(file => file.Path).Concat(bundleOutputs.Select(file => file.Path)))
         {
             string full = Path.GetFullPath(path);
             if (protectedPaths.Contains(full)) return Result<IReadOnlyList<string>>.Fail("refusing to write over a loaded file");
@@ -77,7 +74,36 @@ public sealed class AssetEditSession
             }
             written.Add(path);
         }
+        foreach (var (path, bundle, entries) in bundleOutputs)
+        {
+            var result = WriteBundle(bundles[bundle].Bundle, entries, path);
+            if (!result.IsOk) return Result<IReadOnlyList<string>>.Fail(result.Error!);
+            written.Add(path);
+        }
         return Result<IReadOnlyList<string>>.Ok(written);
+    }
+
+    private static Result<bool> WriteBundle(UnityBundle bundle, IReadOnlyDictionary<int, byte[]> entries, string path)
+    {
+        Result<long> written;
+        try
+        {
+            using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            written = BundleWriter.WriteTo(bundle, entries, file);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Result<bool>.Fail($"cannot write {Path.GetFileName(path)}: {exception.Message}");
+        }
+        if (written.IsOk) return Result<bool>.Ok(true);
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+        return Result<bool>.Fail(written.Error!);
     }
 
     private static Dictionary<string, (int Bundle, int Entry)> EntryKeys(IReadOnlyList<(string Name, UnityBundle Bundle)> bundles)
