@@ -1,0 +1,189 @@
+namespace CppSpy.Core.Assets;
+
+internal sealed class VorbisCodebook
+{
+    private const uint SyncPattern = 0x564342;
+    private const int MaxCodeLength = 32;
+    private const int Unused = -1;
+    private const int LeafBase = -2;
+
+    private readonly int[] _tree;
+
+    private VorbisCodebook(int dimensions, int entries, int[] tree, float[]? vectors)
+    {
+        Dimensions = dimensions;
+        Entries = entries;
+        _tree = tree;
+        Vectors = vectors;
+    }
+
+    public int Dimensions { get; }
+
+    public int Entries { get; }
+
+    public float[]? Vectors { get; }
+
+    public static VorbisCodebook Read(VorbisBitReader reader)
+    {
+        if (reader.Read(24) != SyncPattern) throw new VorbisFormatException("codebook sync pattern is missing");
+        int dimensions = reader.ReadInt(16);
+        int entries = reader.ReadInt(24);
+        if (dimensions < 1) throw new VorbisFormatException("codebook has no dimensions");
+        if (entries < 1) throw new VorbisFormatException("codebook has no entries");
+        int[] lengths = ReadLengths(reader, entries);
+        int[] tree = BuildTree(lengths);
+        float[]? vectors = ReadVectors(reader, dimensions, entries);
+        return new VorbisCodebook(dimensions, entries, tree, vectors);
+    }
+
+    public int DecodeEntry(VorbisBitReader reader)
+    {
+        int node = 0;
+        while (true)
+        {
+            int next = _tree[node * 2 + (reader.ReadBit() ? 1 : 0)];
+            if (next == Unused) throw new VorbisFormatException("invalid huffman codeword");
+            if (next <= LeafBase) return LeafBase - next;
+            node = next;
+        }
+    }
+
+    public void DecodeVector(VorbisBitReader reader, float[] destination, int offset)
+    {
+        if (Vectors is null) throw new VorbisFormatException("codebook has no vector values");
+        int entry = DecodeEntry(reader);
+        Array.Copy(Vectors, entry * Dimensions, destination, offset, Dimensions);
+    }
+
+    private static int[] ReadLengths(VorbisBitReader reader, int entries)
+    {
+        var lengths = new int[entries];
+        if (reader.ReadBit())
+        {
+            int current = 0;
+            int length = reader.ReadInt(5) + 1;
+            while (current < entries)
+            {
+                int run = reader.ReadInt(VorbisBitReader.Ilog((uint)(entries - current)));
+                if (run > entries - current) throw new VorbisFormatException("codebook length run is out of range");
+                for (int i = 0; i < run; i++) lengths[current + i] = length;
+                current += run;
+                length++;
+                if (length > MaxCodeLength + 1) throw new VorbisFormatException("codebook code length is too long");
+            }
+            return lengths;
+        }
+
+        bool sparse = reader.ReadBit();
+        for (int i = 0; i < entries; i++)
+        {
+            if (sparse && !reader.ReadBit()) continue;
+            lengths[i] = reader.ReadInt(5) + 1;
+        }
+        return lengths;
+    }
+
+    private static int[] BuildTree(int[] lengths)
+    {
+        int maxLength = 0;
+        var count = new int[MaxCodeLength + 2];
+        foreach (int length in lengths)
+        {
+            if (length == 0) continue;
+            count[length]++;
+            maxLength = Math.Max(maxLength, length);
+        }
+        if (maxLength == 0) throw new VorbisFormatException("codebook has no used entries");
+
+        var nextCode = new long[MaxCodeLength + 2];
+        long code = 0;
+        for (int length = 1; length <= maxLength; length++)
+        {
+            code = (code + count[length - 1]) << 1;
+            nextCode[length] = code;
+        }
+
+        int usedEntries = lengths.Count(length => length > 0);
+        var tree = new int[2 * (usedEntries * maxLength + 1)];
+        Array.Fill(tree, Unused);
+        int nodes = 1;
+
+        for (int entry = 0; entry < lengths.Length; entry++)
+        {
+            int length = lengths[entry];
+            if (length == 0) continue;
+            long value = nextCode[length]++;
+            if (value >= 1L << length) throw new VorbisFormatException("codebook is over-subscribed");
+            int node = 0;
+            for (int bit = length - 1; bit >= 0; bit--)
+            {
+                int side = (int)((value >> bit) & 1);
+                int slot = node * 2 + side;
+                if (bit == 0)
+                {
+                    if (tree[slot] != Unused) throw new VorbisFormatException("codebook prefix collision");
+                    tree[slot] = LeafBase - entry;
+                    break;
+                }
+                if (tree[slot] == Unused)
+                {
+                    tree[slot] = nodes;
+                    nodes++;
+                }
+                else if (tree[slot] <= LeafBase)
+                {
+                    throw new VorbisFormatException("codebook prefix collision");
+                }
+                node = tree[slot];
+            }
+        }
+        return tree;
+    }
+
+    private static float[]? ReadVectors(VorbisBitReader reader, int dimensions, int entries)
+    {
+        int lookupType = reader.ReadInt(4);
+        if (lookupType == 0) return null;
+        if (lookupType > 2) throw new VorbisFormatException("codebook lookup type is not valid");
+
+        float minimum = reader.ReadFloat32();
+        float delta = reader.ReadFloat32();
+        int valueBits = reader.ReadInt(4) + 1;
+        bool sequence = reader.ReadBit();
+        int lookupValues = lookupType == 1 ? Lookup1Values(entries, dimensions) : entries * dimensions;
+        var multiplicands = new float[lookupValues];
+        for (int i = 0; i < lookupValues; i++) multiplicands[i] = reader.ReadInt(valueBits);
+
+        var vectors = new float[entries * dimensions];
+        for (int entry = 0; entry < entries; entry++)
+        {
+            float last = 0;
+            int divisor = 1;
+            for (int j = 0; j < dimensions; j++)
+            {
+                int index = lookupType == 1
+                    ? entry / divisor % lookupValues
+                    : entry * dimensions + j;
+                float value = multiplicands[index] * delta + minimum + last;
+                vectors[entry * dimensions + j] = value;
+                if (sequence) last = value;
+                if (lookupType == 1) divisor *= lookupValues;
+            }
+        }
+        return vectors;
+    }
+
+    private static int Lookup1Values(int entries, int dimensions)
+    {
+        int result = 1;
+        while (Power(result + 1, dimensions) <= entries) result++;
+        return result;
+    }
+
+    private static long Power(long value, int exponent)
+    {
+        long result = 1;
+        for (int i = 0; i < exponent && result <= int.MaxValue; i++) result *= value;
+        return result;
+    }
+}
