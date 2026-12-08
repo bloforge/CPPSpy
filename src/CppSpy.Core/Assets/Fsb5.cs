@@ -25,7 +25,7 @@ public static class Fsb5
         Vorbis = 15,
     }
 
-    public sealed record Sample(int Channels, int Frequency, long Frames, byte[] Data);
+    public sealed record Sample(int Channels, int Frequency, long Frames, byte[] Data, uint? VorbisCrc = null);
 
     public sealed record Bank(Format Format, IReadOnlyList<Sample> Samples);
 
@@ -34,6 +34,7 @@ public static class Fsb5
     private const int SampleHeaderSize = 8;
     private const int FrequencyChunk = 2;
     private const int ChannelsChunk = 1;
+    private const int VorbisChunk = 11;
     private static readonly int[] FrequencyTable = [0, 8000, 11000, 11025, 16000, 22050, 24000, 32000, 44100, 48000];
 
     public static bool IsBank(ReadOnlySpan<byte> data) => data.Length >= 4 && data[..4].SequenceEqual("FSB5"u8);
@@ -56,7 +57,7 @@ public static class Fsb5
         if (dataStart + dataSize > data.Length) return Result<Bank>.Fail("fsb5 bank is truncated");
         if (count > sampleHeadersSize / SampleHeaderSize || headersEnd > data.Length) return Result<Bank>.Fail("fsb5 sample count is out of range");
 
-        var headers = new List<(int Channels, int Frequency, long Frames, long Offset)>();
+        var headers = new List<(int Channels, int Frequency, long Frames, long Offset, uint? VorbisCrc)>();
         long at = headerSize;
         for (int i = 0; i < count; i++)
         {
@@ -69,6 +70,7 @@ public static class Fsb5
             long offset = (long)Bits(raw, 6, 28) * 16;
             long frames = (long)Bits(raw, 34, 30);
             int frequency = frequencyIndex < FrequencyTable.Length ? FrequencyTable[frequencyIndex] : 0;
+            uint? vorbisCrc = null;
             while (more)
             {
                 if (at + 4 > headersEnd) return Result<Bank>.Fail("fsb5 sample header is truncated");
@@ -80,11 +82,12 @@ public static class Fsb5
                 if (at + size > headersEnd) return Result<Bank>.Fail("fsb5 sample chunk is out of range");
                 if (type == FrequencyChunk && size == 4) frequency = (int)U32(data, at);
                 else if (type == ChannelsChunk && size == 1) channels = data[at];
+                else if (type == VorbisChunk && size >= 4) vorbisCrc = U32(data, at);
                 at += size;
             }
             if (frequency <= 0) return Result<Bank>.Fail("fsb5 sample has no valid frequency");
             if (channels <= 0) return Result<Bank>.Fail("fsb5 sample has no channels");
-            headers.Add((channels, frequency, frames, offset));
+            headers.Add((channels, frequency, frames, offset, vorbisCrc));
         }
 
         var samples = new List<Sample>(headers.Count);
@@ -94,7 +97,7 @@ public static class Fsb5
             long end = i + 1 < headers.Count ? headers[i + 1].Offset : dataSize;
             if (start < 0 || end < start || end > dataSize) return Result<Bank>.Fail("fsb5 sample data is out of range");
             var bytes = data.AsSpan((int)(dataStart + start), (int)(end - start)).ToArray();
-            samples.Add(new Sample(headers[i].Channels, headers[i].Frequency, headers[i].Frames, bytes));
+            samples.Add(new Sample(headers[i].Channels, headers[i].Frequency, headers[i].Frames, bytes, headers[i].VorbisCrc));
         }
         return Result<Bank>.Ok(new Bank((Format)mode, samples));
     }

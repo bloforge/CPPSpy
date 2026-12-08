@@ -18,6 +18,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Assets/Data/FsbVorbisSetups.gz" LogicalName="FsbVorbisSetups.gz" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="CppSpy.Core.Tests" />
   </ItemGroup>
 
