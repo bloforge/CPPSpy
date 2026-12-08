@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 - 2026-12-08
 
 - Switching a type, script or function view to C++ no longer closes the app. Before, code folding stayed on the old text and the next redraw failed.
 - Backgrounds show again when the wallpaper intensity was saved as 0%. The slider now starts at 10%. Before, every background was drawn fully transparent.
