@@ -21,6 +21,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
 {
     private const string AllTypes = "all types";
     private const string AllFiles = "all files";
+    private const int StatsBatch = 64;
 
     private static readonly Brush ChangedRowBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xC1, 0x07));
 
@@ -43,6 +44,10 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
     private bool _thumbScheduled;
     private readonly Slider _thumbSize = new() { Minimum = 64, Maximum = 256, Value = 128, Width = 140, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 8, 0) };
     private AssetThumbnail? _hovered;
+    private readonly Dictionary<AssetRow, AssetLine> _lines = new(ReferenceEqualityComparer.Instance);
+    private readonly List<DataGridColumn> _soundColumns = [];
+    private readonly List<DataGridColumn> _modelColumns = [];
+    private CancellationTokenSource? _statsCancel;
     private readonly TextBox _filter = new() { Width = 240, Margin = new Thickness(0, 0, 8, 0) };
     private readonly ComboBox _type = new() { Width = 180, Margin = new Thickness(0, 0, 8, 0) };
     private readonly ComboBox _file = new() { Width = 170, Margin = new Thickness(0, 0, 8, 0) };
@@ -72,7 +77,6 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
         Title = script is null ? title : $"{script.ClassName} assets";
         Key = script is null ? $"assets:{title}" : $"assets:{title}:{script.Namespace}.{script.ClassName}";
         BuildLayout();
-        _grid.ItemsSource = _source;
         ApplyFilter();
     }
 
@@ -127,16 +131,23 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
         _grid.IsReadOnly = true;
         _grid.AutoGenerateColumns = false;
         _grid.SelectionMode = DataGridSelectionMode.Extended;
-        _grid.Columns.Add(new DataGridTextColumn { Header = "file", Binding = new System.Windows.Data.Binding(nameof(AssetRow.File)) { Converter = ShortNameConverter.Instance }, Width = new DataGridLength(3, DataGridLengthUnitType.Star) });
-        _grid.Columns.Add(new DataGridTextColumn { Header = "path id", Binding = new System.Windows.Data.Binding("Object.PathId"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
-        _grid.Columns.Add(new DataGridTextColumn { Header = "type", Binding = new System.Windows.Data.Binding(nameof(AssetRow.TypeName)), Width = new DataGridLength(1.5, DataGridLengthUnitType.Star) });
-        _grid.Columns.Add(new DataGridTextColumn { Header = "name", Binding = new System.Windows.Data.Binding(nameof(AssetRow.Name)) { Converter = ShortNameConverter.Instance }, Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
-        _grid.Columns.Add(new DataGridTextColumn { Header = "script", Binding = new System.Windows.Data.Binding(nameof(AssetRow.ScriptName)), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
-        _grid.Columns.Add(new DataGridTextColumn { Header = "size", Binding = new System.Windows.Data.Binding("Object.Size"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        _grid.Columns.Add(new DataGridTextColumn { Header = "file", Binding = new System.Windows.Data.Binding("Row.File") { Converter = ShortNameConverter.Instance }, Width = new DataGridLength(3, DataGridLengthUnitType.Star) });
+        _grid.Columns.Add(new DataGridTextColumn { Header = "path id", Binding = new System.Windows.Data.Binding("Row.Object.PathId"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        _grid.Columns.Add(new DataGridTextColumn { Header = "type", Binding = new System.Windows.Data.Binding("Row.TypeName"), Width = new DataGridLength(1.5, DataGridLengthUnitType.Star) });
+        _grid.Columns.Add(new DataGridTextColumn { Header = "name", Binding = new System.Windows.Data.Binding("Row.Name") { Converter = ShortNameConverter.Instance }, Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
+        _grid.Columns.Add(new DataGridTextColumn { Header = "script", Binding = new System.Windows.Data.Binding("Row.ScriptName"), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
+        _grid.Columns.Add(new DataGridTextColumn { Header = "size", Binding = new System.Windows.Data.Binding("Row.Object.Size"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        _soundColumns.Add(StatColumn("length", nameof(AssetLine.Length), "{0:0.00} s"));
+        _soundColumns.Add(StatColumn("channels", nameof(AssetLine.Channels), null));
+        _soundColumns.Add(StatColumn("frequency", nameof(AssetLine.Frequency), "{0} Hz"));
+        _soundColumns.Add(StatColumn("codec", nameof(AssetLine.Codec), null));
+        _modelColumns.Add(StatColumn("vertices", nameof(AssetLine.Vertices), "{0:N0}"));
+        _modelColumns.Add(StatColumn("triangles", nameof(AssetLine.Triangles), "{0:N0}"));
+        foreach (var column in _soundColumns.Concat(_modelColumns)) _grid.Columns.Add(column);
         _grid.SelectionChanged += (_, _) => { ShowPreview(); SyncThumbnailSelection(); };
         _thumbnails.SelectionChanged += (_, _) =>
         {
-            if (_thumbnails.SelectedItem is AssetThumbnail item && !ReferenceEquals(_grid.SelectedItem, item.Row)) _grid.SelectedItem = item.Row;
+            if (_thumbnails.SelectedItem is AssetThumbnail item && !ReferenceEquals(RowOf(_grid.SelectedItem), item.Row)) _grid.SelectedItem = LineFor(item.Row);
         };
         _thumbnails.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, _) => ScheduleVisibleThumbnails()));
         _thumbnails.SizeChanged += (_, _) => ScheduleVisibleThumbnails();
@@ -243,10 +254,99 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
         _thumbnailToggle.IsEnabled = _category == AssetCategory.Pictures;
         _grid.Visibility = thumbnails ? Visibility.Collapsed : Visibility.Visible;
         _thumbnails.Visibility = thumbnails ? Visibility.Visible : Visibility.Collapsed;
-        _grid.ItemsSource = shown;
+        var lines = shown.Select(LineFor).ToList();
+        _grid.ItemsSource = lines;
+        foreach (var column in _soundColumns) column.Visibility = _category == AssetCategory.Sounds ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var column in _modelColumns) column.Visibility = _category == AssetCategory.Models ? Visibility.Visible : Visibility.Collapsed;
         ShowThumbnails(shown, thumbnails);
+        StartStats(lines);
         _status.Text = $"{shown.Count:N0} of {_source.Count:N0} objects" +
                        (_catalog.Skipped.Count > 0 ? $"; {_catalog.Skipped.Count:N0} file(s) could not be read" : string.Empty);
+    }
+
+    private AssetLine LineFor(AssetRow row)
+    {
+        if (!_lines.TryGetValue(row, out var line))
+        {
+            line = new AssetLine(row);
+            _lines[row] = line;
+        }
+        return line;
+    }
+
+    private static AssetRow? RowOf(object? item) => item switch
+    {
+        AssetLine line => line.Row,
+        AssetRow row => row,
+        _ => null,
+    };
+
+    private static DataGridTextColumn StatColumn(string header, string path, string? format) => new()
+    {
+        Header = header,
+        Binding = new System.Windows.Data.Binding(path) { StringFormat = format },
+        Width = new DataGridLength(1, DataGridLengthUnitType.Star),
+        Visibility = Visibility.Collapsed,
+    };
+
+    private void StartStats(IReadOnlyList<AssetLine> lines)
+    {
+        _statsCancel?.Cancel();
+        _statsCancel = null;
+        string? kind = _category switch
+        {
+            AssetCategory.Sounds => "AudioClip",
+            AssetCategory.Models => "Mesh",
+            _ => null,
+        };
+        if (kind is null) return;
+        var pending = lines.Where(line => line.Row.TypeName == kind && !line.HasStats).ToList();
+        if (pending.Count == 0) return;
+        var cancel = new CancellationTokenSource();
+        _statsCancel = cancel;
+        _ = ReadStatsAsync(pending, kind, cancel.Token);
+    }
+
+    private async Task ReadStatsAsync(List<AssetLine> pending, string kind, CancellationToken token)
+    {
+        int done = 0;
+        try
+        {
+            for (int start = 0; start < pending.Count; start += StatsBatch)
+            {
+                var batch = pending.GetRange(start, Math.Min(StatsBatch, pending.Count - start));
+                var results = await Task.Run(() => batch.Select(line => ReadStats(line, kind)).ToList(), token);
+                if (token.IsCancellationRequested) return;
+                foreach (var (line, read) in results)
+                {
+                    read(line);
+                    done++;
+                }
+                _status.Text = $"reading {kind} details: {done:N0} of {pending.Count:N0}";
+            }
+            if (!token.IsCancellationRequested) _status.Text = $"read {done:N0} {kind} detail(s)";
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private (AssetLine Line, Action<AssetLine> Apply) ReadStats(AssetLine line, string kind)
+    {
+        try
+        {
+            if (kind == "AudioClip")
+            {
+                var sound = AssetStats.ReadSound(line.Row);
+                return (line, target => { if (sound.IsOk) target.SetSound(sound.Value!); else target.MarkUnreadable(); });
+            }
+            var model = AssetStats.ReadModel(line.Row, _catalog.Streams);
+            return (line, target => { if (model.IsOk) target.SetModel(model.Value!); else target.MarkUnreadable(); });
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or ArgumentException or IndexOutOfRangeException or OverflowException or InvalidOperationException)
+        {
+            return (line, target => target.MarkUnreadable());
+        }
     }
 
     private void ShowThumbnails(IReadOnlyList<AssetRow> shown, bool enabled)
@@ -348,7 +448,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
 
     private void SyncThumbnailSelection()
     {
-        if (_thumbnails.Visibility != Visibility.Visible || _grid.SelectedItem is not AssetRow row) return;
+        if (_thumbnails.Visibility != Visibility.Visible || RowOf(_grid.SelectedItem) is not { } row) return;
         if (_thumbnails.SelectedItem is AssetThumbnail current && ReferenceEquals(current.Row, row)) return;
         int index = -1;
         for (int i = 0; i < _thumbItems.Count && index < 0; i++)
@@ -415,7 +515,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
     private async void ShowPreview()
     {
         int generation = ++_previewGeneration;
-        if (_grid.SelectedItem is not AssetRow row)
+        if (RowOf(_grid.SelectedItem) is not { } row)
         {
             _preview.Text = string.Empty;
             ShowViewer(null);
@@ -455,18 +555,18 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
 
     private void SelectRow(AssetRow row)
     {
-        if (!_grid.Items.Contains(row))
+        if (!_grid.Items.Cast<object>().Any(item => ReferenceEquals(RowOf(item), row)))
         {
             ResetReferences();
             _filter.Text = string.Empty;
             _type.SelectedIndex = 0;
             SelectCategory(AssetCategory.All);
         }
-        _grid.SelectedItem = row;
-        _grid.ScrollIntoView(row);
+        _grid.SelectedItem = LineFor(row);
+        _grid.ScrollIntoView(LineFor(row));
     }
 
-    private IReadOnlyList<AssetRow> SelectedRows() => _grid.SelectedItems.Cast<AssetRow>().ToList();
+    private IReadOnlyList<AssetRow> SelectedRows() => _grid.SelectedItems.Cast<object>().Select(RowOf).OfType<AssetRow>().ToList();
 
     private AssetActionContext ActionContext() =>
         new(Window.GetWindow(this), SelectedRows(), _catalog, _program(), _edits, text => _status.Text = text, () => { MarkRows(); ShowPreview(); }, _archivePath, _loadedPaths);
@@ -485,7 +585,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
             ApplyFilter();
             return;
         }
-        if (_grid.SelectedItem is not AssetRow row)
+        if (RowOf(_grid.SelectedItem) is not { } row)
         {
             _status.Text = "select an object to find what refers to it";
             return;
@@ -498,13 +598,13 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
         if (generation != _referenceGeneration) return;
         _referenceRows = _source.Where(r => ReferenceEquals(r.Serialized, file) && referrers.Contains(r.Object)).ToList();
         _references.Content = "all objects";
-        _grid.ItemsSource = _referenceRows;
+        _grid.ItemsSource = _referenceRows.Select(LineFor).ToList();
         _status.Text = $"{_referenceRows.Count:N0} object(s) refer to path id {pathId}";
     }
 
     private void OpenSelectedHierarchy()
     {
-        if (_grid.SelectedItem is not AssetRow row)
+        if (RowOf(_grid.SelectedItem) is not { } row)
         {
             _status.Text = "select an object to open the hierarchy of its file";
             return;
@@ -519,10 +619,10 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
         return item;
     }
 
-    private AssetRow? SelectedRow() => _grid.SelectedItem as AssetRow;
+    private AssetRow? SelectedRow() => RowOf(_grid.SelectedItem);
 
     private void MarkRow(DataGridRow row) =>
-        row.Background = row.Item is AssetRow item && _edits.IsChanged(item) ? ChangedRowBrush : Brushes.Transparent;
+        row.Background = row.Item is AssetLine line && _edits.IsChanged(line.Row) ? ChangedRowBrush : Brushes.Transparent;
 
     private void MarkRows() => _grid.Items.Refresh();
 
@@ -657,7 +757,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
 
     private async Task ExportSelectedAsync()
     {
-        var rows = _grid.SelectedItems.Cast<AssetRow>().ToList();
+        var rows = SelectedRows();
         if (rows.Count == 0)
         {
             _status.Text = "select one or more objects to export";
@@ -674,7 +774,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
 
     private async Task ExportConvertedAsync()
     {
-        var rows = _grid.SelectedItems.Cast<AssetRow>().Where(AssetExporter.CanConvert).ToList();
+        var rows = SelectedRows().Where(AssetExporter.CanConvert).ToList();
         if (rows.Count == 0)
         {
             _status.Text = "select textures, sounds, meshes, fonts or text assets to export";
@@ -690,7 +790,7 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
 
     private async Task ExportJsonAsync()
     {
-        var rows = _grid.SelectedItems.Cast<AssetRow>().ToList();
+        var rows = SelectedRows();
         if (rows.Count == 0)
         {
             _status.Text = "select one or more objects to export";
