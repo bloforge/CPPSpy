@@ -2,16 +2,17 @@ namespace CppSpy.Core.Assets;
 
 internal static class VorbisFloorDecoder
 {
+    public const int MaxPoints = 260;
+
     private static readonly int[] RangeValues = [256, 128, 86, 64];
 
-    public static float[]? Decode(VorbisBitReader reader, VorbisFloor1 floor, IReadOnlyList<VorbisCodebook> books, int size)
+    public static bool Decode(VorbisBitReader reader, VorbisFloor1 floor, IReadOnlyList<VorbisCodebook> books, int size, float[] curve, int[] y, int[] final, bool[] used)
     {
-        if (!reader.ReadBit()) return null;
+        if (!reader.ReadBit()) return false;
 
         int range = RangeValues[floor.Multiplier - 1];
         int yBits = VorbisBitReader.Ilog((uint)(range - 1));
         int count = floor.XList.Length;
-        var y = new int[count];
         y[0] = reader.ReadInt(yBits);
         y[1] = reader.ReadInt(yBits);
         int offset = 2;
@@ -36,8 +37,6 @@ internal static class VorbisFloorDecoder
             if (y[i] >= range) throw new VorbisFormatException("floor value is out of range");
         }
 
-        var final = new int[count];
-        var used = new bool[count];
         final[0] = y[0];
         final[1] = y[1];
         used[0] = true;
@@ -54,6 +53,7 @@ internal static class VorbisFloorDecoder
             if (value == 0)
             {
                 final[i] = predicted;
+                used[i] = false;
                 continue;
             }
             used[low] = true;
@@ -70,7 +70,8 @@ internal static class VorbisFloorDecoder
             final[i] = Math.Clamp(final[i], 0, range - 1);
         }
 
-        return Render(floor, final, used, size);
+        Render(floor, final, used, size, curve);
+        return true;
     }
 
     private static int RenderPoint(int x0, int y0, int x1, int y1, int x)
@@ -81,9 +82,8 @@ internal static class VorbisFloorDecoder
         return dy < 0 ? y0 - off : y0 + off;
     }
 
-    private static float[] Render(VorbisFloor1 floor, int[] final, bool[] used, int size)
+    private static void Render(VorbisFloor1 floor, int[] final, bool[] used, int size, float[] curve)
     {
-        var curve = new float[size];
         int multiplier = floor.Multiplier;
         int lx = 0;
         int ly = final[0] * multiplier;
@@ -101,7 +101,6 @@ internal static class VorbisFloorDecoder
             if (lx >= size) break;
         }
         if (lx < size) RenderLine(curve, lx, ly, size, ly);
-        return curve;
     }
 
     private static void RenderLine(float[] curve, int x0, int y0, int x1, int y1)

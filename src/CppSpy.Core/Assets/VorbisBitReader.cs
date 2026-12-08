@@ -2,33 +2,64 @@ namespace CppSpy.Core.Assets;
 
 internal sealed class VorbisBitReader
 {
-    private readonly byte[] _data;
-    private readonly long _bitLength;
-    private long _position;
+    private byte[] _data;
+    private long _bitLength;
+    private int _nextByte;
+    private ulong _cache;
+    private int _cached;
+    private long _consumed;
 
-    public VorbisBitReader(byte[] data)
+    public VorbisBitReader(byte[] data) => Reset(data);
+
+    public long BitsLeft => _bitLength - _consumed;
+
+    public void Reset(byte[] data)
     {
         _data = data;
         _bitLength = (long)data.Length * 8;
+        _nextByte = 0;
+        _cache = 0;
+        _cached = 0;
+        _consumed = 0;
     }
-
-    public long BitsLeft => _bitLength - _position;
 
     public uint Read(int count)
     {
         if (count < 0 || count > 32) throw new VorbisFormatException("bit width out of range");
         if (count > BitsLeft) throw new VorbisFormatException("unexpected end of vorbis header or packet");
-        uint value = 0;
-        for (int i = 0; i < count; i++)
-        {
-            int bit = (_data[_position >> 3] >> (int)(_position & 7)) & 1;
-            value |= (uint)bit << i;
-            _position++;
-        }
+        if (_cached < count) Fill();
+        uint value = (uint)(_cache & ((1UL << count) - 1));
+        _cache >>= count;
+        _cached -= count;
+        _consumed += count;
         return value;
     }
 
-    public bool ReadBit() => Read(1) != 0;
+    public uint Peek(int count)
+    {
+        if (_cached < count) Fill();
+        return (uint)(_cache & ((1UL << count) - 1));
+    }
+
+    public void Consume(int count)
+    {
+        if (count > BitsLeft) throw new VorbisFormatException("unexpected end of vorbis header or packet");
+        if (_cached < count) Fill();
+        _cache >>= count;
+        _cached -= count;
+        _consumed += count;
+    }
+
+    public bool ReadBit()
+    {
+        if (BitsLeft < 1) throw new VorbisFormatException("unexpected end of vorbis header or packet");
+        if (_cached < 1) Fill();
+        bool bit = (_cache & 1) != 0;
+        _cache >>= 1;
+        _cached--;
+        _consumed++;
+        return bit;
+    }
 
     public int ReadInt(int count) => (int)Read(count);
 
@@ -44,7 +75,12 @@ internal sealed class VorbisBitReader
     public void Skip(long bits)
     {
         if (bits < 0 || bits > BitsLeft) throw new VorbisFormatException("unexpected end of vorbis header or packet");
-        _position += bits;
+        while (bits > 0)
+        {
+            int step = (int)Math.Min(bits, 32);
+            Consume(step);
+            bits -= step;
+        }
     }
 
     public static int Ilog(uint value)
@@ -56,5 +92,14 @@ internal sealed class VorbisBitReader
             value >>= 1;
         }
         return bits;
+    }
+
+    private void Fill()
+    {
+        while (_cached <= 56 && _nextByte < _data.Length)
+        {
+            _cache |= (ulong)_data[_nextByte++] << _cached;
+            _cached += 8;
+        }
     }
 }

@@ -4,26 +4,27 @@ internal static class VorbisResidueDecoder
 {
     private const int Passes = 8;
 
-    public static void Decode(VorbisBitReader reader, VorbisResidue residue, IReadOnlyList<VorbisCodebook> books, float[][] vectors, bool[] skip, int vectorSize)
+    public static void Decode(VorbisBitReader reader, VorbisResidue residue, IReadOnlyList<VorbisCodebook> books, float[][] vectors, int channels, bool[] skip, int vectorSize, int[][] classes)
     {
-        int channels = vectors.Length;
         int begin = Math.Min(residue.Begin, vectorSize);
         int end = Math.Min(residue.End, vectorSize);
         int partitionSize = residue.PartitionSize;
         int partitions = (end - begin) / partitionSize;
-        if (partitions == 0 || skip.All(value => value)) return;
+        if (partitions == 0 || AllSkipped(skip, channels)) return;
 
         var classBook = books[residue.ClassBook];
         int classwords = classBook.Dimensions;
-        var classes = new int[channels][];
-        for (int j = 0; j < channels; j++) classes[j] = new int[partitions];
+        for (int j = 0; j < channels; j++)
+        {
+            if (classes[j].Length < partitions) classes[j] = new int[partitions];
+        }
 
         for (int pass = 0; pass < Passes; pass++)
         {
             int partition = 0;
             while (partition < partitions)
             {
-                if (pass == 0) ReadClassifications(reader, residue, classBook, classes, skip, partition, partitions);
+                if (pass == 0) ReadClassifications(reader, residue, classBook, classes, channels, skip, partition, partitions);
                 for (int i = 0; i < classwords && partition < partitions; i++, partition++)
                 {
                     for (int j = 0; j < channels; j++)
@@ -38,9 +39,18 @@ internal static class VorbisResidueDecoder
         }
     }
 
-    private static void ReadClassifications(VorbisBitReader reader, VorbisResidue residue, VorbisCodebook classBook, int[][] classes, bool[] skip, int partition, int partitions)
+    private static bool AllSkipped(bool[] skip, int channels)
     {
-        for (int j = 0; j < classes.Length; j++)
+        for (int j = 0; j < channels; j++)
+        {
+            if (!skip[j]) return false;
+        }
+        return true;
+    }
+
+    private static void ReadClassifications(VorbisBitReader reader, VorbisResidue residue, VorbisCodebook classBook, int[][] classes, int channels, bool[] skip, int partition, int partitions)
+    {
+        for (int j = 0; j < channels; j++)
         {
             if (skip[j]) continue;
             int packed = classBook.DecodeEntry(reader);
@@ -61,10 +71,13 @@ internal static class VorbisResidueDecoder
         for (int k = 0; k < step; k++)
         {
             int entry = book.DecodeEntry(reader) * dimensions;
-            for (int l = 0; l < dimensions; l++)
+            if (type == 0)
             {
-                int target = type == 0 ? offset + k + l * step : offset + k * dimensions + l;
-                vector[target] += values[entry + l];
+                for (int l = 0; l < dimensions; l++) vector[offset + k + l * step] += values[entry + l];
+            }
+            else
+            {
+                for (int l = 0; l < dimensions; l++) vector[offset + k * dimensions + l] += values[entry + l];
             }
         }
     }

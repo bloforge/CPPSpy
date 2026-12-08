@@ -6,14 +6,17 @@ internal sealed class VorbisCodebook
     private const int MaxCodeLength = 32;
     private const int Unused = -1;
     private const int LeafBase = -2;
+    private const int FastBits = 10;
 
     private readonly int[] _tree;
+    private readonly int[] _fast;
 
-    private VorbisCodebook(int dimensions, int entries, int[] tree, float[]? vectors)
+    private VorbisCodebook(int dimensions, int entries, int[] tree, int[] fast, float[]? vectors)
     {
         Dimensions = dimensions;
         Entries = entries;
         _tree = tree;
+        _fast = fast;
         Vectors = vectors;
     }
 
@@ -31,12 +34,33 @@ internal sealed class VorbisCodebook
         if (dimensions < 1) throw new VorbisFormatException("codebook has no dimensions");
         if (entries < 1) throw new VorbisFormatException("codebook has no entries");
         int[] lengths = ReadLengths(reader, entries);
-        int[] tree = BuildTree(lengths);
+        long[] codes = AssignCodes(lengths);
+        int[] tree = BuildTree(lengths, codes);
+        int[] fast = BuildFastTable(lengths, codes);
         float[]? vectors = ReadVectors(reader, dimensions, entries);
-        return new VorbisCodebook(dimensions, entries, tree, vectors);
+        return new VorbisCodebook(dimensions, entries, tree, fast, vectors);
     }
 
     public int DecodeEntry(VorbisBitReader reader)
+    {
+        int packed = _fast[reader.Peek(FastBits)];
+        int length = packed & 31;
+        if (length != 0)
+        {
+            reader.Consume(length);
+            return packed >> 5;
+        }
+        return DecodeSlow(reader);
+    }
+
+    public void DecodeVector(VorbisBitReader reader, float[] destination, int offset)
+    {
+        if (Vectors is null) throw new VorbisFormatException("codebook has no vector values");
+        int entry = DecodeEntry(reader);
+        Array.Copy(Vectors, entry * Dimensions, destination, offset, Dimensions);
+    }
+
+    private int DecodeSlow(VorbisBitReader reader)
     {
         int node = 0;
         while (true)
@@ -46,13 +70,6 @@ internal sealed class VorbisCodebook
             if (next <= LeafBase) return LeafBase - next;
             node = next;
         }
-    }
-
-    public void DecodeVector(VorbisBitReader reader, float[] destination, int offset)
-    {
-        if (Vectors is null) throw new VorbisFormatException("codebook has no vector values");
-        int entry = DecodeEntry(reader);
-        Array.Copy(Vectors, entry * Dimensions, destination, offset, Dimensions);
     }
 
     private static int[] ReadLengths(VorbisBitReader reader, int entries)
@@ -83,17 +100,9 @@ internal sealed class VorbisCodebook
         return lengths;
     }
 
-    private static int[] BuildTree(int[] lengths)
+    private static int[] BuildTree(int[] lengths, long[] codes)
     {
-        int maxLength = 0;
-        foreach (int length in lengths)
-        {
-            if (length == 0) continue;
-            maxLength = Math.Max(maxLength, length);
-        }
-        if (maxLength == 0) throw new VorbisFormatException("codebook has no used entries");
-
-        long[] codes = AssignCodes(lengths);
+        int maxLength = lengths.Max();
         int usedEntries = lengths.Count(length => length > 0);
         var tree = new int[2 * (usedEntries * maxLength + 1)];
         Array.Fill(tree, Unused);
@@ -130,11 +139,30 @@ internal sealed class VorbisCodebook
         return tree;
     }
 
+    private static int[] BuildFastTable(int[] lengths, long[] codes)
+    {
+        var fast = new int[1 << FastBits];
+        for (int entry = 0; entry < lengths.Length; entry++)
+        {
+            int length = lengths[entry];
+            if (length == 0 || length > FastBits) continue;
+            int reversed = 0;
+            for (int bit = 0; bit < length; bit++) reversed |= (int)((codes[entry] >> bit) & 1) << (length - 1 - bit);
+            int packed = entry << 5 | length;
+            for (int high = 0; high < 1 << (FastBits - length); high++)
+            {
+                fast[reversed | high << length] = packed;
+            }
+        }
+        return fast;
+    }
+
     private static long[] AssignCodes(int[] lengths)
     {
         var codes = new long[lengths.Length];
         var available = new uint[MaxCodeLength + 1];
         int first = Array.FindIndex(lengths, length => length > 0);
+        if (first < 0) throw new VorbisFormatException("codebook has no used entries");
         for (int i = 1; i <= lengths[first]; i++) available[i] = 1u << (32 - i);
         for (int entry = first + 1; entry < lengths.Length; entry++)
         {

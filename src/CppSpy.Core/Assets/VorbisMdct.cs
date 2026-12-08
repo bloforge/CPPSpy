@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace CppSpy.Core.Assets;
 
 internal sealed class VorbisMdct
@@ -10,6 +12,8 @@ internal sealed class VorbisMdct
     private readonly double[] _postSin;
     private readonly double[] _twiddleCos;
     private readonly double[] _twiddleSin;
+    private readonly double[][] _stageCos;
+    private readonly double[][] _stageSin;
     private readonly int[] _bitReverse;
     private readonly double[] _re;
     private readonly double[] _im;
@@ -39,6 +43,30 @@ internal sealed class VorbisMdct
             double angle = -2 * Math.PI * k / _points;
             _twiddleCos[k] = Math.Cos(angle);
             _twiddleSin[k] = Math.Sin(angle);
+        }
+        int stages = BitOperations.Log2((uint)Math.Max(_points, 1));
+        _stageCos = new double[stages][];
+        _stageSin = new double[stages][];
+        for (int stage = 0; stage < stages; stage++)
+        {
+            int span = 2 << stage;
+            int half = span >> 1;
+            int step = _points / span;
+            _stageCos[stage] = new double[half];
+            _stageSin[stage] = new double[half];
+            for (int k = 0; k < half; k++)
+            {
+                int twiddle = k * step;
+                double cos = _twiddleCos[twiddle % (_points / 2)];
+                double sin = _twiddleSin[twiddle % (_points / 2)];
+                if (twiddle >= _points / 2)
+                {
+                    cos = -cos;
+                    sin = -sin;
+                }
+                _stageCos[stage][k] = cos;
+                _stageSin[stage][k] = sin;
+            }
         }
         _bitReverse = new int[_points];
         int bits = VorbisBitReader.Ilog((uint)_points) - 1;
@@ -89,30 +117,28 @@ internal sealed class VorbisMdct
     private void Transform()
     {
         int size = _points;
-        for (int span = 2; span <= size; span <<= 1)
+        var re = _re;
+        var im = _im;
+        for (int stage = 0; stage < _stageCos.Length; stage++)
         {
+            int span = 2 << stage;
             int half = span >> 1;
-            int step = size / span;
+            double[] cosines = _stageCos[stage];
+            double[] sines = _stageSin[stage];
             for (int start = 0; start < size; start += span)
             {
                 for (int k = 0; k < half; k++)
                 {
-                    int twiddle = k * step;
-                    double cos = _twiddleCos[twiddle % (size / 2)];
-                    double sin = _twiddleSin[twiddle % (size / 2)];
-                    if (twiddle >= size / 2)
-                    {
-                        cos = -cos;
-                        sin = -sin;
-                    }
+                    double cos = cosines[k];
+                    double sin = sines[k];
                     int even = start + k;
                     int odd = even + half;
-                    double tr = _re[odd] * cos - _im[odd] * sin;
-                    double ti = _re[odd] * sin + _im[odd] * cos;
-                    _re[odd] = _re[even] - tr;
-                    _im[odd] = _im[even] - ti;
-                    _re[even] += tr;
-                    _im[even] += ti;
+                    double tr = re[odd] * cos - im[odd] * sin;
+                    double ti = re[odd] * sin + im[odd] * cos;
+                    re[odd] = re[even] - tr;
+                    im[odd] = im[even] - ti;
+                    re[even] += tr;
+                    im[even] += ti;
                 }
             }
         }
