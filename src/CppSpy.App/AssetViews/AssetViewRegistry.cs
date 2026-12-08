@@ -14,5 +14,6 @@ public static class AssetViewRegistry
     public static readonly IReadOnlyList<IAssetAction> Actions =
     [
         new SaveVideoAction(),
+        new FindMaterialsAction(),
     ];
 }
