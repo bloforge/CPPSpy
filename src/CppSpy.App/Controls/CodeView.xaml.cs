@@ -19,6 +19,7 @@ public partial class CodeView : UserControl
     private SourceDoc? _doc;
     private CodeRef? _hover;
     private FoldingManager? _folding;
+    private CodeAnchor? _pendingAnchor;
     private readonly RefColorizer _colorizer;
     private string _language = "C#";
 
@@ -63,6 +64,9 @@ public partial class CodeView : UserControl
         Overlay.Visibility = Visibility.Collapsed;
         ReplaceText(document.Text, fold: true);
         Editor.ScrollToHome();
+        if (_pendingAnchor is not { } anchor) return;
+        _pendingAnchor = null;
+        RestoreAnchor(anchor);
     }
 
     public void SetText(string text)
@@ -190,6 +194,18 @@ public partial class CodeView : UserControl
             value => CodeLine.Parse(value, lines).Error);
         if (text is null || CodeLine.Parse(text, lines) is not { IsOk: true, Value: { } line }) return;
         ScrollToOffset(Editor.Document.GetLineByNumber(line).Offset);
+    }
+
+    public CodeAnchor? CaptureAnchor() => _doc is null ? null : CodeAnchors.Capture(_doc, Editor.CaretOffset);
+
+    public void RestoreAnchor(CodeAnchor anchor)
+    {
+        if (_doc is null)
+        {
+            _pendingAnchor = anchor;
+            return;
+        }
+        ScrollToOffset(CodeAnchors.Resolve(_doc, anchor), select: false);
     }
 
     private void RequestRename(CodeRef reference)

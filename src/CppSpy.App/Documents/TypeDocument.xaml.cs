@@ -15,6 +15,7 @@ public partial class TypeDocument : UserControl, IDocumentView
 
     private readonly Workspace _ws;
     private bool _loading;
+    private CodeAnchor? _dialectAnchor;
 
     public TypeDocument(Workspace workspace, int typeDef)
     {
@@ -78,7 +79,9 @@ public partial class TypeDocument : UserControl, IDocumentView
         CsBtn.IsChecked = !toCpp;
         CppBtn.IsChecked = toCpp;
         _showCpp = toCpp;
-        if (IsLoaded && !_loading) Render();
+        if (!IsLoaded || _loading) return;
+        _dialectAnchor = Code.CaptureAnchor();
+        Render();
     }
 
     private int _generation;
@@ -116,6 +119,7 @@ public partial class TypeDocument : UserControl, IDocumentView
             try
             {
                 Code.SetDocument(doc);
+                if (_dialectAnchor is { } dialectAnchor) { _dialectAnchor = null; Code.RestoreAnchor(dialectAnchor); }
                 var type = program.Types[TypeDef];
                 string image = type.ImageIndex >= 0 ? program.Images[type.ImageIndex].ShortName : "";
                 Info.Text = $"{program.TypeName(TypeDef, full: true)}   ·   {image}";

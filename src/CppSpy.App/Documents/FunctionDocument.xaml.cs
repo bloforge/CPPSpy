@@ -21,6 +21,8 @@ public partial class FunctionDocument : UserControl, IDocumentView
     private DisasmView? _asm;
     private CfgView? _graph;
     private bool _loaded;
+    private CodeView? _shownCode;
+    private CodeAnchor? _sticky;
 
     public FunctionDocument(Workspace workspace, Function function)
     {
@@ -171,6 +173,9 @@ public partial class FunctionDocument : UserControl, IDocumentView
         if (AsmBtn.IsChecked == true) { EnsureAsm(); panes.Add(("Assembly", _asm!)); }
         if (GraphBtn.IsChecked == true) { EnsureGraph(); panes.Add(("Control flow graph", _graph!)); }
 
+        var primary = panes.Select(pane => pane.Item2).OfType<CodeView>().FirstOrDefault();
+        if (primary is not null && _shownCode is not null && primary != _shownCode && _shownCode.CaptureAnchor() is { } captured) _sticky = captured;
+
         foreach (var (_, el) in panes)
         {
             var parent = System.Windows.Media.VisualTreeHelper.GetParent(el);
@@ -180,6 +185,8 @@ public partial class FunctionDocument : UserControl, IDocumentView
         }
         Host.Stacked = StackBtn.IsChecked == true;
         Host.SetPanes(panes);
+        if (primary is not null && primary != _shownCode && _sticky is { } anchor) primary.RestoreAnchor(anchor);
+        if (primary is not null) _shownCode = primary;
         UpdateInfo();
     }
 
