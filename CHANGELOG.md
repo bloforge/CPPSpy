@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Games with an assembly whose method table is empty, such as builds that include `Unity.Burst.Unsafe.dll`, load their class and method names. Before, CPPSpy said the code registration was not found, and the game opened without names or the C# view.
+- Generic method tables that include methods with no code are now matched exactly. Before, CPPSpy fell back to a guess, which could pick the wrong tables in some games.
 
 ## 1.1.0 - 2026-12-08
 

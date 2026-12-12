@@ -213,7 +213,7 @@ public static class RegistrationFinder
         return matches.Count == 1 ? matches[0] : null;
     }
 
-    private static bool ValidGenericMethodTable(
+    internal static bool ValidGenericMethodTable(
         PtrReader reader,
         ulong table,
         long tableCount,
@@ -242,7 +242,7 @@ public static class RegistrationFinder
 
             ulong pointerSlot = genericPointers + (ulong)pointerIndex * 8;
             ulong target = reader.Ptr(pointerSlot);
-            if (target == 0 || !reader.IsExecutable(target)) return false;
+            if (target != 0 && !reader.IsExecutable(target)) return false;
 
             if (invokerIndex >= 0)
             {
