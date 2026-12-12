@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Games with an assembly whose method table is empty, such as builds that include `Unity.Burst.Unsafe.dll`, load their class and method names. Before, CPPSpy said the code registration was not found, and the game opened without names or the C# view.
+
 ## 1.1.0 - 2026-12-08
 
 - Switching a type, script or function view to C++ no longer closes the app. Before, code folding stayed on the old text and the next redraw failed.

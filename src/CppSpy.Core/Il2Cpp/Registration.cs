@@ -276,11 +276,15 @@ public static class RegistrationFinder
         uint methodPointerCount = reader.U32(modAddr + 8);
         ulong methodPointers = reader.Ptr(modAddr + 16);
         if (methodPointerCount > 10_000_000) return false;
-        if (methodPointerCount > 0 && !reader.IsMapped(methodPointers, checked((int)Math.Min((ulong)methodPointerCount * 8, int.MaxValue)))) return false;
+        if (methodPointerCount > 0 && !HoldsTable(reader, methodPointers, (ulong)methodPointerCount * 8)) return false;
 
         module = new CodeGenModule(name, modAddr, methodPointerCount, methodPointers);
         return true;
     }
+
+    internal static bool HoldsTable(PtrReader reader, ulong address, ulong length) =>
+        reader.IsMapped(address, (int)Math.Min(length, int.MaxValue)) ||
+        reader.Image.Sections.Any(section => section.IsAlloc && !section.HasFileData && address >= section.Addr && length <= section.Size && address - section.Addr <= section.Size - length);
 
     private static bool LooksLikeCodeArray(PtrReader reader, ulong array, long count)
     {
