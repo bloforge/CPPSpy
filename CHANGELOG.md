@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Nested types in metadata version 104 and later are read with the entry size stored in the file. Before, CPPSpy assumed a smaller size, and in a Unity 6.6 game 3,760 nested types were attached to the wrong class.
+
 ## 1.1.1 - 2026-12-12
 
 - Games with an assembly whose method table is empty, such as builds that include `Unity.Burst.Unsafe.dll`, load their class and method names. Before, CPPSpy said the code registration was not found, and the game opened without names or the C# view.

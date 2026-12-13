@@ -10,6 +10,7 @@ public class MetadataV39Tests
     private const int AssembliesTable = 21;
     private const int StringLiteralTable = 0;
     private const int StringLiteralDataTable = 1;
+    private const int NestedTypesTable = 15;
 
     [Theory]
     [InlineData(0, 1)]
@@ -146,6 +147,19 @@ public class MetadataV39Tests
 
         Assert.True(result.IsOk, result.Error);
         Assert.Equal(108, result.Value!.Version);
+    }
+
+    [Fact]
+    public void NestedTypeEntriesUseTheWidthStoredInTheTable()
+    {
+        var data = BuildMetadata(104,
+            (InterfaceOffsetsTable, Concat(Bytes(0x00), Ints(0)), 1),
+            (NestedTypesTable, Ints(7, 300), 2));
+
+        var result = MetadataParser.Parse(data);
+
+        Assert.True(result.IsOk, result.Error);
+        Assert.Equal(new[] { 7, 300 }, result.Value!.NestedTypes);
     }
 
     private static byte[] BuildMetadata(int version, params (int LegacyIndex, byte[] Bytes, int Count)[] tables)

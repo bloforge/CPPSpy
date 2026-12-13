@@ -59,6 +59,9 @@ public static class MetadataParserV39
         int eventIndexSize = version >= 104 ? IndexWidth(events.Count) : 4;
         int propertyIndexSize = version >= 104 ? IndexWidth(properties.Count) : 4;
         int nestedTypeIndexSize = version >= 104 ? IndexWidth(nestedTypes.Count) : 4;
+        int nestedTypeEntrySize = nestedTypes.Count > 0 ? nestedTypes.Size / nestedTypes.Count : 4;
+        if (nestedTypeEntrySize is not (1 or 2 or 4))
+            return Result<Il2CppMetadata>.Fail($"metadata version {version} has nested type entries of {nestedTypeEntrySize} bytes, which is not a supported width");
         int methodIndexSize = version >= 105 ? IndexWidth(methods.Count) : 4;
         int genericParameterIndexSize = version >= 106 ? IndexWidth(genericParams.Count) : 4;
         int fieldIndexSize = version >= 106 ? IndexWidth(fieldTable.Count) : 4;
@@ -187,7 +190,7 @@ public static class MetadataParserV39
                 : new GenericContainerDef(c.I32(), c.I32(), c.I32(), c.Idx(genericParameterIndexSize))),
             GenericParams = genericParamRecords,
             GenericConstraints = Read(H.GenericParameterConstraints, typeIndexSize, c => c.Idx(typeIndexSize)),
-            NestedTypes = Read(H.NestedTypes, nestedTypeIndexSize, c => c.Idx(nestedTypeIndexSize)),
+            NestedTypes = Read(H.NestedTypes, nestedTypeEntrySize, c => c.Idx(nestedTypeEntrySize)),
             Interfaces = Read(H.Interfaces, typeIndexSize, c => c.Idx(typeIndexSize)),
             VtableMethods = Read(H.VtableMethods, 4, c => c.U32()),
             InterfaceOffsets = Read(H.InterfaceOffsets, interfaceOffsetPairSize, c => new InterfaceOffsetPair(c.Idx(typeIndexSize), c.I32())),
