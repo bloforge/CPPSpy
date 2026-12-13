@@ -10,6 +10,7 @@ public class MetadataV39Tests
     private const int AssembliesTable = 21;
     private const int StringLiteralTable = 0;
     private const int StringLiteralDataTable = 1;
+    private const int StringTable = 2;
     private const int NestedTypesTable = 15;
 
     [Theory]
@@ -160,6 +161,28 @@ public class MetadataV39Tests
 
         Assert.True(result.IsOk, result.Error);
         Assert.Equal(new[] { 7, 300 }, result.Value!.NestedTypes);
+    }
+
+    [Fact]
+    public void EnumWhoseParentIsItsUnderlyingTypeGetsSystemEnumAsParent()
+    {
+        byte[] Type(int name, byte byval, byte parent, int bitfield) => Concat(
+            Ints(name), Ints(5), Bytes(byval), Bytes(0xFF), Bytes(parent), Bytes(0xFF),
+            Ints(0), Ints(-1), Ints(-1), Bytes(0xFF), Bytes(0xFF), Bytes(0xFF), Bytes(0xFF),
+            Ints(0), Bytes(0xFF), new byte[16], Ints(bitfield), Ints(0x02000001));
+        var strings = System.Text.Encoding.ASCII.GetBytes("Enum\0System\0Color\0Mode\0");
+        var data = BuildMetadata(104,
+            (StringTable, strings, strings.Length),
+            (InterfaceOffsetsTable, Concat(Bytes(0x00), Ints(0)), 1),
+            (TypeDefinitionsTable, Concat(Type(0, 10, 0xFF, 0), Type(12, 11, 8, 3), Type(18, 12, 10, 3)), 3));
+
+        var result = MetadataParser.Parse(data);
+
+        Assert.True(result.IsOk, result.Error);
+        var types = result.Value!.Types;
+        Assert.Equal((10, 8), (types[1].ParentIndex, types[1].ElementTypeIndex));
+        Assert.Equal((10, -1), (types[2].ParentIndex, types[2].ElementTypeIndex));
+        Assert.Equal(-1, types[0].ParentIndex);
     }
 
     private static byte[] BuildMetadata(int version, params (int LegacyIndex, byte[] Bytes, int Count)[] tables)

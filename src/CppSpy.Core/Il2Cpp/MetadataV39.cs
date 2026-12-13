@@ -201,8 +201,20 @@ public static class MetadataParserV39
             StringLiterals = StringLiteralLengths.WithLengths(Read(H.StringLiteral, 4, c => c.I32()), slSize),
             FieldRefs = Read(H.FieldRefs, typeIndexSize + fieldIndexSize, c => new FieldRef(c.Idx(typeIndexSize), c.Idx(fieldIndexSize))),
         };
+        PointEnumsAtSystemEnum(metadata);
         if (version >= 104)
             metadata.Warnings.Add($"metadata version {version} is supported but has not been tested against a real build; check anything that looks wrong");
         return Result<Il2CppMetadata>.Ok(metadata);
+    }
+
+    internal static void PointEnumsAtSystemEnum(Il2CppMetadata metadata)
+    {
+        var types = metadata.Types;
+        int systemEnum = Array.FindIndex(types, type => metadata.GetString(type.NameIndex) == "Enum" && metadata.GetString(type.NamespaceIndex) == "System");
+        if (systemEnum < 0) return;
+        int enumType = types[systemEnum].ByvalTypeIndex;
+        for (int i = 0; i < types.Length; i++)
+            if (types[i].IsEnum && types[i].ParentIndex >= 0 && types[i].ParentIndex != enumType)
+                types[i] = types[i] with { ElementTypeIndex = types[i].ParentIndex, ParentIndex = enumType };
     }
 }
