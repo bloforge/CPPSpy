@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 - 2026-12-13
 
 - Nested types in metadata version 104 and later are read with the entry size stored in the file. Before, CPPSpy assumed a smaller size, and in a Unity 6.6 game 3,760 nested types were attached to the wrong class.
 - Enums whose metadata stores their number type as the base type, as newer Unity 6 builds do, get `System.Enum` as their base type. Before, the base type was the number type, and dummy DLL export stopped with an error.
