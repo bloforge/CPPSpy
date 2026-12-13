@@ -12,6 +12,13 @@ public class MetadataV39Tests
     private const int StringLiteralDataTable = 1;
     private const int StringTable = 2;
     private const int NestedTypesTable = 15;
+    private const int ImagesTable = 20;
+    private const int SpecsOnGenericTypeTable = 31;
+    private const int GenericSpecsOnTypeTable = 32;
+    private const int MethodSpecsTable = 33;
+    private const int GenericMethodFunctionsTable = 34;
+    private const int GenericMethodFunctionsWithAdjustorTable = 35;
+    private const int InvokerIndicesTable = 36;
 
     [Theory]
     [InlineData(0, 1)]
@@ -148,6 +155,58 @@ public class MetadataV39Tests
 
         Assert.True(result.IsOk, result.Error);
         Assert.Equal(108, result.Value!.Version);
+    }
+
+    [Fact]
+    public void Version108ImageRecordEndsWithInvokerRgctxAndStaticConstructorFields()
+    {
+        byte[] Image(int name, int token, int attributeStart) => Concat(
+            Ints(name, 0), Bytes(0), Ints(0), Bytes(0xFF), Ints(0), Bytes(0xFF), Ints(token),
+            Ints(attributeStart, 2), Ints(10, 20, 3), Bytes(0xFF), Ints(0));
+        var data = BuildMetadata(108,
+            (InterfaceOffsetsTable, Concat(Bytes(0x00), Ints(0)), 1),
+            (ImagesTable, Concat(Image(7, 0x11, 4), Image(9, 0x22, 6)), 2));
+
+        var result = MetadataParser.Parse(data);
+
+        Assert.True(result.IsOk, result.Error);
+        var images = result.Value!.Images;
+        Assert.Equal(2, images.Length);
+        Assert.Equal((9, 0x22u, 6, 2u), (images[1].NameIndex, images[1].Token, images[1].CustomAttributeStart, images[1].CustomAttributeCount));
+    }
+
+    [Fact]
+    public void Version108JoinsTheThreeMethodSpecTablesInOrder()
+    {
+        var data = BuildMetadata(108,
+            (InterfaceOffsetsTable, Concat(Bytes(0x00), Ints(0)), 1),
+            (SpecsOnGenericTypeTable, Concat(Bytes(1), Bytes(7, 0), Bytes(2), Bytes(0xFF, 0xFF)), 2),
+            (GenericSpecsOnTypeTable, Concat(Bytes(3), Bytes(9, 0)), 1),
+            (MethodSpecsTable, Concat(Bytes(4), Bytes(5, 0), Bytes(6, 0)), 1));
+
+        var result = MetadataParser.Parse(data);
+
+        Assert.True(result.IsOk, result.Error);
+        Assert.Equal(
+            new[] { new MethodSpecDef(1, 7, -1), new MethodSpecDef(2, -1, -1), new MethodSpecDef(3, -1, 9), new MethodSpecDef(4, 5, 6) },
+            result.Value!.MethodSpecs);
+    }
+
+    [Fact]
+    public void Version108ReadsBothGenericMethodTablesWithTheirOwnWidths()
+    {
+        var data = BuildMetadata(108,
+            (InterfaceOffsetsTable, Concat(Bytes(0x00), Ints(0)), 1),
+            (SpecsOnGenericTypeTable, Concat(Bytes(1), Bytes(7), Bytes(2), Bytes(8)), 2),
+            (InvokerIndicesTable, Concat(Bytes(0, 0), Bytes(1, 0)), 2),
+            (GenericMethodFunctionsTable, Concat(Bytes(1), Ints(100000), Bytes(0xFF, 0xFF)), 1),
+            (GenericMethodFunctionsWithAdjustorTable, Concat(Bytes(0), Ints(5), Bytes(1, 0), Bytes(2, 0)), 1));
+
+        var result = MetadataParser.Parse(data);
+
+        Assert.True(result.IsOk, result.Error);
+        Assert.Equal(new[] { new GenericMethodEntry(1, 100000, -1), new GenericMethodEntry(0, 5, 1) }, result.Value!.GenericMethodTable);
+        Assert.DoesNotContain(result.Value!.Warnings, w => w.Contains("not been tested against a real build"));
     }
 
     [Fact]

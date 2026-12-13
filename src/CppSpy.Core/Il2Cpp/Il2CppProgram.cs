@@ -188,29 +188,22 @@ public sealed class Il2CppProgram
 
     private void ResolveGenericMethods()
     {
-        if (Reg.MethodSpecsCount <= 0 || Reg.GenericMethodTableCount <= 0 || Reg.GenericMethodPointers == 0) return;
+        if (Reg.GenericMethodPointers == 0) return;
 
         var list = new List<GenericMethodInfo>();
-        ulong stride = Reg.GenericMethodTableStride is 12 or 16 ? (ulong)Reg.GenericMethodTableStride : GenericMethodTableStride();
-        for (long j = 0; j < Reg.GenericMethodTableCount; j++)
+        foreach (var (specIndex, ptrIndex) in GenericTableEntries())
         {
-            ulong entry = Reg.GenericMethodTable + (ulong)j * stride;
-            if (!Rd.IsMapped(entry, (int)stride)) break;
-            int specIndex = Rd.I32(entry), ptrIndex = Rd.I32(entry + 4);
-            if (specIndex < 0 || specIndex >= Reg.MethodSpecsCount || ptrIndex < 0 || ptrIndex >= Reg.GenericMethodPointersCount) continue;
+            if (ptrIndex < 0 || ptrIndex >= Reg.GenericMethodPointersCount) continue;
             ulong addr = Rd.Ptr(Reg.GenericMethodPointers + (ulong)ptrIndex * 8);
             if (addr == 0 || !Rd.IsExecutable(addr)) continue;
-
-            ulong spec = Reg.MethodSpecs + (ulong)specIndex * 12;
-            int def = Rd.I32(spec), classInst = Rd.I32(spec + 4), methodInst = Rd.I32(spec + 8);
-            if (def < 0 || def >= Methods.Length) continue;
+            if (ReadSpec(specIndex) is not { } spec || spec.MethodDefIndex < 0 || spec.MethodDefIndex >= Methods.Length) continue;
             var genericMethod = new GenericMethodInfo
             {
                 SpecIndex = specIndex,
-                MethodDefIndex = def,
+                MethodDefIndex = spec.MethodDefIndex,
                 Address = addr,
-                ClassArgs = GenericInstArgs(classInst),
-                MethodArgs = GenericInstArgs(methodInst),
+                ClassArgs = GenericInstArgs(spec.ClassInstIndex),
+                MethodArgs = GenericInstArgs(spec.MethodInstIndex),
             };
             list.Add(genericMethod);
             GenericByAddress.TryAdd(addr, genericMethod);
@@ -220,6 +213,32 @@ public sealed class Il2CppProgram
                 variants.Add(genericMethod);
         }
         GenericMethods = list.ToArray();
+    }
+
+    private IEnumerable<(int SpecIndex, int PointerIndex)> GenericTableEntries()
+    {
+        if (Meta.GenericMethodTable is { } table)
+        {
+            foreach (var entry in table) yield return (entry.SpecIndex, entry.PointerIndex);
+            yield break;
+        }
+        if (Reg.MethodSpecsCount <= 0 || Reg.GenericMethodTableCount <= 0) yield break;
+        ulong stride = Reg.GenericMethodTableStride is 12 or 16 ? (ulong)Reg.GenericMethodTableStride : GenericMethodTableStride();
+        for (long j = 0; j < Reg.GenericMethodTableCount; j++)
+        {
+            ulong entry = Reg.GenericMethodTable + (ulong)j * stride;
+            if (!Rd.IsMapped(entry, (int)stride)) yield break;
+            yield return (Rd.I32(entry), Rd.I32(entry + 4));
+        }
+    }
+
+    private MethodSpecDef? ReadSpec(int index)
+    {
+        if (Meta.MethodSpecs is { } specs) return index >= 0 && index < specs.Length ? specs[index] : null;
+        if (index < 0 || index >= Reg.MethodSpecsCount || Reg.MethodSpecs == 0) return null;
+        ulong spec = Reg.MethodSpecs + (ulong)index * 12;
+        if (!Rd.IsMapped(spec, 12)) return null;
+        return new MethodSpecDef(Rd.I32(spec), Rd.I32(spec + 4), Rd.I32(spec + 8));
     }
 
     private ulong GenericMethodTableStride()
@@ -260,12 +279,8 @@ public sealed class Il2CppProgram
 
     public GenericMethodInfo? Spec(int specIndex) => _specs.GetOrAdd(specIndex, i =>
     {
-        if (i < 0 || i >= Reg.MethodSpecsCount || Reg.MethodSpecs == 0) return null;
-        ulong spec = Reg.MethodSpecs + (ulong)i * 12;
-        if (!Rd.IsMapped(spec, 12)) return null;
-        int def = Rd.I32(spec), classInst = Rd.I32(spec + 4), methodInst = Rd.I32(spec + 8);
-        if (def < 0 || def >= Methods.Length) return null;
-        return new GenericMethodInfo { SpecIndex = i, MethodDefIndex = def, ClassArgs = GenericInstArgs(classInst), MethodArgs = GenericInstArgs(methodInst) };
+        if (ReadSpec(i) is not { } spec || spec.MethodDefIndex < 0 || spec.MethodDefIndex >= Methods.Length) return null;
+        return new GenericMethodInfo { SpecIndex = i, MethodDefIndex = spec.MethodDefIndex, ClassArgs = GenericInstArgs(spec.ClassInstIndex), MethodArgs = GenericInstArgs(spec.MethodInstIndex) };
     });
 
     private TypeRef[] GenericInstArgs(int instIndex)
@@ -385,11 +400,17 @@ public sealed class Il2CppProgram
         if (!Rd.IsMapped(slotAddr, 8)) return false;
         ulong slotValue = Rd.U64(slotAddr);
         if (slotValue >> 32 != 0 || (slotValue & 1) == 0) return false;
-        uint kindCode = (uint)(slotValue >> 29);
+        uint kindCode = UsageKindCode(slotValue, Meta.Version);
         if (kindCode is < 1 or > 6) return false;
         kind = (UsageKind)kindCode;
         index = (int)((slotValue & 0x1FFFFFFE) >> 1);
         return true;
+    }
+
+    internal static uint UsageKindCode(ulong slotValue, int version)
+    {
+        uint kindCode = (uint)(slotValue >> 29);
+        return version >= 108 && kindCode >= 2 ? kindCode + 1 : kindCode;
     }
 
     public IEnumerable<(ulong Addr, UsageKind Kind, int Index)> UsageSlots()
@@ -431,9 +452,7 @@ public sealed class Il2CppProgram
             case UsageKind.StringLiteral:
                 return "\"" + Escape(Meta.GetStringLiteral(index)) + "\"";
             case UsageKind.MethodRef:
-                if (index < 0 || index >= Reg.MethodSpecsCount) return null;
-                int def = Rd.I32(Reg.MethodSpecs + (ulong)index * 12);
-                return def >= 0 && def < Methods.Length ? "method " + MethodDisplay(Methods[def]) + "<>" : null;
+                return ReadSpec(index) is { MethodDefIndex: var def } && def >= 0 && def < Methods.Length ? "method " + MethodDisplay(Methods[def]) + "<>" : null;
         }
         return null;
     }

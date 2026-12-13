@@ -21,7 +21,7 @@ CPPSpy shows announcements as markdown with [Markdig.Wpf](https://www.nuget.org/
 - Deobfuscation maps: the `obfuscated;deobfuscated` line format, gzip detection, and the type and member matching rules are ported from Cpp2IL's DeobfuscationMapProcessingLayer. The port is in `src/CppSpy.Core/Il2Cpp/DeobfuscationMap.cs`.
 - Call analysis: the `CallerCount`, `Calls`, `CallsUnknownMethods`, `CallsDeduplicatedMethods` and `DeduplicatedMethod` attributes in the `Cpp2ILInjected.CallAnalysis` namespace, with their counting rules, follow Cpp2IL's CallAnalysisProcessingLayer. The port is in `src/CppSpy.Core/Analysis/CallAnalysisProcessingLayer.cs`.
 
-- Metadata layouts: the record layouts, index widths and section order of metadata versions 35 to 108 were worked out from LibCpp2IL. The code in `src/CppSpy.Core/Il2Cpp/Metadata.cs` and `MetadataV39.cs` was written for CPPSpy.
+- Metadata layouts: the record layouts, index widths and section order of metadata versions 35 to 108 were worked out from LibCpp2IL, as were the version 108 metadata registration, method spec and generic method tables, and usage kinds. The code in `src/CppSpy.Core/Il2Cpp/Metadata.cs`, `MetadataV39.cs`, `Registration.cs` and `Il2CppProgram.cs` was written for CPPSpy.
 
 ## AssetStudio
 

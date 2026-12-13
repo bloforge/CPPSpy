@@ -39,6 +39,8 @@ public readonly record struct FieldDefault(int FieldIndex, int TypeIndex, int Da
 public readonly record struct ParamDefault(int ParameterIndex, int TypeIndex, int DataIndex);
 public readonly record struct StringLiteralDef(uint Length, int DataIndex);
 public readonly record struct FieldRef(int TypeIndex, int FieldIndex);
+public readonly record struct MethodSpecDef(int MethodDefIndex, int ClassInstIndex, int MethodInstIndex);
+public readonly record struct GenericMethodEntry(int SpecIndex, int PointerIndex, int InvokerIndex);
 public readonly record struct MetadataUsagePair(uint DestinationIndex, uint EncodedSourceIndex);
 
 public sealed class Il2CppMetadata
@@ -77,6 +79,8 @@ public sealed class Il2CppMetadata
     public required StringLiteralDef[] StringLiterals { get; init; }
     public required FieldRef[] FieldRefs { get; init; }
     public MetadataUsagePair[] UsagePairs { get; init; } = Array.Empty<MetadataUsagePair>();
+    public MethodSpecDef[]? MethodSpecs { get; init; }
+    public GenericMethodEntry[]? GenericMethodTable { get; init; }
 
     public MetadataRecoveryReport? Recovery { get; set; }
 

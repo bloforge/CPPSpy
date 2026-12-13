@@ -33,6 +33,37 @@ public class RegistrationTableTests
     public void GenericPointerOutsideCodeIsRefused() =>
         Assert.False(GenericTable(firstPointer: Data));
 
+    [Fact]
+    public void MetadataGenericEntriesAcceptEmptyAndCodePointers()
+    {
+        var reader = Reader(PointerTable(0, Code));
+        Assert.True(RegistrationFinder.ValidGenericMethodEntries(reader, [new GenericMethodEntry(0, 0, -1), new GenericMethodEntry(1, 1, 0)], Data, Data + 8));
+    }
+
+    [Fact]
+    public void MetadataGenericEntryPointingOutsideCodeIsRefused()
+    {
+        var reader = Reader(PointerTable(Data, Code));
+        Assert.False(RegistrationFinder.ValidGenericMethodEntries(reader, [new GenericMethodEntry(0, 0, -1)], Data, Data + 8));
+    }
+
+    [Theory]
+    [InlineData(31, 2u, 2u)]
+    [InlineData(31, 5u, 5u)]
+    [InlineData(108, 1u, 1u)]
+    [InlineData(108, 2u, 3u)]
+    [InlineData(108, 4u, 5u)]
+    [InlineData(108, 5u, 6u)]
+    public void Version108UsageKindsSkipTheRemovedTypeKind(int version, uint encoded, uint kind) =>
+        Assert.Equal(kind, Il2CppProgram.UsageKindCode(((ulong)encoded << 29) | 1, version));
+
+    private static byte[] PointerTable(params ulong[] pointers)
+    {
+        var raw = new byte[0x40];
+        for (int i = 0; i < pointers.Length; i++) BinaryPrimitives.WriteUInt64LittleEndian(raw.AsSpan(i * 8), pointers[i]);
+        return raw;
+    }
+
     private static bool GenericTable(ulong firstPointer)
     {
         var raw = new byte[0x80];

@@ -11,6 +11,8 @@ public static class MetadataParserV39
         GenericContainers, NestedTypes, Interfaces, VtableMethods, InterfaceOffsets, TypeDefinitions, Images, Assemblies,
         FieldRefs, ReferencedAssemblies, AttributeData, AttributeDataRange, UnresolvedIndirectCallParameterTypes,
         UnresolvedIndirectCallParameterRanges, WindowsRuntimeTypeNames, WindowsRuntimeStrings, ExportedTypeDefinitions,
+        MethodSpecsOnGenericType, GenericMethodSpecsOnType, MethodSpecs, GenericMethodFunctions, GenericMethodFunctionsWithAdjustor,
+        InvokerIndices,
     }
 
     internal static int IndexWidth(int count) => count <= byte.MaxValue ? 1 : count <= ushort.MaxValue ? 2 : 4;
@@ -134,7 +136,7 @@ public static class MetadataParserV39
             return new GenericParamDef(owner, name, cs, cc, num, gpFlags);
         });
 
-        int imageStructSize = 28 + 2 * typeDefinitionIndexSize + methodIndexSize;
+        int imageStructSize = 28 + 2 * typeDefinitionIndexSize + methodIndexSize + (version >= 108 ? 16 + typeDefinitionIndexSize : 0);
         var images = Read(H.Images, imageStructSize, imageCursor =>
         {
             int name = imageCursor.I32();
@@ -165,7 +167,38 @@ public static class MetadataParserV39
         var (adOff, adSize, _) = Tab(H.AttributeData);
         var (adrOff, adrSize, _) = Tab(H.AttributeDataRange);
 
+        (MethodSpecDef[]?, GenericMethodEntry[]?) GenericTables()
+        {
+            var onType = Tab(H.MethodSpecsOnGenericType);
+            var onMethod = Tab(H.GenericMethodSpecsOnType);
+            var full = Tab(H.MethodSpecs);
+            var plain = Tab(H.GenericMethodFunctions);
+            var adjustor = Tab(H.GenericMethodFunctionsWithAdjustor);
+            var invokers = Tab(H.InvokerIndices);
+
+            int instIndexSize = onType.Count > 0 ? onType.Size / onType.Count - methodIndexSize
+                : onMethod.Count > 0 ? onMethod.Size / onMethod.Count - methodIndexSize
+                : full.Count > 0 ? (full.Size / full.Count - methodIndexSize) / 2 : 4;
+            int specIndexSize = IndexWidth(onType.Count + onMethod.Count + full.Count);
+            int invokerIndexSize = invokers.Count > 0 ? invokers.Size / invokers.Count : 4;
+            int pointerIndexSize = plain.Count > 0 ? plain.Size / plain.Count - specIndexSize - invokerIndexSize : 4;
+            int adjustorIndexSize = adjustor.Count > 0 ? adjustor.Size / adjustor.Count - specIndexSize - invokerIndexSize - pointerIndexSize : 4;
+            foreach (int size in new[] { instIndexSize, invokerIndexSize, pointerIndexSize, adjustorIndexSize })
+                if (size is not (1 or 2 or 4))
+                    throw new InvalidDataException($"metadata version {version} has a generic method index of {size} bytes, which is not a supported width");
+
+            var specs = Read(H.MethodSpecsOnGenericType, methodIndexSize + instIndexSize, c => new MethodSpecDef(c.Idx(methodIndexSize), c.Idx(instIndexSize), -1))
+                .Concat(Read(H.GenericMethodSpecsOnType, methodIndexSize + instIndexSize, c => new MethodSpecDef(c.Idx(methodIndexSize), -1, c.Idx(instIndexSize))))
+                .Concat(Read(H.MethodSpecs, methodIndexSize + 2 * instIndexSize, c => new MethodSpecDef(c.Idx(methodIndexSize), c.Idx(instIndexSize), c.Idx(instIndexSize))))
+                .ToArray();
+            int entrySize = specIndexSize + pointerIndexSize + invokerIndexSize;
+            GenericMethodEntry Entry(MetaCursor c) => new(c.Idx(specIndexSize), c.Idx(pointerIndexSize), c.Idx(invokerIndexSize));
+            var table = Read(H.GenericMethodFunctions, entrySize, Entry).Concat(Read(H.GenericMethodFunctionsWithAdjustor, entrySize + adjustorIndexSize, Entry)).ToArray();
+            return (specs, table);
+        }
+
         int genericContainerStructSize = version >= 106 ? 7 + genericParameterIndexSize : 16;
+        var (methodSpecs, genericMethodTable) = version >= 108 ? GenericTables() : (null, null);
         var metadata = new Il2CppMetadata
         {
             Version = version,
@@ -200,9 +233,11 @@ public static class MetadataParserV39
             ParamDefaults = Read(H.ParameterDefaultValues, parameterIndexSize + typeIndexSize + defaultValueIndexSize, c => new ParamDefault(c.Idx(parameterIndexSize), c.Idx(typeIndexSize), c.Idx(defaultValueIndexSize))),
             StringLiterals = StringLiteralLengths.WithLengths(Read(H.StringLiteral, 4, c => c.I32()), slSize),
             FieldRefs = Read(H.FieldRefs, typeIndexSize + fieldIndexSize, c => new FieldRef(c.Idx(typeIndexSize), c.Idx(fieldIndexSize))),
+            MethodSpecs = methodSpecs,
+            GenericMethodTable = genericMethodTable,
         };
         PointEnumsAtSystemEnum(metadata);
-        if (version >= 104)
+        if (version is >= 104 and < 108)
             metadata.Warnings.Add($"metadata version {version} is supported but has not been tested against a real build; check anything that looks wrong");
         return Result<Il2CppMetadata>.Ok(metadata);
     }
