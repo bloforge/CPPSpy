@@ -212,7 +212,7 @@ All exports ask where to write. Nothing is written without a save dialog or a fo
 
 The IDA and Ghidra files are scripts. CPPSpy does not run them. Parse `il2cpp.h` in IDA or Ghidra first, or the scripts skip the prototypes.
 
-**Export Pseudo C (all functions)** and **Export String Literals (CSV)** are under IL2CPP > Export > Reports and Dumps. **Export Secrets Report** is in the Tools menu and writes the secrets in full.
+**Export Pseudo C (all functions)**, **Export String Literals (CSV)** and **Export Method Addresses (CSV)** are under IL2CPP > Export > Reports and Dumps. **Export Secrets Report** is in the Tools menu and writes the secrets in full.
 
 Export DLLs names each file after its assembly. Characters that are not safe in a file name become `_`, and repeated names get `_2`, `_3` and so on.
 
