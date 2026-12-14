@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace CppSpy.Core.Il2Cpp;
 
 public sealed record CodeGenModule(string Name, ulong Address, uint MethodPointerCount, ulong MethodPointers);
@@ -47,8 +49,17 @@ public static class RegistrationFinder
         ulong metaReg = 0;
         foreach (var section in dataSections)
         {
-            for (ulong address = Align8(section.Addr); address + 0x80 <= section.Addr + section.Size; address += 8)
+            ulong start = Align8(section.Addr);
+            var slots = BitConverter.IsLittleEndian ? SectionSlots(image, start, section.Addr + section.Size) : default;
+            for (ulong address = start; address + 0x80 <= section.Addr + section.Size; address += 8)
             {
+                if (slots.Length > 0)
+                {
+                    int skip = slots[(int)((address - start + fieldOffsetsAt) / 8)..].IndexOf(typeDefCount);
+                    if (skip < 0) break;
+                    address += (ulong)skip * 8;
+                    if (address + 0x80 > section.Addr + section.Size) break;
+                }
                 if (reader.U64(address + fieldOffsetsAt) != typeDefCount || reader.U64(address + typeSizesAt) != typeDefCount) continue;
                 ulong typesCount = reader.U64(address + typesAt), typesPtr = reader.Ptr(address + typesAt + 8);
                 if (typesCount < typeDefCount || typesCount > 5_000_000 || !reader.IsMapped(typesPtr, 8)) continue;
@@ -66,8 +77,17 @@ public static class RegistrationFinder
         var modules = new List<CodeGenModule>();
         foreach (var dataSection in dataSections)
         {
-            for (ulong slotAddress = Align8(dataSection.Addr); slotAddress + 0x10 <= dataSection.Addr + dataSection.Size; slotAddress += 8)
+            ulong start = Align8(dataSection.Addr);
+            var slots = BitConverter.IsLittleEndian ? SectionSlots(image, start, dataSection.Addr + dataSection.Size) : default;
+            for (ulong slotAddress = start; slotAddress + 0x10 <= dataSection.Addr + dataSection.Size; slotAddress += 8)
             {
+                if (slots.Length > 0)
+                {
+                    int skip = slots[(int)((slotAddress - start) / 8)..].IndexOfAnyInRange(1UL, (ulong)metadata.Images.Length + 8);
+                    if (skip < 0) break;
+                    slotAddress += (ulong)skip * 8;
+                    if (slotAddress + 0x10 > dataSection.Addr + dataSection.Size) break;
+                }
                 ulong count = reader.U64(slotAddress);
                 if (count < 1 || count > (ulong)metadata.Images.Length + 8) continue;
                 if (!reader.TryPtr(slotAddress + 8, out var array) || !reader.IsMapped(array, 8)) continue;
@@ -296,6 +316,13 @@ public static class RegistrationFinder
     }
 
     private static ulong Align8(ulong address) => (address + 7) & ~7UL;
+
+    private static ReadOnlySpan<ulong> SectionSlots(BinaryImage image, ulong start, ulong end)
+    {
+        if (end <= start || image.VaddrToOffset(start) is not { } offset || image.VaddrToOffset(end - 1) != offset + (end - 1 - start)) return default;
+        if (offset + (end - start) > (ulong)image.Raw.Length) return default;
+        return MemoryMarshal.Cast<byte, ulong>(image.Raw.AsSpan((int)offset, (int)(end - start)));
+    }
 
     private static bool TryModule(PtrReader reader, ulong arrayAddr, HashSet<string> imageNames, out CodeGenModule module)
     {
