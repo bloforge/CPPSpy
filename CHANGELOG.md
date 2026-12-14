@@ -9,6 +9,7 @@
 - LZ4 bundle blocks with repeated byte runs unpack faster. Before, matches that overlap their own output were copied one byte at a time.
 - Case-insensitive byte search in Find in Unity Assets is several times faster. Before, every position was compared byte by byte.
 - DXT, BC, ETC and ETC2 textures decode faster. Before, each 4x4 block was written to the picture one pixel at a time.
+- ETC and ETC2 textures decode with less memory churn. Before, every 4x4 block allocated a new array for its base colours.
 
 ## 1.2.0 - 2026-12-13
 

@@ -58,7 +58,8 @@ internal static class EtcDecoder
 
     internal static int DecodeTile(ReadOnlySpan<byte> block, Span<byte> tile, bool differential, bool punchThrough)
     {
-        int[,] bases = BaseColors(block, differential);
+        Span<int> bases = stackalloc int[6];
+        BaseColors(block, differential, bases);
         bool opaque = (block[3] & 2) != 0;
         int[][] table = punchThrough && !opaque ? PunchThroughModifiers : Modifiers;
         int firstCodeword = block[3] >> 5;
@@ -79,7 +80,7 @@ internal static class EtcDecoder
                 if (msb != 0) modifier = -modifier;
                 int to = (y * 4 + x) * 4;
                 for (int channel = 0; channel < 3; channel++)
-                    tile[to + channel] = (byte)Math.Clamp(bases[subblock, channel] + modifier, 0, 255);
+                    tile[to + channel] = (byte)Math.Clamp(bases[subblock * 3 + channel] + modifier, 0, 255);
                 tile[to + 3] = 255;
                 if (punchThrough && !opaque && msb == 1 && lsb == 0)
                 {
@@ -91,25 +92,23 @@ internal static class EtcDecoder
         return transparent;
     }
 
-    private static int[,] BaseColors(ReadOnlySpan<byte> block, bool differential)
+    private static void BaseColors(ReadOnlySpan<byte> block, bool differential, Span<int> bases)
     {
-        var bases = new int[2, 3];
         for (int channel = 0; channel < 3; channel++)
         {
             int value = block[channel];
             if (!differential)
             {
-                bases[0, channel] = (value >> 4) * 17;
-                bases[1, channel] = (value & 15) * 17;
+                bases[channel] = (value >> 4) * 17;
+                bases[3 + channel] = (value & 15) * 17;
                 continue;
             }
             int first = value >> 3;
             int delta = value & 7;
             if (delta >= 4) delta -= 8;
-            bases[0, channel] = Expand5(first);
-            bases[1, channel] = Expand5(Math.Clamp(first + delta, 0, 31));
+            bases[channel] = Expand5(first);
+            bases[3 + channel] = Expand5(Math.Clamp(first + delta, 0, 31));
         }
-        return bases;
     }
 
     internal static int Expand5(int value) => (value << 3) | (value >> 2);
