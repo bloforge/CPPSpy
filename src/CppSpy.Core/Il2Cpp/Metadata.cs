@@ -90,9 +90,10 @@ public sealed class Il2CppMetadata
     {
         if (index < 0 || index >= StringSize) return "";
         if (_strings.TryGetValue(index, out var text)) return text;
-        int start = StringOffset + index, end = start, limit = (int)Math.Min((long)StringOffset + StringSize, Data.Length);
-        while (end < limit && Data[end] != 0) end++;
-        text = Encoding.UTF8.GetString(Data, start, end - start);
+        int start = StringOffset + index, limit = (int)Math.Min((long)StringOffset + StringSize, Data.Length);
+        var bytes = Data.AsSpan(start, Math.Max(0, limit - start));
+        int length = bytes.IndexOf((byte)0);
+        text = Encoding.UTF8.GetString(length < 0 ? bytes : bytes[..length]);
         _strings[index] = text;
         return text;
     }

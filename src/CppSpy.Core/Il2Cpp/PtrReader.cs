@@ -51,9 +51,10 @@ public sealed class PtrReader
 
     public string CString(ulong addr, int max = 512)
     {
-        int offset = Off(addr, 1), end = offset, limit = Math.Min(_raw.Length, offset + max);
-        while (end < limit && _raw[end] != 0) end++;
-        return Encoding.UTF8.GetString(_raw, offset, end - offset);
+        int offset = Off(addr, 1), limit = Math.Min(_raw.Length, offset + max);
+        var bytes = _raw.AsSpan(offset, Math.Max(0, limit - offset));
+        int length = bytes.IndexOf((byte)0);
+        return Encoding.UTF8.GetString(length < 0 ? bytes : bytes[..length]);
     }
 
     public bool LooksLikeName(ulong addr, out string name)
