@@ -6,6 +6,7 @@
 - Basic block building keeps block start addresses in a hash set. Before, it used a sorted set, which made the control flow graph of large functions slower to build. The blocks are the same.
 - Finding the metadata and code registration searches the data sections with a vectorized scan and only checks the slots whose count can match. Before, every 8-byte slot was read through the address map, and on a 24 MB data section the search took about 87 ms instead of about 3 ms.
 - Metadata names and C strings in the library are read with a vectorized search for the closing zero byte. Before, each name was scanned one byte at a time, and reading 600,000 names took about 440 ms instead of about 230 ms.
+- LZ4 bundle blocks with repeated byte runs unpack faster. Before, matches that overlap their own output were copied one byte at a time.
 
 ## 1.2.0 - 2026-12-13
 

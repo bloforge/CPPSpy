@@ -35,9 +35,21 @@ internal static class Lz4Decoder
                 output.AsSpan(dst - offset, match).CopyTo(output.AsSpan(dst));
                 dst += match;
             }
+            else if (offset == 1)
+            {
+                output.AsSpan(dst, match).Fill(output[dst - 1]);
+                dst += match;
+            }
             else
             {
-                for (int i = 0; i < match; i++, dst++) output[dst] = output[dst - offset];
+                int copied = 0;
+                while (copied < match)
+                {
+                    int chunk = Math.Min(match - copied, offset + copied);
+                    output.AsSpan(dst - offset, chunk).CopyTo(output.AsSpan(dst + copied));
+                    copied += chunk;
+                }
+                dst += match;
             }
         }
         if (dst != output.Length) throw new AssetFormatException("lz4 block is shorter than its declared size");
