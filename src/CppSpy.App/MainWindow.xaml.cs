@@ -193,6 +193,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.CompareBuilds, async () => await CompareBuildsAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);
         Bind(AppCommands.TypeHierarchy, async () => await ShowTypeHierarchyAsync(CurrentHierarchyRoot()), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportHeader, async () => await ExportTextAsync("il2cpp.h", "il2cpp.h", "C header (*.h)|*.h", headerSource => HeaderExporter.Write(headerSource.Il2Cpp!, headerSource.Decompiler!.Environment.Model)), () => _ws?.Il2Cpp is not null);
+        Bind(AppCommands.ExportFieldOffsets, async () => await ExportTextAsync("field-offsets.json", "field offsets", "JSON (*.json)|*.json", offsetSource => FieldOffsetJson.Build(offsetSource.Il2Cpp!, offsetSource.Decompiler?.Environment.Model)), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportBuildReport, () => ExportBuildReport(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportSecretsReport, async () => await ExportSecretsReportAsync(), () => _ws is not null);
         Bind(AppCommands.ExportMethodDump, () => ExportMethodDump(), () => _ws?.Il2Cpp is not null);

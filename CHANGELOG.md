@@ -13,6 +13,7 @@
 - Turning an address into a file offset or a section name is faster. Before, every lookup walked all segments and compared their type, and finding the section allocated a closure. Cross-references, the hex view and the registration search all do this many times.
 - IL2CPP > Export > Other Tools has Export Binary Ninja Script (names, types, strings)..., which writes il2cpp_names_binja.py with the same names, prototypes and string-literal comments as the IDA and Ghidra scripts. The dump command line takes it as the binja format. The script was not tried in Binary Ninja itself.
 - IL2CPP > Export > Reports and Dumps has Export Method Addresses (CSV)..., which writes method-addresses.csv with one row per method that has code: assembly, namespace, class, method, parameters, RVA, address and function size, sorted by RVA.
+- IL2CPP > Export > Other Tools has Export Field Offsets (JSON)..., which writes field-offsets.json with every type's assembly, namespace, name, kind, base type and instance size, and each field's type, offset and static or const flag.
 
 ## 1.2.0 - 2026-12-13
 

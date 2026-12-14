@@ -170,6 +170,7 @@
                             <MenuItem Command="{x:Static local:AppCommands.ExportRizin}"/>
                             <MenuItem Command="{x:Static local:AppCommands.ExportScript}"/>
                             <MenuItem Command="{x:Static local:AppCommands.ExportHeader}"/>
+                            <MenuItem Command="{x:Static local:AppCommands.ExportFieldOffsets}"/>
                         </MenuItem>
                         <MenuItem Header="_Reports and Dumps">
                             <MenuItem Command="{x:Static local:AppCommands.ExportBuildReport}"/>

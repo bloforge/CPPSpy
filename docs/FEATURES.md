@@ -202,6 +202,7 @@ All exports ask where to write. Nothing is written without a save dialog or a fo
 | C# Dump | `dump.cs` | All types and members from the metadata, with offsets. |
 | script.json (Il2CppDumper) | `script.json` | Method names and addresses in the Il2CppDumper layout. |
 | il2cpp.h (C Structs) | `il2cpp.h` | Each type as a C struct with its fields at their offsets, plus a static-fields struct. |
+| Field Offsets (JSON) | `field-offsets.json` | Each type with its kind, base type and instance size, and its fields with their types and offsets. |
 | IDA Script (Python) | `il2cpp_names_ida.py` | A script that sets names, method prototypes and string-literal comments in IDA. |
 | Ghidra Script (Python) | `il2cpp_names_ghidra.py` | The same for Ghidra. |
 | Binary Ninja Script (Python) | `il2cpp_names_binja.py` | The same for Binary Ninja. |
