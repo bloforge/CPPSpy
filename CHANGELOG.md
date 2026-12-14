@@ -8,6 +8,7 @@
 - Metadata names and C strings in the library are read with a vectorized search for the closing zero byte. Before, each name was scanned one byte at a time, and reading 600,000 names took about 440 ms instead of about 230 ms.
 - LZ4 bundle blocks with repeated byte runs unpack faster. Before, matches that overlap their own output were copied one byte at a time.
 - Case-insensitive byte search in Find in Unity Assets is several times faster. Before, every position was compared byte by byte.
+- DXT, BC, ETC and ETC2 textures decode faster. Before, each 4x4 block was written to the picture one pixel at a time.
 
 ## 1.2.0 - 2026-12-13
 

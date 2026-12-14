@@ -51,13 +51,9 @@ internal static class EtcDecoder
 
     internal static void CopyTile(ReadOnlySpan<byte> tile, byte[] rgba, int width, int height, int left, int top)
     {
+        int columns = Math.Min(4, width - left);
         for (int y = 0; y < 4 && top + y < height; y++)
-        {
-            for (int x = 0; x < 4 && left + x < width; x++)
-            {
-                tile.Slice((y * 4 + x) * 4, 4).CopyTo(rgba.AsSpan(((top + y) * width + left + x) * 4, 4));
-            }
-        }
+            tile.Slice(y * 16, columns * 4).CopyTo(rgba.AsSpan(((top + y) * width + left) * 4, columns * 4));
     }
 
     internal static int DecodeTile(ReadOnlySpan<byte> block, Span<byte> tile, bool differential, bool punchThrough)
