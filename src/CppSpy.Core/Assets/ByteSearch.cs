@@ -29,11 +29,18 @@ internal static class ByteSearch
         if (needle.Length == 0 || haystack.Length < needle.Length) return -1;
         if (!ignoreCase) return haystack.IndexOf(needle);
         int last = haystack.Length - needle.Length;
-        for (int i = 0; i <= last; i++)
+        byte lower = AsciiLower(needle[0]);
+        byte upper = lower is >= (byte)'a' and <= (byte)'z' ? (byte)(lower - 32) : lower;
+        int i = 0;
+        while (i <= last)
         {
-            int j = 0;
+            int hit = haystack.Slice(i, last - i + 1).IndexOfAny(lower, upper);
+            if (hit < 0) return -1;
+            i += hit;
+            int j = 1;
             while (j < needle.Length && AsciiLower(haystack[i + j]) == AsciiLower(needle[j])) j++;
             if (j == needle.Length) return i;
+            i++;
         }
         return -1;
     }
