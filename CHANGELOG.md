@@ -10,6 +10,7 @@
 - Case-insensitive byte search in Find in Unity Assets is several times faster. Before, every position was compared byte by byte.
 - DXT, BC, ETC and ETC2 textures decode faster. Before, each 4x4 block was written to the picture one pixel at a time.
 - ETC and ETC2 textures decode with less memory churn. Before, every 4x4 block allocated a new array for its base colours.
+- Turning an address into a file offset or a section name is faster. Before, every lookup walked all segments and compared their type, and finding the section allocated a closure. Cross-references, the hex view and the registration search all do this many times.
 
 ## 1.2.0 - 2026-12-13
 

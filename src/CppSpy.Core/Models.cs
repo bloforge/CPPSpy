@@ -405,19 +405,22 @@ public sealed class BinaryImage
     private Dictionary<ulong, DetectedString>? _stringsByAddr;
     private DetectedString[]? _sortedStrings;
     private Function[]? _sortedFunctions;
+    private Segment[]? _loads;
+
+    private Segment[] Loads => _loads ??= Segments.Where(segment => segment.Type == "LOAD").ToArray();
 
     public ulong? VaddrToOffset(ulong address)
     {
-        foreach (var segment in Segments)
-            if (segment.Type == "LOAD" && address >= segment.Addr && address < segment.Addr + segment.FileSize)
+        foreach (var segment in Loads)
+            if (address >= segment.Addr && address < segment.Addr + segment.FileSize)
                 return segment.Offset + (address - segment.Addr);
         return null;
     }
 
     public ulong? OffsetToVaddr(ulong offset)
     {
-        foreach (var segment in Segments)
-            if (segment.Type == "LOAD" && offset >= segment.Offset && offset < segment.Offset + segment.FileSize)
+        foreach (var segment in Loads)
+            if (offset >= segment.Offset && offset < segment.Offset + segment.FileSize)
                 return segment.Addr + (offset - segment.Offset);
         return null;
     }
@@ -441,8 +444,12 @@ public sealed class BinaryImage
         return bestIndex >= 0 && (sorted[bestIndex].Contains(address) || sorted[bestIndex].Addr == address) ? sorted[bestIndex] : null;
     }
 
-    public Section? SectionAt(ulong address) =>
-        Sections.FirstOrDefault(s => s.IsAlloc && address >= s.Addr && address < s.Addr + s.Size);
+    public Section? SectionAt(ulong address)
+    {
+        foreach (var section in Sections)
+            if (section.IsAlloc && address >= section.Addr && address < section.Addr + section.Size) return section;
+        return null;
+    }
 
     public DetectedString[] SortedStrings => _sortedStrings ??= Strings.OrderBy(detected => detected.Addr).ToArray();
 
