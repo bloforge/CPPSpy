@@ -57,8 +57,9 @@ public static class FunctionFinder
             if (image.ReadAt(section.Addr, (int)Math.Min(section.Size, int.MaxValue)) is { } memory) scans.Add((section, memory));
 
         var chunks = ChunksOf(scans, chunkWords);
+        var addresses = new HashSet<ulong>(byAddress.Keys);
         var found = new List<ulong>[chunks.Count];
-        Parallel.For(0, chunks.Count, index => found[index] = ScanChunk(chunks[index], execSections, byAddress, covered));
+        Parallel.For(0, chunks.Count, index => found[index] = ScanChunk(chunks[index], execSections, addresses, covered));
 
         var ordered = Merge(byAddress.Values.ToList(), found.SelectMany(list => list).ToList());
         for (int i = 0; i < ordered.Count; i++)
@@ -73,8 +74,12 @@ public static class FunctionFinder
         return ordered;
     }
 
-    private static bool InAny(List<Section> sections, ulong address) =>
-        sections.Any(s => address >= s.Addr && address < s.Addr + s.Size);
+    private static bool InAny(List<Section> sections, ulong address)
+    {
+        foreach (var section in sections)
+            if (address >= section.Addr && address < section.Addr + section.Size) return true;
+        return false;
+    }
 
     private static List<CodeChunk> ChunksOf(List<(Section Section, ReadOnlyMemory<byte> Memory)> scans, int chunkWords)
     {
@@ -88,7 +93,7 @@ public static class FunctionFinder
         return chunks;
     }
 
-    private static List<ulong> ScanChunk(CodeChunk chunk, List<Section> execSections, SortedDictionary<ulong, Function> byAddress, Coverage covered)
+    private static List<ulong> ScanChunk(CodeChunk chunk, List<Section> execSections, HashSet<ulong> addresses, Coverage covered)
     {
         var candidates = new List<ulong>();
         var code = chunk.Memory.Span;
@@ -99,10 +104,10 @@ public static class FunctionFinder
             uint word = BinaryPrimitives.ReadUInt32LittleEndian(code[(i * 4)..]);
 
             if (IsPrologue(code, i, words, word))
-                AddCandidate(candidates, byAddress, covered, instructionAddress);
+                AddCandidate(candidates, addresses, covered, instructionAddress);
 
             if (A64.IsBl(word) && A64.BranchTarget(instructionAddress, word) is { } target && InAny(execSections, target))
-                AddCandidate(candidates, byAddress, covered, target);
+                AddCandidate(candidates, addresses, covered, target);
         }
         return candidates;
     }
@@ -122,9 +127,9 @@ public static class FunctionFinder
         return ordered;
     }
 
-    private static void AddCandidate(List<ulong> candidates, SortedDictionary<ulong, Function> byAddress, Coverage covered, ulong address)
+    private static void AddCandidate(List<ulong> candidates, HashSet<ulong> addresses, Coverage covered, ulong address)
     {
-        if ((address & 3) != 0 || byAddress.ContainsKey(address) || covered.Contains(address)) return;
+        if ((address & 3) != 0 || addresses.Contains(address) || covered.Contains(address)) return;
         candidates.Add(address);
     }
 

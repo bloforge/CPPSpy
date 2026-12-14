@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 - 2026-12-14
+
+- Function discovery checks known function addresses with a hash set and walks the code sections without LINQ. Before, every prologue and every bl target did a sorted-tree lookup and allocated a closure, which slowed loading of large libraries.
+
 ## 1.2.0 - 2026-12-13
 
 - Nested types in metadata version 104 and later are read with the entry size stored in the file. Before, CPPSpy assumed a smaller size, and in a Unity 6.6 game 3,760 nested types were attached to the wrong class.
