@@ -204,6 +204,7 @@ All exports ask where to write. Nothing is written without a save dialog or a fo
 | il2cpp.h (C Structs) | `il2cpp.h` | Each type as a C struct with its fields at their offsets, plus a static-fields struct. |
 | IDA Script (Python) | `il2cpp_names_ida.py` | A script that sets names, method prototypes and string-literal comments in IDA. |
 | Ghidra Script (Python) | `il2cpp_names_ghidra.py` | The same for Ghidra. |
+| Binary Ninja Script (Python) | `il2cpp_names_binja.py` | The same for Binary Ninja. |
 | rizin Script | `il2cpp_names_rizin.r2` | Names as flags and strings as comments, for rizin or radare2. Run it with `-i`. |
 | All Scripts or selected scripts | One `.cs` per script in a `c#` folder and one `.cpp` in a `cpp` folder | Recovered C# and C++, with or without method bodies. |
 | Unity Scripts (Assets) | `Assets/CppSpy/Generated/`, one `.cs` per script | Recovered C# sorted into namespace folders, with an assembly definition and a syntax report. Code that could not be recovered becomes `throw new NotSupportedException(...)` so the files parse. |
@@ -233,7 +234,7 @@ Right-click a method, field, type, property, event or string literal in the side
 
 ## Command line
 
-`CppSpy.exe dump <file> --out <folder>` opens a library or package and writes dumps without showing the window. `--formats` picks from `cs`, `json`, `header`, `ida`, `ghidra`, `rizin`, `dlls`, `strings` and `report`, `--metadata` names a `global-metadata.dat`, and `--force` replaces files that exist. The exit code is 0 for success, 1 for a failure and 2 for wrong arguments. In `cmd`, use `start /wait` to wait for it.
+`CppSpy.exe dump <file> --out <folder>` opens a library or package and writes dumps without showing the window. `--formats` picks from `cs`, `json`, `header`, `ida`, `ghidra`, `binja`, `rizin`, `dlls`, `strings` and `report`, `--metadata` names a `global-metadata.dat`, and `--force` replaces files that exist. The exit code is 0 for success, 1 for a failure and 2 for wrong arguments. In `cmd`, use `start /wait` to wait for it.
 
 ## Projects
 

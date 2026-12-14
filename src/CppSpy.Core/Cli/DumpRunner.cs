@@ -95,6 +95,9 @@ public static class DumpRunner
             case "ghidra":
                 WriteText(path, Il2CppExporter.GhidraScript(workspace.Image, workspace.Decompiler?.Environment.Model));
                 break;
+            case "binja":
+                WriteText(path, Il2CppExporter.BinaryNinjaScript(workspace.Image, workspace.Decompiler?.Environment.Model));
+                break;
             case "rizin":
                 WriteText(path, RadareScriptExporter.Build(workspace.Image));
                 break;
