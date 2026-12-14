@@ -3,6 +3,7 @@
 ## 1.2.1 - 2026-12-14
 
 - Function discovery checks known function addresses with a hash set and walks the code sections without LINQ. Before, every prologue and every bl target did a sorted-tree lookup and allocated a closure, which slowed loading of large libraries.
+- Basic block building keeps block start addresses in a hash set. Before, it used a sorted set, which made the control flow graph of large functions slower to build. The blocks are the same.
 
 ## 1.2.0 - 2026-12-13
 

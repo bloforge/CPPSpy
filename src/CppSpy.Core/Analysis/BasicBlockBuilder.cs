@@ -13,7 +13,7 @@ public static class BasicBlockBuilder
         if (instructions.Count == 0) return function.BasicBlocks;
 
         var words = instructions.Select(WordOf).ToArray();
-        var leaders = new SortedSet<ulong> { instructions[0].Addr };
+        var leaders = new HashSet<ulong> { instructions[0].Addr };
         for (int i = 0; i < instructions.Count; i++)
         {
             uint word = words[i];
