@@ -231,14 +231,18 @@ public sealed class SceneHierarchyDocument : UserControl, IDocumentView
         var dialog = new SaveFileDialog
         {
             Title = "Export hierarchy",
-            Filter = "Text files|*.txt|All files (*.*)|*.*",
+            Filter = "Text files|*.txt|JSON with components|*.json|All files (*.*)|*.*",
             FileName = $"{Path.GetFileNameWithoutExtension(_fileName)}.hierarchy.txt",
         };
         if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
         string path = dialog.FileName;
         var roots = _roots;
+        bool json = dialog.FilterIndex == 2 || path.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
+        var file = _file;
+        string fileName = _fileName;
+        var program = _program();
         _status.Text = "exporting hierarchy...";
-        var result = await Task.Run(() => WriteText(path, SceneHierarchy.ToText(roots)));
+        var result = await Task.Run(() => json ? WriteJson(path, file, fileName, program) : WriteText(path, SceneHierarchy.ToText(roots)));
         _status.Text = result.IsOk ? $"exported hierarchy to {PathDisplay.Mask(path)}" : result.Error!;
     }
 
@@ -249,6 +253,20 @@ public sealed class SceneHierarchyDocument : UserControl, IDocumentView
             using var writer = new StreamWriter(path, false, new System.Text.UTF8Encoding(false));
             writer.Write(text);
             return Result<bool>.Ok(true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Result<bool>.Fail($"failed to export hierarchy: {exception.Message}");
+        }
+    }
+
+    private static Result<bool> WriteJson(string path, SerializedFile file, string fileName, Il2CppProgram? program)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+            var written = SceneJson.Write(file, fileName, program, stream);
+            return written.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(written.Error!);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

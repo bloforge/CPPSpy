@@ -20,6 +20,7 @@
 - IL2CPP > Export > Export Browsable HTML Dump... writes a folder of plain HTML pages to open in any browser: every assembly and namespace, each type with its fields and offsets, properties and methods with RVAs, links between types, and a search box over all types and methods. It was checked on test data, not on a real game.
 - Analysis > Export Class Diagram... saves the types of one namespace, or all of them, as a Mermaid or Graphviz DOT class diagram with base classes, interfaces, field references and members. Large diagrams stop at 250 types. It was checked on test data, not on a real game.
 - IL2CPP > Export > Export C# Project... writes the recovered scripts as a Visual Studio or Rider solution, with one class library per IL2CPP assembly and project references between them. It was checked on test data, and an export has not been opened in an IDE yet.
+- IL2CPP > Analyze > Export Scene as JSON... writes a scene's whole GameObject tree, with transforms and every component's values, to one JSON file. The scene hierarchy's export button can save the same JSON. It was checked on test data, not on a real game's scene.
 
 ## 1.2.0 - 2026-12-13
 
