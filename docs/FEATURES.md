@@ -237,6 +237,8 @@ Right-click a method, field, type, property, event or string literal in the side
 
 `CppSpy.exe dump <file> --out <folder>` opens a library or package and writes dumps without showing the window. `--formats` picks from `cs`, `json`, `header`, `ida`, `ghidra`, `binja`, `rizin`, `dlls`, `strings` and `report`, `--metadata` names a `global-metadata.dat`, and `--force` replaces files that exist. The exit code is 0 for success, 1 for a failure and 2 for wrong arguments. In `cmd`, use `start /wait` to wait for it.
 
+`CppSpy.exe info` prints a short summary of a binary and its IL2CPP metadata, and `CppSpy.exe find` lists types, methods, fields and string literals whose names match a wildcard pattern such as get_Is* or *Player.Jump, with method RVAs, one line per hit.
+
 ## Projects
 
 A project is a `.cppspy` file. It is a SQLite database with these tables: `meta`, `annotations` (comments), `renames`, `bookmarks`, and `patches`. `meta` holds the binary path, the SHA-256 of the binary, the architecture, the creation time, and the metadata path.

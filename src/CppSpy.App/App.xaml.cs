@@ -105,6 +105,10 @@ public partial class App : Application
             case CliMode.Version:
                 stdout.WriteLine(typeof(App).Assembly.GetName().Version?.ToString(3) ?? "unknown");
                 return 0;
+            case CliMode.Info:
+                return Task.Run(() => InfoRunner.RunAsync(request.Info!, stdout, stderr)).GetAwaiter().GetResult();
+            case CliMode.Find:
+                return Task.Run(() => FindRunner.RunAsync(request.Find!, stdout, stderr)).GetAwaiter().GetResult();
             default:
                 return Task.Run(() => DumpRunner.RunAsync(request.Dump!, stdout, stderr)).GetAwaiter().GetResult();
         }

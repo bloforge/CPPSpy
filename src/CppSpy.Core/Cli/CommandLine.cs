@@ -1,3 +1,5 @@
+using CppSpy.Core.Il2Cpp;
+
 namespace CppSpy.Core.Cli;
 
 public static class CommandLine
@@ -7,6 +9,8 @@ public static class CommandLine
           CppSpy.exe                                  start the app
           CppSpy.exe <file>                           start the app with a file
           CppSpy.exe dump <input> --out <folder> [options]
+          CppSpy.exe info <input> [--metadata <file>]
+          CppSpy.exe find <input> <pattern> [--metadata <file>] [--kind type|method|field|string]
           CppSpy.exe --help
           CppSpy.exe --version
 
@@ -15,6 +19,14 @@ public static class CommandLine
           --formats <list>     comma-separated: cs,json,header,ida,ghidra,binja,rizin,dlls,strings,report
                                default: cs,json,header,ida,ghidra,rizin,strings
           --force              replace files that already exist in the folder
+
+        info prints the file, architecture, size, sha-256, function, import and export counts,
+        and the il2cpp metadata version and image, type, method, field and string literal counts
+
+        find options:
+          --metadata <file>    global-metadata.dat, when the input has none
+          --kind <kind>        only search type, method, field or string names
+        a pattern is a name with * and ? wildcards, such as get_Is*; a dot matches the full type name and member, such as *Player.Jump
 
         in cmd, use start /wait CppSpy.exe dump ... to wait for it to finish
         """;
@@ -25,6 +37,8 @@ public static class CommandLine
         if (args[0] is "--help" or "-h" or "help") return Result<CliRequest>.Ok(new CliRequest(CliMode.Help));
         if (args[0] is "--version" or "-v") return Result<CliRequest>.Ok(new CliRequest(CliMode.Version));
         if (args[0] == "dump") return ParseDump(args.Skip(1).ToList());
+        if (args[0] == "info") return ParseInfo(args.Skip(1).ToList());
+        if (args[0] == "find") return ParseFind(args.Skip(1).ToList());
         if (args.Count == 1 && !args[0].StartsWith('-')) return Result<CliRequest>.Ok(new CliRequest(CliMode.Gui));
         return Result<CliRequest>.Fail($"unknown command {args[0]}");
     }
@@ -63,6 +77,49 @@ public static class CommandLine
         var chosen = formats is null ? Result<IReadOnlyList<string>>.Ok(DumpFormats.Default) : ParseFormats(formats);
         if (!chosen.IsOk) return Result<CliRequest>.Fail(chosen.Error!);
         return Result<CliRequest>.Ok(new CliRequest(CliMode.Dump, new DumpOptions(input, metadata, output, chosen.Value!, force)));
+    }
+
+    private static Result<CliRequest> ParseInfo(IReadOnlyList<string> args)
+    {
+        var parsed = ParseInputs(args, ["--metadata"]);
+        if (!parsed.IsOk) return Result<CliRequest>.Fail(parsed.Error!);
+        var (positional, values) = parsed.Value!;
+        if (positional.Count == 0) return Result<CliRequest>.Fail("missing input file");
+        if (positional.Count > 1) return Result<CliRequest>.Fail($"unexpected argument {positional[1]}");
+        return Result<CliRequest>.Ok(new CliRequest(CliMode.Info, Info: new InfoOptions(positional[0], values.GetValueOrDefault("--metadata"))));
+    }
+
+    private static Result<CliRequest> ParseFind(IReadOnlyList<string> args)
+    {
+        var parsed = ParseInputs(args, ["--metadata", "--kind"]);
+        if (!parsed.IsOk) return Result<CliRequest>.Fail(parsed.Error!);
+        var (positional, values) = parsed.Value!;
+        if (positional.Count == 0) return Result<CliRequest>.Fail("missing input file");
+        if (positional.Count == 1) return Result<CliRequest>.Fail("missing pattern");
+        if (positional.Count > 2) return Result<CliRequest>.Fail($"unexpected argument {positional[2]}");
+        if (NamePattern.Parse(positional[1]) is { IsOk: false } bad) return Result<CliRequest>.Fail(bad.Error!);
+        string? kind = values.GetValueOrDefault("--kind");
+        if (kind is not null && !FindRunner.Kinds.Contains(kind, StringComparer.Ordinal)) return Result<CliRequest>.Fail($"unknown kind {kind}");
+        return Result<CliRequest>.Ok(new CliRequest(CliMode.Find, Find: new FindOptions(positional[0], values.GetValueOrDefault("--metadata"), positional[1], kind)));
+    }
+
+    private static Result<(List<string> Positional, Dictionary<string, string> Values)> ParseInputs(IReadOnlyList<string> args, IReadOnlyList<string> options)
+    {
+        var positional = new List<string>();
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (int i = 0; i < args.Count; i++)
+        {
+            string arg = args[i];
+            if (options.Contains(arg, StringComparer.Ordinal))
+            {
+                if (i + 1 >= args.Count || args[i + 1].StartsWith("--", StringComparison.Ordinal)) return Result<(List<string>, Dictionary<string, string>)>.Fail($"missing value for {arg}");
+                values[arg] = args[++i];
+                continue;
+            }
+            if (arg.StartsWith('-')) return Result<(List<string>, Dictionary<string, string>)>.Fail($"unknown option {arg}");
+            positional.Add(arg);
+        }
+        return Result<(List<string>, Dictionary<string, string>)>.Ok((positional, values));
     }
 
     private static Result<IReadOnlyList<string>> ParseFormats(string text)

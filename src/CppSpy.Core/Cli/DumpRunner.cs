@@ -16,25 +16,8 @@ public static class DumpRunner
         }
 
         var progress = new Progress<string>(output.WriteLine);
-        var prompts = new WorkspacePrompts(_ => null, _ => false, PickLibrary);
-        output.WriteLine($"opening {PathDisplay.Mask(options.Input)}");
-        var opened = await Workspace.OpenAsync(options.Input, prompts, cancellationToken, progress);
-        if (!opened.IsOk)
-        {
-            error.WriteLine(opened.Error == "cancelled" ? "no libil2cpp.so found in the input" : opened.Error);
-            return 1;
-        }
-        using var workspace = opened.Value!;
-
-        if (options.Metadata is not null)
-        {
-            var attached = await workspace.AttachMetadataFileAsync(options.Metadata, cancellationToken, progress);
-            if (!attached.IsOk)
-            {
-                error.WriteLine(attached.Error);
-                return 1;
-            }
-        }
+        using var workspace = await OpenAsync(options.Input, options.Metadata, output, error, cancellationToken);
+        if (workspace is null) return 1;
         if (workspace.Il2Cpp is null)
         {
             error.WriteLine("no il2cpp metadata found; pass --metadata");
@@ -58,6 +41,27 @@ public static class DumpRunner
             output.WriteLine($"exported {DumpFormats.FileName(format)}");
         }
         return 0;
+    }
+
+    internal static async Task<Workspace?> OpenAsync(string input, string? metadata, TextWriter log, TextWriter error, CancellationToken cancellationToken)
+    {
+        var progress = new Progress<string>(log.WriteLine);
+        var prompts = new WorkspacePrompts(_ => null, _ => false, PickLibrary);
+        log.WriteLine($"opening {PathDisplay.Mask(input)}");
+        var opened = await Workspace.OpenAsync(input, prompts, cancellationToken, progress);
+        if (!opened.IsOk)
+        {
+            error.WriteLine(opened.Error == "cancelled" ? "no libil2cpp.so found in the input" : opened.Error);
+            return null;
+        }
+        var workspace = opened.Value!;
+        if (metadata is null) return workspace;
+
+        var attached = await workspace.AttachMetadataFileAsync(metadata, cancellationToken, progress);
+        if (attached.IsOk) return workspace;
+        error.WriteLine(attached.Error);
+        workspace.Dispose();
+        return null;
     }
 
     internal static string? PickLibrary(IReadOnlyList<string> libraries) =>

@@ -6,4 +6,6 @@ public enum CliMode
     Help,
     Version,
     Dump,
+    Info,
+    Find,
 }
