@@ -169,6 +169,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.ExportDot, () => ExportDot(), () => CurrentFunction() is not null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.CallGraph, async () => await ShowCallGraphAsync(), () => CurrentFunction() is not null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.ExportCallGraph, async () => await ExportCallGraphAsync(), () => CurrentFunction() is not null && _ws?.Image.IsArm64 == true);
+        Bind(AppCommands.ExportClassDiagram, async () => await ExportClassDiagramAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.Symbols, OpenSymbols, () => HasImage);
         Bind(AppCommands.CopySignature, async () => await CopySignatureAsync(), () => CurrentFunction() is not null && _ws?.Image.IsArm64 == true);
 

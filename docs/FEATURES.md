@@ -215,6 +215,8 @@ The IDA and Ghidra files are scripts. CPPSpy does not run them. Parse `il2cpp.h`
 
 **Export Pseudo C (all functions)**, **Export String Literals (CSV)** and **Export Method Addresses (CSV)** are under IL2CPP > Export > Reports and Dumps. **Export Secrets Report** is in the Tools menu and writes the secrets in full.
 
+Export Class Diagram... asks for a namespace and saves its types as a Mermaid or Graphviz DOT class diagram showing base classes, interfaces, field references and each class's members.
+
 Export Browsable HTML Dump writes a folder of plain HTML pages (no scripts or fonts from the web) that you can open in any browser to browse every type by assembly and namespace, follow links between types, and search types and methods from index.html.
 
 Copy Byte Signature makes a unique, rebuild-tolerant byte pattern for the current function and copies it to the clipboard, and Find Byte Pattern finds a pattern with ?? wildcards in the executable code and jumps to the match.

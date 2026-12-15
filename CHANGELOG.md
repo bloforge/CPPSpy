@@ -18,6 +18,7 @@
 - IL2CPP > Export > Reports and Dumps > Export Call Map (JSON)... writes every function with its address, RVA, name, size, callers, callees and the strings it uses, for scripts and other tools. `dump --formats callmap` writes the same file. It was checked on test data, not on a real game.
 - Analysis > Copy Byte Signature copies a byte pattern for the open function that keeps working after a rebuild, because branch, call and address offsets are wildcarded and the pattern grows until it matches only once. Navigate > Find Byte Pattern... finds a pattern such as `1F 20 03 D5 ?? ?? ?? 94` in the code and opens the match. Both were checked on test data, not on a real game.
 - IL2CPP > Export > Export Browsable HTML Dump... writes a folder of plain HTML pages to open in any browser: every assembly and namespace, each type with its fields and offsets, properties and methods with RVAs, links between types, and a search box over all types and methods. It was checked on test data, not on a real game.
+- Analysis > Export Class Diagram... saves the types of one namespace, or all of them, as a Mermaid or Graphviz DOT class diagram with base classes, interfaces, field references and members. Large diagrams stop at 250 types. It was checked on test data, not on a real game.
 
 ## 1.2.0 - 2026-12-13
 
