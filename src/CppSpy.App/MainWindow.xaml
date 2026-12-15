@@ -235,6 +235,7 @@
                     <MenuItem Command="{x:Static local:AppCommands.ExportPatched}"/>
                     <MenuItem Command="{x:Static local:AppCommands.RevertPatches}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportSecretsReport}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportEndpoints}"/>
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.RunScript}"/>
                 </MenuItem>

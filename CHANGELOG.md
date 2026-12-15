@@ -23,6 +23,7 @@
 - IL2CPP > Analyze > Export Scene as JSON... writes a scene's whole GameObject tree, with transforms and every component's values, to one JSON file. The scene hierarchy's export button can save the same JSON. It was checked on test data, not on a real game's scene.
 - IL2CPP > Export > Other Tools > Export Frida Trace Script... asks for a class or namespace and writes a Frida script that logs every call to its methods with arguments and return values, indented by call depth. It hooks at most 2000 methods and has not been run in Frida yet.
 - Analysis > Complexity Report... opens a sortable table of every function with its size, instructions, basic blocks, cyclomatic complexity, loops, callers and callees. Double-click opens a function, and the table saves as CSV. It was checked on test data, not on a real game.
+- Tools > Export Network Endpoints... lists the URLs, websocket addresses, hostnames, IPv4 addresses and cloud API hosts found in string literals, native strings and loaded Unity assets, with where each was found and which methods use it, as a Markdown report or CSV. It was checked on test data, not on a real game.
 
 ## 1.2.0 - 2026-12-13
 
