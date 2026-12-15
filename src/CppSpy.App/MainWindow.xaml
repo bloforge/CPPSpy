@@ -159,6 +159,7 @@
                             <MenuItem Command="{x:Static local:AppCommands.ExportDump}"/>
                             <MenuItem Command="{x:Static local:AppCommands.ExportDumpWithCallers}"/>
                             <MenuItem Command="{x:Static local:AppCommands.ExportDiffableDump}"/>
+                            <MenuItem Command="{x:Static local:AppCommands.ExportHtmlDump}"/>
                         </MenuItem>
                         <MenuItem Header="_DLLs">
                             <MenuItem Command="{x:Static local:AppCommands.ExportDummyDlls}"/>
