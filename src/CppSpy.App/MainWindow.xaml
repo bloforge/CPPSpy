@@ -155,6 +155,7 @@
                         <MenuItem Header="_C# Code">
                             <MenuItem Command="{x:Static local:AppCommands.ExportAllScripts}"/>
                             <MenuItem Command="{x:Static local:AppCommands.ExportUnityScripts}"/>
+                            <MenuItem Command="{x:Static local:AppCommands.ExportCSharpProject}"/>
                             <Separator/>
                             <MenuItem Command="{x:Static local:AppCommands.ExportDump}"/>
                             <MenuItem Command="{x:Static local:AppCommands.ExportDumpWithCallers}"/>

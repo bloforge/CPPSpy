@@ -118,7 +118,7 @@ public static class UnityScriptsExporter
             new UnityScriptsExportResult(outputFolder, exportedFiles.Count, errors, syntaxIssues));
     }
 
-    private static string RelativePath(Il2CppProgram program, int typeDef, HashSet<string> used) =>
+    internal static string RelativePath(Il2CppProgram program, int typeDef, HashSet<string> used) =>
         UniquePath(used, Path.Combine(NamespacePath(program.Types[typeDef].Namespace), SafeSegment(TypeTable.StripArity(program.Names.Type(typeDef))) + ".cs"));
 
     private static string NamespacePath(string namespaceName)

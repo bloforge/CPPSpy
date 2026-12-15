@@ -181,6 +181,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.ShowScripts, () => Sidebar.SelectTab(SidebarTab.Scripts), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportAllScripts, async () => await ExportAllScriptsAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportUnityScripts, async () => await ExportUnityScriptsAsync(), () => _ws?.Il2Cpp is not null);
+        Bind(AppCommands.ExportCSharpProject, async () => await ExportCSharpProjectAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ScanAntiCheat, async () => await ScanAntiCheatAsync(), () => _ws?.Il2Cpp is not null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.IndexFieldAccesses, async () => await IndexFieldAccessesAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.FindInDecompiledCode, ShowCodeSearch, () => _ws?.Il2Cpp is not null && _ws?.Image.IsArm64 == true);

@@ -45,6 +45,7 @@ public static class AppCommands
     public static readonly RoutedUICommand ShowScripts = Make("Show Scripts", nameof(ShowScripts), Key.D5, ModifierKeys.Alt);
     public static readonly RoutedUICommand ExportAllScripts = Make("Export All Scripts (C# + C++)...", nameof(ExportAllScripts));
     public static readonly RoutedUICommand ExportUnityScripts = Make("Export Unity Scripts (Assets)...", nameof(ExportUnityScripts));
+    public static readonly RoutedUICommand ExportCSharpProject = Make("Export C# Project...", nameof(ExportCSharpProject));
     public static readonly RoutedUICommand ScanAntiCheat = Make("Scan for Anti-Cheat Checks...", nameof(ScanAntiCheat));
     public static readonly RoutedUICommand IndexFieldAccesses = Make("Index Field Reads and Writes...", nameof(IndexFieldAccesses));
     public static readonly RoutedUICommand FindInDecompiledCode = Make("Find in Decompiled Code...", nameof(FindInDecompiledCode));
