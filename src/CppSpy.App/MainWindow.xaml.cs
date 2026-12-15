@@ -218,6 +218,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.ExportGhidra, async () => await ExportTextAsync("il2cpp_names_ghidra.py", "Ghidra script", "Python (*.py)|*.py", exportSource => Il2CppExporter.GhidraScript(exportSource.Image, exportSource.Decompiler?.Environment.Model)), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportBinaryNinja, async () => await ExportTextAsync("il2cpp_names_binja.py", "Binary Ninja script", "Python (*.py)|*.py", exportSource => Il2CppExporter.BinaryNinjaScript(exportSource.Image, exportSource.Decompiler?.Environment.Model)), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportRizin, async () => await ExportTextAsync("il2cpp_names_rizin.r2", "rizin script", "rizin script (*.r2)|*.r2|All files (*.*)|*.*", exportSource => RadareScriptExporter.Build(exportSource.Image)), () => _ws?.Il2Cpp is not null);
+        Bind(AppCommands.ExportFridaTrace, async () => await ExportFridaTraceAsync(), () => _ws?.Il2Cpp is not null);
 
         Bind(AppCommands.Console, () => ToggleConsole());
         Bind(AppCommands.RunScript, async () => await RunScriptAsync(), () => HasImage);

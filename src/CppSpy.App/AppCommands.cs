@@ -81,6 +81,7 @@ public static class AppCommands
     public static readonly RoutedUICommand ExportGhidra = Make("Export Ghidra Script (names, types, strings)...", nameof(ExportGhidra));
     public static readonly RoutedUICommand ExportBinaryNinja = Make("Export Binary Ninja Script (names, types, strings)...", nameof(ExportBinaryNinja));
     public static readonly RoutedUICommand ExportRizin = Make("Export rizin Script (names, comments)...", nameof(ExportRizin));
+    public static readonly RoutedUICommand ExportFridaTrace = Make("Export Frida Trace Script...", nameof(ExportFridaTrace));
 
     public static readonly RoutedUICommand Console = Make("Console", nameof(Console), Key.OemTilde, ModifierKeys.Control);
     public static readonly RoutedUICommand RunScript = Make("Run Script...", nameof(RunScript));

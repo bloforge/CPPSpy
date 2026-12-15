@@ -21,6 +21,7 @@
 - Analysis > Export Class Diagram... saves the types of one namespace, or all of them, as a Mermaid or Graphviz DOT class diagram with base classes, interfaces, field references and members. Large diagrams stop at 250 types. It was checked on test data, not on a real game.
 - IL2CPP > Export > Export C# Project... writes the recovered scripts as a Visual Studio or Rider solution, with one class library per IL2CPP assembly and project references between them. It was checked on test data, and an export has not been opened in an IDE yet.
 - IL2CPP > Analyze > Export Scene as JSON... writes a scene's whole GameObject tree, with transforms and every component's values, to one JSON file. The scene hierarchy's export button can save the same JSON. It was checked on test data, not on a real game's scene.
+- IL2CPP > Export > Other Tools > Export Frida Trace Script... asks for a class or namespace and writes a Frida script that logs every call to its methods with arguments and return values, indented by call depth. It hooks at most 2000 methods and has not been run in Frida yet.
 
 ## 1.2.0 - 2026-12-13
 
