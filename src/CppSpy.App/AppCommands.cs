@@ -18,6 +18,7 @@ public static class AppCommands
     public static readonly RoutedUICommand CloseTab = Make("Close Tab", nameof(CloseTab), Key.W, ModifierKeys.Control);
 
     public static readonly RoutedUICommand Jump = Make("Jump to Address...", nameof(Jump), Key.G, ModifierKeys.Control);
+    public static readonly RoutedUICommand FindBytePattern = Make("Find Byte Pattern...", nameof(FindBytePattern));
     public static readonly RoutedUICommand GoToAnything = Make("Go to Anything...", nameof(GoToAnything), Key.P, ModifierKeys.Control);
     public static readonly RoutedUICommand CommandPalette = Make("Command Palette...", nameof(CommandPalette), Key.P, ModifierKeys.Control | ModifierKeys.Shift);
     public static readonly RoutedUICommand Search = Make("Search Everything...", nameof(Search), Key.F, ModifierKeys.Control | ModifierKeys.Shift);
@@ -31,6 +32,7 @@ public static class AppCommands
     public static readonly RoutedUICommand ExportCallGraph = Make("Export Call Graph as DOT...", nameof(ExportCallGraph));
     public static readonly RoutedUICommand Symbols = Make("Imports & Exports", nameof(Symbols), Key.I, ModifierKeys.Control | ModifierKeys.Shift);
     public static readonly RoutedUICommand Rename = Make("Rename Function...", nameof(Rename));
+    public static readonly RoutedUICommand CopySignature = Make("Copy Byte Signature", nameof(CopySignature));
     public static readonly RoutedUICommand Undo = Make("Undo", nameof(Undo), Key.Z, ModifierKeys.Control);
     public static readonly RoutedUICommand Redo = Make("Redo", nameof(Redo), Key.Y, ModifierKeys.Control);
 

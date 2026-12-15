@@ -155,6 +155,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.ExportPatched, () => ExportPatched(), () => HasImage);
 
         Bind(AppCommands.Jump, Jump, () => HasImage);
+        Bind(AppCommands.FindBytePattern, async () => await FindBytePatternAsync(), () => HasImage);
         Bind(AppCommands.GoToAnything, GoToAnything, () => HasImage);
         Bind(AppCommands.CommandPalette, ShowCommandPalette);
         Bind(AppCommands.Search, ShowSearch, () => HasImage);
@@ -169,6 +170,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.CallGraph, async () => await ShowCallGraphAsync(), () => CurrentFunction() is not null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.ExportCallGraph, async () => await ExportCallGraphAsync(), () => CurrentFunction() is not null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.Symbols, OpenSymbols, () => HasImage);
+        Bind(AppCommands.CopySignature, async () => await CopySignatureAsync(), () => CurrentFunction() is not null && _ws?.Image.IsArm64 == true);
 
         Bind(AppCommands.LoadMetadata, async () => await LoadMetadataDialogAsync(), () => HasImage);
         Bind(AppCommands.SaveRepairedMetadata, SaveRepairedMetadata, () => _ws?.Il2Cpp is { } program && _ws.MetadataRecovery is { Recovered: true });

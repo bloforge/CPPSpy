@@ -215,6 +215,8 @@ The IDA and Ghidra files are scripts. CPPSpy does not run them. Parse `il2cpp.h`
 
 **Export Pseudo C (all functions)**, **Export String Literals (CSV)** and **Export Method Addresses (CSV)** are under IL2CPP > Export > Reports and Dumps. **Export Secrets Report** is in the Tools menu and writes the secrets in full.
 
+Copy Byte Signature makes a unique, rebuild-tolerant byte pattern for the current function and copies it to the clipboard, and Find Byte Pattern finds a pattern with ?? wildcards in the executable code and jumps to the match.
+
 Export Call Map (JSON) writes call-map.json: each function sorted by address with its RVA, managed full name when known, size, the functions it calls and that call it, and the string literals and native strings it references, for use in scripts and other tools.
 
 Export DLLs names each file after its assembly. Characters that are not safe in a file name become `_`, and repeated names get `_2`, `_3` and so on.

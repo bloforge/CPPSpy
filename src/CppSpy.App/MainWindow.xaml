@@ -124,6 +124,7 @@
                     <MenuItem Command="{x:Static local:AppCommands.GoToAnything}"/>
                     <MenuItem Command="{x:Static local:AppCommands.CommandPalette}"/>
                     <MenuItem Command="{x:Static local:AppCommands.Jump}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.FindBytePattern}"/>
                     <MenuItem Command="{x:Static local:AppCommands.Search}"/>
                     <MenuItem Command="{x:Static local:AppCommands.FocusNavigator}"/>
                 </MenuItem>
@@ -222,6 +223,7 @@
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.CallGraph}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportCallGraph}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.CopySignature}"/>
                 </MenuItem>
                 <MenuItem Header="_Tools">
                     <MenuItem Command="{x:Static local:AppCommands.ExportPatched}"/>
