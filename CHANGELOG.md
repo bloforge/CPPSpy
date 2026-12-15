@@ -15,6 +15,7 @@
 - IL2CPP > Export > Reports and Dumps has Export Method Addresses (CSV)..., which writes method-addresses.csv with one row per method that has code: assembly, namespace, class, method, parameters, RVA, address and function size, sorted by RVA.
 - IL2CPP > Export > Other Tools has Export Field Offsets (JSON)..., which writes field-offsets.json with every type's assembly, namespace, name, kind, base type and instance size, and each field's type, offset and static or const flag.
 - `CppSpy.exe info <file>` prints a summary of a library and its IL2CPP metadata, and `CppSpy.exe find <file> <pattern>` lists the types, methods, fields and string literals whose names match a wildcard pattern, with method RVAs. Both were checked on test data, not on a real game.
+- IL2CPP > Export > Reports and Dumps > Export Call Map (JSON)... writes every function with its address, RVA, name, size, callers, callees and the strings it uses, for scripts and other tools. `dump --formats callmap` writes the same file. It was checked on test data, not on a real game.
 
 ## 1.2.0 - 2026-12-13
 

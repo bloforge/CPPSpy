@@ -55,7 +55,7 @@ public static class CallGraphBuilder
         }
     }
 
-    private static IEnumerable<ulong> Callees(BinaryImage image, ulong address)
+    internal static IEnumerable<ulong> Callees(BinaryImage image, ulong address)
     {
         if (image.FunctionAt(address) is not { } function) yield break;
         var seen = new HashSet<ulong>();
@@ -67,7 +67,7 @@ public static class CallGraphBuilder
         }
     }
 
-    private static IEnumerable<ulong> Callers(BinaryImage image, ulong address)
+    internal static IEnumerable<ulong> Callers(BinaryImage image, ulong address)
     {
         var seen = new HashSet<ulong>();
         foreach (var xref in image.XRefs.To(address))
