@@ -179,6 +179,7 @@
                         </MenuItem>
                         <MenuItem Header="_Reports and Dumps">
                             <MenuItem Command="{x:Static local:AppCommands.ExportBuildReport}"/>
+                            <MenuItem Command="{x:Static local:AppCommands.ComplexityReport}"/>
                             <MenuItem Command="{x:Static local:AppCommands.ExportStringLiterals}"/>
                             <MenuItem Command="{x:Static local:AppCommands.ExportMethodAddresses}"/>
                             <Separator/>

@@ -215,6 +215,8 @@ The IDA and Ghidra files are scripts. CPPSpy does not run them. Parse `il2cpp.h`
 
 **Export Pseudo C (all functions)**, **Export String Literals (CSV)** and **Export Method Addresses (CSV)** are under IL2CPP > Export > Reports and Dumps. **Export Secrets Report** is in the Tools menu and writes the secrets in full.
 
+Complexity Report... opens a sortable table of every function's size, instruction count, basic blocks, cyclomatic complexity, loop count, callers, callees and whether it is managed; double-click a row to open the function, or export the table as CSV.
+
 Export Frida Trace Script asks for a class or namespace and writes a Frida script that traces every method in it with its arguments and return values, indented by call depth per thread, waiting for libil2cpp.so to load before it attaches.
 
 Export Scene as JSON writes a chosen scene's whole GameObject tree, with transforms and every component's values, to one JSON file for scripts and diffing.

@@ -1,0 +1,25 @@
+<UserControl x:Class="CppSpy.App.Views.ComplexityReportView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Margin="10">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Button DockPanel.Dock="Right" Content="Export CSV..." Margin="8,0,0,0" Padding="12,2" Click="OnExport"/>
+            <TextBlock x:Name="Summary" VerticalAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"/>
+        </DockPanel>
+        <DataGrid x:Name="Grid" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
+                  GridLinesVisibility="None" SelectionMode="Single" BorderThickness="0" MouseDoubleClick="OnDoubleClick">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Address" Binding="{Binding Addr, StringFormat='0x{0:X}'}" SortMemberPath="Addr" Width="110"/>
+                <DataGridTextColumn Header="Function" Binding="{Binding Name}" Width="*"/>
+                <DataGridTextColumn Header="Bytes" Binding="{Binding Size, StringFormat=N0}" Width="80"/>
+                <DataGridTextColumn Header="Instructions" Binding="{Binding Instructions, StringFormat=N0}" Width="90"/>
+                <DataGridTextColumn Header="Blocks" Binding="{Binding Blocks, StringFormat=N0}" Width="70"/>
+                <DataGridTextColumn Header="Complexity" Binding="{Binding Complexity, StringFormat=N0}" Width="85"/>
+                <DataGridTextColumn Header="Loops" Binding="{Binding Loops, StringFormat=N0}" Width="60"/>
+                <DataGridTextColumn Header="Callers" Binding="{Binding Callers, StringFormat=N0}" Width="70"/>
+                <DataGridTextColumn Header="Callees" Binding="{Binding Callees, StringFormat=N0}" Width="70"/>
+                <DataGridCheckBoxColumn Header="Managed" Binding="{Binding Managed}" Width="75"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>
