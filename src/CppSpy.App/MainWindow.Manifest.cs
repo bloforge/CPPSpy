@@ -61,6 +61,8 @@ public partial class MainWindow
                 Text = summary,
                 IsReadOnly = true,
                 TextWrapping = TextWrapping.Wrap,
+                MaxHeight = 220,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 Margin = new Thickness(0, 0, 0, 6),
             };
             var save = new Button
