@@ -208,7 +208,6 @@ public partial class MainWindow : Window
         Bind(AppCommands.ExportDump, async () => await ExportDumpAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportDumpWithCallers, async () => await ExportDumpWithCallersAsync(), () => _ws?.Il2Cpp is not null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.ExportDiffableDump, async () => await ExportDiffableDumpAsync(), () => _ws?.Il2Cpp is not null);
-        Bind(AppCommands.ExportHtmlDump, async () => await ExportHtmlDumpAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportDummyDlls, async () => await ExportDummyDllsAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportNormalDlls, async () => await ExportNormalDllsAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null && _ws?.Image.IsArm64 == true);
 
