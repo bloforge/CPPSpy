@@ -71,6 +71,13 @@ public static class Arm64Body
         return Result<byte[]>.Ok(output.ToArray());
     }
 
+    public static bool HasRegisterJump(ReadOnlySpan<byte> code)
+    {
+        for (int i = 0; i + 4 <= code.Length; i += 4)
+            if (A64.IsBr(BinaryPrimitives.ReadUInt32LittleEndian(code.Slice(i, 4)))) return true;
+        return false;
+    }
+
     public static byte[] Pad(byte[] code, int length)
     {
         var output = new byte[length];

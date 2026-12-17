@@ -118,4 +118,11 @@ public class Arm64BodyTests
         string listing = "nop\n" + Arm64Body.Listing(code, 0x1000);
         Assert.Equal(new[] { Nop, 0x14000002u, Nop, Ret }, Assembled(listing, 0x1000));
     }
+
+    [Fact]
+    public void RegisterJumpIsReported()
+    {
+        Assert.True(Arm64Body.HasRegisterJump(Bytes(Nop, 0xD61F0200, Ret)));
+        Assert.False(Arm64Body.HasRegisterJump(Bytes(Nop, 0x14000002, Ret)));
+    }
 }

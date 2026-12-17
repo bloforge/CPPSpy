@@ -254,6 +254,7 @@ public partial class MainWindow
             var assembled = Arm64Body.Assemble(text, method.Address);
             if (!assembled.IsOk) { hint = assembled.Error!; continue; }
             if (assembled.Value!.Length > length) { hint = $"the code is {assembled.Value.Length} bytes; {method.Name} has {length}"; continue; }
+            if (assembled.Value.Length / 4 != length / 4 && Arm64Body.HasRegisterJump(memory.Span) && MessageBox.Show(this, "This method jumps through a register (br). A jump table may point at old positions now that the number of instructions changed. Apply anyway?", "Edit code", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) continue;
             var plan = new HookPlan(method.Name, $"edited, {assembled.Value.Length / 4} instruction(s)", method.Address,
                 new() { (method.Address, Arm64Body.Pad(assembled.Value, length)) }, "", text);
             CommitHook(HookKind.Code, plan, $"edited {method.Name}");
