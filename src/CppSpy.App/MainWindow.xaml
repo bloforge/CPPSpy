@@ -143,10 +143,7 @@
                             <MenuItem Command="{x:Static local:AppCommands.ExportNormalDlls}"/>
                         </MenuItem>
                         <MenuItem Command="{x:Static local:AppCommands.ExportHeader}"/>
-                        <MenuItem Header="_Reports and Dumps">
-                            <MenuItem Command="{x:Static local:AppCommands.ExportStringLiterals}"/>
-                            <Separator/>
-                        </MenuItem>
+                        <MenuItem Command="{x:Static local:AppCommands.ExportStringLiterals}"/>
                     </MenuItem>
                 </MenuItem>
                 <MenuItem Header="Ho_oks">
