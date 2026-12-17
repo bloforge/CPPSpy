@@ -16,8 +16,8 @@ public static class CommandLine
 
         dump options:
           --metadata <file>    global-metadata.dat, when the input has none
-          --formats <list>     comma-separated: cs,json,header,ida,binja,rizin,dlls,strings,report,callmap
-                               default: cs,json,header,ida,rizin,strings
+          --formats <list>     comma-separated: cs,json,header,binja,rizin,dlls,strings,report,callmap
+                               default: cs,json,header,rizin,strings
           --force              replace files that already exist in the folder
 
         info prints the file, architecture, size, sha-256, function, import and export counts,

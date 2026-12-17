@@ -44,7 +44,7 @@ public class CommandLineTests
     {
         var options = Parse("dump", "lib.so", "--out", "out").Value!.Dump!;
 
-        Assert.Equal(["cs", "json", "header", "ida", "rizin", "strings"], options.Formats);
+        Assert.Equal(["cs", "json", "header", "rizin", "strings"], options.Formats);
         Assert.Null(options.Metadata);
         Assert.False(options.Force);
     }
