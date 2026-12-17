@@ -85,7 +85,7 @@ public static class DumpRunner
         switch (format)
         {
             case "cs":
-                await Task.Run(() => WriteWith(path, writer => Il2CppExporter.WriteDump(program, writer, null, progress, cancellationToken)), cancellationToken);
+                await Task.Run(() => WriteWith(path, writer => Il2CppExporter.WriteDump(program, writer, progress, cancellationToken)), cancellationToken);
                 break;
             case "header":
                 WriteText(path, HeaderExporter.Write(program, workspace.Decompiler!.Environment.Model, cancellationToken));

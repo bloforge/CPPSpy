@@ -386,7 +386,7 @@ public partial class MainWindow
         }
     }
 
-    private Task ExportDumpAsync() => SaveDumpAsync("Export C# dump", "dump.cs", null);
+    private Task ExportDumpAsync() => SaveDumpAsync("Export C# dump", "dump.cs");
 
     private async Task ExportDummyDllsAsync()
     {
@@ -441,7 +441,7 @@ public partial class MainWindow
         }
     }
 
-    private async Task SaveDumpAsync(string title, string fileName, CSharpOptions? options)
+    private async Task SaveDumpAsync(string title, string fileName)
     {
         if (_ws?.Il2Cpp is not { } program) return;
         var dialog = new SaveFileDialog { Title = title, Filter = "C# source (*.cs)|*.cs", FileName = fileName };
@@ -453,7 +453,7 @@ public partial class MainWindow
             await Task.Run(() =>
             {
                 using var writer = new StreamWriter(dialog.FileName, false, new System.Text.UTF8Encoding(false));
-                Il2CppExporter.WriteDump(program, writer, options, progress);
+                Il2CppExporter.WriteDump(program, writer, progress);
             });
             SetBusy(false, $"exported {Path.GetFileName(dialog.FileName)}");
         }

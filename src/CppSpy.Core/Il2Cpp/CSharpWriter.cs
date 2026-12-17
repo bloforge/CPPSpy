@@ -12,8 +12,6 @@ public sealed class CSharpOptions
 
     public bool EmitHeader { get; set; } = true;
 
-    public bool Attributes { get; set; } = true;
-
     public bool ShowAccessorMethods { get; set; }
 
     public Func<MethodInfo, IReadOnlyList<string>?>? BodyProvider { get; set; }
@@ -201,7 +199,6 @@ public sealed class CSharpWriter
 
     private void EmitAttributes(uint token, int typeDef)
     {
-        if (!_o.Attributes) return;
         foreach (var attribute in _attributes.Describe(token, _p.Types[typeDef].ImageIndex)) _sb.Line(attribute);
     }
 
