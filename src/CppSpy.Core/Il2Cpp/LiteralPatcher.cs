@@ -42,10 +42,11 @@ public static class LiteralPatcher
 
     private static Result<byte[]> ApplyOffsetTable(byte[] metadata, IReadOnlyDictionary<int, string> edits, int tableOffset, int tableSize, int dataHeader, int dataOffset, int dataSize)
     {
-        int count = tableSize / 4;
-        if (edits.Keys.Any(index => index < 0 || index >= count)) return Result<byte[]>.Fail($"string literal #{edits.Keys.Where(index => index < 0 || index >= count).Min()} does not exist");
-        var indices = Enumerable.Range(0, count).Select(i => BinaryPrimitives.ReadInt32LittleEndian(metadata.AsSpan(tableOffset + i * 4))).ToArray();
+        int entries = tableSize / 4;
+        var indices = Enumerable.Range(0, entries).Select(i => BinaryPrimitives.ReadInt32LittleEndian(metadata.AsSpan(tableOffset + i * 4))).ToArray();
         var lengths = StringLiteralLengths.WithLengths(indices, dataSize);
+        int count = lengths.Length;
+        if (edits.Keys.Any(index => index < 0 || index >= count)) return Result<byte[]>.Fail($"string literal #{edits.Keys.Where(index => index < 0 || index >= count).Min()} does not exist");
         var texts = new byte[count][];
         for (int i = 0; i < count; i++)
         {
@@ -69,11 +70,11 @@ public static class LiteralPatcher
         int cursor = 0;
         for (int i = 0; i < count; i++)
         {
-            int start = texts[i].Length == 0 ? (int)total : cursor;
-            BinaryPrimitives.WriteInt32LittleEndian(output.AsSpan(tableOffset + i * 4), start);
+            BinaryPrimitives.WriteInt32LittleEndian(output.AsSpan(tableOffset + i * 4), cursor);
             texts[i].CopyTo(output, sectionOffset + cursor);
             cursor += texts[i].Length;
         }
+        if (entries > count) BinaryPrimitives.WriteInt32LittleEndian(output.AsSpan(tableOffset + count * 4), cursor);
         return Result<byte[]>.Ok(output);
     }
 }

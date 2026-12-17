@@ -4,20 +4,16 @@ internal static class StringLiteralLengths
 {
     public static StringLiteralDef[] WithLengths(int[] dataIndices, long dataSize)
     {
-        var starts = dataIndices.Where(i => i >= 0 && i < dataSize).Distinct().Order().ToArray();
         var result = new StringLiteralDef[dataIndices.Length];
         for (int i = 0; i < dataIndices.Length; i++)
         {
             int start = dataIndices[i];
-            if (start < 0 || start >= dataSize)
-            {
-                result[i] = new StringLiteralDef(0, start);
-                continue;
-            }
-            int next = Array.BinarySearch(starts, start);
-            long end = next + 1 < starts.Length ? starts[next + 1] : dataSize;
-            result[i] = new StringLiteralDef((uint)(end - start), start);
+            bool inside = start >= 0 && start <= dataSize;
+            long end = i + 1 < dataIndices.Length && dataIndices[i + 1] >= start && dataIndices[i + 1] <= dataSize ? dataIndices[i + 1] : dataSize;
+            result[i] = new StringLiteralDef(inside ? (uint)(end - start) : 0, start);
         }
-        return result;
+        return HasEndMarker(dataIndices, dataSize) ? result[..^1] : result;
     }
+
+    public static bool HasEndMarker(int[] dataIndices, long dataSize) => dataIndices.Length > 1 && dataIndices[^1] == dataSize;
 }

@@ -41,11 +41,19 @@ public class MetadataV39Tests
     }
 
     [Fact]
-    public void StringLiteralLengthIgnoresDuplicateStartsAndBadOffsets()
+    public void EmptyLiteralHasNoLengthAndBadOffsetsAreIgnored()
     {
         var literals = StringLiteralLengths.WithLengths([0, 0, 5, -1, 12], 8);
 
-        Assert.Equal(new uint[] { 5, 5, 3, 0, 0 }, literals.Select(l => l.Length).ToArray());
+        Assert.Equal(new uint[] { 0, 5, 3, 0, 0 }, literals.Select(l => l.Length).ToArray());
+    }
+
+    [Fact]
+    public void TheEndMarkerIsNotALiteral()
+    {
+        var literals = StringLiteralLengths.WithLengths([0, 0, 4, 7], 7);
+
+        Assert.Equal(new uint[] { 0, 4, 3 }, literals.Select(l => l.Length).ToArray());
     }
 
     [Fact]

@@ -13,7 +13,7 @@ public class LiteralPatcherTests
         int entrySize = wide ? 4 : 8;
         int dataHeader = version >= 38 ? 20 : 16;
         int tableOffset = dataHeader + (version >= 38 ? 12 : 8);
-        int tableSize = entrySize * literals.Length;
+        int tableSize = entrySize * (literals.Length + (wide ? 1 : 0));
         int dataOffset = tableOffset + tableSize;
         var file = new byte[dataOffset + data.Length + 16];
         BinaryPrimitives.WriteUInt32LittleEndian(file, 0xFAB11BAF);
@@ -35,6 +35,7 @@ public class LiteralPatcherTests
             }
             cursor += length;
         }
+        if (wide) BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(tableOffset + literals.Length * 4), cursor);
         data.CopyTo(file, dataOffset);
         return file;
     }
@@ -50,8 +51,8 @@ public class LiteralPatcherTests
         if (version >= 35)
         {
             var starts = Enumerable.Range(0, tableSize / 4).Select(i => BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(tableOffset + i * 4))).ToArray();
-            return StringLiteralLengths.WithLengths(starts, dataSize)
-                .Select(literal => Encoding.UTF8.GetString(file, dataOffset + literal.DataIndex, (int)literal.Length)).ToArray();
+            Assert.Equal(dataSize, starts[^1]);
+            return Enumerable.Range(0, starts.Length - 1).Select(i => Encoding.UTF8.GetString(file, dataOffset + starts[i], starts[i + 1] - starts[i])).ToArray();
         }
         return Enumerable.Range(0, tableSize / 8).Select(i =>
         {
@@ -105,6 +106,7 @@ public class LiteralPatcherTests
     }
 
     [Theory]
+    [InlineData(35, 2)]
     [InlineData(35, 3)]
     [InlineData(31, 3)]
     [InlineData(35, -1)]
