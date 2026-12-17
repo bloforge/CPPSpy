@@ -36,6 +36,7 @@ public static class AppCommands
     public static readonly RoutedUICommand CopySignature = Make("Copy Byte Signature", nameof(CopySignature));
     public static readonly RoutedUICommand Undo = Make("Undo", nameof(Undo), Key.Z, ModifierKeys.Control);
     public static readonly RoutedUICommand Redo = Make("Redo", nameof(Redo), Key.Y, ModifierKeys.Control);
+    public static readonly RoutedUICommand Settings = Make("Settings...", nameof(Settings), Key.OemComma, ModifierKeys.Control);
 
     public static readonly RoutedUICommand LoadMetadata = Make("Load global-metadata.dat...", nameof(LoadMetadata), Key.M, ModifierKeys.Control | ModifierKeys.Shift);
     public static readonly RoutedUICommand SaveRepairedMetadata = Make("Save Repaired global-metadata.dat...", nameof(SaveRepairedMetadata));

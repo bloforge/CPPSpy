@@ -83,6 +83,8 @@
                 <MenuItem Header="_Edit">
                     <MenuItem Command="{x:Static local:AppCommands.Undo}"/>
                     <MenuItem Command="{x:Static local:AppCommands.Redo}"/>
+                    <Separator/>
+                    <MenuItem Command="{x:Static local:AppCommands.Settings}"/>
                 </MenuItem>
                 <MenuItem Header="_View">
                     <MenuItem Command="{x:Static local:AppCommands.Back}"/>

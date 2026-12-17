@@ -164,6 +164,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.FocusNavigator, () => Sidebar.FocusFilter());
         Bind(AppCommands.Undo, UndoEdit, CanUndoEdit);
         Bind(AppCommands.Redo, RedoEdit, CanRedoEdit);
+        Bind(AppCommands.Settings, () => Dialogs.SettingsWindow.Show(this));
 
         Bind(AppCommands.Cfg, () => { if (CurrentFunctionDocument() is { } d) d.ShowView("graph"); }, () => CurrentFunctionDocument() is not null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.ExportDot, () => ExportDot(), () => CurrentFunction() is not null && _ws?.Image.IsArm64 == true);
