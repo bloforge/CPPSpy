@@ -53,6 +53,8 @@ public static partial class Arm64Assembler
             address = address with { Offset = ParseImm(operands[2]) };
         }
 
+        if ((preIndex || postIndex) && !address.Base.IsSp && address.Base.Num == transfer)
+            throw new AsmException($"base register x{address.Base.Num} cannot also be the transfer register with pre- or post-index");
         if (address.Index is { } index)
         {
             if (unscaled || preIndex || postIndex) throw new AsmException($"{mnemonic} takes an immediate offset, not a register");
@@ -125,6 +127,7 @@ public static partial class Arm64Assembler
         uint transfer, second;
         if (vector)
         {
+            if (mnemonic == "ldpsw") throw new AsmException("ldpsw takes two x registers");
             if (!IsFpRegister(operands[1]) || FpReg(operands[0]).Kind != FpReg(operands[1]).Kind)
                 throw new AsmException($"{mnemonic} needs two registers of the same size, got {operands[0]}, {operands[1]}");
             var fp = FpReg(operands[0]);
@@ -155,6 +158,9 @@ public static partial class Arm64Assembler
         if (postIndexImmediate is not null && operands[2].Contains(',')) throw new AsmException("post-index needs a base register alone, such as [sp], #16");
         var address = ParseAddress(operands[2].TrimEnd('!'));
         if (address.Index is not null) throw new AsmException($"{mnemonic} takes an immediate offset, not a register");
+        if (load && transfer == second) throw new AsmException($"{mnemonic} cannot load the same register twice");
+        if ((pre || postIndexImmediate is not null) && !address.Base.IsSp && (address.Base.Num == transfer || address.Base.Num == second))
+            throw new AsmException($"base register x{address.Base.Num} cannot also be transferred with pre- or post-index");
         long offset = postIndexImmediate is not null ? ParseImm(postIndexImmediate) : address.Offset;
         if (offset % scale != 0 || offset / scale < -64 || offset / scale > 63) throw new AsmException($"offset {offset} must be a multiple of {scale} from {-64 * scale} to {63 * scale}");
         uint mode = postIndexImmediate is not null ? 0x00800000u : pre ? 0x01800000u : 0x01000000u;
