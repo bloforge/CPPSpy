@@ -106,32 +106,14 @@ public static partial class Arm64Assembler
                 }
 
             case "add" or "sub" or "adds" or "subs":
-                {
-                    bool sub = mnemonic.StartsWith("sub"), flags = mnemonic.EndsWith('s');
-                    Need(operands, 3);
-                    var arithmeticDestination = Reg(operands[0]); var firstOperand = Reg(operands[1]);
-                    if (IsImm(operands[2]))
-                    {
-                        long arithmeticImmediate = ParseImm(operands[2]);
-                        int shift = operands.Count > 3 ? ParseShiftAmount(operands[3], "lsl") : 0;
-                        if (arithmeticImmediate < 0) { arithmeticImmediate = -arithmeticImmediate; sub = !sub; }
-                        return AddSubImm(arithmeticDestination, firstOperand, arithmeticImmediate, shift, sub, flags);
-                    }
-                    return AddSubReg(arithmeticDestination, firstOperand, Reg(operands[2]), operands.Count > 3 ? operands[3] : null, sub, flags);
-                }
+                Need(operands, 3);
+                return AddSub(mnemonic.StartsWith("sub", StringComparison.Ordinal), mnemonic.EndsWith('s'), Reg(operands[0]), Reg(operands[1]), operands[2], operands.Count > 3 ? operands[3] : null);
             case "cmp" or "cmn":
                 {
                     Need(operands, 2);
                     var comparedRegister = Reg(operands[0]);
                     var zr = new Register(31, comparedRegister.Wide, false);
-                    bool sub = mnemonic == "cmp";
-                    if (IsImm(operands[1]))
-                    {
-                        long compareImmediate = ParseImm(operands[1]);
-                        if (compareImmediate < 0) { compareImmediate = -compareImmediate; sub = !sub; }
-                        return AddSubImm(zr, comparedRegister, compareImmediate, operands.Count > 2 ? ParseShiftAmount(operands[2], "lsl") : 0, sub, true);
-                    }
-                    return AddSubReg(zr, comparedRegister, Reg(operands[1]), operands.Count > 2 ? operands[2] : null, sub, true);
+                    return AddSub(mnemonic == "cmp", true, zr, comparedRegister, operands[1], operands.Count > 2 ? operands[2] : null);
                 }
             case "and" or "orr" or "eor" or "ands":
                 {
@@ -279,24 +261,11 @@ public static partial class Arm64Assembler
         if (registers.Any(register => register.Wide != registers[0].Wide)) throw new AsmException("register widths differ");
     }
 
-    private static uint AddSubImm(Register destination, Register source, long immediateValue, int shift, bool sub, bool setFlags)
-    {
-        if (shift is not (0 or 12)) throw new AsmException($"shift {shift} must be 0 or 12");
-        if (immediateValue < 0 || immediateValue > 0xFFF) throw new AsmException($"immediate {immediateValue} must be 0..4095");
-        uint opcodeBits = (sub ? 0x40000000u : 0) | (setFlags ? 0x20000000u : 0) | 0x11000000u | (destination.Wide ? 0x80000000u : 0);
-        return opcodeBits | (shift == 12 ? 1u << 22 : 0) | (uint)immediateValue << 10 | source.Num << 5 | destination.Num;
-    }
-
-    private static uint AddSubReg(Register destination, Register firstSource, Register secondSource, string? shift, bool sub, bool setFlags)
-    {
-        uint opcodeBits = (sub ? 0x40000000u : 0) | (setFlags ? 0x20000000u : 0) | 0x0B000000u | (destination.Wide ? 0x80000000u : 0);
-        var (type, amount) = ParseShift(shift);
-        return opcodeBits | type << 22 | secondSource.Num << 16 | amount << 10 | firstSource.Num << 5 | destination.Num;
-    }
-
     private static uint LogicalReg(uint opcode, Register destination, Register firstSource, Register secondSource, string? shift)
     {
-        var (type, amount) = ParseShift(shift);
+        if (destination.IsSp || firstSource.IsSp || secondSource.IsSp) throw new AsmException("sp is not allowed here; use xzr or an add with an extend");
+        RequireSameWidth(destination, firstSource, secondSource);
+        var (type, amount) = ParseShift(shift, destination.Wide);
         return opcode | (destination.Wide ? 0x80000000u : 0) | type << 22 | secondSource.Num << 16 | amount << 10 | firstSource.Num << 5 | destination.Num;
     }
 
@@ -354,13 +323,14 @@ public static partial class Arm64Assembler
         return (int)ParseImm(text[kind.Length..]);
     }
 
-    private static (uint Type, uint Amount) ParseShift(string? text)
+    private static (uint Type, uint Amount) ParseShift(string? text, bool wide)
     {
         if (text is null) return (0, 0);
         text = text.Trim().ToLowerInvariant();
-        uint type = text.StartsWith("lsl") ? 0u : text.StartsWith("lsr") ? 1u : text.StartsWith("asr") ? 2u : throw new AsmException($"unsupported shift '{text}'");
+        uint type = text.StartsWith("lsl", StringComparison.Ordinal) ? 0u : text.StartsWith("lsr", StringComparison.Ordinal) ? 1u : text.StartsWith("asr", StringComparison.Ordinal) ? 2u : text.StartsWith("ror", StringComparison.Ordinal) ? 3u : throw new AsmException($"unsupported shift '{text}'; use lsl, lsr, asr or ror");
         long amount = ParseImm(text[3..]);
-        if (amount is < 0 or > 63) throw new AsmException($"shift amount {amount} out of range");
+        int max = wide ? 63 : 31;
+        if (amount < 0 || amount > max) throw new AsmException($"shift amount {amount} must be 0..{max} for a {(wide ? "x" : "w")} register");
         return (type, (uint)amount);
     }
 
