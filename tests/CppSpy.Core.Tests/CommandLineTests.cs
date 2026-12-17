@@ -28,14 +28,14 @@ public class CommandLineTests
     [Fact]
     public void DumpReadsEveryOption()
     {
-        var request = Parse("dump", "game.apk", "--metadata", "meta.dat", "--out", "out", "--formats", "cs,rizin,strings", "--force").Value!;
+        var request = Parse("dump", "game.apk", "--metadata", "meta.dat", "--out", "out", "--formats", "cs,dlls,strings", "--force").Value!;
 
         Assert.Equal(CliMode.Dump, request.Mode);
         var options = request.Dump!;
         Assert.Equal("game.apk", options.Input);
         Assert.Equal("meta.dat", options.Metadata);
         Assert.Equal("out", options.Output);
-        Assert.Equal(["cs", "rizin", "strings"], options.Formats);
+        Assert.Equal(["cs", "dlls", "strings"], options.Formats);
         Assert.True(options.Force);
     }
 
@@ -44,7 +44,7 @@ public class CommandLineTests
     {
         var options = Parse("dump", "lib.so", "--out", "out").Value!.Dump!;
 
-        Assert.Equal(["cs", "json", "header", "rizin", "strings"], options.Formats);
+        Assert.Equal(["cs", "json", "header", "strings"], options.Formats);
         Assert.Null(options.Metadata);
         Assert.False(options.Force);
     }

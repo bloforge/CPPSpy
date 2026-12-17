@@ -93,9 +93,6 @@ public static class DumpRunner
             case "header":
                 WriteText(path, HeaderExporter.Write(program, workspace.Decompiler!.Environment.Model, cancellationToken));
                 break;
-            case "rizin":
-                WriteText(path, RadareScriptExporter.Build(workspace.Image));
-                break;
             case "dlls":
                 await Task.Run(() => DllExporter.Write(program, path, null, progress, cancellationToken), cancellationToken);
                 break;

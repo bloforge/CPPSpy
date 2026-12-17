@@ -107,26 +107,6 @@ public static class Il2CppExporter
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
-    internal static IEnumerable<(ulong Addr, string Name, bool IsFunction)> NamedAddresses(BinaryImage image)
-    {
-        var program = image.Il2Cpp ?? throw new InvalidOperationException("no IL2CPP metadata is attached");
-        var used = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var function in image.Functions.Where(f => f.Il2CppMethod >= 0 || f.Il2CppGeneric >= 0).OrderBy(f => f.Addr))
-            yield return (function.Addr, Unique(used, Sanitize(function.Name)), true);
-
-        foreach (var (addr, kind, idx) in program.UsageSlots())
-        {
-            string? label = program.DescribeUsage(addr);
-            if (label is null) continue;
-            string name = kind switch
-            {
-                Il2CppProgram.UsageKind.StringLiteral => "StringLiteral_" + idx,
-                _ => Sanitize(UsageName(label)),
-            };
-            yield return (addr, Unique(used, name), false);
-        }
-    }
-
     private static string UsageName(string label)
     {
         int spaceIndex = label.IndexOf(' ');
@@ -140,20 +120,5 @@ public static class Il2CppExporter
             "field" => rest + "_FieldInfo",
             _ => rest,
         };
-    }
-
-    private static string Unique(HashSet<string> used, string name)
-    {
-        if (used.Add(name)) return name;
-        for (int i = 2; ; i++)
-            if (used.Add($"{name}_{i}")) return $"{name}_{i}";
-    }
-
-    public static string Sanitize(string name)
-    {
-        var builder = new StringBuilder(name.Length);
-        foreach (char c in name) builder.Append(char.IsAsciiLetterOrDigit(c) || c is '_' or '$' ? c : '_');
-        if (builder.Length == 0 || char.IsAsciiDigit(builder[0])) builder.Insert(0, '_');
-        return builder.ToString();
     }
 }
