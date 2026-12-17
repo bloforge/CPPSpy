@@ -178,7 +178,33 @@ public static partial class MetadataRecovery
         T_InterfaceOffsets = 18, T_TypeDefs = 19, T_Images = 20, T_Assemblies = 21, T_FieldRefs = 22, T_RefAssemblies = 23,
         T_AttributeData = 24, T_AttributeRanges = 25;
 
+    public static bool NeedsRepair(byte[] metadataBytes)
+    {
+        var parsed = MetadataParser.Parse(metadataBytes);
+        return !parsed.IsOk || NamesLookDamaged(parsed.Value!);
+    }
+
+    private static bool NamesLookDamaged(Il2CppMetadata metadata)
+    {
+        int sampled = Math.Min(metadata.Types.Length, 200), damaged = 0;
+        for (int i = 0; i < sampled; i++)
+            if (metadata.TypeName(i).Any(c => c < 0x20 || c > 0x7E)) damaged++;
+        return sampled > 0 && damaged * 2 > sampled;
+    }
+
     public static Result<(byte[] Data, MetadataRecoveryReport Report)> Recover(byte[] original, IProgress<string>? progress = null)
+    {
+        try
+        {
+            return RecoverCore(original, progress);
+        }
+        catch (Exception exception) when (exception is ArgumentOutOfRangeException or IndexOutOfRangeException or OverflowException or InvalidDataException)
+        {
+            return Result<(byte[], MetadataRecoveryReport)>.Fail($"damaged metadata could not be repaired: {exception.Message}");
+        }
+    }
+
+    private static Result<(byte[] Data, MetadataRecoveryReport Report)> RecoverCore(byte[] original, IProgress<string>? progress)
     {
         var report = new MetadataRecoveryReport();
         if (original.Length < 4096) return Result<(byte[], MetadataRecoveryReport)>.Fail($"file is too small to be global-metadata.dat: {original.Length} bytes");
@@ -189,12 +215,12 @@ public static partial class MetadataRecovery
 
         progress?.Report("Looking for the string literal table...");
         int litTable = -1, litCount = 0;
-        long litBytes = 0;
+        long litBytes = 0, budget = 20_000_000;
         for (int tableStart = 0; tableStart < Math.Min(metadataBytes.Length - 64, 1 << 17); tableStart += 4)
         {
             int count = 0;
             uint expect = 0;
-            while (tableStart + 8 * (count + 1) <= metadataBytes.Length)
+            while (tableStart + 8 * (count + 1) <= metadataBytes.Length && budget-- > 0)
             {
                 uint len = BinaryPrimitives.ReadUInt32LittleEndian(metadataBytes.AsSpan(tableStart + 8 * count));
                 uint idx = BinaryPrimitives.ReadUInt32LittleEndian(metadataBytes.AsSpan(tableStart + 8 * count + 4));
@@ -219,7 +245,7 @@ public static partial class MetadataRecovery
         Found? properties = FindTable(words, Kinds[5]);
         Found? events = FindTable(words, Kinds[6]);
         if (types is null || methods is null || fields is null || parameters is null)
-            return Result<(byte[], MetadataRecoveryReport)>.Fail("type, method, field and parameter tables not found");
+            return Result<(byte[], MetadataRecoveryReport)>.Fail("type, method, field and parameter tables not found; only metadata versions 29 and 31 can be repaired");
         report.Add($"{types.Count:N0} types, {methods.Count:N0} methods, {fields.Count:N0} fields, {parameters.Count:N0} parameters located by their tokens");
 
         var tables = new (int Off, int Size)[TableNames.Length + 0];
@@ -318,8 +344,12 @@ public static partial class MetadataRecovery
             BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(8 + 8 * i), tables[i].Off);
             BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(12 + 8 * i), tables[i].Size);
         }
+        if (litTable < header.Length) return Result<(byte[], MetadataRecoveryReport)>.Fail("string literal table overlaps the header; the metadata is damaged in an unknown way");
         Array.Clear(metadataBytes, 0, litTable);
         Array.Copy(header, metadataBytes, header.Length);
+        if (metadataBytes.AsSpan().SequenceEqual(original)) return Result<(byte[], MetadataRecoveryReport)>.Fail("metadata needs no repair");
+        var parsed = MetadataParser.Parse(metadataBytes);
+        if (!parsed.IsOk) return Result<(byte[], MetadataRecoveryReport)>.Fail($"repaired metadata does not parse: {parsed.Error}");
         report.Add($"header rebuilt for metadata version {(v31 ? 31 : 29)}");
         report.Recovered = true;
         return Result<(byte[], MetadataRecoveryReport)>.Ok((metadataBytes, report));
