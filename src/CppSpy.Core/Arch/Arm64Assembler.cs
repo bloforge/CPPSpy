@@ -238,8 +238,8 @@ public static partial class Arm64Assembler
                     return LogicalReg(0x6A000000u, new Register(31, tested.Wide, false), tested, testedAgainst, operands.Count > 2 ? operands[2] : null);
                 }
 
-            case "ldr" or "str" or "ldrb" or "strb" or "ldrh" or "strh" or "ldur" or "stur" or "ldurb" or "sturb" or "ldurh" or "sturh":
-                return LoadStore(mnemonic, Need(operands, 2));
+            case "ldr" or "str" or "ldrb" or "strb" or "ldrh" or "strh" or "ldur" or "stur" or "ldurb" or "sturb" or "ldurh" or "sturh" or "ldrsw" or "ldrsb" or "ldrsh" or "ldursw" or "ldursb" or "ldursh":
+                return LoadStore(mnemonic, Need(operands, 2), programCounter);
             case "ldp" or "stp":
                 return LoadStorePair(mnemonic, Need(operands, 3), operands.Count > 3 ? operands[3] : null);
         }
@@ -386,10 +386,10 @@ public static partial class Arm64Assembler
     {
         long destination = ParseImm(target);
         long delta = destination - (long)programCounter;
-        if (delta % 4 != 0) throw new AsmException($"branch target {target} must be 4-byte aligned");
+        if (delta % 4 != 0) throw new AsmException($"target {target} must be 4-byte aligned");
         delta /= 4;
         long limit = 1L << (bits - 1);
-        if (delta < -limit || delta >= limit) throw new AsmException($"branch target {target} out of range");
+        if (delta < -limit || delta >= limit) throw new AsmException($"target {target} is out of range for this instruction");
         return ((uint)delta & (uint)((1L << bits) - 1)) << shift;
     }
 

@@ -4,13 +4,14 @@ public static partial class Arm64Assembler
 {
     private sealed record Address(Register Base, long Offset, Register? Index, uint Option, long Amount, bool HasAmount);
 
-    private static uint LoadStore(string mnemonic, List<string> operands)
+    private static uint LoadStore(string mnemonic, List<string> operands, ulong programCounter)
     {
-        if (operands.Count > 3) throw new AsmException($"{mnemonic} takes a register, an address and an optional post-index offset");
         string access = mnemonic.Replace("ur", "r", StringComparison.Ordinal);
         bool unscaled = access != mnemonic;
         var transfer = Reg(operands[0]);
         if (transfer.IsSp) throw new AsmException($"{mnemonic} cannot transfer sp");
+        if (operands.Count == 2 && IsImm(operands[1])) return LiteralLoad(mnemonic, transfer, operands[1], programCounter);
+        if (operands.Count > 3) throw new AsmException($"{mnemonic} takes a register, an address and an optional post-index offset");
         var (size, vector, opc, scale) = AccessOf(access, transfer, mnemonic, operands[0]);
         uint core = size << 30 | 0x38000000u | vector << 26 | opc << 22;
 
@@ -56,9 +57,23 @@ public static partial class Arm64Assembler
             case "ldrb" or "strb" or "ldrh" or "strh":
                 if (transfer.Wide) throw new AsmException($"{mnemonic} takes a w register, got {registerText}");
                 return access.EndsWith('b') ? (0u, 0u, load, 1) : (1u, 0u, load, 2);
+            case "ldrsw":
+                if (!transfer.Wide) throw new AsmException($"{mnemonic} takes an x register, got {registerText}");
+                return (2u, 0u, 2u, 4);
+            case "ldrsb" or "ldrsh":
+                uint signedOpc = transfer.Wide ? 2u : 3u;
+                return access == "ldrsb" ? (0u, 0u, signedOpc, 1) : (1u, 0u, signedOpc, 2);
             default:
                 throw new AsmException($"unsupported instruction '{mnemonic}'");
         }
+    }
+
+    private static uint LiteralLoad(string mnemonic, Register transfer, string target, ulong programCounter)
+    {
+        if (mnemonic is not ("ldr" or "ldrsw")) throw new AsmException($"{mnemonic} has no literal form; use ldr with a label or #address");
+        if (mnemonic == "ldrsw" && !transfer.Wide) throw new AsmException("ldrsw takes an x register, got a w register");
+        uint opcode = mnemonic == "ldrsw" ? 0x98000000u : transfer.Wide ? 0x58000000u : 0x18000000u;
+        return opcode | Offset(target, programCounter, 19, 5) | transfer.Num;
     }
 
     private static uint ScaledShift(Address address, int scale)
