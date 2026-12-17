@@ -1,5 +1,3 @@
-using System.Text;
-using System.Text.Json;
 
 namespace CppSpy.Core.Il2Cpp;
 
@@ -43,82 +41,4 @@ public static class Il2CppExporter
         }, cancellationToken);
     }
 
-    public static string ScriptJson(BinaryImage image)
-    {
-        var program = image.Il2Cpp ?? throw new InvalidOperationException("no IL2CPP metadata is attached");
-        using var stream = new MemoryStream();
-        using (var jsonWriter = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = false }))
-        {
-            jsonWriter.WriteStartObject();
-
-            jsonWriter.WriteStartArray("ScriptMethod");
-            foreach (var function in image.Functions.Where(f => f.Il2CppMethod >= 0 || f.Il2CppGeneric >= 0))
-            {
-                jsonWriter.WriteStartObject();
-                jsonWriter.WriteNumber("Address", function.Addr);
-                jsonWriter.WriteString("Name", function.Name);
-                jsonWriter.WriteString("Signature", "");
-                jsonWriter.WriteString("TypeSignature", "");
-                jsonWriter.WriteEndObject();
-            }
-            jsonWriter.WriteEndArray();
-
-            var slots = program.UsageSlots().ToList();
-            jsonWriter.WriteStartArray("ScriptString");
-            foreach (var (address, kind, index) in slots.Where(s => s.Kind == Il2CppProgram.UsageKind.StringLiteral))
-            {
-                jsonWriter.WriteStartObject();
-                jsonWriter.WriteNumber("Address", address);
-                jsonWriter.WriteString("Value", program.Meta.GetStringLiteral(index));
-                jsonWriter.WriteEndObject();
-            }
-            jsonWriter.WriteEndArray();
-
-            jsonWriter.WriteStartArray("ScriptMetadata");
-            foreach (var (slotAddress, kind, slotIndex) in slots.Where(s => s.Kind is Il2CppProgram.UsageKind.TypeInfo or Il2CppProgram.UsageKind.Type or Il2CppProgram.UsageKind.FieldInfo))
-            {
-                if (program.DescribeUsage(slotAddress) is not { } label) continue;
-                jsonWriter.WriteStartObject();
-                jsonWriter.WriteNumber("Address", slotAddress);
-                jsonWriter.WriteString("Name", UsageName(label));
-                jsonWriter.WriteString("Signature", "");
-                jsonWriter.WriteEndObject();
-            }
-            jsonWriter.WriteEndArray();
-
-            jsonWriter.WriteStartArray("ScriptMetadataMethod");
-            foreach (var (usageAddress, kind, usageIndex) in slots.Where(s => s.Kind is Il2CppProgram.UsageKind.MethodDef or Il2CppProgram.UsageKind.MethodRef))
-            {
-                if (program.DescribeUsage(usageAddress) is not { } label) continue;
-                jsonWriter.WriteStartObject();
-                jsonWriter.WriteNumber("Address", usageAddress);
-                jsonWriter.WriteString("Name", UsageName(label));
-                jsonWriter.WriteNumber("MethodAddress", kind == Il2CppProgram.UsageKind.MethodDef && usageIndex >= 0 && usageIndex < program.Methods.Length ? program.Methods[usageIndex].Address : 0UL);
-                jsonWriter.WriteEndObject();
-            }
-            jsonWriter.WriteEndArray();
-
-            jsonWriter.WriteStartArray("Addresses");
-            foreach (var scriptFunction in image.Functions.Where(f => f.Il2CppMethod >= 0).OrderBy(f => f.Addr)) jsonWriter.WriteNumberValue(scriptFunction.Addr);
-            jsonWriter.WriteEndArray();
-
-            jsonWriter.WriteEndObject();
-        }
-        return Encoding.UTF8.GetString(stream.ToArray());
-    }
-
-    private static string UsageName(string label)
-    {
-        int spaceIndex = label.IndexOf(' ');
-        if (spaceIndex < 0) return label;
-        string kind = label[..spaceIndex], rest = label[(spaceIndex + 1)..];
-        return kind switch
-        {
-            "typeinfo" => rest + "_TypeInfo",
-            "type" => rest + "_Type",
-            "method" => rest + "_MethodInfo",
-            "field" => rest + "_FieldInfo",
-            _ => rest,
-        };
-    }
 }

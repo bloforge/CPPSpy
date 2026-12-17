@@ -575,20 +575,4 @@ public partial class MainWindow
             MessageBox.Show(this, exception.Message, "Cannot write file", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
-
-    private void ExportText(string defaultName, string title, string filter, Func<Workspace, string> generate)
-    {
-        if (_ws is null) return;
-        var dialog = new SaveFileDialog { Title = $"Export {title}", Filter = filter, FileName = defaultName };
-        if (dialog.ShowDialog(this) != true) return;
-        try
-        {
-            File.WriteAllText(dialog.FileName, generate(_ws), new System.Text.UTF8Encoding(false));
-            StatusState.Text = $"exported {Path.GetFileName(dialog.FileName)}";
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            MessageBox.Show(this, exception.Message, "Cannot write file", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
 }

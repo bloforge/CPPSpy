@@ -152,7 +152,6 @@
                         </MenuItem>
                         <MenuItem Header="_Other Tools">
                             <MenuItem Command="{x:Static local:AppCommands.ExportFridaTrace}"/>
-                            <MenuItem Command="{x:Static local:AppCommands.ExportScript}"/>
                             <MenuItem Command="{x:Static local:AppCommands.ExportHeader}"/>
                             <MenuItem Command="{x:Static local:AppCommands.ExportFieldOffsets}"/>
                         </MenuItem>

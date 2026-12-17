@@ -87,9 +87,6 @@ public static class DumpRunner
             case "cs":
                 await Task.Run(() => WriteWith(path, writer => Il2CppExporter.WriteDump(program, writer, null, progress, cancellationToken)), cancellationToken);
                 break;
-            case "json":
-                WriteText(path, Il2CppExporter.ScriptJson(workspace.Image));
-                break;
             case "header":
                 WriteText(path, HeaderExporter.Write(program, workspace.Decompiler!.Environment.Model, cancellationToken));
                 break;

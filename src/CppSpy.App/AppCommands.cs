@@ -78,7 +78,6 @@ public static class AppCommands
     public static readonly RoutedUICommand ExportHtmlDump = Make("Export Browsable HTML Dump...", nameof(ExportHtmlDump));
     public static readonly RoutedUICommand ExportDummyDlls = Make("Export Dummy DLLs...", nameof(ExportDummyDlls));
     public static readonly RoutedUICommand ExportNormalDlls = Make("Export Normal DLLs...", nameof(ExportNormalDlls));
-    public static readonly RoutedUICommand ExportScript = Make("Export script.json (Il2CppDumper)...", nameof(ExportScript));
     public static readonly RoutedUICommand ExportFridaTrace = Make("Export Frida Trace Script...", nameof(ExportFridaTrace));
 
     public static readonly RoutedUICommand Console = Make("Console", nameof(Console), Key.OemTilde, ModifierKeys.Control);
