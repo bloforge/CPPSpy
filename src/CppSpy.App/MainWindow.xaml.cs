@@ -647,9 +647,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnStarColor(object sender, RoutedEventArgs e)
+    private void OnStarColor(object sender, RoutedEventArgs e) => SetStarColor((string)((MenuItem)sender).Tag);
+
+    internal void SetStarColor(string hex)
     {
-        _settings.StarColor = (string)((MenuItem)sender).Tag is { Length: > 0 } hex ? hex : null;
+        _settings.StarColor = hex is { Length: > 0 } ? hex : null;
         _settings.Save();
         ApplyStars();
     }
@@ -771,9 +773,11 @@ public partial class MainWindow : Window
             ApplyBackground();
         });
 
-    private void OnBackgroundTheme(object sender, RoutedEventArgs e)
+    private void OnBackgroundTheme(object sender, RoutedEventArgs e) => SetBackground((string)((MenuItem)sender).Tag);
+
+    internal void SetBackground(string name)
     {
-        _settings.BackgroundTheme = (string)((MenuItem)sender).Tag;
+        _settings.BackgroundTheme = name;
         _settings.Wallpaper = null;
         _settings.Save();
         ApplyBackground();
@@ -897,7 +901,9 @@ public partial class MainWindow : Window
 
     private static void OpenRepo() => Process.Start(new ProcessStartInfo(RepoUrl) { UseShellExecute = true });
 
-    private void OnChooseWallpaper(object sender, RoutedEventArgs e)
+    private void OnChooseWallpaper(object sender, RoutedEventArgs e) => ChooseWallpaper();
+
+    internal void ChooseWallpaper()
     {
         var dialog = new OpenFileDialog
         {
@@ -914,7 +920,9 @@ public partial class MainWindow : Window
         _settings.Save();
     }
 
-    private void OnRemoveWallpaper(object sender, RoutedEventArgs e)
+    private void OnRemoveWallpaper(object sender, RoutedEventArgs e) => RemoveWallpaper();
+
+    internal void RemoveWallpaper()
     {
         _settings.Wallpaper = null;
         _settings.Save();
@@ -939,13 +947,32 @@ public partial class MainWindow : Window
         Glass.Capture(Backdrop, this);
     }
 
+    internal void SetWallpaperLook(bool blur, int intensity, int dim, int panel)
+    {
+        bool blurChanged = blur != _settings.WallpaperBlur;
+        _settings.WallpaperBlur = blur;
+        _settings.WallpaperIntensity = intensity;
+        _settings.WallpaperDim = dim;
+        _settings.PanelOpacity = panel;
+        _settings.Save();
+        if (blurChanged)
+        {
+            ApplyBackground();
+            return;
+        }
+        WallpaperImage.Opacity = WallpaperOpacity;
+        WallpaperVideo.Opacity = WallpaperOpacity;
+        ApplyLook();
+        Glass.Capture(Backdrop, this);
+    }
+
     private void ApplyLook()
     {
         DimLayer.Opacity = _settings.WallpaperDim / 100.0;
         PanelTint.Opacity = PanelOpacityNow / 100.0;
     }
 
-    private int PanelOpacityNow => _settings.PanelOpacity ?? (ThemeBus.IsDark ? 0 : 100);
+    internal int PanelOpacityNow => _settings.PanelOpacity ?? (ThemeBus.IsDark ? 0 : 100);
 
     private void OnWallpaperOptions(object sender, RoutedEventArgs e)
     {

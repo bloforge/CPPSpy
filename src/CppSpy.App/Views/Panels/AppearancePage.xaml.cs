@@ -65,19 +65,13 @@ public partial class AppearancePage : SettingsPage
 
     private void RefreshModes()
     {
-        foreach (var button in new[] { ModeSystem, ModeLight, ModeDark }) Select(button, (string)button.Tag == AppSettings.Shared.Theme);
+        foreach (var button in new[] { ModeSystem, ModeLight, ModeDark }) SetSelected(button, (string)button.Tag == AppSettings.Shared.Theme);
     }
 
     private void RefreshAccent()
     {
         foreach (var swatch in Swatches.Children.OfType<Button>())
-            Select(swatch, (string)swatch.Tag == (AppSettings.Shared.Accent ?? ""));
-    }
-
-    private static void Select(Button button, bool selected)
-    {
-        button.SetResourceReference(Control.BorderBrushProperty, selected ? ThemePalette.TextKey : ThemePalette.ControlBorderKey);
-        button.BorderThickness = new Thickness(selected ? 2 : 1);
+            SetSelected(swatch, (string)swatch.Tag == (AppSettings.Shared.Accent ?? ""));
     }
 
     private async void OnFromPictureClick(object sender, RoutedEventArgs e)

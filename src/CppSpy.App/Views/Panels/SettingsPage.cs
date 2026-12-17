@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using CppSpy.App.Services;
 
 namespace CppSpy.App.Views.Panels;
 
@@ -81,6 +82,12 @@ public class SettingsPage : UserControl
             if (RowLabel(child) is { } label) return label;
         }
         return null;
+    }
+
+    protected static void SetSelected(Button button, bool selected)
+    {
+        button.SetResourceReference(Control.BorderBrushProperty, selected ? ThemePalette.AccentKey : ThemePalette.ControlBorderKey);
+        button.BorderThickness = new Thickness(selected ? 2 : 1);
     }
 
     private static bool Is(FrameworkElement element, string key) =>
