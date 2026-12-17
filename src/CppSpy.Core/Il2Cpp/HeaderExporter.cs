@@ -11,33 +11,20 @@ public static class HeaderExporter
         return writer.Run(cancellationToken);
     }
 
-    public static IEnumerable<(ulong Address, string Prototype)> Prototypes(Il2CppProgram program, Il2CppModel model)
-    {
-        var writer = new HeaderWriter(program, model, prototypesOnly: true);
-        var typed = new HashSet<ulong>();
-        foreach (var method in program.Methods)
-        {
-            if (method.Address == 0 || !typed.Add(method.Address)) continue;
-            if (writer.Prototype(method) is { } prototype) yield return (method.Address, prototype);
-        }
-    }
-
     private sealed class HeaderWriter
     {
         private readonly Il2CppProgram _program;
         private readonly Il2CppModel _model;
-        private readonly bool _prototypesOnly;
         private readonly Dictionary<int, string> _names = new();
         private readonly HashSet<string> _usedNames = new(StringComparer.Ordinal);
         private readonly HashSet<int> _done = new();
         private readonly HashSet<int> _visiting = new();
         private readonly StringBuilder _body = new();
 
-        public HeaderWriter(Il2CppProgram program, Il2CppModel model, bool prototypesOnly = false)
+        public HeaderWriter(Il2CppProgram program, Il2CppModel model)
         {
             _program = program;
             _model = model;
-            _prototypesOnly = prototypesOnly;
             for (int typeDef = 0; typeDef < program.Types.Length; typeDef++) Name(typeDef);
         }
 
@@ -68,33 +55,6 @@ public static class HeaderExporter
             }
             header.Append(_body);
             return header.ToString();
-        }
-
-        public string? Prototype(MethodInfo method)
-        {
-            if (method.Address == 0 || method.TypeIndex < 0 || method.TypeIndex >= _program.Types.Length) return null;
-            MethodSig signature;
-            try { signature = _model.Sig(method.Index, null); }
-            catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or IndexOutOfRangeException or KeyNotFoundException) { return null; }
-
-            var parts = new List<string>();
-            if (!signature.IsStatic) parts.Add(Emittable(method.TypeIndex) ? $"{Name(method.TypeIndex)}_o* __this" : "Il2CppObject* __this");
-            var used = new HashSet<string>(StringComparer.Ordinal) { "__this", "method" };
-            foreach (var parameter in signature.Params)
-            {
-                string name = UniqueIdent(used, parameter.Name);
-                parts.Add(parameter.ByRef ? $"void* {name}" : $"{ValueType(parameter.Type)} {name}");
-            }
-            parts.Add("const MethodInfo* method");
-            string returns = signature.Return.Code == Et.Void ? "void" : ValueType(signature.Return);
-            return $"{returns} {CppNames.Ident(_program.MethodSymbol(method))}({string.Join(", ", parts)})";
-        }
-
-        private string ValueType(TypeRef type)
-        {
-            int size = _model.SizeOf(type, out _, out bool known);
-            if (FieldType(type, size) is { } cType) return cType;
-            return known && size is > 0 and <= 8 ? "long long" : "void*";
         }
 
         private bool Emittable(int typeDef)
@@ -201,7 +161,7 @@ public static class HeaderExporter
             {
                 if (info.IsEnum) return size switch { 1 => "unsigned char", 2 => "short", 8 => "long long", _ => "int" };
                 if (type.Args.Length > 0 || !Emittable(type.TypeDef)) return null;
-                return _prototypesOnly || EnsureStruct(type.TypeDef) ? Name(type.TypeDef) + "_o" : null;
+                return EnsureStruct(type.TypeDef) ? Name(type.TypeDef) + "_o" : null;
             }
             return type.Args.Length == 0 && Emittable(type.TypeDef) ? Name(type.TypeDef) + "_o*" : "Il2CppObject*";
         }
