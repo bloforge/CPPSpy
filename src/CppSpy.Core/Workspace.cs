@@ -353,8 +353,7 @@ public sealed class Workspace : IDisposable
         if (MetadataBytes is null) return Result<bool>.Fail("no il2cpp metadata loaded");
         var patched = LiteralPatcher.Apply(MetadataBytes, LiteralEdits());
         if (!patched.IsOk) return Result<bool>.Fail(patched.Error!);
-        try { File.WriteAllBytes(path, patched.Value!); return Result<bool>.Ok(true); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return Result<bool>.Fail($"failed to write {path}: {exception.Message}"); }
+        return WriteExport(path, stream => stream.Write(patched.Value!));
     }
 
     public void MarkMetadataRecovered(MetadataRecoveryReport report) => MetadataRecovery = report;
@@ -606,8 +605,24 @@ public sealed class Workspace : IDisposable
         var off = Hooks().Where(hook => hook.Kind == HookKind.Custom && hook.Disabled).Select(hook => hook.Target).ToHashSet();
         var extended = HookCave.Extend(Image, Image.Raw, CustomHooks().Where(custom => !off.Contains(custom.Method)).ToList());
         if (!extended.IsOk) return Result<bool>.Fail(extended.Error!);
-        try { File.WriteAllBytes(path, extended.Value!); return Result<bool>.Ok(true); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return Result<bool>.Fail($"failed to write {path}: {exception.Message}"); }
+        return WriteExport(path, stream => stream.Write(extended.Value!));
+    }
+
+    private Result<bool> WriteExport(string path, Action<Stream> write)
+    {
+        if (IsOpenFile(path)) return Result<bool>.Fail($"cannot write over {PathDisplay.Mask(path)}, which is open in cppspy");
+        try { AtomicFile.Write(path, write); return Result<bool>.Ok(true); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Result<bool>.Fail($"failed to write {PathDisplay.Mask(path)}: {exception.Message}");
+        }
+    }
+
+    private bool IsOpenFile(string path)
+    {
+        string full = Path.GetFullPath(path);
+        return new[] { Image.Path, MetadataPath, Project.FilePath }
+            .Any(open => open is { Length: > 0 } && !open.Contains("!/", StringComparison.Ordinal) && string.Equals(Path.GetFullPath(open), full, StringComparison.OrdinalIgnoreCase));
     }
 
     public Result<int> SaveHookPack(string path)
@@ -616,8 +631,8 @@ public sealed class Workspace : IDisposable
             .Select(hook => new HookPackEntry(hook.Kind, hook.Key, hook.Name, hook.Input)).ToList();
         if (entries.Count == 0) return Result<int>.Fail("no hooks can be saved; edited code and hooks made before 0.8.5 are tied to this build");
         var options = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
-        try { File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(entries, options)); return Result<int>.Ok(entries.Count); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return Result<int>.Fail($"failed to write {path}: {exception.Message}"); }
+        var written = WriteExport(path, stream => stream.Write(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(entries, options)));
+        return written.IsOk ? Result<int>.Ok(entries.Count) : Result<int>.Fail(written.Error!);
     }
 
     public static Result<List<HookPackEntry>> LoadHookPack(string path)
@@ -676,8 +691,8 @@ public sealed class Workspace : IDisposable
         }
         if (entries.Count == 0) return Result<int>.Fail("no hooks can be exported; string and custom asm hooks need the exported game files");
         string script = FridaScript.Build(Path.GetFileName(Image.Path.Split("!/")[^1]), entries, skipped);
-        try { File.WriteAllText(path, script); return Result<int>.Ok(entries.Count); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return Result<int>.Fail($"failed to write {path}: {exception.Message}"); }
+        var written = WriteExport(path, stream => stream.Write(System.Text.Encoding.UTF8.GetBytes(script)));
+        return written.IsOk ? Result<int>.Ok(entries.Count) : Result<int>.Fail(written.Error!);
     }
 
     public void RevertAllPatches()
