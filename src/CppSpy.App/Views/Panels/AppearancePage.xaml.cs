@@ -105,8 +105,8 @@ public partial class AppearancePage : SettingsPage
 
     private void OnCodeSizeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        CodeSizeText.Text = Math.Round(e.NewValue).ToString();
         if (!_ready) return;
+        CodeSizeText.Text = Math.Round(e.NewValue).ToString();
         AppSettings.Shared.CodeFontSize = Math.Round(e.NewValue);
         AppSettings.Shared.Save();
         RebuildSample();

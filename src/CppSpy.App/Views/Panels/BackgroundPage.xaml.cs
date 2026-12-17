@@ -160,8 +160,9 @@ public partial class BackgroundPage : SettingsPage
 
     private void OnLookSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
+        if (!_ready) return;
         ShowLookText();
-        if (_ready) ApplyLook();
+        ApplyLook();
     }
 
     private void ShowLookText()
