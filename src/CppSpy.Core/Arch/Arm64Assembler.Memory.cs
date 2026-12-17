@@ -1,20 +1,44 @@
+using System.Globalization;
+
 namespace CppSpy.Core.Arch;
 
 public static partial class Arm64Assembler
 {
     private sealed record Address(Register Base, long Offset, Register? Index, uint Option, long Amount, bool HasAmount);
 
+    private readonly record struct FpRegister(uint Num, char Kind);
+
+    private readonly record struct Access(uint Size, uint Vector, uint Opc, int Scale, uint? Literal);
+
     private static uint LoadStore(string mnemonic, List<string> operands, ulong programCounter)
     {
         string access = mnemonic.Replace("ur", "r", StringComparison.Ordinal);
         bool unscaled = access != mnemonic;
-        var transfer = Reg(operands[0]);
-        if (transfer.IsSp) throw new AsmException($"{mnemonic} cannot transfer sp");
-        if (operands.Count == 2 && IsImm(operands[1])) return LiteralLoad(mnemonic, transfer, operands[1], programCounter);
-        if (operands.Count > 3) throw new AsmException($"{mnemonic} takes a register, an address and an optional post-index offset");
-        var (size, vector, opc, scale) = AccessOf(access, transfer, mnemonic, operands[0]);
-        uint core = size << 30 | 0x38000000u | vector << 26 | opc << 22;
+        Access shape;
+        uint transfer;
+        if (IsFpRegister(operands[0]))
+        {
+            if (access is not ("ldr" or "str")) throw new AsmException($"{mnemonic} takes a general register, got {operands[0]}");
+            var fp = FpReg(operands[0]);
+            shape = FpAccessOf(access, fp.Kind);
+            transfer = fp.Num;
+        }
+        else
+        {
+            var gp = Reg(operands[0]);
+            if (gp.IsSp) throw new AsmException($"{mnemonic} cannot transfer sp");
+            shape = GeneralAccessOf(access, gp, mnemonic, operands[0]);
+            transfer = gp.Num;
+        }
 
+        if (operands.Count == 2 && IsImm(operands[1]))
+        {
+            if (shape.Literal is not { } literal) throw new AsmException($"{mnemonic} has no literal form; use {access} with an address such as [x1]");
+            return 0x18000000u | literal << 30 | shape.Vector << 26 | Offset(operands[1], programCounter, 19, 5) | transfer;
+        }
+
+        if (operands.Count > 3) throw new AsmException($"{mnemonic} takes a register, an address and an optional post-index offset");
+        uint core = shape.Size << 30 | 0x38000000u | shape.Vector << 26 | shape.Opc << 22;
         bool postIndex = operands.Count == 3;
         string memory = operands[1].Trim();
         bool preIndex = memory.EndsWith('!');
@@ -32,57 +56,122 @@ public static partial class Arm64Assembler
         if (address.Index is { } index)
         {
             if (unscaled || preIndex || postIndex) throw new AsmException($"{mnemonic} takes an immediate offset, not a register");
-            uint shiftBit = ScaledShift(address, scale);
-            return core | 0x00200000u | index.Num << 16 | address.Option << 13 | shiftBit << 12 | 0x800u | address.Base.Num << 5 | transfer.Num;
+            uint shiftBit = ScaledShift(address, shape.Scale);
+            return core | 0x00200000u | index.Num << 16 | address.Option << 13 | shiftBit << 12 | 0x800u | address.Base.Num << 5 | transfer;
         }
 
         if (unscaled || preIndex || postIndex)
         {
             if (address.Offset is < -256 or > 255) throw new AsmException($"offset {address.Offset} must be -256..255");
             uint index9 = postIndex ? 0x400u : preIndex ? 0xC00u : 0u;
-            return core | (uint)(address.Offset & 0x1FF) << 12 | index9 | address.Base.Num << 5 | transfer.Num;
+            return core | (uint)(address.Offset & 0x1FF) << 12 | index9 | address.Base.Num << 5 | transfer;
         }
         if (address.Offset < 0) throw new AsmException($"offset {address.Offset} is negative; use {access.Insert(2, "u")} for a negative offset");
-        if (address.Offset % scale != 0 || address.Offset / scale > 0xFFF) throw new AsmException($"offset {address.Offset} must be a multiple of {scale} from 0 to {0xFFF * scale}");
-        return core | 0x01000000u | (uint)(address.Offset / scale) << 10 | address.Base.Num << 5 | transfer.Num;
+        if (address.Offset % shape.Scale != 0 || address.Offset / shape.Scale > 0xFFF) throw new AsmException($"offset {address.Offset} must be a multiple of {shape.Scale} from 0 to {0xFFF * shape.Scale}");
+        return core | 0x01000000u | (uint)(address.Offset / shape.Scale) << 10 | address.Base.Num << 5 | transfer;
     }
 
-    private static (uint Size, uint Vector, uint Opc, int Scale) AccessOf(string access, Register transfer, string mnemonic, string registerText)
+    private static Access GeneralAccessOf(string access, Register transfer, string mnemonic, string registerText)
     {
         uint load = access.StartsWith("ld", StringComparison.Ordinal) ? 1u : 0u;
         switch (access)
         {
             case "ldr" or "str":
-                return transfer.Wide ? (3u, 0u, load, 8) : (2u, 0u, load, 4);
+                return transfer.Wide
+                    ? new Access(3, 0, load, 8, load == 1 ? 1u : null)
+                    : new Access(2, 0, load, 4, load == 1 ? 0u : null);
             case "ldrb" or "strb" or "ldrh" or "strh":
                 if (transfer.Wide) throw new AsmException($"{mnemonic} takes a w register, got {registerText}");
-                return access.EndsWith('b') ? (0u, 0u, load, 1) : (1u, 0u, load, 2);
+                return access.EndsWith('b') ? new Access(0, 0, load, 1, null) : new Access(1, 0, load, 2, null);
             case "ldrsw":
                 if (!transfer.Wide) throw new AsmException($"{mnemonic} takes an x register, got {registerText}");
-                return (2u, 0u, 2u, 4);
+                return new Access(2, 0, 2, 4, 2);
             case "ldrsb" or "ldrsh":
                 uint signedOpc = transfer.Wide ? 2u : 3u;
-                return access == "ldrsb" ? (0u, 0u, signedOpc, 1) : (1u, 0u, signedOpc, 2);
+                return access == "ldrsb" ? new Access(0, 0, signedOpc, 1, null) : new Access(1, 0, signedOpc, 2, null);
             default:
                 throw new AsmException($"unsupported instruction '{mnemonic}'");
         }
     }
 
-    private static uint LiteralLoad(string mnemonic, Register transfer, string target, ulong programCounter)
+    private static Access FpAccessOf(string access, char kind)
     {
-        if (mnemonic is not ("ldr" or "ldrsw")) throw new AsmException($"{mnemonic} has no literal form; use ldr with a label or #address");
-        if (mnemonic == "ldrsw" && !transfer.Wide) throw new AsmException("ldrsw takes an x register, got a w register");
-        uint opcode = mnemonic == "ldrsw" ? 0x98000000u : transfer.Wide ? 0x58000000u : 0x18000000u;
-        return opcode | Offset(target, programCounter, 19, 5) | transfer.Num;
+        uint load = access == "ldr" ? 1u : 0u;
+        return kind switch
+        {
+            'b' => new Access(0, 1, load, 1, null),
+            'h' => new Access(1, 1, load, 2, null),
+            's' => new Access(2, 1, load, 4, 0),
+            'd' => new Access(3, 1, load, 8, 1),
+            _ => new Access(0, 1, load == 1 ? 3u : 2u, 16, 2),
+        };
     }
 
     private static uint ScaledShift(Address address, int scale)
     {
         if (!address.HasAmount) return 0;
-        int log2 = scale switch { 1 => 0, 2 => 1, 4 => 2, _ => 3 };
+        int log2 = scale switch { 1 => 0, 2 => 1, 4 => 2, 8 => 3, _ => 4 };
         if (address.Amount == log2) return 1;
         if (address.Amount == 0) return 0;
         throw new AsmException($"shift #{address.Amount} must be {(log2 == 0 ? "#0" : $"#0 or #{log2}")} for this access");
+    }
+
+    private static uint LoadStorePair(string mnemonic, List<string> operands, string? postIndexImmediate)
+    {
+        bool load = mnemonic is "ldp" or "ldpsw";
+        bool vector = IsFpRegister(operands[0]);
+        uint opc;
+        int scale;
+        uint transfer, second;
+        if (vector)
+        {
+            if (!IsFpRegister(operands[1]) || FpReg(operands[0]).Kind != FpReg(operands[1]).Kind)
+                throw new AsmException($"{mnemonic} needs two registers of the same size, got {operands[0]}, {operands[1]}");
+            var fp = FpReg(operands[0]);
+            (opc, scale) = fp.Kind switch
+            {
+                's' => (0u, 4),
+                'd' => (1u, 8),
+                'q' => (2u, 16),
+                _ => throw new AsmException($"{mnemonic} takes s, d or q registers, got {operands[0]}"),
+            };
+            transfer = fp.Num;
+            second = FpReg(operands[1]).Num;
+        }
+        else
+        {
+            var first = Reg(operands[0]);
+            var other = Reg(operands[1]);
+            if (first.Wide != other.Wide) throw new AsmException($"register widths differ: {operands[0]}, {operands[1]}");
+            if (first.IsSp || other.IsSp) throw new AsmException($"{mnemonic} cannot transfer sp");
+            if (mnemonic == "ldpsw" && !first.Wide) throw new AsmException("ldpsw takes two x registers");
+            opc = mnemonic == "ldpsw" ? 1u : first.Wide ? 2u : 0u;
+            scale = first.Wide && mnemonic != "ldpsw" ? 8 : 4;
+            transfer = first.Num;
+            second = other.Num;
+        }
+
+        bool pre = operands[2].EndsWith('!');
+        if (postIndexImmediate is not null && operands[2].Contains(',')) throw new AsmException("post-index needs a base register alone, such as [sp], #16");
+        var address = ParseAddress(operands[2].TrimEnd('!'));
+        if (address.Index is not null) throw new AsmException($"{mnemonic} takes an immediate offset, not a register");
+        long offset = postIndexImmediate is not null ? ParseImm(postIndexImmediate) : address.Offset;
+        if (offset % scale != 0 || offset / scale < -64 || offset / scale > 63) throw new AsmException($"offset {offset} must be a multiple of {scale} from {-64 * scale} to {63 * scale}");
+        uint mode = postIndexImmediate is not null ? 0x00800000u : pre ? 0x01800000u : 0x01000000u;
+        return opc << 30 | 0x28000000u | (vector ? 0x04000000u : 0) | mode | (load ? 0x00400000u : 0) | ((uint)(offset / scale) & 0x7F) << 15 | second << 10 | address.Base.Num << 5 | transfer;
+    }
+
+    private static bool IsFpRegister(string text)
+    {
+        string value = text.Trim().ToLowerInvariant();
+        return value.Length >= 2 && (value[0] is 'b' or 'h' or 's' or 'd' or 'q') && uint.TryParse(value.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out uint number) && number <= 31;
+    }
+
+    private static FpRegister FpReg(string text)
+    {
+        string value = text.Trim().ToLowerInvariant();
+        if (!IsFpRegister(value)) throw new AsmException($"expected a scalar fp or simd register, got '{text}'");
+        return new FpRegister(uint.Parse(value.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture), value[0]);
     }
 
     private static Address ParseAddress(string text)

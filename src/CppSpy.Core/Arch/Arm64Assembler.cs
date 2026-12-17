@@ -240,7 +240,7 @@ public static partial class Arm64Assembler
 
             case "ldr" or "str" or "ldrb" or "strb" or "ldrh" or "strh" or "ldur" or "stur" or "ldurb" or "sturb" or "ldurh" or "sturh" or "ldrsw" or "ldrsb" or "ldrsh" or "ldursw" or "ldursb" or "ldursh":
                 return LoadStore(mnemonic, Need(operands, 2), programCounter);
-            case "ldp" or "stp":
+            case "ldp" or "stp" or "ldpsw":
                 return LoadStorePair(mnemonic, Need(operands, 3), operands.Count > 3 ? operands[3] : null);
         }
         throw new AsmException($"unsupported instruction '{mnemonic}'");
@@ -298,24 +298,6 @@ public static partial class Arm64Assembler
     {
         var (type, amount) = ParseShift(shift);
         return opcode | (destination.Wide ? 0x80000000u : 0) | type << 22 | secondSource.Num << 16 | amount << 10 | firstSource.Num << 5 | destination.Num;
-    }
-
-    private static uint LoadStorePair(string mnemonic, List<string> operands, string? postIndexImmediate)
-    {
-        var transferRegister = Reg(operands[0]); var secondTransferRegister = Reg(operands[1]);
-        if (transferRegister.Wide != secondTransferRegister.Wide) throw new AsmException($"register widths differ: {operands[0]}, {operands[1]}");
-        bool pre = operands[2].EndsWith('!');
-        var address = ParseAddress(operands[2].TrimEnd('!'));
-        if (address.Index is not null) throw new AsmException($"{mnemonic} takes an immediate offset, not a register");
-        var (baseRegister, immediateOffset) = (address.Base, address.Offset);
-        bool post = false;
-        if (postIndexImmediate is not null) { immediateOffset = ParseImm(postIndexImmediate); post = true; }
-        int scale = transferRegister.Wide ? 8 : 4;
-        if (immediateOffset % scale != 0 || immediateOffset / scale < -64 || immediateOffset / scale > 63) throw new AsmException($"offset {immediateOffset} must be a multiple of {scale} in range");
-        uint mode = post ? 0x00800000u : pre ? 0x01800000u : 0x01000000u;
-        uint load = mnemonic == "ldp" ? 0x00400000u : 0;
-        uint sf = transferRegister.Wide ? 0xA8000000u : 0x28000000u;
-        return sf | mode | load | ((uint)(immediateOffset / scale) & 0x7F) << 15 | secondTransferRegister.Num << 10 | baseRegister.Num << 5 | transferRegister.Num;
     }
 
     private readonly record struct Register(uint Num, bool Wide, bool IsSp);
