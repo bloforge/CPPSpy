@@ -44,6 +44,7 @@ public static partial class Arm64Assembler
         string mnemonic = (space < 0 ? line : line[..space]).ToLowerInvariant();
         string rest = space < 0 ? "" : line[(space + 1)..].Trim();
         var operands = SplitOperands(rest);
+        RequireOperandCount(mnemonic, operands);
 
         switch (mnemonic)
         {
@@ -121,7 +122,10 @@ public static partial class Arm64Assembler
                     var logicalDestination = Reg(operands[0]); var logicalSource = Reg(operands[1]);
                     uint logicalOpcode = mnemonic switch { "and" => 0x0A000000u, "orr" => 0x2A000000u, "eor" => 0x4A000000u, _ => 0x6A000000u };
                     if (IsImm(operands[2]))
+                    {
+                        if (operands.Count > 3) throw new AsmException($"{mnemonic} with an immediate takes 3 operands, got {operands.Count}");
                         return LogicalImmediate(mnemonic, logicalDestination, logicalSource, ParseImm(operands[2]));
+                    }
                     return LogicalReg(logicalOpcode, logicalDestination, logicalSource, Reg(operands[2]), operands.Count > 3 ? operands[3] : null);
                 }
 
@@ -214,7 +218,11 @@ public static partial class Arm64Assembler
                 {
                     Need(operands, 2);
                     var tested = Reg(operands[0]);
-                    if (IsImm(operands[1])) return LogicalImmediate("ands", new Register(31, tested.Wide, false), tested, ParseImm(operands[1]));
+                    if (IsImm(operands[1]))
+                    {
+                        if (operands.Count > 2) throw new AsmException($"tst with an immediate takes 2 operands, got {operands.Count}");
+                        return LogicalImmediate("ands", new Register(31, tested.Wide, false), tested, ParseImm(operands[1]));
+                    }
                     var testedAgainst = Reg(operands[1]);
                     RequireSameWidth(tested, testedAgainst);
                     return LogicalReg(0x6A000000u, new Register(31, tested.Wide, false), tested, testedAgainst, operands.Count > 2 ? operands[2] : null);
