@@ -80,7 +80,6 @@ public static class AppCommands
     public static readonly RoutedUICommand ExportNormalDlls = Make("Export Normal DLLs...", nameof(ExportNormalDlls));
     public static readonly RoutedUICommand ExportScript = Make("Export script.json (Il2CppDumper)...", nameof(ExportScript));
     public static readonly RoutedUICommand ExportIda = Make("Export IDA Script (names, types, strings)...", nameof(ExportIda));
-    public static readonly RoutedUICommand ExportGhidra = Make("Export Ghidra Script (names, types, strings)...", nameof(ExportGhidra));
     public static readonly RoutedUICommand ExportBinaryNinja = Make("Export Binary Ninja Script (names, types, strings)...", nameof(ExportBinaryNinja));
     public static readonly RoutedUICommand ExportRizin = Make("Export rizin Script (names, comments)...", nameof(ExportRizin));
     public static readonly RoutedUICommand ExportFridaTrace = Make("Export Frida Trace Script...", nameof(ExportFridaTrace));
