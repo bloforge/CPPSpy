@@ -89,23 +89,20 @@
                     <MenuItem Command="{x:Static local:AppCommands.Settings}" InputGestureText="Ctrl+,"/>
                 </MenuItem>
                 <MenuItem Header="_View">
+                    <MenuItem Command="{x:Static local:AppCommands.ShowTypes}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ShowScripts}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ShowFunctions}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ShowStrings}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ShowBinary}"/>
+                    <Separator/>
+                    <MenuItem Command="{x:Static local:AppCommands.Symbols}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.Console}" InputGestureText="Ctrl+`"/>
+                    <MenuItem x:Name="XRefMenu" Header="Cross-references Panel" IsCheckable="True" IsChecked="True" Click="OnToggleXRefs"/>
+                </MenuItem>
+                <MenuItem Header="_Navigate">
                     <MenuItem Command="{x:Static local:AppCommands.Back}"/>
                     <MenuItem Command="{x:Static local:AppCommands.Forward}"/>
                     <Separator/>
-                    <MenuItem Header="_Sidebar">
-                        <MenuItem Command="{x:Static local:AppCommands.ShowTypes}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.ShowScripts}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.ShowFunctions}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.ShowStrings}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.ShowBinary}"/>
-                    </MenuItem>
-                    <MenuItem Header="_Panels">
-                        <MenuItem Command="{x:Static local:AppCommands.Symbols}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.Console}" InputGestureText="Ctrl+`"/>
-                        <MenuItem x:Name="XRefMenu" Header="Cross-references Panel" IsCheckable="True" IsChecked="True" Click="OnToggleXRefs"/>
-                    </MenuItem>
-                </MenuItem>
-                <MenuItem Header="_Navigate">
                     <MenuItem Command="{x:Static local:AppCommands.GoToAnything}"/>
                     <MenuItem Command="{x:Static local:AppCommands.CommandPalette}"/>
                     <MenuItem Command="{x:Static local:AppCommands.Jump}"/>
@@ -153,20 +150,15 @@
                         <Separator/>
                         <MenuItem Command="{x:Static local:AppCommands.HookReplace}"/>
                     </MenuItem>
-                    <MenuItem Header="_Selected Hook">
-                        <MenuItem Command="{x:Static local:AppCommands.ToggleSelectedHook}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.RemoveSelectedHook}"/>
-                    </MenuItem>
+                    <MenuItem Command="{x:Static local:AppCommands.ToggleSelectedHook}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.RemoveSelectedHook}"/>
                     <Separator/>
-                    <MenuItem Header="Hook _Files">
-                        <MenuItem Command="{x:Static local:AppCommands.SaveHooks}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.LoadHooks}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.CheckHooks}"/>
-                    </MenuItem>
-                    <MenuItem Header="_Export">
-                        <MenuItem Command="{x:Static local:AppCommands.ExportHookedFiles}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.ExportFridaScript}"/>
-                    </MenuItem>
+                    <MenuItem Command="{x:Static local:AppCommands.SaveHooks}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.LoadHooks}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.CheckHooks}"/>
+                    <Separator/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportHookedFiles}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportFridaScript}"/>
                 </MenuItem>
                 <MenuItem Header="E_xport">
                     <MenuItem Command="{x:Static local:AppCommands.ExportAllScripts}"/>
