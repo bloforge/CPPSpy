@@ -13,7 +13,7 @@ public static partial class Arm64Assembler
         var output = new List<byte>();
         foreach (var raw in text.Split(new[] { ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries))
         {
-            string line = raw.Trim();
+            string line = WithoutComment(raw);
             if (line.Length == 0) continue;
             var encoded = AssembleOne(line, address + (ulong)output.Count);
             if (!encoded.IsOk) return Result<byte[]>.Fail($"'{line}': {encoded.Error}");
@@ -22,6 +22,12 @@ public static partial class Arm64Assembler
             output.AddRange(word);
         }
         return output.Count == 0 ? Result<byte[]>.Fail("nothing to assemble") : Result<byte[]>.Ok(output.ToArray());
+    }
+
+    private static string WithoutComment(string line)
+    {
+        int comment = line.IndexOf("//", StringComparison.Ordinal);
+        return (comment < 0 ? line : line[..comment]).Trim();
     }
 
     private static Result<uint> AssembleOne(string line, ulong programCounter)
