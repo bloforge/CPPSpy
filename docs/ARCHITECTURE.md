@@ -4,7 +4,7 @@ CPPSpy is one solution with two projects. `CppSpy.Core` holds all the analysis l
 
 | Project | Target | Purpose |
 |---|---|---|
-| `src/CppSpy.Core` | `net8.0` class library | ELF and APK loading, IL2CPP metadata, the decompiler, the anti-cheat and secret scanners, the Roslyn C# console, the export writers, and the build report. |
+| `src/CppSpy.Core` | `net8.0` class library | ELF and APK loading, IL2CPP metadata, the decompiler, the anti-cheat and secret scanners, the Roslyn C# console, and the export writers. |
 | `src/CppSpy.App` | `net10.0-windows` WPF app | The window, the views, the dialogs, and the settings file. |
 
 The release build of the app is one self-contained `win-x64` exe, built with `PublishSingleFile`. See [PLATFORM.md](PLATFORM.md).
@@ -15,11 +15,11 @@ Core depends on three packages: Capstone (`Gee.External.Capstone`), Roslyn scrip
 
 | Folder | Purpose |
 |---|---|
-| `Analysis` | Function finding, basic blocks, cross-references, the call graph, PLT and `.eh_frame` parsing, string detection, JNI detection, the search index, the patcher, the demangler, the anti-cheat scanner, the secret scanner, and the build report. |
+| `Analysis` | Function finding, basic blocks, cross-references, the call graph, PLT and `.eh_frame` parsing, string detection, JNI detection, the search index, the patcher, the demangler, the anti-cheat scanner, and the secret scanner. |
 | `Arch` | The arm64-v8a disassembler and the arm64-v8a assembler used by the patch dialog. |
 | `Decompiler` | Turns arm64-v8a code into IR, then into C#, C++, and pseudo C text. See below. |
 | `Explorer` | Builds the sidebar trees (`ExplorerBuilder`) from the loaded image and the IL2CPP program. The node types are in `ExplorerModel.cs`. |
-| `Il2Cpp` | The `global-metadata.dat` parser (versions 24.2 to 39; 24 to 26 and 28 are untested, 39 is partial), metadata repair, the registration table locator, the type system, the C# writer, and the exporters for `dump.cs`, `script.json`, the IDA and Ghidra scripts, and the per-script files. Also `ApkArchive`, which reads `.apk` and `.aab` files. |
+| `Il2Cpp` | The `global-metadata.dat` parser (versions 24.2 to 39; 24 to 26 and 28 are untested, 39 is partial), metadata repair, the registration table locator, the type system, the C# writer, and the exporters for `dump.cs`, `il2cpp.h`, the DLLs, and the per-script files. Also `ApkArchive`, which reads `.apk` and `.aab` files. |
 | `Naming` | The name for an unnamed native function (`unnamed_function_<address>`), and `StableNames`, which builds names for obfuscated metadata items. |
 | `Scripting` | `ScriptEngine`, the Roslyn host behind the console. |
 
@@ -30,10 +30,10 @@ The files at the top of the folder are `ElfLoader.cs` (the ELF parser), `Models.
 | Folder | Purpose |
 |---|---|
 | `Controls` | `SidebarView` and `ExplorerTree` (the sidebar), `CodeView` (the AvalonEdit wrapper), `PaneHost`, and `StarField`. |
-| `Dialogs` | The patch, search, input, list choice, script export, command palette, and wallpaper dialogs. |
+| `Dialogs` | The patch, search, input, list choice, script export, command palette, code editor, and settings dialogs. |
 | `Documents` | The three kinds of tab: `FunctionDocument`, `TypeDocument`, and `ScriptDocument`. |
 | `Services` | `AppSettings`, `NavigationHistory`, theming (`ThemeBus`, `PremadeThemes`, `Glass`), and `NodeStyle`. |
-| `ViewModels` | Row types for the lists: `ExplorerNodeVm`, `InstructionRow`, `HexRowList`, and the navigator. |
+| `ViewModels` | Row types for the lists: `ExplorerNodeVm`, `InstructionRow`, and `HexRowList`. |
 | `Views` | The views that sit inside a tab or a panel: disassembly, hex, control-flow graph, cross-references, console, symbols, anti-cheat results, and the welcome and first-run views. |
 
 `MainWindow` is split across several files (`.Documents`, `.Edits`, `.Il2Cpp`). It owns the open `Workspace` and wires the menus, shortcuts (`AppCommands.cs`), and tabs to it.
