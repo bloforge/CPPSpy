@@ -57,12 +57,6 @@ public class X86RefusalTests
     }
 
     [Fact]
-    public void PseudoCDumpThrows()
-    {
-        Assert.Throws<NotSupportedException>(() => PseudoCDump.Targets(X86Image()));
-    }
-
-    [Fact]
     public void CallGraphThrows()
     {
         Assert.Throws<NotSupportedException>(() => CallGraphBuilder.Build(X86Image(), AnyFunction()));

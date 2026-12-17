@@ -156,7 +156,6 @@
                             <MenuItem Command="{x:Static local:AppCommands.ExportMethodAddresses}"/>
                             <Separator/>
                             <MenuItem Command="{x:Static local:AppCommands.ExportMethodDump}"/>
-                            <MenuItem Command="{x:Static local:AppCommands.ExportPseudoC}"/>
                         </MenuItem>
                     </MenuItem>
                 </MenuItem>

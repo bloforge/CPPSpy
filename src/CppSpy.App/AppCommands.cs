@@ -64,7 +64,6 @@ public static class AppCommands
     public static readonly RoutedUICommand ExportMethodDump = Make("Export Method Dump (text)...", nameof(ExportMethodDump));
     public static readonly RoutedUICommand ExportStringLiterals = Make("Export String Literals (CSV)...", nameof(ExportStringLiterals));
     public static readonly RoutedUICommand ExportMethodAddresses = Make("Export Method Addresses (CSV)...", nameof(ExportMethodAddresses));
-    public static readonly RoutedUICommand ExportPseudoC = Make("Export Pseudo C (all functions)...", nameof(ExportPseudoC));
     public static readonly RoutedUICommand ExportDump = Make("Export C# Dump (dump.cs)...", nameof(ExportDump));
     public static readonly RoutedUICommand ExportDumpWithCallers = Make("Export C# Dump with Caller Counts...", nameof(ExportDumpWithCallers));
     public static readonly RoutedUICommand ExportDiffableDump = Make("Export Diffable C# Dump...", nameof(ExportDiffableDump));
