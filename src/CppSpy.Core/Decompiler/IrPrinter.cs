@@ -1,45 +1,11 @@
 using System.Globalization;
-using System.Text;
 using CppSpy.Core.Naming;
 
 namespace CppSpy.Core.Decompiler;
 
 public static class IrPrinter
 {
-    public static string Print(IrFunction function)
-    {
-        var builder = new StringBuilder();
-        builder.AppendLine($"function 0x{function.Addr:X}");
-        foreach (var block in function.Blocks)
-        {
-            builder.Append($"B{block.Index} @0x{block.Addr:X}");
-            if (block.Preds.Count > 0) builder.Append("  <- " + string.Join(", ", block.Preds.Select(p => "B" + p.Index)));
-            builder.AppendLine();
-            foreach (var phi in block.Phis)
-                builder.AppendLine($"    {Name(phi.Dst)} = phi({string.Join(", ", phi.Inputs.Select(i => $"B{i.Key.Index}: {Expr(i.Value)}"))})");
-            foreach (var statement in block.Stmts) builder.AppendLine("    " + Stmt(statement));
-        }
-        return builder.ToString();
-    }
-
     public static string Name(Var variable) => variable.Name ?? variable.ToString();
-
-    public static string Stmt(Stmt statement) => statement switch
-    {
-        Assign assign => $"{Name(assign.Dst)} = {Expr(assign.Value)}",
-        StoreStmt storeStatement => $"*({(storeStatement.IsFloat ? "f" : "u")}{storeStatement.Bytes * 8}*)({Expr(storeStatement.Address)}) = {Expr(storeStatement.Value)}",
-        CallStmt callStatement => $"{(callStatement.Outputs.Count > 0 ? "(" + string.Join(", ", callStatement.Outputs.Select(Name)) + ") = " : "")}{(callStatement.IsTailCall ? "tailcall " : "call ")}{Target(callStatement.Target)}({string.Join(", ", (callStatement.Resolved ? callStatement.Args : callStatement.RegArgs).Select(Expr))}){(callStatement.NoReturn ? "  [noreturn]" : "")}",
-        Jump jump => $"goto B{jump.Target.Index}",
-        CondJump conditionalJump => $"if ({Expr(conditionalJump.Cond)}) goto B{conditionalJump.IfTrue.Index} else B{conditionalJump.IfFalse.Index}",
-        SwitchJump switchJump => $"switch ({Expr(switchJump.Value)}) [{string.Join(", ", switchJump.Cases.Select(c => "B" + c.Index))}] default B{switchJump.Default.Index}",
-        Return returnStatement => $"return {(returnStatement.Value is null ? string.Join(", ", returnStatement.RegValues.Select(Expr)) : Expr(returnStatement.Value))}",
-        IndirectJump indirectJump => $"jump *{Expr(indirectJump.Target)}",
-        Unreachable unreachable => $"unreachable{(unreachable.Reason is null ? "" : " // " + unreachable.Reason)}",
-        AsmStmt asmStatement => $"asm \"{asmStatement.Text}\"",
-        ExprStmt exprStatement => Expr(exprStatement.Value),
-        ThrowStmt throwStatement => $"throw {Expr(throwStatement.Exception)}",
-        _ => statement.GetType().Name,
-    };
 
     public static string Target(CallTarget callTarget) => callTarget switch
     {

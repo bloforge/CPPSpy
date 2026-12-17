@@ -394,10 +394,4 @@ public sealed class MethodDecompiler
             return new Cached(null, null, exception.Message);
         }
     }
-
-    public string DumpIr(int methodIndex)
-    {
-        var lowered = _lifter.Value.Lower(methodIndex);
-        return lowered.IsOk ? IrPrinter.Print(lowered.Value!.Fn) : "// " + lowered.Error;
-    }
 }
