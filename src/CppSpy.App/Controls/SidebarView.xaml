@@ -11,7 +11,6 @@
         </Grid>
 
         <DockPanel DockPanel.Dock="Top" Margin="8,2,8,6" LastChildFill="False">
-            <Button x:Name="DeobfuscateButton" DockPanel.Dock="Right" Content="Deobfuscate" Padding="6,2" Margin="4,0,0,0" Click="OnDeobfuscate"/>
             <UniformGrid x:Name="TabBar" Rows="1" DockPanel.Dock="Left">
             <RadioButton x:Name="TabTypes" Content="Types" Style="{StaticResource {x:Type ToggleButton}}" GroupName="SidebarTab" Margin="0,0,3,0" Checked="OnTabChecked" Tag="Types"/>
             <RadioButton x:Name="TabScripts" Content="Scripts" Style="{StaticResource {x:Type ToggleButton}}" GroupName="SidebarTab" Margin="0,0,3,0" Checked="OnTabChecked" Tag="Scripts"/>

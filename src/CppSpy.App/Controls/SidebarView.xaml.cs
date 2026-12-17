@@ -82,7 +82,6 @@ public partial class SidebarView : UserControl
         Filter.Clear();
         foreach (var tree in new[] { TypesTree, ScriptsTree, FunctionsTree, StringsTree, BinaryTree, SecretsTree, HooksTree }) tree.Clear();
 
-        DeobfuscateButton.IsEnabled = workspace?.Il2Cpp is not null;
         bool il2cpp = workspace?.Il2Cpp is not null;
         TabTypes.Visibility = il2cpp ? Visibility.Visible : Visibility.Collapsed;
         TabScripts.Visibility = il2cpp ? Visibility.Visible : Visibility.Collapsed;
@@ -157,12 +156,6 @@ public partial class SidebarView : UserControl
         var roots = await Task.Run(() => Roots(workspace, tab, secrets, bookmarks, hooks));
         if (workspace != _ws || !_populated.Contains(tab)) return;
         TreeFor(tab).SetRoots(roots);
-    }
-
-    private async void OnDeobfuscate(object sender, RoutedEventArgs e)
-    {
-        if (_ws is null) return;
-        if (Window.GetWindow(this) is MainWindow mainWindow) await mainWindow.DeobfuscateMetadataAsync();
     }
 
     private async Task EnsureSecretsAsync()

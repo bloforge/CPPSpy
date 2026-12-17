@@ -115,7 +115,6 @@
                     <MenuItem Header="_Metadata">
                         <MenuItem Command="{x:Static local:AppCommands.LoadMetadata}"/>
                         <Separator/>
-                        <MenuItem Command="{x:Static local:AppCommands.DeobfuscateMetadata}"/>
                         <MenuItem Command="{x:Static local:AppCommands.ApplyDeobfuscationMap}"/>
                         <Separator/>
                         <MenuItem Command="{x:Static local:AppCommands.SaveRepairedMetadata}"/>

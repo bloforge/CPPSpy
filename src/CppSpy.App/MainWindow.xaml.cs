@@ -170,7 +170,6 @@ public partial class MainWindow : Window
         Bind(AppCommands.LoadMetadata, async () => await LoadMetadataDialogAsync(), () => HasImage);
         Bind(AppCommands.SaveRepairedMetadata, async () => await SaveRepairedMetadataAsync(), () => _ws?.Il2Cpp is { } program && _ws.MetadataRecovery is { Recovered: true });
         Bind(AppCommands.ExportPatchedMetadata, ExportPatchedMetadata, () => _ws?.Il2Cpp is not null);
-        Bind(AppCommands.DeobfuscateMetadata, async () => await DeobfuscateMetadataAsync(), () => _ws is not null);
         Bind(AppCommands.ApplyDeobfuscationMap, async () => await ApplyDeobfuscationMapAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ShowScripts, () => Sidebar.SelectTab(SidebarTab.Scripts), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportAllScripts, async () => await ExportAllScriptsAsync(), () => _ws?.Il2Cpp is not null);

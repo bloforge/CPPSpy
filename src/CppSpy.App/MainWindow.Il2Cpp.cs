@@ -28,17 +28,6 @@ public partial class MainWindow
         if (dialog.ShowDialog(this) == true) await AttachMetadataFromAsync(dialog.FileName);
     }
 
-    public async Task DeobfuscateMetadataAsync()
-    {
-        if (_ws is null) return;
-        var dialog = new OpenFileDialog
-        {
-            Title = "Select global-metadata.dat to deobfuscate",
-            Filter = "Unity metadata (global-metadata.dat)|global-metadata.dat|Data files (*.dat)|*.dat|All files (*.*)|*.*"
-        };
-        if (dialog.ShowDialog(this) == true) await AttachMetadataFromAsync(dialog.FileName);
-    }
-
     private async Task ApplyDeobfuscationMapAsync()
     {
         if (_ws?.Il2Cpp is null) return;
