@@ -225,6 +225,7 @@ public static partial class Arm64Assembler
             case "ldp" or "stp" or "ldpsw":
                 return LoadStorePair(mnemonic, Need(operands, 3), operands.Count > 3 ? operands[3] : null);
         }
+        if (FloatEncoding(mnemonic, operands) is { } floatWord) return floatWord;
         throw new AsmException($"unsupported instruction '{mnemonic}'");
     }
 
