@@ -219,9 +219,10 @@ public static class Arm64Body
     {
         kind = '\0';
         number = 0;
+        text = text.ToLowerInvariant();
         if (text.Length < 2 || text[0] is not ('w' or 'x' or 's' or 'd' or 'q')) return false;
         kind = text[0];
-        return uint.TryParse(text.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out number) && number <= 30;
+        return uint.TryParse(text.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out number) && number <= (kind is 'w' or 'x' ? 30u : 31u);
     }
 
     private static bool TryAddress(string text, out ulong address)

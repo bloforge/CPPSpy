@@ -125,4 +125,15 @@ public class Arm64BodyTests
         Assert.True(Arm64Body.HasRegisterJump(Bytes(Nop, 0xD61F0200, Ret)));
         Assert.False(Arm64Body.HasRegisterJump(Bytes(Nop, 0x14000002, Ret)));
     }
+
+    [Fact]
+    public void LiteralLoadIntoTheLastVectorRegisterKeepsItsLabel()
+    {
+        byte[] code = [0x5F, 0x00, 0x00, 0x5C, 0xC0, 0x03, 0x5F, 0xD6, 0x00, 0x00, 0x80, 0x3F, 0x00, 0x00, 0x00, 0x00];
+
+        string text = Arm64Body.Listing(code, 0x1000);
+
+        Assert.StartsWith("ldr d31, loc_1008", text);
+        Assert.Equal(code, Arm64Body.Assemble(text, 0x1000).Value!);
+    }
 }
