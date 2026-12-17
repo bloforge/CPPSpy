@@ -49,9 +49,9 @@ public static partial class Arm64Assembler
         switch (mnemonic)
         {
             case "nop": return A64.Nop;
-            case "ret": return 0xD65F0000 | (operands.Count > 0 ? Reg(operands[0]).Num << 5 : 30u << 5);
-            case "br": return 0xD61F0000 | Reg(Need(operands, 1)[0]).Num << 5;
-            case "blr": return 0xD63F0000 | Reg(Need(operands, 1)[0]).Num << 5;
+            case "ret": return 0xD65F0000 | (operands.Count > 0 ? ZeroRegister(Reg(operands[0])).Num << 5 : 30u << 5);
+            case "br": return 0xD61F0000 | ZeroRegister(Reg(Need(operands, 1)[0])).Num << 5;
+            case "blr": return 0xD63F0000 | ZeroRegister(Reg(Need(operands, 1)[0])).Num << 5;
             case "svc": return 0xD4000001 | Imm16(Need(operands, 1)[0]) << 5;
             case "brk": return 0xD4200000 | Imm16(Need(operands, 1)[0]) << 5;
 
@@ -63,13 +63,13 @@ public static partial class Arm64Assembler
                 }
             case "cbz" or "cbnz":
                 {
-                    var register = Reg(Need(operands, 2)[0]);
+                    var register = ZeroRegister(Reg(Need(operands, 2)[0]));
                     uint baseOpcode = mnemonic == "cbz" ? 0x34000000u : 0x35000000u;
                     return baseOpcode | (register.Wide ? 0x80000000u : 0) | Offset(operands[1], programCounter, 19, 5) | register.Num;
                 }
             case "tbz" or "tbnz":
                 {
-                    var testRegister = Reg(Need(operands, 3)[0]);
+                    var testRegister = ZeroRegister(Reg(Need(operands, 3)[0]));
                     uint bit = (uint)ParseImm(operands[1]);
                     if (bit > 63) throw new AsmException($"bit number {operands[1]} out of range");
                     uint testOpcode = mnemonic == "tbz" ? 0x36000000u : 0x37000000u;
@@ -78,7 +78,7 @@ public static partial class Arm64Assembler
 
             case "movz" or "movk" or "movn" when operands.Count >= 2 && IsImm(operands[1]):
                 {
-                    var destination = Reg(operands[0]);
+                    var destination = ZeroRegister(Reg(operands[0]));
                     long moveImmediate = ParseImm(operands[1]);
                     int shift = operands.Count > 2 ? ParseShiftAmount(operands[2], "lsl") : 0;
                     if (moveImmediate is < 0 or > 0xFFFF) throw new AsmException($"immediate {moveImmediate} must be 0..65535");
@@ -96,7 +96,7 @@ public static partial class Arm64Assembler
                 }
             case "adrp" or "adr":
                 {
-                    var addressDestination = Reg(Need(operands, 2)[0]);
+                    var addressDestination = ZeroRegister(Reg(Need(operands, 2)[0]));
                     long target = ParseImm(operands[1]);
                     long delta;
                     if (mnemonic == "adrp") delta = (target >> 12) - ((long)programCounter >> 12);
@@ -251,23 +251,40 @@ public static partial class Arm64Assembler
     private static uint ConditionalSelect(uint opcode, Register destination, Register first, Register second, uint condition)
     {
         RequireSameWidth(destination, first, second);
+        ZeroRegisters(destination, first, second);
         return opcode | (destination.Wide ? 0x80000000u : 0) | second.Num << 16 | condition << 12 | first.Num << 5 | destination.Num;
     }
 
     private static uint MultiplyAdd(uint opcode, Register destination, Register first, Register second, Register addend)
     {
         RequireSameWidth(destination, first, second, addend);
+        ZeroRegisters(destination, first, second, addend);
         return opcode | (destination.Wide ? 0x80000000u : 0) | second.Num << 16 | addend.Num << 10 | first.Num << 5 | destination.Num;
     }
 
     private static uint DataProcessing2Source(uint opcode, Register destination, Register first, Register second)
     {
         RequireSameWidth(destination, first, second);
+        ZeroRegisters(destination, first, second);
         return opcode | (destination.Wide ? 0x80000000u : 0) | second.Num << 16 | first.Num << 5 | destination.Num;
     }
 
-    private static uint Bitfield(uint opcode, Register destination, Register source, uint immr, uint imms) =>
-        opcode | (destination.Wide ? 0x80400000u : 0) | immr << 16 | imms << 10 | source.Num << 5 | destination.Num;
+    private static uint Bitfield(uint opcode, Register destination, Register source, uint immr, uint imms)
+    {
+        ZeroRegisters(destination, source);
+        return opcode | (destination.Wide ? 0x80400000u : 0) | immr << 16 | imms << 10 | source.Num << 5 | destination.Num;
+    }
+
+    private static Register ZeroRegister(Register register) =>
+        register.IsSp ? throw new AsmException("sp cannot be used here; use xzr or wzr") : register;
+
+    private static Register StackRegister(Register register) =>
+        !register.IsSp && register.Num == 31 ? throw new AsmException("xzr cannot be used here; use sp") : register;
+
+    private static void ZeroRegisters(params Register[] registers)
+    {
+        foreach (var register in registers) ZeroRegister(register);
+    }
 
     private static void RequireSameWidth(params Register[] registers)
     {
@@ -366,6 +383,7 @@ public static partial class Arm64Assembler
         var zero = new Register(31, destination.Wide, false);
         if (TryFitMove(bits, destination.Wide, out uint moveOpcode, out long moveImmediate, out int shift))
             return moveOpcode | (destination.Wide ? 0x80000000u : 0) | (uint)(shift / 16) << 21 | (uint)moveImmediate << 5 | destination.Num;
+        if (destination.Num == 31) throw new AsmException("xzr cannot take a bitmask immediate; use a general register");
         return LogicalImmediate("orr", destination, zero, value);
     }
 

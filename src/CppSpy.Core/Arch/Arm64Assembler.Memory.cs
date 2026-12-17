@@ -181,6 +181,7 @@ public static partial class Arm64Assembler
         var parts = text[1..^1].Split(',', StringSplitOptions.TrimEntries);
         var baseRegister = Reg(parts[0]);
         if (!baseRegister.Wide) throw new AsmException($"base register {parts[0]} must be x or sp");
+        StackRegister(baseRegister);
         if (parts.Length == 1) return new Address(baseRegister, 0, null, 0, 0, false);
         if (parts.Length == 2 && IsImm(parts[1])) return new Address(baseRegister, ParseImm(parts[1]), null, 0, 0, false);
         if (parts.Length == 2)

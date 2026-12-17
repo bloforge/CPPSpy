@@ -25,7 +25,9 @@ public static partial class Arm64Assembler
     private static uint AddSubImm(Register destination, Register source, long immediateValue, int shift, bool sub, bool setFlags)
     {
         RequireSameWidth(destination, source);
-        if (setFlags && destination.IsSp) throw new AsmException("adds and subs cannot write sp; use a general register or xzr");
+        StackRegister(source);
+        if (setFlags) ZeroRegister(destination);
+        else StackRegister(destination);
         if (shift < 0)
         {
             if (immediateValue is >= 0 and <= 0xFFF) shift = 0;
@@ -45,6 +47,7 @@ public static partial class Arm64Assembler
     private static uint AddSubReg(Register destination, Register firstSource, Register secondSource, string? shift, bool sub, bool setFlags)
     {
         RequireSameWidth(destination, firstSource, secondSource);
+        ZeroRegisters(destination, firstSource, secondSource);
         var (type, amount) = ParseShift(shift, destination.Wide);
         if (type == 3) throw new AsmException("add and sub cannot use ror; use lsl, lsr or asr");
         uint opcodeBits = (sub ? 0x40000000u : 0) | (setFlags ? 0x20000000u : 0) | 0x0B000000u | (destination.Wide ? 0x80000000u : 0);
@@ -54,7 +57,9 @@ public static partial class Arm64Assembler
     private static uint AddSubExtended(bool sub, bool setFlags, Register destination, Register first, Register source, string name, string? tail)
     {
         RequireSameWidth(destination, first);
-        if (setFlags && destination.IsSp) throw new AsmException("adds and subs cannot write sp; use a general register or xzr");
+        StackRegister(first);
+        if (setFlags) ZeroRegister(destination);
+        else StackRegister(destination);
         if (source.IsSp) throw new AsmException("sp cannot be the extended register");
         uint option = name switch
         {

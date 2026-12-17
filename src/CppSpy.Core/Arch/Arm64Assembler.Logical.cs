@@ -7,7 +7,8 @@ public static partial class Arm64Assembler
     private static uint LogicalImmediate(string mnemonic, Register destination, Register source, long value)
     {
         if (source.IsSp) throw new AsmException($"{mnemonic} takes a general register as its source, not sp");
-        if (mnemonic == "ands" && destination.IsSp) throw new AsmException("ands cannot write sp; use a general register or xzr");
+        if (mnemonic == "ands") ZeroRegister(destination);
+        else StackRegister(destination);
         RequireSameWidth(destination, source);
         int size = destination.Wide ? 64 : 32;
         string kind = destination.Wide ? "x" : "w";
