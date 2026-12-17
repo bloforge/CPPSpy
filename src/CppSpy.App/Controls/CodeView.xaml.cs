@@ -267,6 +267,7 @@ public partial class CodeView : UserControl
     {
         CodeFontBus.Changed -= OnCodeFontChanged;
         CodeFontBus.Changed += OnCodeFontChanged;
+        OnCodeFontChanged();
     }
 
     private void OnCodeFontUnloaded(object sender, RoutedEventArgs e) => CodeFontBus.Changed -= OnCodeFontChanged;
