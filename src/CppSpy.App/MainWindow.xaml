@@ -150,10 +150,7 @@
                             <MenuItem Command="{x:Static local:AppCommands.ExportDummyDlls}"/>
                             <MenuItem Command="{x:Static local:AppCommands.ExportNormalDlls}"/>
                         </MenuItem>
-                        <MenuItem Header="_Other Tools">
-                            <MenuItem Command="{x:Static local:AppCommands.ExportHeader}"/>
-                            <MenuItem Command="{x:Static local:AppCommands.ExportFieldOffsets}"/>
-                        </MenuItem>
+                        <MenuItem Command="{x:Static local:AppCommands.ExportHeader}"/>
                         <MenuItem Header="_Reports and Dumps">
                             <MenuItem Command="{x:Static local:AppCommands.ExportBuildReport}"/>
                             <MenuItem Command="{x:Static local:AppCommands.ComplexityReport}"/>
