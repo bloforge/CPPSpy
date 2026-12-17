@@ -194,7 +194,6 @@ public partial class MainWindow : Window
         Bind(AppCommands.ExportSecretsReport, async () => await ExportSecretsReportAsync(), () => _ws is not null);
         Bind(AppCommands.ExportEndpoints, async () => await ExportEndpointsAsync(), () => _ws is not null);
         Bind(AppCommands.ExportStringLiterals, async () => await ExportTextAsync("string-literals.csv", "string literals", "CSV (*.csv)|*.csv|All files (*.*)|*.*", source => CppSpy.Core.Analysis.StringLiteralCsv.Build(source.Il2Cpp!, source.EnsureUsages()!)), () => _ws?.Il2Cpp is not null);
-        Bind(AppCommands.ExportMethodAddresses, async () => await ExportTextAsync("method-addresses.csv", "method addresses", "CSV (*.csv)|*.csv|All files (*.*)|*.*", source => MethodAddressCsv.Build(source.Il2Cpp!)), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportDump, async () => await ExportDumpAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportDummyDlls, async () => await ExportDummyDllsAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportNormalDlls, async () => await ExportNormalDllsAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null && _ws?.Image.IsArm64 == true);
