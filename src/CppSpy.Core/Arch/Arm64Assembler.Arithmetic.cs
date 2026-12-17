@@ -74,6 +74,7 @@ public static partial class Arm64Assembler
             "sxtx" => 0b111u,
             _ => throw new AsmException($"unsupported extend '{name}'; use uxtb, uxth, uxtw, uxtx, sxtb, sxth, sxtw or sxtx"),
         };
+        if (!destination.Wide && option is 0b011u or 0b111u) throw new AsmException($"{name} needs x registers; use uxtw or sxtw with w registers");
         bool wideSource = option is 0b011u or 0b111u;
         if (source.Wide != wideSource) throw new AsmException($"{(name == "" ? "lsl" : name)} needs {(wideSource ? "an x" : "a w")} register as its third operand");
         long amount = 0;

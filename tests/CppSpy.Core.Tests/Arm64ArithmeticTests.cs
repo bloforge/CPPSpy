@@ -67,6 +67,9 @@ public class Arm64ArithmeticTests
 
     [Theory]
     [InlineData("add w0, w1, x2, sxtw")]
+    [InlineData("cmn w1, x1, sxtx")]
+    [InlineData("adds w2, w3, x22, sxtx")]
+    [InlineData("sub w0, w1, x2, uxtx")]
     [InlineData("add x0, sp, w1")]
     [InlineData("add x0, x1, x2, sxtw #5")]
     [InlineData("add x0, x1, x2, uxtx #5")]
