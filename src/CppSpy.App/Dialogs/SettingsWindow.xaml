@@ -10,7 +10,14 @@
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <DockPanel Margin="12">
-            <TextBox x:Name="Search" DockPanel.Dock="Top" Margin="0,0,0,10" TextChanged="OnSearchChanged"/>
+            <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+                <TextBox x:Name="Search" TextChanged="OnSearchChanged"/>
+                <StackPanel x:Name="SearchHint" Orientation="Horizontal" IsHitTestVisible="False" Margin="8,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{DynamicResource ThemeMutedTextBrush}"
+                               Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="Search settings" Foreground="{DynamicResource ThemeMutedTextBrush}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Grid>
             <ListBox x:Name="Nav" Style="{StaticResource PanelNavList}" ItemContainerStyle="{StaticResource PanelNavItem}"
                      SelectionChanged="OnNavChanged">
                 <ListBox.ItemTemplate>

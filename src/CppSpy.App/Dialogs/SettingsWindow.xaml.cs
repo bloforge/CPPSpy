@@ -38,6 +38,7 @@ public partial class SettingsWindow : Window
 
     private void OnSearchChanged(object sender, TextChangedEventArgs e)
     {
+        SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         string query = Search.Text.Trim();
         var shown = new List<SettingsEntry>();
         foreach (var entry in _entries)
