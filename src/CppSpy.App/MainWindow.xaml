@@ -198,7 +198,6 @@
                     <MenuItem Command="{x:Static local:AppCommands.ExportDot}"/>
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.CallGraph}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportCallGraph}"/>
                     <MenuItem Command="{x:Static local:AppCommands.CopySignature}"/>
                 </MenuItem>
                 <MenuItem Header="_Tools">

@@ -1,5 +1,4 @@
 using CppSpy.Core.Arch;
-using System.Text;
 
 namespace CppSpy.Core.Analysis;
 
@@ -77,19 +76,4 @@ public static class CallGraphBuilder
             if (seen.Add(caller)) yield return caller;
         }
     }
-
-    public static string ToDot(CallGraphResult result, ulong root)
-    {
-        var builder = new StringBuilder();
-        builder.AppendLine("digraph CallGraph {");
-        builder.AppendLine("  rankdir=LR; node [shape=box, fontname=\"Consolas\", fontsize=10];");
-        foreach (var node in result.Nodes)
-            builder.AppendLine($"  n{node.Addr:X} [label=\"{Escape(node.Name)}\"{(node.Addr == root ? ", style=filled, fillcolor=\"#ffd966\"" : "")}];");
-        foreach (var edge in result.Edges)
-            builder.AppendLine($"  n{edge.Caller:X} -> n{edge.Callee:X};");
-        builder.AppendLine("}");
-        return builder.ToString();
-    }
-
-    private static string Escape(string text) => text.Replace("\\", "\\\\").Replace("\"", "\\\"");
 }
