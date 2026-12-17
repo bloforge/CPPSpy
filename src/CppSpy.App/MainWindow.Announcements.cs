@@ -26,7 +26,6 @@ public partial class MainWindow
 
     private void StartWatchingAnnouncements()
     {
-        AnnouncementsWatchMenu.IsChecked = _settings.CheckForAnnouncements;
         if (!_settings.CheckForAnnouncements || Environment.GetEnvironmentVariable("CPPSPY_SHOT") is not null) return;
         _announcementTimer.Tick -= OnAnnouncementTick;
         _announcementTimer.Tick += OnAnnouncementTick;
@@ -95,13 +94,10 @@ public partial class MainWindow
         AnnouncementOverlay.Hide();
     }
 
-    private void OnToggleAnnouncementsWatch(object sender, RoutedEventArgs e) => SetWatchAnnouncements(AnnouncementsWatchMenu.IsChecked);
-
     internal void SetWatchAnnouncements(bool watch)
     {
         _settings.CheckForAnnouncements = watch;
         _settings.Save();
-        AnnouncementsWatchMenu.IsChecked = watch;
         if (watch)
             StartWatchingAnnouncements();
         else

@@ -224,15 +224,7 @@
                 </MenuItem>
                 <MenuItem Header="_Help">
                     <MenuItem Header="_Keyboard Shortcuts" Click="OnShortcuts"/>
-                    <MenuItem Header="_Updates">
-                        <MenuItem Command="{x:Static local:AppCommands.CheckForUpdates}"/>
-                        <MenuItem x:Name="UpdateOnStartMenu" Header="Check for updates on start" IsCheckable="True" IsChecked="True" Click="OnToggleUpdateOnStart"/>
-                        <MenuItem Command="{x:Static local:AppCommands.RemoveOldCopies}"/>
-                    </MenuItem>
-                    <MenuItem Header="A_nnouncements">
-                        <MenuItem Command="{x:Static local:AppCommands.Announcements}"/>
-                        <MenuItem x:Name="AnnouncementsWatchMenu" Header="Watch for announcements" IsCheckable="True" IsChecked="True" Click="OnToggleAnnouncementsWatch"/>
-                    </MenuItem>
+                    <MenuItem Command="{x:Static local:AppCommands.CheckForUpdates}"/>
                     <MenuItem Command="{x:Static local:AppCommands.OpenCrashLog}"/>
                     <Separator/>
                     <MenuItem Header="_About" Click="OnAbout"/>
