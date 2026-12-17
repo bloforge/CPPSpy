@@ -114,9 +114,6 @@
                         <MenuItem Command="{x:Static local:AppCommands.LoadMetadata}"/>
                         <Separator/>
                         <MenuItem Command="{x:Static local:AppCommands.ApplyDeobfuscationMap}"/>
-                        <Separator/>
-                        <MenuItem Command="{x:Static local:AppCommands.SaveRepairedMetadata}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.ExportPatchedMetadata}"/>
                     </MenuItem>
                     <MenuItem Header="_Analyze">
                         <MenuItem Command="{x:Static local:AppCommands.ScanAntiCheat}"/>
@@ -125,20 +122,6 @@
                         <MenuItem Command="{x:Static local:AppCommands.MatchBuild}"/>
                         <MenuItem Command="{x:Static local:AppCommands.CompareBuilds}"/>
                         <MenuItem Command="{x:Static local:AppCommands.TypeHierarchy}"/>
-                    </MenuItem>
-                    <MenuItem Header="_Export">
-                        <MenuItem Header="_C# Code">
-                            <MenuItem Command="{x:Static local:AppCommands.ExportAllScripts}"/>
-                            <MenuItem Command="{x:Static local:AppCommands.ExportUnityScripts}"/>
-                            <Separator/>
-                            <MenuItem Command="{x:Static local:AppCommands.ExportDump}"/>
-                        </MenuItem>
-                        <MenuItem Header="_DLLs">
-                            <MenuItem Command="{x:Static local:AppCommands.ExportDummyDlls}"/>
-                            <MenuItem Command="{x:Static local:AppCommands.ExportNormalDlls}"/>
-                        </MenuItem>
-                        <MenuItem Command="{x:Static local:AppCommands.ExportHeader}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.ExportStringLiterals}"/>
                     </MenuItem>
                 </MenuItem>
                 <MenuItem Header="A_ssets">
@@ -188,11 +171,25 @@
                     <MenuItem Command="{x:Static local:AppCommands.CopySignature}"/>
                 </MenuItem>
                 <MenuItem Header="_Tools">
-                    <MenuItem Command="{x:Static local:AppCommands.ExportPatched}"/>
                     <MenuItem Command="{x:Static local:AppCommands.RevertPatches}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.ExportSecretsReport}"/>
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.RunScript}"/>
+                </MenuItem>
+                <MenuItem Header="E_xport">
+                    <MenuItem Command="{x:Static local:AppCommands.ExportAllScripts}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportUnityScripts}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportDump}"/>
+                    <Separator/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportDummyDlls}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportNormalDlls}"/>
+                    <Separator/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportHeader}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportStringLiterals}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportSecretsReport}"/>
+                    <Separator/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportPatched}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ExportPatchedMetadata}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.SaveRepairedMetadata}"/>
                 </MenuItem>
                 <MenuItem Header="_Help">
                     <MenuItem Header="_Keyboard Shortcuts" Click="OnShortcuts"/>

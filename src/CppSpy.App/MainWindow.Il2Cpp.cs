@@ -220,7 +220,7 @@ public partial class MainWindow
         if (_ws?.MetadataRecovery is not { Recovered: true } recovery) return;
         string text = "This global-metadata.dat could not be read as it is, so it was repaired:\n\n  - " + string.Join("\n  - ", recovery.Notes) +
                       (recovery.Missing.Count > 0 ? "\n\nNot recovered: " + string.Join(", ", recovery.Missing) : "") +
-                      "\n\nUse IL2CPP > Metadata > Save Repaired global-metadata.dat to export a clean copy for other tools.";
+                      "\n\nUse Export > Save Repaired global-metadata.dat to export a clean copy for other tools.";
         MessageBox.Show(this, text, "Metadata repaired", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
