@@ -3,7 +3,7 @@ using System.Text;
 
 namespace CppSpy.Core.Il2Cpp;
 
-public static class MetadataRecovery
+public static partial class MetadataRecovery
 {
     private const uint Sanity = 0xFAB11BAF;
 
@@ -50,6 +50,14 @@ public static class MetadataRecovery
         return bytes.Length == 0 ? 0 : (double)good / bytes.Length;
     }
 
+    private static double WordScore(ReadOnlySpan<byte> bytes)
+    {
+        int good = 0;
+        foreach (byte current in bytes)
+            if (current == 0 || current == '_' || current is >= (byte)'0' and <= (byte)'9' or >= (byte)'A' and <= (byte)'Z' or >= (byte)'a' and <= (byte)'z') good++;
+        return bytes.Length == 0 ? 0 : (double)good / bytes.Length;
+    }
+
     public static AffineXor? DetectCipher(byte[] metadataBytes, int start, int end, out double score)
     {
         score = 0;
@@ -59,21 +67,22 @@ public static class MetadataRecovery
         var windows = new List<int>();
         for (int k = 0; k < 8; k++) windows.Add(start + (int)((long)(length - 160) * (2 * k + 1) / 16));
 
-        double Score(AffineXor c)
+        (double Text, double Word) Score(AffineXor c)
         {
-            double total = 0;
+            double text = 0, word = 0;
             var buf = new byte[160];
             foreach (int windowStart in windows)
             {
                 for (int i = 0; i < buf.Length; i++) buf[i] = (byte)(metadataBytes[windowStart + i] ^ c.Key(windowStart + i));
-                total += TextScore(buf);
+                text += TextScore(buf);
+                word += WordScore(buf);
             }
-            return total / windows.Count;
+            return (text / windows.Count, word / windows.Count);
         }
 
         var best = new AffineXor(0, 0);
-        double bestScore = Score(best);
-        if (bestScore < 0.97)
+        var bestScore = Score(best);
+        if (bestScore.Text < 0.97 || bestScore.Word < 0.6)
         {
             for (int multiplier = 0; multiplier < 256; multiplier++)
                 for (int addend = 0; addend < 256; addend++)
@@ -88,12 +97,12 @@ public static class MetadataRecovery
                         if (b == 0 || (b >= 0x20 && b < 0x7F)) ok++;
                     }
                     if (ok < 20) continue;
-                    double s = Score(cipher);
-                    if (s > bestScore) { bestScore = s; best = cipher; }
+                    var s = Score(cipher);
+                    if (s.Text > bestScore.Text || (s.Text == bestScore.Text && s.Word > bestScore.Word)) { bestScore = s; best = cipher; }
                 }
         }
-        score = bestScore;
-        return bestScore >= 0.9 ? best : null;
+        score = bestScore.Text;
+        return bestScore.Text >= 0.9 ? best : null;
     }
 
     private sealed record Kind(string Name, int Rec, int TokenOffset, uint Top, int MinRun);
@@ -274,7 +283,8 @@ public static class MetadataRecovery
         }
         else report.Add("the tables between fields and types do not add up; interface and generic information is incomplete");
 
-        DeriveImages(metadataBytes, tables, types.End, typeRecords.Length, report);
+        int imageCount = DeriveImages(metadataBytes, tables, types.End, typeRecords.Length, report);
+        DeriveTail(metadataBytes, tables, imageCount, report);
 
         progress?.Report("Decrypting strings...");
         int heapEnd = firstPlain;
@@ -390,7 +400,7 @@ public static class MetadataRecovery
         report.Add($"{pdv:N0} parameter and {fdv:N0} field default values located");
     }
 
-    private static void DeriveImages(byte[] metadataBytes, (int Off, int Size)[] tables, int start, int typeCount, MetadataRecoveryReport report)
+    private static int DeriveImages(byte[] metadataBytes, (int Off, int Size)[] tables, int start, int typeCount, MetadataRecoveryReport report)
     {
         int count = 0;
         long expect = 0;
@@ -408,12 +418,11 @@ public static class MetadataRecovery
         {
             tables[T_Images] = (start, count * 40);
             tables[T_Assemblies] = (start + count * 40, count * 64);
-            int refStart = start + count * (40 + 64);
-
-            tables[T_FieldRefs] = (refStart, 0);
             report.Add($"{count} assemblies located");
+            return count;
         }
-        else report.Add("the assembly table could not be located; types are grouped without assembly names");
+        report.Add("the assembly table could not be located; types are grouped without assembly names");
+        return 0;
     }
 
     private static int CalibrateHeapStart(byte[] metadataBytes, int guess, int heapEnd, (int Off, int Size)[] tables, MetadataRecoveryReport report)
