@@ -1,7 +1,25 @@
 # Changelog
 
-## 1.2.1 - 2026-12-14
+## Unreleased
 
+- Edit Code (asm) lets you add and remove lines. The listing has labels for the places a method jumps to, so jumps stay correct. Before, every jump was a fixed address, and adding one line sent the jumps after it to the wrong place.
+- Edited code that is longer than the method goes into a new part of the library, up to 256 instructions. Before, it was refused.
+- The code editor checks while you type, names the line of each error, and has Reset to original. Esc no longer closes it. Before, an error showed only on Apply, and Esc threw the edit away.
+- In a method with try and catch blocks, adding or removing lines can break exception handling. Edited code has been checked byte for byte on two real games, but not run on a device.
+- The assembler covers most of the instructions games use, including floating point, SIMD and vector instructions. In two real games, under 0.04% of instructions still show as raw hex, and no instruction changed when it was read and written back. Before, about 6% were raw hex, and 29% of methods had at least one such line.
+- The assembler refuses extra operands, sp and xzr in the wrong place, and register sizes an instruction does not take. Before, some of these were accepted and written as a different instruction.
+- Save Repaired global-metadata.dat writes a file with every table rebuilt. Before, nine tables were left empty and the default values were 4 bytes off, so other tools, and CPPSpy itself, saw the saved file as broken. This covers metadata versions 29 and 31.
+- Save Repaired global-metadata.dat reads the saved file back before it reports success, and names any part that could not be rebuilt.
+- Replaced strings are saved correctly in games with metadata version 35 and later. Before, the string table was written in a layout those versions do not use.
+- The patched library, the metadata files, hook files and the Frida script are written to a temporary file first and then moved, and cannot be saved over a file that is open. Before, a failed export could leave half a file.
+- The Frida script lists the hooks it had to skip and why. Before, they were left out without a note.
+- Edit > Settings (Ctrl+,) has one window with four pages: Appearance, Background, Updates and News, and Files. Before, these options were spread over the Theme menu, the Help menu and two dialogs. The Theme menu is gone.
+- The menus are shorter. Export, Assets and Analysis are menus of their own with no submenus, loading metadata is in the File menu, and Revert All Patches is in the Edit menu. The IL2CPP and Tools menus are gone.
+- Show Android Manifest shows the summary and the XML in one view, with a Save XML button. Before, these were three menu items.
+- Removed the IDA, Ghidra and rizin scripts and script.json, with their command line formats. CPPSpy does what they were for.
+- Removed the build report, the IR dump, the method dump, the pseudo C dump, the diffable dump and the dump with caller counts. Export C# Dump is still there.
+- Removed the DOT export of the control flow graph and the call graph. Both graphs still open in the app.
+- Removed Deobfuscate BeeByte / Mfuscator Metadata and the Deobfuscate button. Load global-metadata.dat does the same repair.
 - Function discovery checks known function addresses with a hash set and walks the code sections without LINQ. Before, every prologue and every bl target did a sorted-tree lookup and allocated a closure, which slowed loading of large libraries.
 - Basic block building keeps block start addresses in a hash set. Before, it used a sorted set, which made the control flow graph of large functions slower to build. The blocks are the same.
 - Finding the metadata and code registration searches the data sections with a vectorized scan and only checks the slots whose count can match. Before, every 8-byte slot was read through the address map, and on a 24 MB data section the search took about 87 ms instead of about 3 ms.
@@ -11,19 +29,9 @@
 - DXT, BC, ETC and ETC2 textures decode faster. Before, each 4x4 block was written to the picture one pixel at a time.
 - ETC and ETC2 textures decode with less memory churn. Before, every 4x4 block allocated a new array for its base colours.
 - Turning an address into a file offset or a section name is faster. Before, every lookup walked all segments and compared their type, and finding the section allocated a closure. Cross-references, the hex view and the registration search all do this many times.
-- IL2CPP > Export > Other Tools has Export Binary Ninja Script (names, types, strings)..., which writes il2cpp_names_binja.py with the same names, prototypes and string-literal comments as the IDA and Ghidra scripts. The dump command line takes it as the binja format. The script was not tried in Binary Ninja itself.
-- IL2CPP > Export > Reports and Dumps has Export Method Addresses (CSV)..., which writes method-addresses.csv with one row per method that has code: assembly, namespace, class, method, parameters, RVA, address and function size, sorted by RVA.
-- IL2CPP > Export > Other Tools has Export Field Offsets (JSON)..., which writes field-offsets.json with every type's assembly, namespace, name, kind, base type and instance size, and each field's type, offset and static or const flag.
 - `CppSpy.exe info <file>` prints a summary of a library and its IL2CPP metadata, and `CppSpy.exe find <file> <pattern>` lists the types, methods, fields and string literals whose names match a wildcard pattern, with method RVAs. Both were checked on test data, not on a real game.
-- IL2CPP > Export > Reports and Dumps > Export Call Map (JSON)... writes every function with its address, RVA, name, size, callers, callees and the strings it uses, for scripts and other tools. `dump --formats callmap` writes the same file. It was checked on test data, not on a real game.
 - Analysis > Copy Byte Signature copies a byte pattern for the open function that keeps working after a rebuild, because branch, call and address offsets are wildcarded and the pattern grows until it matches only once. Navigate > Find Byte Pattern... finds a pattern such as `1F 20 03 D5 ?? ?? ?? 94` in the code and opens the match. Both were checked on test data, not on a real game.
-- IL2CPP > Export > C# Code > Export Browsable HTML Dump... writes a folder of plain HTML pages to open in any browser: every assembly and namespace, each type with its fields and offsets, properties and methods with RVAs, links between types, and a search box over all types and methods. It was checked on test data, not on a real game.
-- Analysis > Export Class Diagram... saves the types of one namespace, or all of them, as a Mermaid or Graphviz DOT class diagram with base classes, interfaces, field references and members. Large diagrams stop at 250 types. It was checked on test data, not on a real game.
-- IL2CPP > Export > C# Code > Export C# Project... writes the recovered scripts as a Visual Studio or Rider solution, with one class library per IL2CPP assembly and project references between them. It was checked on test data, and an export has not been opened in an IDE yet.
-- IL2CPP > Analyze > Export Scene as JSON... writes a scene's whole GameObject tree, with transforms and every component's values, to one JSON file. The scene hierarchy's export button can save the same JSON. It was checked on test data, not on a real game's scene.
-- IL2CPP > Export > Other Tools > Export Frida Trace Script... asks for a class or namespace and writes a Frida script that logs every call to its methods with arguments and return values, indented by call depth. It hooks at most 2000 methods and has not been run in Frida yet.
-- IL2CPP > Export > Reports and Dumps > Complexity Report... opens a sortable table of every function with its size, instructions, basic blocks, cyclomatic complexity, loops, callers and callees. Double-click opens a function, and the table saves as CSV. It was checked on test data, not on a real game.
-- Tools > Export Network Endpoints... lists the URLs, websocket addresses, hostnames, IPv4 addresses and cloud API hosts found in string literals, native strings and loaded Unity assets, with where each was found and which methods use it, as a Markdown report or CSV. It was checked on test data, not on a real game.
+- The export button of a scene's object tree can save the whole tree, with transforms and every component's values, as JSON. It was checked on test data, not on a real game's scene.
 
 ## 1.2.0 - 2026-12-13
 
