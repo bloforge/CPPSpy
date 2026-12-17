@@ -8,12 +8,22 @@ public static class LiteralPatcher
     public static Result<byte[]> Apply(byte[] metadata, IReadOnlyDictionary<int, string> edits)
     {
         if (metadata.Length < 24) return Result<byte[]>.Fail("metadata file is too small");
+        int version = BinaryPrimitives.ReadInt32LittleEndian(metadata.AsSpan(4));
         int tableOffset = BinaryPrimitives.ReadInt32LittleEndian(metadata.AsSpan(8));
         int tableSize = BinaryPrimitives.ReadInt32LittleEndian(metadata.AsSpan(12));
-        int dataOffset = BinaryPrimitives.ReadInt32LittleEndian(metadata.AsSpan(16));
-        if (tableOffset < 0 || tableSize < 0 || (long)tableOffset + tableSize > metadata.Length || dataOffset < 0 || dataOffset > metadata.Length)
+        int dataHeader = version >= 38 ? 20 : 16;
+        int dataOffset = BinaryPrimitives.ReadInt32LittleEndian(metadata.AsSpan(dataHeader));
+        int dataSize = BinaryPrimitives.ReadInt32LittleEndian(metadata.AsSpan(dataHeader + 4));
+        if (tableOffset < 0 || tableSize < 0 || (long)tableOffset + tableSize > metadata.Length || dataOffset < 0 || dataSize < 0 || (long)dataOffset + dataSize > metadata.Length)
             return Result<byte[]>.Fail("string literal table lies outside the metadata file");
+        if (edits.Count == 0) return Result<byte[]>.Ok((byte[])metadata.Clone());
+        return version >= 35
+            ? ApplyOffsetTable(metadata, edits, tableOffset, tableSize, dataHeader, dataOffset, dataSize)
+            : ApplyLengthTable(metadata, edits, tableOffset, tableSize, dataOffset);
+    }
 
+    private static Result<byte[]> ApplyLengthTable(byte[] metadata, IReadOnlyDictionary<int, string> edits, int tableOffset, int tableSize, int dataOffset)
+    {
         var tail = new List<byte>();
         var output = (byte[])metadata.Clone();
         foreach (var (index, text) in edits.OrderBy(edit => edit.Key))
@@ -28,5 +38,42 @@ public static class LiteralPatcher
             tail.AddRange(bytes);
         }
         return Result<byte[]>.Ok(tail.Count == 0 ? output : output.Concat(tail).ToArray());
+    }
+
+    private static Result<byte[]> ApplyOffsetTable(byte[] metadata, IReadOnlyDictionary<int, string> edits, int tableOffset, int tableSize, int dataHeader, int dataOffset, int dataSize)
+    {
+        int count = tableSize / 4;
+        if (edits.Keys.Any(index => index < 0 || index >= count)) return Result<byte[]>.Fail($"string literal #{edits.Keys.Where(index => index < 0 || index >= count).Min()} does not exist");
+        var indices = Enumerable.Range(0, count).Select(i => BinaryPrimitives.ReadInt32LittleEndian(metadata.AsSpan(tableOffset + i * 4))).ToArray();
+        var lengths = StringLiteralLengths.WithLengths(indices, dataSize);
+        var texts = new byte[count][];
+        for (int i = 0; i < count; i++)
+        {
+            if (edits.TryGetValue(i, out var text)) texts[i] = Encoding.UTF8.GetBytes(text);
+            else
+            {
+                var literal = lengths[i];
+                long start = (long)dataOffset + literal.DataIndex;
+                texts[i] = literal.Length == 0 || start < 0 || start + literal.Length > metadata.Length ? Array.Empty<byte>() : metadata.AsSpan((int)start, (int)literal.Length).ToArray();
+            }
+        }
+
+        int sectionOffset = (metadata.Length + 3) & ~3;
+        long total = texts.Sum(text => (long)text.Length);
+        if (sectionOffset + total > int.MaxValue) return Result<byte[]>.Fail("metadata file is too large to extend");
+        var output = new byte[sectionOffset + total];
+        metadata.CopyTo(output, 0);
+        BinaryPrimitives.WriteInt32LittleEndian(output.AsSpan(dataHeader), sectionOffset);
+        BinaryPrimitives.WriteInt32LittleEndian(output.AsSpan(dataHeader + 4), (int)total);
+
+        int cursor = 0;
+        for (int i = 0; i < count; i++)
+        {
+            int start = texts[i].Length == 0 ? (int)total : cursor;
+            BinaryPrimitives.WriteInt32LittleEndian(output.AsSpan(tableOffset + i * 4), start);
+            texts[i].CopyTo(output, sectionOffset + cursor);
+            cursor += texts[i].Length;
+        }
+        return Result<byte[]>.Ok(output);
     }
 }
