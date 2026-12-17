@@ -1,7 +1,8 @@
 # Announcements
 
-## 2026-12-13
+## 2026-12-17
 
-CPPSpy 1.2.0 is out: https://github.com/bloforge/CPPSpy/releases/tag/v1.2.0
-Opens games built with Unity 6.6 (metadata version 108) with names, the C# view and all exports.
-Nested types and enums in newer Unity 6 games are read correctly.
+CPPSpy 1.3.0 is out: https://github.com/bloforge/CPPSpy/releases/tag/v1.3.0
+Edit Code (asm) lets you add and remove lines, and jumps stay correct.
+Save Repaired global-metadata.dat now writes a complete file for metadata versions 29 and 31.
+Settings is one window (Ctrl+,), the menus are shorter, and exports for other tools such as Ghidra and IDA are gone.
