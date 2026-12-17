@@ -230,7 +230,7 @@ public static partial class MetadataRecovery
             }
             if (count > litCount) { litCount = count; litTable = tableStart; litBytes = expect; }
         }
-        if (litCount < 16) return Result<(byte[], MetadataRecoveryReport)>.Fail("string literal table not found; the metadata is damaged in an unknown way");
+        if (litCount < 16) return Result<(byte[], MetadataRecoveryReport)>.Fail("string literal table not found; only metadata versions 29 and 31 can be repaired");
         int litStart = litTable + litCount * 8;
         int heapGuess = Align8(litStart + litBytes);
         report.Add($"string literal table at 0x{litTable:X} ({litCount:N0} literals, {litBytes:N0} bytes of text)");
