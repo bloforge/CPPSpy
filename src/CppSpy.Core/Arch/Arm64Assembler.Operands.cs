@@ -21,7 +21,7 @@ public static partial class Arm64Assembler
         "fmov" or "fneg" or "fabs" or "fsqrt" or "frintn" or "frintp" or "frintm" or "frintz" or "frinta" or "frintx" or "frinti" => (2, 2),
         "fcvt" or "fcmp" or "fcmpe" or "scvtf" or "ucvtf" or "fcvtzs" or "fcvtzu" or "fcvtms" or "fcvtmu" or "fcvtps" or "fcvtpu" or "fcvtns" or "fcvtnu" or "fcvtas" or "fcvtau" => (2, 2),
         "tbz" or "tbnz" or "madd" or "msub" or "csel" or "csinc" or "csinv" or "csneg" or "fccmp" or "fccmpe" or "fcsel" or "fmadd" or "fmsub" or "fnmadd" or "fnmsub" => (3, 4),
-        "movz" or "movk" or "movn" or "mvn" or "neg" or "cmp" or "cmn" or "tst" or "movi" or "mvni" or "faddp" => (2, 3),
+        "movz" or "movk" or "movn" or "mvn" or "neg" or "negs" or "umov" or "cmp" or "cmn" or "tst" or "movi" or "mvni" or "faddp" => (2, 3),
         "add" or "sub" or "adds" or "subs" or "and" or "orr" or "eor" or "ands" or "bic" or "bics" or "orn" or "eon" => (3, 4),
         "mul" or "udiv" or "sdiv" or "lsl" or "lsr" or "asr" or "ror" or "cinc" or "cinv" or "cneg" or "fadd" or "fsub" or "fmul" or "fdiv" or "fnmul" or "fmax" or "fmin" or "fmaxnm" or "fminnm" or "fabd" or "mneg" or "smull" or "umull" or "smulh" or "umulh" => (3, 3),
         "ubfx" or "sbfx" or "bfi" or "bfxil" or "ubfiz" or "sbfiz" or "extr" or "ccmp" or "ccmn" or "smaddl" or "umaddl" or "smsubl" or "umsubl" or "ext" => (4, 4),

@@ -45,6 +45,7 @@ public static partial class Arm64Assembler
         string rest = space < 0 ? "" : line[(space + 1)..].Trim();
         var operands = SplitOperands(rest);
         RequireOperandCount(mnemonic, operands);
+        if (SimdEncoding(mnemonic, operands) is { } simdWord) return simdWord;
 
         switch (mnemonic)
         {
@@ -88,7 +89,7 @@ public static partial class Arm64Assembler
                 }
             case "mov" when operands.Count == 2 && IsImm(operands[1]):
                 return MovImmediate(Reg(operands[0]), ParseImm(operands[1]));
-            case "mov" when operands.Count == 2 && !IsVectorOperand(operands[0]):
+            case "mov" when operands.Count == 2 && !IsVectorOperand(operands[0]) && !IsVectorOperand(operands[1]):
                 {
                     var moveDestination = Reg(operands[0]); var moveSource = Reg(operands[1]);
                     if (moveDestination.IsSp || moveSource.IsSp) return AddSubImm(moveDestination, moveSource, 0, 0, sub: false, setFlags: false);
@@ -198,13 +199,13 @@ public static partial class Arm64Assembler
                     if (!widened.Wide || narrow.Wide) throw new AsmException("sxtw takes an x register and a w register");
                     return Bitfield(0x13000000u, widened, narrow, 0, 31);
                 }
-            case "neg":
+            case "neg" or "negs":
                 {
                     Need(operands, 2);
                     var negated = Reg(operands[0]);
                     var negatedSource = Reg(operands[1]);
                     RequireSameWidth(negated, negatedSource);
-                    return AddSubReg(negated, new Register(31, negated.Wide, false), negatedSource, operands.Count > 2 ? operands[2] : null, sub: true, setFlags: false);
+                    return AddSubReg(negated, new Register(31, negated.Wide, false), negatedSource, operands.Count > 2 ? operands[2] : null, sub: true, setFlags: mnemonic == "negs");
                 }
             case "mvn":
                 {
@@ -237,7 +238,6 @@ public static partial class Arm64Assembler
         if (BitEncoding(mnemonic, operands) is { } bitWord) return bitWord;
         if (MultiplyEncoding(mnemonic, operands) is { } multiplyWord) return multiplyWord;
         if (SystemEncoding(mnemonic, operands) is { } systemWord) return systemWord;
-        if (SimdEncoding(mnemonic, operands) is { } simdWord) return simdWord;
         throw new AsmException($"unsupported instruction '{mnemonic}'");
     }
 

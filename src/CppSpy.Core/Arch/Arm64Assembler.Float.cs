@@ -81,12 +81,15 @@ public static partial class Arm64Assembler
             : sign | 0x1E270000u | ftype | general.Num << 5 | fp.Num;
     }
 
-    private static uint FloatMoveImmediate(FpRegister destination, string text)
+    private static uint FloatMoveImmediate(FpRegister destination, string text) =>
+        0x1E201000u | ScalarType(destination) << 22 | FloatImmediateByte(text) << 13 | destination.Num;
+
+    private static uint FloatImmediateByte(string text)
     {
         if (!double.TryParse(text.TrimStart('#'), NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
             throw new AsmException($"fmov immediate {text} is not a number");
         for (uint imm8 = 0; imm8 < 256; imm8++)
-            if (ExpandFloatImmediate(imm8) == value) return 0x1E201000u | ScalarType(destination) << 22 | imm8 << 13 | destination.Num;
+            if (ExpandFloatImmediate(imm8) == value) return imm8;
         throw new AsmException($"fmov immediate {text} cannot be encoded; use a value with few significant bits such as 1.0, 1.5, 2.0 or -0.125");
     }
 

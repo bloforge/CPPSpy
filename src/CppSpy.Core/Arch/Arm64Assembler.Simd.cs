@@ -8,13 +8,23 @@ public static partial class Arm64Assembler
     {
         switch (mnemonic)
         {
-            case "mov" when operands.Count == 2 && IsVectorOperand(operands[0]): return VectorMove(operands);
-            case "movi": return VectorMoveImmediate(operands);
+            case "movi" or "mvni": return VectorMoveImmediate(mnemonic, operands);
             case "dup": return VectorDuplicate(operands);
             case "ins": return VectorInsert(operands);
             case "faddp": return VectorPairwiseAdd(operands);
-            default: return null;
+            case "umov": return VectorToGeneral(operands);
+            case "mov" when operands.Count == 2 && IsVectorOperand(operands[0]): return VectorMove(operands);
+            case "mov" when operands.Count == 2 && operands.Any(IsVectorOperand) && IsVectorOperand(operands[1]) && !IsVectorOperand(operands[0]):
+                return IsGeneralOperand(operands[0]) ? VectorToGeneral(operands) : ScalarDuplicate(operands);
         }
+        if (!operands.Any(IsVectorOperand)) return null;
+        return VectorEncoding(mnemonic, operands);
+    }
+
+    private static bool IsGeneralOperand(string text)
+    {
+        string value = text.Trim().ToLowerInvariant();
+        return value.Length > 1 && value[0] is 'x' or 'w';
     }
 
     private static bool IsVectorOperand(string text)
@@ -61,45 +71,78 @@ public static partial class Arm64Assembler
         return 0x0EA01C00u | quad << 30 | source.Num << 16 | source.Num << 5 | destination.Num;
     }
 
-    private static uint VectorMoveImmediate(List<string> operands)
+    private static uint VectorMoveImmediate(string mnemonic, List<string> operands)
     {
-        if (operands.Count is < 2 or > 3) throw new AsmException("movi takes a vector, an immediate and an optional lsl");
-        var destination = VectorOperand(operands[0]);
-        uint quad = Arrangement(destination.Suffix, out _, out _);
+        if (operands.Count is < 2 or > 3) throw new AsmException($"{mnemonic} takes a register, an immediate and an optional shift");
+        bool inverted = mnemonic == "mvni";
+        uint quad, number, sizeSuffixCode;
+        string suffix;
+        if (!IsVectorOperand(operands[0]))
+        {
+            var scalar = Scalar(operands[0]);
+            if (inverted || scalar.Kind != 'd') throw new AsmException($"{mnemonic} takes a vector register such as v0.16b, got {operands[0]}");
+            (suffix, quad, number) = ("1d", 0u, scalar.Num);
+        }
+        else
+        {
+            var destination = VectorOperand(operands[0]);
+            suffix = destination.Suffix;
+            quad = Arrangement(suffix, out _, out _);
+            number = destination.Num;
+        }
+        sizeSuffixCode = 0;
         long value = ParseImm(operands[1]);
-        long shift = operands.Count == 3 ? ParseShiftAmount(operands[2], "lsl") : 0;
-        uint op = 0, cmode;
-        ulong bits = (ulong)value;
+        string shiftName = "lsl";
+        long shift = 0;
+        if (operands.Count == 3)
+        {
+            string text = operands[2].Trim().ToLowerInvariant();
+            shiftName = new string(text.TakeWhile(char.IsLetter).ToArray());
+            if (shiftName is not ("lsl" or "msl")) throw new AsmException($"{mnemonic} takes lsl or msl, got {operands[2]}");
+            shift = ParseImm(text[shiftName.Length..]);
+        }
+        bool msl = shiftName == "msl";
+        uint op, cmode;
         uint imm8;
-        switch (destination.Suffix)
+        switch (suffix)
         {
             case "2d" or "1d":
-                if (shift != 0) throw new AsmException("movi .2d takes no shift");
-                imm8 = ByteMask(bits);
+                if (inverted || shift != 0) throw new AsmException($"{mnemonic} .{suffix} takes no shift");
+                imm8 = ByteMask((ulong)value);
                 op = 1;
                 cmode = 0xEu;
-                if (destination.Suffix == "1d" && quad == 1) throw new AsmException("movi .1d needs a d register width");
                 break;
             case "2s" or "4s":
-                if (shift is not (0 or 8 or 16 or 24)) throw new AsmException($"movi .{destination.Suffix} takes lsl #0, #8, #16 or #24");
-                if (value is < 0 or > 0xFF) throw new AsmException($"movi immediate {value} must be 0..255");
+                if (msl)
+                {
+                    if (shift is not (8 or 16)) throw new AsmException("msl takes #8 or #16");
+                    cmode = 0xCu | (shift == 16 ? 1u : 0u);
+                }
+                else
+                {
+                    if (shift is not (0 or 8 or 16 or 24)) throw new AsmException($"{mnemonic} .{suffix} takes lsl #0, #8, #16 or #24");
+                    cmode = (uint)shift / 8 << 1;
+                }
+                if (value is < 0 or > 0xFF) throw new AsmException($"{mnemonic} immediate {value} must be 0..255");
                 imm8 = (uint)value;
-                cmode = (uint)shift / 8 << 1;
+                op = inverted ? 1u : 0u;
                 break;
             case "4h" or "8h":
-                if (shift is not (0 or 8)) throw new AsmException($"movi .{destination.Suffix} takes lsl #0 or #8");
-                if (value is < 0 or > 0xFF) throw new AsmException($"movi immediate {value} must be 0..255");
+                if (msl || shift is not (0 or 8)) throw new AsmException($"{mnemonic} .{suffix} takes lsl #0 or #8");
+                if (value is < 0 or > 0xFF) throw new AsmException($"{mnemonic} immediate {value} must be 0..255");
                 imm8 = (uint)value;
                 cmode = 0x8u | (uint)shift / 8 << 1;
+                op = inverted ? 1u : 0u;
                 break;
             default:
-                if (shift != 0) throw new AsmException($"movi .{destination.Suffix} takes no shift");
-                if (value is < 0 or > 0xFF) throw new AsmException($"movi immediate {value} must be 0..255");
+                if (inverted || shift != 0 || msl) throw new AsmException($"{mnemonic} .{suffix} takes no shift");
+                if (value is < 0 or > 0xFF) throw new AsmException($"{mnemonic} immediate {value} must be 0..255");
                 imm8 = (uint)value;
                 cmode = 0xEu;
+                op = 0;
                 break;
         }
-        return 0x0F000400u | quad << 30 | op << 29 | (imm8 >> 5) << 16 | cmode << 12 | (imm8 & 0x1F) << 5 | destination.Num;
+        return 0x0F000400u | quad << 30 | op << 29 | (imm8 >> 5) << 16 | cmode << 12 | (imm8 & 0x1F) << 5 | number;
     }
 
     private static uint ByteMask(ulong bits)

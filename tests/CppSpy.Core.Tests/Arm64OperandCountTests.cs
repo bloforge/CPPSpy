@@ -11,7 +11,7 @@ public class Arm64OperandCountTests
         { "mul x30, x1, sp, v4.s[1]", "mul expects 3 operand(s), got 4" },
         { "cset wzr, eq, h3", "cset expects 2 operand(s), got 3" },
         { "movk w30, #12, lsl #16, v0.4s", "movk expects 2 to 3 operands, got 4" },
-        { "orr x30, x1, #4095, v2.2d", "orr with an immediate takes 3 operands, got 4" },
+        { "orr x30, x1, #4095, v2.2d", "orr takes 3 operands, got 4" },
         { "udiv x0, x1", "udiv expects 3 operand(s), got 2" },
         { "mvn x0", "mvn expects 2 to 3 operands, got 1" },
         { "tst w0, #1, w2", "tst with an immediate takes 2 operands, got 3" },

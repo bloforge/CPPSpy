@@ -72,7 +72,6 @@ public class Arm64SimdTests
     [InlineData("movi v0.2s, #1, lsl #4")]
     [InlineData("movi v0.4h, #1, lsl #16")]
     [InlineData("movi v0.2d, #0, lsl #8")]
-    [InlineData("movi d0, #0")]
     [InlineData("dup v0.2d, w0")]
     [InlineData("dup v0.4s, x0")]
     [InlineData("dup v0.2s, v1.s[4]")]
