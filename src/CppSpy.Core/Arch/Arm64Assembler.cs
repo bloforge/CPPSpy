@@ -227,6 +227,7 @@ public static partial class Arm64Assembler
         }
         if (FloatEncoding(mnemonic, operands) is { } floatWord) return floatWord;
         if (BitEncoding(mnemonic, operands) is { } bitWord) return bitWord;
+        if (MultiplyEncoding(mnemonic, operands) is { } multiplyWord) return multiplyWord;
         throw new AsmException($"unsupported instruction '{mnemonic}'");
     }
 
