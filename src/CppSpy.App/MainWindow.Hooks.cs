@@ -245,7 +245,7 @@ public partial class MainWindow
         }
         if (_ws.Image.ReadAt(method.Address, length) is not { } memory) return;
         string text = Arm64Body.Listing(memory.Span, method.Address);
-        string hint = $"up to {length / 4} instruction(s). Branch targets are absolute addresses. .inst 0x<hex> writes a raw word. End with ret or a branch.";
+        string hint = $"up to {length / 4} instruction(s) in place. Longer code is placed in new space, up to {HookCave.SlotSize / 4} instructions. Labels work as name: on their own line, and // starts a comment. .inst 0x<hex> writes a raw word.";
         while (true)
         {
             var edited = MultilineDialog.Ask(this, "Edit code", $"Arm64 code for {method.Name}:", text, hint);
@@ -253,8 +253,16 @@ public partial class MainWindow
             text = edited;
             var assembled = Arm64Body.Assemble(text, method.Address);
             if (!assembled.IsOk) { hint = assembled.Error!; continue; }
-            if (assembled.Value!.Length > length) { hint = $"the code is {assembled.Value.Length} bytes; {method.Name} has {length}"; continue; }
-            if (assembled.Value.Length / 4 != length / 4 && Arm64Body.HasRegisterJump(memory.Span) && MessageBox.Show(this, "This method jumps through a register (br). A jump table may point at old positions now that the number of instructions changed. Apply anyway?", "Edit code", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) continue;
+            if (assembled.Value!.Length / 4 != length / 4 && Arm64Body.HasRegisterJump(memory.Span) && MessageBox.Show(this, "This method jumps through a register (br). A jump table may point at old positions now that the number of instructions changed. Apply anyway?", "Edit code", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) continue;
+            if (assembled.Value.Length > length)
+            {
+                if (length < HookCave.EntrySize) { MessageBox.Show(this, $"{method.Name} is {length} bytes, too short for the {HookCave.EntrySize}-byte jump to new space", "Cannot edit", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+                var placed = _ws.AddCustomHook(method.Address, method.Name, text, "", replace: true);
+                if (!placed.IsOk) { hint = placed.Error!; continue; }
+                Sidebar.RefreshHooks();
+                AfterPatch($"edited {method.Name}, code placed in new space");
+                return;
+            }
             var plan = new HookPlan(method.Name, $"edited, {assembled.Value.Length / 4} instruction(s)", method.Address,
                 new() { (method.Address, Arm64Body.Pad(assembled.Value, length)) }, "", text);
             CommitHook(HookKind.Code, plan, $"edited {method.Name}");

@@ -23,6 +23,7 @@ public static class HookCave
     public static Result<CustomHookBuild> Build(BinaryImage image, CustomHook hook)
     {
         if (ArchGate.Refusal(image, "custom hooks") is { } refusal) return Result<CustomHookBuild>.Fail(refusal);
+        if (hook.Replace) return BuildReplacement(image, hook);
         ulong slotAddress = SlotAddress(image, hook.Slot);
         var trampoline = Relocate(hook.Original, hook.Method, slotAddress);
         if (!trampoline.IsOk) return Result<CustomHookBuild>.Fail(trampoline.Error!);
@@ -40,6 +41,25 @@ public static class HookCave
         trampoline.Value.CopyTo(slot, 0);
         code.Value.CopyTo(slot, (int)TrampolineSize);
         return Result<CustomHookBuild>.Ok(new CustomHookBuild(AbsoluteJump(codeAddress, link: false), slot));
+    }
+
+    private static Result<CustomHookBuild> BuildReplacement(BinaryImage image, CustomHook hook)
+    {
+        ulong slotAddress = SlotAddress(image, hook.Slot);
+        var code = Arm64Body.Assemble(hook.Text, slotAddress);
+        if (!code.IsOk) return Result<CustomHookBuild>.Fail(code.Error!);
+        if ((ulong)code.Value!.Length > SlotSize) return Result<CustomHookBuild>.Fail($"edited code is too long ({code.Value.Length} bytes, limit {SlotSize} bytes or {SlotSize / 4} instructions)");
+        if (!EndsInJump(code.Value)) return Result<CustomHookBuild>.Fail("edited code must end with ret, br or b, or it runs into the next code");
+        var slot = new byte[SlotSize];
+        code.Value.CopyTo(slot, 0);
+        return Result<CustomHookBuild>.Ok(new CustomHookBuild(AbsoluteJump(slotAddress, link: false), slot));
+    }
+
+    private static bool EndsInJump(byte[] code)
+    {
+        if (code.Length < 4) return false;
+        uint last = BinaryPrimitives.ReadUInt32LittleEndian(code.AsSpan(code.Length - 4));
+        return A64.IsRet(last) || A64.IsBr(last) || A64.IsB(last);
     }
 
     public static Result<byte[]> Extend(BinaryImage image, byte[] raw, IReadOnlyList<CustomHook> hooks)

@@ -519,15 +519,15 @@ public sealed class Workspace : IDisposable
         return Result<HookRecord>.Ok(record);
     }
 
-    public Result<HookRecord> AddCustomHook(ulong method, string name, string text, string key = "")
+    public Result<HookRecord> AddCustomHook(ulong method, string name, string text, string key = "", bool replace = false)
     {
         if (Image.ReadAt(method, HookCave.EntrySize) is not { Length: HookCave.EntrySize } original) return Result<HookRecord>.Fail($"0x{method:X} is not mapped in the file");
         var customs = CustomHooks();
         int slot = Enumerable.Range(0, customs.Count + 1).First(index => customs.All(h => h.Slot != index));
-        var hook = new CustomHook(slot, method, name, text, original.ToArray());
+        var hook = new CustomHook(slot, method, name, text, original.ToArray(), replace);
         var built = HookCave.Build(Image, hook);
         if (!built.IsOk) return Result<HookRecord>.Fail(built.Error!);
-        var applied = ApplyHook(HookKind.Custom, name, "custom asm", method, new[] { (method, built.Value!.Entry) }, key, text);
+        var applied = ApplyHook(HookKind.Custom, name, replace ? "edited code in new space" : "custom asm", method, new[] { (method, built.Value!.Entry) }, key, text);
         if (!applied.IsOk) return applied;
         customs.Add(hook);
         SaveCustomHooks(customs);
