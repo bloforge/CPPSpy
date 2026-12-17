@@ -132,42 +132,6 @@
         </Setter>
     </Style>
 
-    <Style x:Key="PanelPrimaryButton" TargetType="Button" BasedOn="{StaticResource PanelButton}">
-        <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
-        <Setter Property="Background" Value="{DynamicResource ThemeAccentBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" CornerRadius="3" Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-                        <Border x:Name="Shade" CornerRadius="2" Background="{DynamicResource ThemeOverlayBrush}">
-                            <ContentPresenter Margin="{TemplateBinding Padding}"
-                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                              RecognizesAccessKey="True"/>
-                        </Border>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Shade" Property="Background" Value="{DynamicResource ThemeControlHoverBrush}"/>
-                        </Trigger>
-                        <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Shade" Property="Background" Value="{DynamicResource ThemeControlPressedBrush}"/>
-                        </Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ThemeTextBrush}"/>
-                            <Setter TargetName="Bd" Property="BorderThickness" Value="2"/>
-                        </Trigger>
-                        <Trigger Property="IsEnabled" Value="False">
-                            <Setter Property="Opacity" Value="0.5"/>
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
     <Style x:Key="PanelSwitch" TargetType="ToggleButton">
         <Setter Property="Width" Value="40"/>
         <Setter Property="Height" Value="20"/>
