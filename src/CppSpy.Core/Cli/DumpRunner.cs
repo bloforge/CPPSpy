@@ -93,9 +93,6 @@ public static class DumpRunner
             case "header":
                 WriteText(path, HeaderExporter.Write(program, workspace.Decompiler!.Environment.Model, cancellationToken));
                 break;
-            case "binja":
-                WriteText(path, Il2CppExporter.BinaryNinjaScript(workspace.Image, workspace.Decompiler?.Environment.Model));
-                break;
             case "rizin":
                 WriteText(path, RadareScriptExporter.Build(workspace.Image));
                 break;

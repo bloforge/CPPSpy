@@ -2,7 +2,7 @@ namespace CppSpy.Core.Cli;
 
 internal static class DumpFormats
 {
-    public static readonly IReadOnlyList<string> All = ["cs", "json", "header", "binja", "rizin", "dlls", "strings", "report", "callmap"];
+    public static readonly IReadOnlyList<string> All = ["cs", "json", "header", "rizin", "dlls", "strings", "report", "callmap"];
 
     public static readonly IReadOnlyList<string> Default = ["cs", "json", "header", "rizin", "strings"];
 
@@ -11,7 +11,6 @@ internal static class DumpFormats
         "cs" => "dump.cs",
         "json" => "script.json",
         "header" => "il2cpp.h",
-        "binja" => "il2cpp_names_binja.py",
         "rizin" => "il2cpp_names_rizin.r2",
         "dlls" => "dlls",
         "strings" => "string-literals.csv",
