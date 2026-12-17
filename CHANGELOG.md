@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 - 2026-12-17
 
 - Edit Code (asm) lets you add and remove lines. The listing has labels for the places a method jumps to, so jumps stay correct. Before, every jump was a fixed address, and adding one line sent the jumps after it to the wrong place.
 - Edited code that is longer than the method goes into a new part of the library, up to 256 instructions. Before, it was refused.
