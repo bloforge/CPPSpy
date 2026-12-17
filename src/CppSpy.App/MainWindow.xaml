@@ -125,11 +125,6 @@
                         <MenuItem Command="{x:Static local:AppCommands.MatchBuild}"/>
                         <MenuItem Command="{x:Static local:AppCommands.CompareBuilds}"/>
                         <MenuItem Command="{x:Static local:AppCommands.TypeHierarchy}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.BrowseUnityAssets}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.BrowseScenes}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.FindInAssets}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.StringsInAssets}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.SizeAndDuplicates}"/>
                     </MenuItem>
                     <MenuItem Header="_Export">
                         <MenuItem Header="_C# Code">
@@ -145,6 +140,14 @@
                         <MenuItem Command="{x:Static local:AppCommands.ExportHeader}"/>
                         <MenuItem Command="{x:Static local:AppCommands.ExportStringLiterals}"/>
                     </MenuItem>
+                </MenuItem>
+                <MenuItem Header="A_ssets">
+                    <MenuItem Command="{x:Static local:AppCommands.BrowseUnityAssets}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.BrowseScenes}"/>
+                    <Separator/>
+                    <MenuItem Command="{x:Static local:AppCommands.FindInAssets}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.StringsInAssets}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.SizeAndDuplicates}"/>
                 </MenuItem>
                 <MenuItem Header="Ho_oks">
                     <MenuItem Command="{x:Static local:AppCommands.ShowHooks}"/>
