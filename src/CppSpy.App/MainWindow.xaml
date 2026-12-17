@@ -84,7 +84,7 @@
                     <MenuItem Command="{x:Static local:AppCommands.Undo}"/>
                     <MenuItem Command="{x:Static local:AppCommands.Redo}"/>
                     <Separator/>
-                    <MenuItem Command="{x:Static local:AppCommands.Settings}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.Settings}" InputGestureText="Ctrl+,"/>
                 </MenuItem>
                 <MenuItem Header="_View">
                     <MenuItem Command="{x:Static local:AppCommands.Back}"/>
@@ -99,7 +99,7 @@
                     </MenuItem>
                     <MenuItem Header="_Panels">
                         <MenuItem Command="{x:Static local:AppCommands.Symbols}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.Console}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.Console}" InputGestureText="Ctrl+`"/>
                         <MenuItem x:Name="XRefMenu" Header="Cross-references Panel" IsCheckable="True" IsChecked="True" Click="OnToggleXRefs"/>
                     </MenuItem>
                 </MenuItem>
