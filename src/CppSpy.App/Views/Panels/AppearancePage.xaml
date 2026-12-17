@@ -24,7 +24,7 @@
                                         Width="76" Padding="4" Margin="0,0,8,0">
                                     <StackPanel>
                                         <Grid Width="68" Height="38">
-                                            <Border Background="#FFF4F6F7FA" CornerRadius="2"/>
+                                            <Border Background="#FFF4F6FA" CornerRadius="2"/>
                                             <Border Background="#FF1A1D22" CornerRadius="2" HorizontalAlignment="Right" Width="34"/>
                                         </Grid>
                                         <TextBlock Text="System" FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0"/>
@@ -33,7 +33,7 @@
                                 <Button x:Name="ModeLight" Tag="Light" Style="{StaticResource PanelButton}" Click="OnModeClick"
                                         Width="76" Padding="4" Margin="0,0,8,0">
                                     <StackPanel>
-                                        <Border Width="68" Height="38" Background="#FFF4F6F7FA" CornerRadius="2"/>
+                                        <Border Width="68" Height="38" Background="#FFF4F6FA" CornerRadius="2"/>
                                         <TextBlock Text="Light" FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0"/>
                                     </StackPanel>
                                 </Button>
