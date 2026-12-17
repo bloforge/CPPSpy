@@ -82,10 +82,10 @@ public partial class MainWindow
 
         var workspace = _ws;
         using var cancel = new CancellationTokenSource();
-        _irDumpCancel = cancel;
+        _busyCancel = cancel;
         CancelBusy.Visibility = Visibility.Visible;
         SetBusy(true, "indexing field reads and writes...");
-        var progress = new Progress<string>(status => { if (_irDumpCancel == cancel) StatusState.Text = status; });
+        var progress = new Progress<string>(status => { if (_busyCancel == cancel) StatusState.Text = status; });
         try
         {
             var usages = await Task.Run(() =>
@@ -107,7 +107,7 @@ public partial class MainWindow
         }
         finally
         {
-            _irDumpCancel = null;
+            _busyCancel = null;
             CancelBusy.Visibility = Visibility.Collapsed;
             CommandManager.InvalidateRequerySuggested();
         }

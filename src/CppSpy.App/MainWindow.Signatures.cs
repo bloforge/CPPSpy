@@ -41,7 +41,7 @@ public partial class MainWindow
         if (text is null) return;
         var pattern = BytePattern.Parse(text).Unwrap();
         using var cancel = new CancellationTokenSource();
-        _irDumpCancel = cancel;
+        _busyCancel = cancel;
         CancelBusy.Visibility = Visibility.Visible;
         SetBusy(true, "finding byte pattern...");
         try
@@ -64,7 +64,7 @@ public partial class MainWindow
         }
         finally
         {
-            _irDumpCancel = null;
+            _busyCancel = null;
             CancelBusy.Visibility = Visibility.Collapsed;
             CommandManager.InvalidateRequerySuggested();
         }

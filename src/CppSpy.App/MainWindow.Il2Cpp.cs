@@ -307,7 +307,7 @@ public partial class MainWindow
         SetBusy(true, "Scanning for anti-cheat checks...");
         var progress = new Progress<string>(status => { if (workspace == _ws) StatusState.Text = status; });
         using var cancel = new CancellationTokenSource();
-        _irDumpCancel = cancel;
+        _busyCancel = cancel;
         CancelBusy.Visibility = Visibility.Visible;
         try
         {
@@ -328,7 +328,7 @@ public partial class MainWindow
         }
         finally
         {
-            _irDumpCancel = null;
+            _busyCancel = null;
             CancelBusy.Visibility = Visibility.Collapsed;
         }
     }
@@ -415,10 +415,10 @@ public partial class MainWindow
         if (dialog.ShowDialog(this) != true) return;
         string folder = dialog.FolderName;
         using var cancel = new CancellationTokenSource();
-        _irDumpCancel = cancel;
+        _busyCancel = cancel;
         CancelBusy.Visibility = Visibility.Visible;
         SetBusy(true, "exporting normal DLLs...");
-        var progress = new Progress<string>(status => { if (_irDumpCancel == cancel) StatusState.Text = status; });
+        var progress = new Progress<string>(status => { if (_busyCancel == cancel) StatusState.Text = status; });
         try
         {
             var report = await Task.Run(() => DllExporter.WriteNormal(program, folder, new CSharpOptions { CallAnalysis = CallAnalysisProcessingLayer.Process(program, cancel.Token) }, progress, cancel.Token), cancel.Token);
@@ -435,7 +435,7 @@ public partial class MainWindow
         }
         finally
         {
-            _irDumpCancel = null;
+            _busyCancel = null;
             CancelBusy.Visibility = Visibility.Collapsed;
             CommandManager.InvalidateRequerySuggested();
         }
@@ -464,14 +464,14 @@ public partial class MainWindow
         }
     }
 
-    private CancellationTokenSource? _irDumpCancel;
+    private CancellationTokenSource? _busyCancel;
 
-    private void OnCancelBusy(object sender, RoutedEventArgs e) => _irDumpCancel?.Cancel();
+    private void OnCancelBusy(object sender, RoutedEventArgs e) => _busyCancel?.Cancel();
 
     internal CancellationTokenSource BeginCancellable(string state)
     {
         var cancel = new CancellationTokenSource();
-        _irDumpCancel = cancel;
+        _busyCancel = cancel;
         CancelBusy.Visibility = Visibility.Visible;
         SetBusy(true, state);
         return cancel;
@@ -479,7 +479,7 @@ public partial class MainWindow
 
     internal void EndCancellable(CancellationTokenSource cancel, string state)
     {
-        if (_irDumpCancel == cancel) _irDumpCancel = null;
+        if (_busyCancel == cancel) _busyCancel = null;
         CancelBusy.Visibility = Visibility.Collapsed;
         SetBusy(false, state);
     }

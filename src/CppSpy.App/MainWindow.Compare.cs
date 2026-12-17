@@ -24,7 +24,7 @@ public partial class MainWindow
         string name = Path.GetFileName(dialog.FileName);
         var progress = new Progress<string>(status => { if (workspace == _ws) StatusState.Text = status; });
         using var cancel = new CancellationTokenSource();
-        _irDumpCancel = cancel;
+        _busyCancel = cancel;
         CancelBusy.Visibility = Visibility.Visible;
         SetBusy(true, $"opening {name}...");
         try
@@ -56,7 +56,7 @@ public partial class MainWindow
         }
         finally
         {
-            _irDumpCancel = null;
+            _busyCancel = null;
             CancelBusy.Visibility = Visibility.Collapsed;
         }
     }

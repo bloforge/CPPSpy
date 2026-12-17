@@ -175,7 +175,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.ExportAllScripts, async () => await ExportAllScriptsAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportUnityScripts, async () => await ExportUnityScriptsAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ScanAntiCheat, async () => await ScanAntiCheatAsync(), () => _ws?.Il2Cpp is not null && _ws?.Image.IsArm64 == true);
-        Bind(AppCommands.IndexFieldAccesses, async () => await IndexFieldAccessesAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null && _ws?.Image.IsArm64 == true);
+        Bind(AppCommands.IndexFieldAccesses, async () => await IndexFieldAccessesAsync(), () => _ws?.Il2Cpp is not null && _busyCancel is null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.FindInDecompiledCode, ShowCodeSearch, () => _ws?.Il2Cpp is not null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.BrowseUnityAssets, async () => await BrowseUnityAssetsAsync(), () => _ws is not null);
         Bind(AppCommands.BrowseScenes, async () => await BrowseScenesAsync(), () => _ws is not null);
@@ -183,15 +183,15 @@ public partial class MainWindow : Window
         Bind(AppCommands.StringsInAssets, async () => await StringsInAssetsAsync(), () => _ws is not null);
         Bind(AppCommands.SizeAndDuplicates, async () => await SizeAndDuplicatesAsync(), () => _ws is not null);
         Bind(AppCommands.ShowManifest, async () => await ShowManifestAsync(), () => _ws?.ArchivePath is not null);
-        Bind(AppCommands.MatchBuild, async () => await MatchBuildAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);
-        Bind(AppCommands.CompareBuilds, async () => await CompareBuildsAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);
+        Bind(AppCommands.MatchBuild, async () => await MatchBuildAsync(), () => _ws?.Il2Cpp is not null && _busyCancel is null);
+        Bind(AppCommands.CompareBuilds, async () => await CompareBuildsAsync(), () => _ws?.Il2Cpp is not null && _busyCancel is null);
         Bind(AppCommands.TypeHierarchy, async () => await ShowTypeHierarchyAsync(CurrentHierarchyRoot()), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportHeader, async () => await ExportTextAsync("il2cpp.h", "il2cpp.h", "C header (*.h)|*.h", headerSource => HeaderExporter.Write(headerSource.Il2Cpp!, headerSource.Decompiler!.Environment.Model)), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportSecretsReport, async () => await ExportSecretsReportAsync(), () => _ws is not null);
         Bind(AppCommands.ExportStringLiterals, async () => await ExportTextAsync("string-literals.csv", "string literals", "CSV (*.csv)|*.csv|All files (*.*)|*.*", source => CppSpy.Core.Analysis.StringLiteralCsv.Build(source.Il2Cpp!, source.EnsureUsages()!)), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportDump, async () => await ExportDumpAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportDummyDlls, async () => await ExportDummyDllsAsync(), () => _ws?.Il2Cpp is not null);
-        Bind(AppCommands.ExportNormalDlls, async () => await ExportNormalDllsAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null && _ws?.Image.IsArm64 == true);
+        Bind(AppCommands.ExportNormalDlls, async () => await ExportNormalDllsAsync(), () => _ws?.Il2Cpp is not null && _busyCancel is null && _ws?.Image.IsArm64 == true);
 
         Bind(AppCommands.Console, () => ToggleConsole());
         Bind(AppCommands.RunScript, async () => await RunScriptAsync(), () => HasImage);
@@ -361,7 +361,7 @@ public partial class MainWindow : Window
     {
         _search?.Close();
         _search = null;
-        _irDumpCancel?.Cancel();
+        _busyCancel?.Cancel();
         _loadedAssets = null;
         _hierarchy = null;
         _hierarchyProgram = null;
