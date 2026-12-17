@@ -257,17 +257,35 @@ public partial class MainWindow
             return;
         }
         int length = (int)(function.Size / 4 * 4);
-        if (_ws.IsPatched(method.Address, length))
+        var existing = _ws.Hooks().FirstOrDefault(hook => hook.Target == method.Address && IsCodeEdit(hook));
+        if (existing is null && _ws.IsPatched(method.Address, length))
         {
             MessageBox.Show(this, $"{method.Name} is already hooked or patched; remove that hook first", "Cannot edit", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        if (_ws.Image.ReadAt(method.Address, length) is not { } memory) return;
-        byte[] original = memory.ToArray();
+        if (OriginalBytes(method.Address, length) is not { } original) return;
         string text = Arm64Body.Listing(original, method.Address);
+        string initial = existing?.Input ?? text;
         string hint = $"up to {length / 4} instruction(s) in place. Longer code is placed in new space, up to {HookCave.SlotSize / 4} instructions. Labels work as name: on their own line, and // starts a comment. .inst 0x<hex> writes a raw word.";
-        CodeEditorDialog.Edit(this, "Edit code", $"Arm64 code for {method.Name}:", hint, text, text,
-            edited => CheckMethodCode(method, length, original, edited), edited => ApplyMethodCode(method, length, original, edited));
+        CodeEditorDialog.Edit(this, "Edit code", $"Arm64 code for {method.Name}:", hint, initial, text,
+            edited => CheckMethodCode(method, length, original, edited), edited => ApplyMethodCode(method, length, original, edited, existing));
+    }
+
+    private bool IsCodeEdit(HookRecord hook) =>
+        hook.Kind == HookKind.Code || hook.Kind == HookKind.Custom && _ws is not null && _ws.CustomHooks().Any(custom => custom.Method == hook.Target && custom.Replace);
+
+    private byte[]? OriginalBytes(ulong address, int length)
+    {
+        if (_ws is null || _ws.Image.ReadAt(address, length) is not { } current) return null;
+        var bytes = current.ToArray();
+        if (_ws.Image.VaddrToOffset(address) is not { } start) return bytes;
+        foreach (var patch in _ws.Image.Patches)
+        {
+            long from = Math.Max(patch.Offset, (long)start), to = Math.Min(patch.Offset + patch.Original.Length, (long)start + length);
+            if (from >= to) continue;
+            Array.Copy(patch.Original, from - patch.Offset, bytes, from - (long)start, to - from);
+        }
+        return bytes;
     }
 
     private Result<string> CheckMethodCode(MethodInfo method, int length, byte[] original, string text)
@@ -285,29 +303,51 @@ public partial class MainWindow
             : Result<string>.Fail(placed.Error!);
     }
 
-    private Result<string> ApplyMethodCode(MethodInfo method, int length, byte[] original, string text)
+    private Result<string> ApplyMethodCode(MethodInfo method, int length, byte[] original, string text, HookRecord? existing)
     {
         if (_ws is null) return Result<string>.Fail("nothing is open");
         var check = CheckMethodCode(method, length, original, text);
         if (!check.IsOk) return check;
         var assembled = Arm64Body.Assemble(text, method.Address).Value!;
-        string status;
-        if (assembled.Length <= length)
+        bool restoresOriginal = assembled.Length <= length && Arm64Body.Pad(assembled, length).AsSpan().SequenceEqual(original);
+        if (restoresOriginal && existing is null) return Result<string>.Ok("no change");
+        if (existing is not null) _ws.RemoveHook(existing.Id);
+        if (restoresOriginal)
         {
-            var applied = _ws.ApplyHook(HookKind.Code, method.Name, $"edited, {assembled.Length / 4} instruction(s)", method.Address,
-                new[] { (method.Address, Arm64Body.Pad(assembled, length)) }, "", text);
-            if (!applied.IsOk) return Result<string>.Fail(applied.Error!);
-            status = $"edited {method.Name}";
+            Sidebar.RefreshHooks();
+            AfterPatch($"restored the original code of {method.Name}");
+            return Result<string>.Ok("restored");
         }
-        else
+        var placed = PlaceEdit(method, length, text, assembled);
+        if (!placed.IsOk)
         {
-            var placed = _ws.AddCustomHook(method.Address, method.Name, text, "", replace: true);
-            if (!placed.IsOk) return Result<string>.Fail(placed.Error!);
-            status = $"edited {method.Name}, code placed in new space";
+            if (existing is null) return Result<string>.Fail(placed.Error!);
+            return Result<string>.Fail(RestoreEdit(method, length, existing) is var restored && restored.IsOk
+                ? $"{placed.Error}; the earlier edit was put back"
+                : $"{placed.Error}; the earlier edit could not be put back: {restored.Error}");
         }
         Sidebar.RefreshHooks();
-        AfterPatch(status);
+        AfterPatch(assembled.Length <= length ? $"edited {method.Name}" : $"edited {method.Name}, code placed in new space");
         return Result<string>.Ok("edited");
+    }
+
+    private Result<HookRecord> PlaceEdit(MethodInfo method, int length, string text, byte[] assembled)
+    {
+        if (_ws is null) return Result<HookRecord>.Fail("nothing is open");
+        if (assembled.Length > length) return _ws.AddCustomHook(method.Address, method.Name, text, "", replace: true);
+        return _ws.ApplyHook(HookKind.Code, method.Name, $"edited, {assembled.Length / 4} instruction(s)", method.Address,
+            new[] { (method.Address, Arm64Body.Pad(assembled, length)) }, "", text);
+    }
+
+    private Result<HookRecord> RestoreEdit(MethodInfo method, int length, HookRecord previous)
+    {
+        if (_ws is null) return Result<HookRecord>.Fail("nothing is open");
+        var assembled = Arm64Body.Assemble(previous.Input, method.Address);
+        if (!assembled.IsOk) return Result<HookRecord>.Fail(assembled.Error!);
+        var restored = PlaceEdit(method, length, previous.Input, assembled.Value!);
+        if (!restored.IsOk || !previous.Disabled) return restored;
+        var off = _ws.SetHookEnabled(restored.Value!.Id, false);
+        return off.IsOk ? restored : Result<HookRecord>.Fail(off.Error!);
     }
 
     private void LockProperty(Il2CppProgram program, PropertyTag tag)
