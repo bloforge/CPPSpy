@@ -192,7 +192,6 @@ public partial class MainWindow : Window
         Bind(AppCommands.CompareBuilds, async () => await CompareBuildsAsync(), () => _ws?.Il2Cpp is not null && _irDumpCancel is null);
         Bind(AppCommands.TypeHierarchy, async () => await ShowTypeHierarchyAsync(CurrentHierarchyRoot()), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportHeader, async () => await ExportTextAsync("il2cpp.h", "il2cpp.h", "C header (*.h)|*.h", headerSource => HeaderExporter.Write(headerSource.Il2Cpp!, headerSource.Decompiler!.Environment.Model)), () => _ws?.Il2Cpp is not null);
-        Bind(AppCommands.ExportBuildReport, () => ExportBuildReport(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportSecretsReport, async () => await ExportSecretsReportAsync(), () => _ws is not null);
         Bind(AppCommands.ExportEndpoints, async () => await ExportEndpointsAsync(), () => _ws is not null);
         Bind(AppCommands.ExportStringLiterals, async () => await ExportTextAsync("string-literals.csv", "string literals", "CSV (*.csv)|*.csv|All files (*.*)|*.*", source => CppSpy.Core.Analysis.StringLiteralCsv.Build(source.Il2Cpp!, source.EnsureUsages()!)), () => _ws?.Il2Cpp is not null);
@@ -501,27 +500,6 @@ public partial class MainWindow : Window
         _settings.ExitedCleanly = true;
         _settings.Save();
         _ws?.Dispose();
-    }
-
-    private void ExportBuildReport()
-    {
-        if (_ws?.Il2Cpp is not { } program) return;
-        var dialog = new SaveFileDialog
-        {
-            Title = "Export build report",
-            Filter = "Markdown (*.md)|*.md|All files (*.*)|*.*",
-            FileName = "build-report.md",
-        };
-        if (dialog.ShowDialog(this) != true) return;
-        try
-        {
-            File.WriteAllText(dialog.FileName, CppSpy.Core.Analysis.BuildReport.Create(program, Path.GetFileName(_ws.Image.Path)));
-            StatusState.Text = $"build report saved to {PathDisplay.Mask(dialog.FileName)}";
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            StatusState.Text = $"failed to write {PathDisplay.Mask(dialog.FileName)}: {exception.Message}";
-        }
     }
 
     private void ExportPatched()

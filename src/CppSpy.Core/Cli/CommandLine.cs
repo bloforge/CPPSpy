@@ -16,7 +16,7 @@ public static class CommandLine
 
         dump options:
           --metadata <file>    global-metadata.dat, when the input has none
-          --formats <list>     comma-separated: cs,header,dlls,strings,report
+          --formats <list>     comma-separated: cs,header,dlls,strings
                                default: cs,header,strings
           --force              replace files that already exist in the folder
 

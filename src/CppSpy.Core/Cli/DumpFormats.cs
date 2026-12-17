@@ -2,7 +2,7 @@ namespace CppSpy.Core.Cli;
 
 internal static class DumpFormats
 {
-    public static readonly IReadOnlyList<string> All = ["cs", "header", "dlls", "strings", "report"];
+    public static readonly IReadOnlyList<string> All = ["cs", "header", "dlls", "strings"];
 
     public static readonly IReadOnlyList<string> Default = ["cs", "header", "strings"];
 
@@ -12,7 +12,6 @@ internal static class DumpFormats
         "header" => "il2cpp.h",
         "dlls" => "dlls",
         "strings" => "string-literals.csv",
-        "report" => "build-report.md",
         _ => throw new ArgumentOutOfRangeException(nameof(format), format, "unknown format"),
     };
 }

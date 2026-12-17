@@ -96,9 +96,6 @@ public static class DumpRunner
             case "strings":
                 WriteText(path, StringLiteralCsv.Build(program, workspace.EnsureUsages(cancellationToken)!, cancellationToken));
                 break;
-            case "report":
-                WriteText(path, BuildReport.Create(program, Path.GetFileName(input)));
-                break;
         }
     }
 
