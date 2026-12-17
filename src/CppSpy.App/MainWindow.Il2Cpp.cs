@@ -75,28 +75,36 @@ public partial class MainWindow
     }
 
     private async Task<(ApplyStats Stats, MetadataRecoveryReport Report)?> RepairAndAttachMetadataAsync(
-        Workspace workspace, byte[]? embeddedBytes, string path, string originalError, IProgress<string> progress)
+        Workspace workspace, string path, string originalError, IProgress<string> progress)
     {
-        SetBusy(true, "Repairing obfuscated metadata locally...");
+        string name = Path.GetFileName(path);
         byte[] raw;
-        if (embeddedBytes is not null) raw = embeddedBytes;
+        if (IsPackageMetadata(workspace, path)) raw = workspace.MetadataBytes!;
         else
         {
             try { raw = await File.ReadAllBytesAsync(path); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                SetBusy(false, $"failed to attach {Path.GetFileName(path)}");
+                SetBusy(false, $"failed to attach {name}");
                 MessageBox.Show(this, exception.Message, "Cannot use this metadata", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return null;
             }
         }
 
-        var recovered = await Task.Run(() => MetadataRecovery.Recover(raw));
+        if (!await Task.Run(() => MetadataRecovery.NeedsRepair(raw)))
+        {
+            SetBusy(false, $"failed to attach {name}");
+            MessageBox.Show(this, originalError, "Cannot use this metadata", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return null;
+        }
+
+        SetBusy(true, $"repairing {name}...");
+        var recovered = await Task.Run(() => MetadataRecovery.Recover(raw, progress));
         if (workspace != _ws) return null;
         if (!recovered.IsOk)
         {
-            SetBusy(false, $"failed to attach {Path.GetFileName(path)}");
-            MessageBox.Show(this, recovered.Error ?? originalError, "Cannot use this metadata", MessageBoxButton.OK, MessageBoxImage.Warning);
+            SetBusy(false, $"failed to repair {name}");
+            MessageBox.Show(this, recovered.Error, "Cannot repair this metadata", MessageBoxButton.OK, MessageBoxImage.Warning);
             return null;
         }
         var (data, report) = recovered.Value!;
@@ -105,7 +113,7 @@ public partial class MainWindow
         if (workspace != _ws) return null;
         if (!attached.IsOk)
         {
-            SetBusy(false, $"failed to attach {Path.GetFileName(path)}");
+            SetBusy(false, $"failed to attach {name}");
             MessageBox.Show(this, attached.Error, "Cannot use this metadata", MessageBoxButton.OK, MessageBoxImage.Warning);
             return null;
         }
@@ -113,6 +121,9 @@ public partial class MainWindow
         workspace.MarkMetadataRecovered(report);
         return (attached.Value!, report);
     }
+
+    private static bool IsPackageMetadata(Workspace workspace, string path) =>
+        workspace.MetadataBytes is not null && string.Equals(path, workspace.MetadataPath, StringComparison.Ordinal) && !File.Exists(path);
 
     private async Task AttachMetadataFromAsync(string path)
     {
@@ -127,7 +138,7 @@ public partial class MainWindow
             if (workspace != _ws) return;
             if (!result.IsOk)
             {
-                var recovery = await RepairAndAttachMetadataAsync(workspace, workspace.MetadataBytes, path, result.Error!, progress);
+                var recovery = await RepairAndAttachMetadataAsync(workspace, path, result.Error!, progress);
                 if (recovery is null) return;
                 result = Result<ApplyStats>.Ok(recovery.Value.Stats);
             }
@@ -144,7 +155,10 @@ public partial class MainWindow
                 else if (_ws?.Il2Cpp is { LooksBeeByteObfuscated: true }) ShowBeeByteNotice();
             }
             _settings.LastFolder = Path.GetDirectoryName(path);
-            SetBusy(false, $"Metadata attached: {stats.MethodsNamed:N0} methods and {stats.GenericsNamed:N0} generic instantiations named" +
+            string repaired = workspace.MetadataRecovery is { Recovered: true } report
+                ? $"repaired {Path.GetFileName(path)}" + (report.Missing.Count > 0 ? $" (not recovered: {string.Join(", ", report.Missing)})" : "") + ". "
+                : "";
+            SetBusy(false, repaired + $"Metadata attached: {stats.MethodsNamed:N0} methods and {stats.GenericsNamed:N0} generic instantiations named" +
                            (stats.FunctionsCreated > 0 ? $", {stats.FunctionsCreated:N0} functions created" : "") + ". Building search index...");
             await workspace.BuildSearchIndexAsync();
             if (workspace == _ws) StatusState.Text = "ready";
@@ -180,28 +194,49 @@ public partial class MainWindow
         StatusState.Text = result.IsOk ? $"exported {Path.GetFileName(dialog.FileName)} ({_ws.LiteralEdits().Count} string(s) replaced)" : result.Error!;
     }
 
-    private void SaveRepairedMetadata()
+    private async void SaveRepairedMetadata()
     {
-        if (_ws?.Il2Cpp is not { } program) return;
+        if (_ws?.MetadataBytes is not { } bytes || _ws.MetadataRecovery is not { Recovered: true } recovery) return;
         var dialog = new SaveFileDialog { Title = "Save repaired global-metadata.dat", Filter = "Unity metadata (global-metadata.dat)|global-metadata.dat|All files (*.*)|*.*", FileName = "global-metadata.repaired.dat" };
         if (dialog.ShowDialog(this) != true) return;
+        string path = dialog.FileName, name = Path.GetFileName(path);
+        var edits = _ws.LiteralEdits();
+        SetBusy(true, $"saving {name}...");
+        var saved = await Task.Run(() => WriteAndReadBack(bytes, edits, path));
+        if (!saved.IsOk)
+        {
+            SetBusy(false, $"failed to save {name}");
+            MessageBox.Show(this, saved.Error, "Cannot save repaired metadata", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        var parsed = saved.Value!;
+        string missing = recovery.Missing.Count > 0 ? $"; not recovered: {string.Join(", ", recovery.Missing)}" : "";
+        SetBusy(false, $"saved {name} and read it back: {parsed.Types.Length:N0} types, {parsed.Methods.Length:N0} methods{missing}");
+    }
+
+    private static Result<Il2CppMetadata> WriteAndReadBack(byte[] bytes, IReadOnlyDictionary<int, string> edits, string path)
+    {
+        var patched = LiteralPatcher.Apply(bytes, edits);
+        if (!patched.IsOk) return Result<Il2CppMetadata>.Fail(patched.Error!);
         try
         {
-            File.WriteAllBytes(dialog.FileName, program.Meta.Data);
-            StatusState.Text = $"Saved {Path.GetFileName(dialog.FileName)}";
+            File.WriteAllBytes(path, patched.Value!);
+            var parsed = MetadataParser.Parse(File.ReadAllBytes(path));
+            return parsed.IsOk ? parsed : Result<Il2CppMetadata>.Fail($"saved file does not parse: {parsed.Error}");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, exception.Message, "Cannot write file", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return Result<Il2CppMetadata>.Fail(exception.Message);
         }
     }
 
     private void ShowRecoveryNotice()
     {
         if (_ws?.MetadataRecovery is not { Recovered: true } recovery) return;
-        string text = "This game's metadata is obfuscated, so it was repaired automatically:\n\n  - " + string.Join("\n  - ", recovery.Notes) +
+        string text = "This global-metadata.dat could not be read as it is, so it was repaired:\n\n  - " + string.Join("\n  - ", recovery.Notes) +
+                      (recovery.Missing.Count > 0 ? "\n\nNot recovered: " + string.Join(", ", recovery.Missing) : "") +
                       "\n\nUse IL2CPP > Metadata > Save Repaired global-metadata.dat to export a clean copy for other tools.";
-        MessageBox.Show(this, text, "Obfuscated metadata repaired", MessageBoxButton.OK, MessageBoxImage.Information);
+        MessageBox.Show(this, text, "Metadata repaired", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void ShowBeeByteNotice()
