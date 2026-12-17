@@ -309,6 +309,7 @@ public sealed class Workspace : IDisposable
         {
             MetadataPath = displayPath;
             MetadataBytes = (byte[])data.Clone();
+            MetadataRecovery = null;
             _writer = null;
             Project.SetMeta(MetaIl2CppMetadata, displayPath);
             if (Image.Il2Cpp is { } loaded) foreach (var (index, text) in LiteralEdits()) loaded.Meta.LiteralOverrides[index] = text;
