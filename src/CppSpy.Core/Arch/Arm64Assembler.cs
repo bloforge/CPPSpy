@@ -87,7 +87,7 @@ public static partial class Arm64Assembler
                 }
             case "mov" when operands.Count == 2 && IsImm(operands[1]):
                 return MovImmediate(Reg(operands[0]), ParseImm(operands[1]));
-            case "mov" when operands.Count == 2:
+            case "mov" when operands.Count == 2 && !IsVectorOperand(operands[0]):
                 {
                     var moveDestination = Reg(operands[0]); var moveSource = Reg(operands[1]);
                     if (moveDestination.IsSp || moveSource.IsSp) return AddSubImm(moveDestination, moveSource, 0, 0, sub: false, setFlags: false);
@@ -229,6 +229,7 @@ public static partial class Arm64Assembler
         if (BitEncoding(mnemonic, operands) is { } bitWord) return bitWord;
         if (MultiplyEncoding(mnemonic, operands) is { } multiplyWord) return multiplyWord;
         if (SystemEncoding(mnemonic, operands) is { } systemWord) return systemWord;
+        if (SimdEncoding(mnemonic, operands) is { } simdWord) return simdWord;
         throw new AsmException($"unsupported instruction '{mnemonic}'");
     }
 
