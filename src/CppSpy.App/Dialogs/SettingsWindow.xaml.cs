@@ -14,7 +14,9 @@ public partial class SettingsWindow : Window
     private SettingsWindow(MainWindow owner)
     {
         InitializeComponent();
+        _entries.Add(new SettingsEntry("Appearance", "\uE790", new AppearancePage { Host = owner }));
         Nav.ItemsSource = _entries;
+        Nav.SelectedIndex = 0;
     }
 
     public static void Show(MainWindow owner)

@@ -29,7 +29,7 @@ public partial class ScriptDocument : UserControl, IDocumentView
             view.TooltipProvider = r => RefInfo.Describe(_ws, r);
             view.RefActivated += r => RefActivated?.Invoke(r);
             view.VariableRenameRequested += (r, names) => VariableRenameRequested?.Invoke(r, names);
-            view.CodeFontSize = 13;
+            view.CodeFontSize = AppSettings.Shared.CodeFontSize;
         }
         _loaded = true;
         Rebuild();

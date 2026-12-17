@@ -592,7 +592,13 @@ public partial class MainWindow : Window
     private void OnTheme(object sender, RoutedEventArgs e)
     {
         string mode = sender == ThemeLight ? "Light" : sender == ThemeDark ? "Dark" : "System";
+        SetThemeMode(mode);
+    }
+
+    internal void SetThemeMode(string mode)
+    {
         _settings.Theme = mode;
+        _settings.Save();
         ApplyThemeSetting(mode);
     }
 
@@ -691,7 +697,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task SetAccentFromBackgroundAsync()
+    internal async Task SetAccentFromBackgroundAsync()
     {
         string source = _settings.Wallpaper ?? PremadeThemes.Find(_settings.BackgroundTheme).ThumbSource;
         var color = await AccentPicker.FromPictureAsync(source);
@@ -703,7 +709,7 @@ public partial class MainWindow : Window
         SetAccent(AccentPicker.ToHex(picked));
     }
 
-    private void AskCustomAccent()
+    internal void AskCustomAccent()
     {
         var hex = InputDialog.Ask(this, "Accent Colour", "hex colour", _settings.Accent ?? ThemePalette.AccentPresets[0].Hex,
             "for example #4C9EEB", text => PremadeThemes.ParseColor(text.Trim()) is null ? "use a hex colour like #4C9EEB" : null);
@@ -711,7 +717,7 @@ public partial class MainWindow : Window
         SetAccent(hex.Trim());
     }
 
-    private void SetAccent(string hex)
+    internal void SetAccent(string hex)
     {
         _settings.Accent = hex.Length == 0 ? null : hex;
         _settings.Save();
@@ -736,10 +742,12 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnCodeScheme(object sender, RoutedEventArgs e)
+    private void OnCodeScheme(object sender, RoutedEventArgs e) => SetCodeScheme((string)((MenuItem)sender).Tag);
+
+    internal void SetCodeScheme(string name)
     {
-        CodeColorSchemes.Selected = (string)((MenuItem)sender).Tag;
-        _settings.CodeScheme = CodeColorSchemes.Selected;
+        CodeColorSchemes.Selected = name;
+        _settings.CodeScheme = name;
         _settings.Save();
         ApplyAccent();
     }

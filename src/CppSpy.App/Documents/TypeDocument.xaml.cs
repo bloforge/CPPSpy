@@ -25,7 +25,7 @@ public partial class TypeDocument : UserControl, IDocumentView
         Code.TooltipProvider = r => RefInfo.Describe(_ws, r);
         Code.RefActivated += r => RefActivated?.Invoke(r);
         Code.VariableRenameRequested += (r, names) => VariableRenameRequested?.Invoke(r, names);
-        Code.CodeFontSize = 13;
+        Code.CodeFontSize = AppSettings.Shared.CodeFontSize;
         BodyToggle.IsChecked = _showBodies;
         AnnotToggle.IsChecked = _showAnnotations;
         CsBtn.IsChecked = !_showCpp;

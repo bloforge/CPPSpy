@@ -1,0 +1,112 @@
+<panels:SettingsPage x:Class="CppSpy.App.Views.Panels.AppearancePage"
+                     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:panels="clr-namespace:CppSpy.App.Views.Panels">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,12,0">
+            <TextBlock Style="{StaticResource PanelTitle}" Text="Appearance"/>
+
+            <TextBlock Style="{StaticResource PanelSection}" Text="Mode"/>
+            <Border Style="{StaticResource PanelCard}">
+                <StackPanel>
+                    <Border Style="{StaticResource PanelRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource PanelRowLabel}" Text="Mode"/>
+                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="Follow Windows, or always use light or dark"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Button x:Name="ModeSystem" Tag="System" Style="{StaticResource PanelButton}" Click="OnModeClick"
+                                        Width="104" Padding="6" Margin="0,0,8,0">
+                                    <StackPanel>
+                                        <Grid Width="84" Height="46">
+                                            <Border Background="#FFF4F6F7FA" CornerRadius="2"/>
+                                            <Border Background="#FF1A1D22" CornerRadius="2" HorizontalAlignment="Right" Width="42"/>
+                                        </Grid>
+                                        <TextBlock Text="Follow system" FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="ModeLight" Tag="Light" Style="{StaticResource PanelButton}" Click="OnModeClick"
+                                        Width="104" Padding="6" Margin="0,0,8,0">
+                                    <StackPanel>
+                                        <Border Width="84" Height="46" Background="#FFF4F6F7FA" CornerRadius="2"/>
+                                        <TextBlock Text="Light" FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="ModeDark" Tag="Dark" Style="{StaticResource PanelButton}" Click="OnModeClick"
+                                        Width="104" Padding="6">
+                                    <StackPanel>
+                                        <Border Width="84" Height="46" Background="#FF1A1D22" CornerRadius="2"/>
+                                        <TextBlock Text="Dark" FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Style="{StaticResource PanelSection}" Text="Colours"/>
+            <Border Style="{StaticResource PanelCard}">
+                <StackPanel>
+                    <Border Style="{StaticResource PanelRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource PanelRowLabel}" Text="Accent colour"/>
+                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="Used for selection and the primary buttons"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <WrapPanel x:Name="Swatches" Width="196" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <Button x:Name="FromPicture" Content="From background" Style="{StaticResource PanelButton}"
+                                        Click="OnFromPictureClick" Margin="0,0,6,0"/>
+                                <Button x:Name="CustomAccent" Content="Custom..." Style="{StaticResource PanelButton}"
+                                        Click="OnCustomAccentClick"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource PanelRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource PanelRowLabel}" Text="Code colours"/>
+                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="Syntax colours in decompiled and disassembled code"/>
+                            </StackPanel>
+                            <ComboBox x:Name="SchemeBox" Grid.Column="1" Width="180" SelectionChanged="OnSchemeChanged"/>
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource PanelRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource PanelRowLabel}" Text="Code font size"/>
+                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="Applies to code views opened after the change"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Slider x:Name="CodeSize" Width="160" Minimum="9" Maximum="24" TickFrequency="1"
+                                        IsSnapToTickEnabled="True" ValueChanged="OnCodeSizeChanged"/>
+                                <TextBlock x:Name="CodeSizeText" Width="30" Margin="8,0,0,0" TextAlignment="Right" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <Border x:Name="SampleBox" Background="{DynamicResource ThemeFieldBrush}" CornerRadius="3" Padding="12,10" Margin="0,12,0,12">
+                        <TextBlock x:Name="Sample" FontFamily="{StaticResource MonoFont}" TextWrapping="NoWrap"/>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</panels:SettingsPage>
