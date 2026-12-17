@@ -95,11 +95,14 @@ public partial class MainWindow
         AnnouncementOverlay.Hide();
     }
 
-    private void OnToggleAnnouncementsWatch(object sender, RoutedEventArgs e)
+    private void OnToggleAnnouncementsWatch(object sender, RoutedEventArgs e) => SetWatchAnnouncements(AnnouncementsWatchMenu.IsChecked);
+
+    internal void SetWatchAnnouncements(bool watch)
     {
-        _settings.CheckForAnnouncements = AnnouncementsWatchMenu.IsChecked;
+        _settings.CheckForAnnouncements = watch;
         _settings.Save();
-        if (AnnouncementsWatchMenu.IsChecked)
+        AnnouncementsWatchMenu.IsChecked = watch;
+        if (watch)
             StartWatchingAnnouncements();
         else
             _announcementTimer.Stop();

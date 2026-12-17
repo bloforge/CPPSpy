@@ -135,9 +135,12 @@ public partial class MainWindow
             : $"moved {moved:N0} of {copies.Count:N0} older copies to the Recycle Bin; the others are open or could not be moved";
     }
 
-    private void OnToggleUpdateOnStart(object sender, RoutedEventArgs e)
+    private void OnToggleUpdateOnStart(object sender, RoutedEventArgs e) => SetCheckForUpdates(UpdateOnStartMenu.IsChecked);
+
+    internal void SetCheckForUpdates(bool on)
     {
-        _settings.CheckForUpdates = UpdateOnStartMenu.IsChecked;
+        _settings.CheckForUpdates = on;
         _settings.Save();
+        UpdateOnStartMenu.IsChecked = on;
     }
 }
