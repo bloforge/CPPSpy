@@ -53,12 +53,22 @@ public class HookCaveReplacementTests
         Assert.True(built.IsOk, built.Error);
     }
 
+    [Theory]
+    [InlineData("nop\nbl 0x1000")]
+    [InlineData("nop\nblr x8")]
+    [InlineData("nop\nbrk #1")]
+    public void CodeEndingInACallThatDoesNotReturnIsAccepted(string text)
+    {
+        var built = HookCave.Build(Image(), Hook(text));
+        Assert.True(built.IsOk, built.Error);
+    }
+
     [Fact]
     public void CodeThatFallsOffTheEndIsRefused()
     {
         var built = HookCave.Build(Image(), Hook("mov x0, #1"));
         Assert.False(built.IsOk);
-        Assert.Contains("ret, br or b", built.Error);
+        Assert.Contains("must end with ret", built.Error);
     }
 
     [Fact]

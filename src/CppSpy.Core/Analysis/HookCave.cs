@@ -49,7 +49,7 @@ public static class HookCave
         var code = Arm64Body.Assemble(hook.Text, slotAddress);
         if (!code.IsOk) return Result<CustomHookBuild>.Fail(code.Error!);
         if ((ulong)code.Value!.Length > SlotSize) return Result<CustomHookBuild>.Fail($"edited code is too long ({code.Value.Length} bytes, limit {SlotSize} bytes or {SlotSize / 4} instructions)");
-        if (!EndsInJump(code.Value)) return Result<CustomHookBuild>.Fail("edited code must end with ret, br or b, or it runs into the next code");
+        if (!EndsInJump(code.Value)) return Result<CustomHookBuild>.Fail("edited code must end with ret, a jump, a call or brk, or it runs past its end");
         var slot = new byte[SlotSize];
         code.Value.CopyTo(slot, 0);
         return Result<CustomHookBuild>.Ok(new CustomHookBuild(AbsoluteJump(slotAddress, link: false), slot));
@@ -59,7 +59,8 @@ public static class HookCave
     {
         if (code.Length < 4) return false;
         uint last = BinaryPrimitives.ReadUInt32LittleEndian(code.AsSpan(code.Length - 4));
-        return A64.IsRet(last) || A64.IsBr(last) || A64.IsB(last);
+        bool isBreak = (last & 0xFFE0001F) == 0xD4200000;
+        return A64.IsRet(last) || A64.IsBr(last) || A64.IsB(last) || A64.IsBl(last) || A64.IsBlr(last) || isBreak;
     }
 
     public static Result<byte[]> Extend(BinaryImage image, byte[] raw, IReadOnlyList<CustomHook> hooks)
