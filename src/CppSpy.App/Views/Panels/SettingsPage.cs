@@ -84,9 +84,9 @@ public class SettingsPage : UserControl
         return null;
     }
 
-    protected static void SetSelected(Button button, bool selected)
+    protected static void SetSelected(Button button, bool selected, string selectedKey = ThemePalette.AccentKey)
     {
-        button.SetResourceReference(Control.BorderBrushProperty, selected ? ThemePalette.AccentKey : ThemePalette.ControlBorderKey);
+        button.SetResourceReference(Control.BorderBrushProperty, selected ? selectedKey : ThemePalette.ControlBorderKey);
         button.BorderThickness = new Thickness(selected ? 2 : 1);
     }
 

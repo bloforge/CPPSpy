@@ -137,7 +137,7 @@ public partial class BackgroundPage : SettingsPage
         foreach (var (theme, _, button) in _tiles)
             SetSelected(button, theme.Name == AppSettings.Shared.BackgroundTheme && AppSettings.Shared.Wallpaper is null);
         foreach (var swatch in StarSwatches.Children.OfType<Button>())
-            SetSelected(swatch, (string)swatch.Tag == (AppSettings.Shared.StarColor ?? ""));
+            SetSelected(swatch, (string)swatch.Tag == (AppSettings.Shared.StarColor ?? ""), ThemePalette.TextKey);
         RemoveButton.IsEnabled = AppSettings.Shared.Wallpaper is not null;
     }
 

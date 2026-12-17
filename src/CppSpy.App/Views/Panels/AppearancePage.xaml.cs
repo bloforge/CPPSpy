@@ -71,7 +71,7 @@ public partial class AppearancePage : SettingsPage
     private void RefreshAccent()
     {
         foreach (var swatch in Swatches.Children.OfType<Button>())
-            SetSelected(swatch, (string)swatch.Tag == (AppSettings.Shared.Accent ?? ""));
+            SetSelected(swatch, (string)swatch.Tag == (AppSettings.Shared.Accent ?? ""), ThemePalette.TextKey);
     }
 
     private async void OnFromPictureClick(object sender, RoutedEventArgs e)
