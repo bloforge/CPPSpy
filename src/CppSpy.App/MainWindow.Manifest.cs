@@ -11,71 +11,66 @@ namespace CppSpy.App;
 
 public partial class MainWindow
 {
-    private async Task ExportManifestAsync()
-    {
-        if (_ws is null || _ws.ArchivePath is not { } archivePath) return;
-        var workspace = _ws;
-        var dialog = new SaveFileDialog
-        {
-            Title = "Export android manifest",
-            Filter = "XML files (*.xml)|*.xml",
-            FileName = ManifestXml.ManifestEntry,
-        };
-        if (dialog.ShowDialog(this) != true) return;
-        string target = dialog.FileName;
-        SetBusy(true, "exporting AndroidManifest.xml...");
-        var xml = await Task.Run(() => ManifestXml.FromArchive(archivePath));
-        if (workspace != _ws) return;
-        if (!xml.IsOk)
-        {
-            SetBusy(false, xml.Error!);
-            return;
-        }
-        try
-        {
-            await File.WriteAllTextAsync(target, xml.Value!, new UTF8Encoding(false));
-            SetBusy(false, $"exported {PathDisplay.Mask(target)}");
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            SetBusy(false, $"failed to export {PathDisplay.Mask(target)}: {exception.Message}");
-        }
-    }
-
     private async Task ShowManifestAsync()
     {
         if (_ws is null || _ws.ArchivePath is not { } archivePath) return;
         var workspace = _ws;
         SetBusy(true, "reading android manifest...");
-        var xml = await Task.Run(() => ManifestXml.FromArchive(archivePath));
+        var (xml, summary) = await Task.Run(() => ReadManifest(archivePath));
         if (workspace != _ws) return;
         SetBusy(false, xml.IsOk ? "read AndroidManifest.xml" : xml.Error!);
         if (!xml.IsOk) return;
-        OpenManifestText($"manifest:{archivePath}", $"AndroidManifest.xml ({PathDisplay.Mask(archivePath)})", xml.Value!);
+        string summaryText = summary.IsOk ? summary.Value! : summary.Error!;
+        OpenManifestText($"manifest:{archivePath}", $"AndroidManifest.xml ({PathDisplay.Mask(archivePath)})", summaryText, xml.Value!);
     }
 
-    private async Task ShowManifestSummaryAsync()
-    {
-        if (_ws is null || _ws.ArchivePath is not { } archivePath) return;
-        var workspace = _ws;
-        SetBusy(true, "reading android manifest...");
-        var summary = await Task.Run(() => ReadSummary(archivePath));
-        if (workspace != _ws) return;
-        SetBusy(false, summary.IsOk ? "read AndroidManifest.xml" : summary.Error!);
-        if (!summary.IsOk) return;
-        OpenManifestText($"manifest-summary:{archivePath}", $"Manifest summary ({PathDisplay.Mask(archivePath)})", summary.Value!);
-    }
-
-    private static Result<string> ReadSummary(string archivePath)
+    private static (Result<string> Xml, Result<string> Summary) ReadManifest(string archivePath)
     {
         var bytes = ManifestXml.ReadBinary(archivePath);
-        return bytes.IsOk ? ManifestSummary.Describe(bytes.Value!) : Result<string>.Fail(bytes.Error!);
+        if (!bytes.IsOk) return (Result<string>.Fail(bytes.Error!), Result<string>.Fail(bytes.Error!));
+        return (ManifestXml.Format(bytes.Value!), ManifestSummary.Describe(bytes.Value!));
     }
 
-    private void OpenManifestText(string key, string title, string text)
+    private void SaveManifestXml(string xml)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Save android manifest",
+            Filter = "XML files (*.xml)|*.xml",
+            FileName = ManifestXml.ManifestEntry,
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        string target = dialog.FileName;
+        try
+        {
+            File.WriteAllText(target, xml, new UTF8Encoding(false));
+            StatusState.Text = $"saved {PathDisplay.Mask(target)}";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            StatusState.Text = $"failed to save {PathDisplay.Mask(target)}: {exception.Message}";
+        }
+    }
+
+    private void OpenManifestText(string key, string title, string summary, string text)
     {
         OpenDoc(key, () =>
         {
+            var summaryView = new TextBox
+            {
+                Text = summary,
+                IsReadOnly = true,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 6),
+            };
+            var save = new Button
+            {
+                Content = "Save XML...",
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 0, 0, 6),
+                Padding = new Thickness(8, 2, 8, 2),
+            };
+            save.Click += (_, _) => SaveManifestXml(text);
             var view = new TextBox
             {
                 Text = text,
@@ -85,7 +80,17 @@ public partial class MainWindow
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             };
-            return (view, title);
+            var grid = new Grid();
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            Grid.SetRow(summaryView, 0);
+            Grid.SetRow(save, 1);
+            Grid.SetRow(view, 2);
+            grid.Children.Add(summaryView);
+            grid.Children.Add(save);
+            grid.Children.Add(view);
+            return (grid, title);
         }, preview: false);
     }
 }

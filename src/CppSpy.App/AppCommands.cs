@@ -54,8 +54,6 @@ public static class AppCommands
     public static readonly RoutedUICommand StringsInAssets = Make("Strings in Unity Assets...", nameof(StringsInAssets));
     public static readonly RoutedUICommand SizeAndDuplicates = Make("Size and Duplicates Report...", nameof(SizeAndDuplicates));
     public static readonly RoutedUICommand ShowManifest = Make("Show Android Manifest...", nameof(ShowManifest));
-    public static readonly RoutedUICommand ExportManifest = Make("Export Android Manifest...", nameof(ExportManifest));
-    public static readonly RoutedUICommand ShowManifestSummary = Make("Show Manifest Summary...", nameof(ShowManifestSummary));
     public static readonly RoutedUICommand ExportHeader = Make("Export il2cpp.h (C Structs)...", nameof(ExportHeader));
     public static readonly RoutedUICommand ExportStringLiterals = Make("Export String Literals (CSV)...", nameof(ExportStringLiterals));
     public static readonly RoutedUICommand ExportDump = Make("Export C# Dump (dump.cs)...", nameof(ExportDump));
