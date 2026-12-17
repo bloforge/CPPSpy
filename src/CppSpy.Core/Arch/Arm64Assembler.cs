@@ -300,47 +300,14 @@ public static partial class Arm64Assembler
         return opcode | (destination.Wide ? 0x80000000u : 0) | type << 22 | secondSource.Num << 16 | amount << 10 | firstSource.Num << 5 | destination.Num;
     }
 
-    private static uint LoadStore(string mnemonic, List<string> operands)
-    {
-        if (operands.Count > 3) throw new AsmException($"too many operands for {mnemonic}");
-        var transferRegister = Reg(operands[0]);
-        string access = mnemonic.Replace("ur", "r", StringComparison.Ordinal);
-        bool unscaled = access != mnemonic;
-        (uint opcode, int scale) = access switch
-        {
-            "ldr" => (transferRegister.Wide ? 0xF9400000u : 0xB9400000u, transferRegister.Wide ? 8 : 4),
-            "str" => (transferRegister.Wide ? 0xF9000000u : 0xB9000000u, transferRegister.Wide ? 8 : 4),
-            "ldrb" => (0x39400000u, 1),
-            "strb" => (0x39000000u, 1),
-            "ldrh" => (0x79400000u, 2),
-            _ => (0x79000000u, 2),
-        };
-        if (access is "ldrb" or "strb" or "ldrh" or "strh" && transferRegister.Wide) throw new AsmException($"{mnemonic} takes a w register, got {operands[0]}");
-        string memory = operands[1];
-        bool preIndex = memory.EndsWith('!');
-        if (preIndex) memory = memory[..^1];
-        bool postIndex = operands.Count == 3;
-        if (postIndex && (preIndex || memory.Contains(','))) throw new AsmException("post-index needs a base register alone, such as [x1], #8");
-        if ((preIndex || postIndex) && unscaled) throw new AsmException($"{mnemonic} has no pre-index or post-index form");
-        var (baseRegister, immediateOffset) = ParseMemory(memory);
-        if (postIndex) immediateOffset = ParseImm(operands[2]);
-        if (!unscaled && !preIndex && !postIndex)
-        {
-            if (immediateOffset < 0) throw new AsmException($"offset {immediateOffset} is negative; use ldur or stur for a negative offset");
-            if (immediateOffset % scale != 0 || immediateOffset / scale > 0xFFF) throw new AsmException($"offset {immediateOffset} must be 0..{0xFFF * scale} and a multiple of {scale}");
-            return opcode | (uint)(immediateOffset / scale) << 10 | baseRegister.Num << 5 | transferRegister.Num;
-        }
-        if (immediateOffset is < -256 or > 255) throw new AsmException($"offset {immediateOffset} must be -256..255");
-        uint index = postIndex ? 0x400u : preIndex ? 0xC00u : 0u;
-        return (opcode & ~0x01000000u) | (uint)(immediateOffset & 0x1FF) << 12 | index | baseRegister.Num << 5 | transferRegister.Num;
-    }
-
     private static uint LoadStorePair(string mnemonic, List<string> operands, string? postIndexImmediate)
     {
         var transferRegister = Reg(operands[0]); var secondTransferRegister = Reg(operands[1]);
         if (transferRegister.Wide != secondTransferRegister.Wide) throw new AsmException($"register widths differ: {operands[0]}, {operands[1]}");
         bool pre = operands[2].EndsWith('!');
-        var (baseRegister, immediateOffset) = ParseMemory(operands[2].TrimEnd('!'));
+        var address = ParseAddress(operands[2].TrimEnd('!'));
+        if (address.Index is not null) throw new AsmException($"{mnemonic} takes an immediate offset, not a register");
+        var (baseRegister, immediateOffset) = (address.Base, address.Offset);
         bool post = false;
         if (postIndexImmediate is not null) { immediateOffset = ParseImm(postIndexImmediate); post = true; }
         int scale = transferRegister.Wide ? 8 : 4;
@@ -413,16 +380,6 @@ public static partial class Arm64Assembler
         long amount = ParseImm(text[3..]);
         if (amount is < 0 or > 63) throw new AsmException($"shift amount {amount} out of range");
         return (type, (uint)amount);
-    }
-
-    private static (Register Base, long Offset) ParseMemory(string text)
-    {
-        text = text.Trim();
-        if (!text.StartsWith('[') || !text.EndsWith(']')) throw new AsmException($"expected [base, #offset], got '{text}'");
-        var parts = text[1..^1].Split(',', StringSplitOptions.TrimEntries);
-        var baseRegister = Reg(parts[0]);
-        if (!baseRegister.Wide && !baseRegister.IsSp) throw new AsmException($"base register {parts[0]} must be 64-bit");
-        return (baseRegister, parts.Length > 1 ? ParseImm(parts[1]) : 0);
     }
 
     private static uint Offset(string target, ulong programCounter, int bits, int shift)
