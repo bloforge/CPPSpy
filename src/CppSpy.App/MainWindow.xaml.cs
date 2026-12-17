@@ -93,8 +93,8 @@ public partial class MainWindow : Window
         RefreshRecentMenu();
         Welcome.SetRecent(_settings.Recent);
         Welcome.SetRecovery(_settings.ExitedCleanly ? null : _settings.OpenedPath);
-        ApplyThemeSetting(_settings.Theme);
         CodeColorSchemes.Selected = _settings.CodeScheme;
+        ApplyThemeSetting(_settings.Theme);
         ApplyBackground();
         if (_settings.FirstRunDone) FirstRun.Visibility = Visibility.Collapsed;
         else ShowFirstRunPage();
