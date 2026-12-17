@@ -21,26 +21,26 @@
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                 <Button x:Name="ModeSystem" Tag="System" Style="{StaticResource PanelButton}" Click="OnModeClick"
-                                        Width="104" Padding="6" Margin="0,0,8,0">
+                                        Width="76" Padding="4" Margin="0,0,8,0">
                                     <StackPanel>
-                                        <Grid Width="84" Height="46">
+                                        <Grid Width="68" Height="38">
                                             <Border Background="#FFF4F6F7FA" CornerRadius="2"/>
-                                            <Border Background="#FF1A1D22" CornerRadius="2" HorizontalAlignment="Right" Width="42"/>
+                                            <Border Background="#FF1A1D22" CornerRadius="2" HorizontalAlignment="Right" Width="34"/>
                                         </Grid>
-                                        <TextBlock Text="Follow system" FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                                        <TextBlock Text="System" FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0"/>
                                     </StackPanel>
                                 </Button>
                                 <Button x:Name="ModeLight" Tag="Light" Style="{StaticResource PanelButton}" Click="OnModeClick"
-                                        Width="104" Padding="6" Margin="0,0,8,0">
+                                        Width="76" Padding="4" Margin="0,0,8,0">
                                     <StackPanel>
-                                        <Border Width="84" Height="46" Background="#FFF4F6F7FA" CornerRadius="2"/>
+                                        <Border Width="68" Height="38" Background="#FFF4F6F7FA" CornerRadius="2"/>
                                         <TextBlock Text="Light" FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0"/>
                                     </StackPanel>
                                 </Button>
                                 <Button x:Name="ModeDark" Tag="Dark" Style="{StaticResource PanelButton}" Click="OnModeClick"
-                                        Width="104" Padding="6">
+                                        Width="76" Padding="4">
                                     <StackPanel>
-                                        <Border Width="84" Height="46" Background="#FF1A1D22" CornerRadius="2"/>
+                                        <Border Width="68" Height="38" Background="#FF1A1D22" CornerRadius="2"/>
                                         <TextBlock Text="Dark" FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0"/>
                                     </StackPanel>
                                 </Button>
@@ -54,23 +54,19 @@
             <Border Style="{StaticResource PanelCard}">
                 <StackPanel>
                     <Border Style="{StaticResource PanelRow}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
+                        <StackPanel>
+                            <StackPanel>
                                 <TextBlock Style="{StaticResource PanelRowLabel}" Text="Accent colour"/>
                                 <TextBlock Style="{StaticResource PanelRowDescription}" Text="Used for selection and the primary buttons"/>
                             </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <WrapPanel x:Name="Swatches" Width="196" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <WrapPanel x:Name="Swatches" Margin="0,8,0,0"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                                 <Button x:Name="FromPicture" Content="From background" Style="{StaticResource PanelButton}"
                                         Click="OnFromPictureClick" Margin="0,0,6,0"/>
                                 <Button x:Name="CustomAccent" Content="Custom..." Style="{StaticResource PanelButton}"
                                         Click="OnCustomAccentClick"/>
                             </StackPanel>
-                        </Grid>
+                        </StackPanel>
                     </Border>
                     <Border Style="{StaticResource PanelRow}">
                         <Grid>
