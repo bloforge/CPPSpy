@@ -101,7 +101,7 @@ public class Arm64BodyTests
     public void ListingKeepsExternalJumpsAbsolute()
     {
         var code = Bytes(0x94000010, Ret);
-        Assert.Equal("bl 0x1040\nret", Arm64Body.Listing(code, 0x1000));
+        Assert.Equal("bl #0x1040\nret", Arm64Body.Listing(code, 0x1000));
     }
 
     [Fact]

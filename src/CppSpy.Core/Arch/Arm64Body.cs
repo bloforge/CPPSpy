@@ -105,13 +105,20 @@ public static class Arm64Body
 
     private static string? Text(uint word, ulong pc, IReadOnlyDictionary<string, ulong> names)
     {
-        if (RelativeText(word, pc, names) is { } relative) return relative;
         var bytes = new byte[4];
         BinaryPrimitives.WriteUInt32LittleEndian(bytes, word);
         var decoded = Arm64Disassembler.Disassemble(bytes, pc);
-        if (decoded.Count != 1) return null;
-        string text = $"{decoded[0].Mnemonic} {decoded[0].OpStr}".Trim();
-        return Verified(text, word, pc, names) ? text : null;
+        if (decoded.Count == 1)
+        {
+            string plain = $"{decoded[0].Mnemonic} {decoded[0].OpStr}".Trim();
+            if (PcRelativeTarget(word, pc) is { } target && names.ContainsKey(LabelName(target)))
+            {
+                string labelled = plain[..(plain.LastIndexOf(' ') + 1)] + LabelName(target);
+                if (Verified(labelled, word, pc, names)) return labelled;
+            }
+            if (Verified(plain, word, pc, names)) return plain;
+        }
+        return RelativeText(word, pc, names);
     }
 
     private static string? RelativeText(uint word, ulong pc, IReadOnlyDictionary<string, ulong> names)
