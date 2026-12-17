@@ -89,7 +89,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Style="{StaticResource PanelRowLabel}" Text="Code font size"/>
-                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="Applies to code views opened after the change"/>
+                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="Applies to all code views. A view you zoomed with Ctrl+wheel keeps its zoom"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <Slider x:Name="CodeSize" Width="160" Minimum="9" Maximum="24" TickFrequency="1"
