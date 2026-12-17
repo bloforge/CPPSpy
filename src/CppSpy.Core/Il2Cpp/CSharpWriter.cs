@@ -24,8 +24,6 @@ public sealed class CSharpOptions
 
     public IReadOnlyDictionary<int, MethodCalls>? CallAnalysis { get; set; }
 
-    public bool Diffable { get; set; }
-
     public bool CompileSafe { get; set; }
 
     public Func<int, IReadOnlyDictionary<string, string>>? ParameterRenames { get; set; }
@@ -62,7 +60,7 @@ public sealed class CSharpWriter
     private readonly HashSet<string> _usings = new();
     private string _currentNamespace = "";
     private bool _collect;
-    private bool Labels => _o.Annotations && !_o.Diffable;
+    private bool Labels => _o.Annotations;
 
     public SourceDoc WriteType(int typeDef)
     {
@@ -121,7 +119,7 @@ public sealed class CSharpWriter
     {
         var typeInfo = _p.Types[typeDef];
         var image = typeInfo.ImageIndex >= 0 ? _p.Images[typeInfo.ImageIndex] : null;
-        if (_o.Annotations && _o.EmitHeader && !_o.Diffable)
+        if (_o.Annotations && _o.EmitHeader)
         {
             if (image is not null) _sb.Line($"// {image.Name}");
             _sb.Line($"// Token: 0x{typeInfo.Def.Token:X8}  TypeDefIndex: {typeDef}");
@@ -255,17 +253,14 @@ public sealed class CSharpWriter
 
         var accessors = new HashSet<int>();
         var propertyIndices = Enumerable.Range(definition.PropertyStart, definition.PropertyCount).Where(i => i >= 0 && i < _p.Meta.Properties.Length).ToList();
-        if (_o.Diffable) propertyIndices = propertyIndices.OrderBy(i => _p.Names.Property(i), StringComparer.Ordinal).ThenBy(i => i).ToList();
         if (propertyIndices.Count > 0) { Gap(); if (Labels) _sb.Line("// Properties"); }
         foreach (int propertyIndex in propertyIndices) EmitProperty(typeDef, propertyIndex, accessors);
 
         var eventIndices = Enumerable.Range(definition.EventStart, definition.EventCount).Where(i => i >= 0 && i < _p.Meta.Events.Length).ToList();
-        if (_o.Diffable) eventIndices = eventIndices.OrderBy(i => _p.Names.Event(i), StringComparer.Ordinal).ThenBy(i => i).ToList();
         if (eventIndices.Count > 0) { Gap(); if (Labels) _sb.Line("// Events"); }
         foreach (int eventIndex in eventIndices) EmitEvent(typeDef, eventIndex, accessors);
 
         var methodIndices = _p.TypeMethods(typeDef).Where(i => i >= 0 && i < _p.Methods.Length && (_o.ShowAccessorMethods || !accessors.Contains(i))).ToList();
-        if (_o.Diffable) methodIndices = methodIndices.OrderBy(i => _p.Names.Method(i), StringComparer.Ordinal).ThenBy(i => i).ToList();
         if (methodIndices.Count > 0) { Gap(); if (Labels) _sb.Line("// Methods"); }
         bool firstMethod = true;
         foreach (int methodIndex in methodIndices)
@@ -275,7 +270,7 @@ public sealed class CSharpWriter
             EmitMethod(typeDef, _p.Methods[methodIndex]);
         }
 
-        var nestedTypes = _o.Diffable ? typeInfo.Nested.OrderBy(i => _p.Types[i].Name, StringComparer.Ordinal).ToList() : typeInfo.Nested;
+        var nestedTypes = typeInfo.Nested;
         if (nestedTypes.Count > 0)
         {
             foreach (int nestedIndex in nestedTypes)
@@ -291,15 +286,7 @@ public sealed class CSharpWriter
     private List<(int FieldIndex, int IndexInType)> OrderedFields(int typeDef)
     {
         var fields = _p.TypeFields(typeDef).Select((fieldIndex, indexInType) => (FieldIndex: fieldIndex, IndexInType: indexInType)).ToList();
-        if (!_o.Diffable) return fields;
-        return fields
-            .Select(f => (f.FieldIndex, f.IndexInType, IsStatic: (_p.FieldAttributes(f.FieldIndex) & 0x10) != 0, Name: _p.FieldDisplayName(f.FieldIndex)))
-            .Select(f => (f.FieldIndex, f.IndexInType, f.IsStatic, Offset: f.IsStatic ? 0 : _p.FieldOffset(typeDef, f.IndexInType), f.Name))
-            .OrderBy(f => f.IsStatic ? 0 : 1)
-            .ThenBy(f => f.Offset)
-            .ThenBy(f => f.Name, StringComparer.Ordinal)
-            .Select(f => (f.FieldIndex, f.IndexInType))
-            .ToList();
+        return fields;
     }
 
     private void EmitField(int typeDef, int fieldIndex, int indexInType)
@@ -540,7 +527,6 @@ public sealed class CSharpWriter
 
     private void WriteOffsets(MethodInfo method)
     {
-        if (_o.Diffable) return;
         if (method.Address != 0)
         {
             ulong rva = method.Address - _p.Image.BaseAddr;

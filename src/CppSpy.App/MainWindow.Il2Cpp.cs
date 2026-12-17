@@ -407,7 +407,6 @@ public partial class MainWindow
         return SaveDumpAsync("Export C# dump with caller counts", "dump-with-callers.cs", options);
     }
 
-    private Task ExportDiffableDumpAsync() => SaveDumpAsync("Export diffable C# dump", "dump-diffable.cs", new CSharpOptions { Diffable = true });
 
     private async Task ExportDummyDllsAsync()
     {
