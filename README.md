@@ -17,7 +17,7 @@ CPPSpy opens arm64-v8a Android shared objects (`.so`) and the `.apk` and `.aab` 
 
 > **Status:** stable. Pseudocode and recovered C# are best-effort readings of machine code, not the original source. Read the [limits](#limits) before you rely on them.
 
-Everything stays on your machine. CPPSpy has no account and no telemetry. Its only network requests are an optional update check and an optional announcements check, which you can turn off under Help.
+Everything stays on your machine. CPPSpy has no account and no telemetry. Its only network requests are an optional update check and an optional announcements check, which you can turn off in Edit > Settings.
 
 ## Get started
 
@@ -39,23 +39,23 @@ Every build leaves one `CppSpy.exe` in `src\CppSpy.App\bin\<configuration>\net10
 - **Disassembly.** arm64-v8a instructions with bytes, resolved branch targets and annotations for strings, functions and imports. Double-click follows a branch or call.
 - **Function discovery.** Symbol table, PLT stubs, `.eh_frame` unwind records (exact boundaries even when stripped), then prologue and `bl`-target heuristics.
 - **Cross-references.** Calls, jumps and data references, in a dockable panel.
-- **Control-flow graph.** Zoom, click to navigate, and export as Graphviz DOT.
+- **Control-flow graph.** Zoom and click to navigate.
 - **Pseudocode and hex.** A best-effort C-like lift next to the disassembly, and a hex view synced to the selected instruction.
 - **IL2CPP types and scripts.** Types, namespaces, methods, fields and strings from the metadata. The Scripts tab lists each class as a source file (`GorillaPlayer.cs`), with the recovered C# and the C++ IL2CPP generated for it side by side.
 - **Readable names for obfuscated members.** Obfuscated types, methods, fields, properties and events get Cpp2IL-style stable names, such as `Method_Public_Void_String` and `field_Private_Int32`. The original names stay in place for searching and XRefs.
-- **Obfuscated metadata repair.** Metadata with an encrypted header or string heap (Mfuscator style) is repaired without a key. Save the repaired `global-metadata.dat` from the IL2CPP menu.
+- **Obfuscated metadata repair.** Metadata with an encrypted header or string heap (Mfuscator style) is repaired without a key. Save the repaired `global-metadata.dat` from the Export menu.
 - **Anti-cheat and secret scans.** Looks for kill-switch, root, emulator and debugger checks, and for hardcoded webhooks, keys and private key material. Both are heuristics, so read each hit.
-- **Console.** A C# REPL (Roslyn) against the open binary. Tools > Run Script runs a `.csx`; see [examples/](examples/).
+- **Console.** A C# REPL (Roslyn) against the open binary. Analysis > Run Script runs a `.csx`; see [examples/](examples/).
 - **Patching.** Assemble new arm64-v8a code with the built-in offline assembler, or type hex, preview old and new bytes, and apply. Patches live in the project. Your original file is never written unless you export a patched copy.
-- **Find Usages.** Right-click a method, field, type or string literal to list the code that calls, reads, writes or references it. Field reads and writes need a one-time scan (IL2CPP > Analyze > Index Field Reads and Writes).
-- **Match with another build.** IL2CPP > Analyze > Match Methods with Another Build pairs the types and methods of an older build with this one, then carries over names, function renames and comments.
-- **Compare builds.** IL2CPP > Analyze > Compare with Another Build lists what changed between two versions of a game, with the code side by side.
+- **Find Usages.** Right-click a method, field, type or string literal to list the code that calls, reads, writes or references it. Field reads and writes need a one-time scan (Analysis > Index Field Reads and Writes).
+- **Match with another build.** Analysis > Match Methods with Another Build pairs the types and methods of an older build with this one, then carries over names, function renames and comments.
+- **Compare builds.** Analysis > Compare with Another Build lists what changed between two versions of a game, with the code side by side.
 - **Unity assets.** Browse a game's pictures, sprites, sounds, videos, 3D models, scenes and settings, export them (PNG, WAV, OGG, glTF and more), and replace textures and sounds in a new APK that you sign yourself.
 - **Command line.** `CppSpy.exe dump <file> --out <folder>` writes dumps without opening the window.
-- **Export.** C# dump (`dump.cs`), Il2CppDumper-style `script.json`, an `il2cpp.h` of C structs, IDA and Ghidra scripts that apply names, signatures and string comments, recovered scripts as C# and C++ or as C# for a Unity project's Assets folder, and a Markdown build report.
+- **Export.** C# dump (`dump.cs`), an `il2cpp.h` of C structs, dummy DLLs, string literals, and recovered scripts as C# and C++ or as C# for a Unity project's Assets folder.
 - **Projects.** Renames, comments, bookmarks and patches are stored in a `.cppspy` SQLite project next to the binary.
-- **Updates.** On start, CPPSpy checks GitHub for a newer release and offers it with its update log. You can turn the check off under Help.
-- **Announcements.** While CPPSpy is open, it checks the project's `docs/Announcements.md` about every 10 seconds and shows a popup when it changes. Help > Announcements > Announcements... shows it on demand. You can turn the watch off under Help.
+- **Updates.** On start, CPPSpy checks GitHub for a newer release and offers it with its update log. You can turn the check off in Edit > Settings.
+- **Announcements.** While CPPSpy is open, it checks the project's `docs/Announcements.md` about every 10 seconds and shows a popup when it changes. Edit > Settings > Updates and News shows it on demand and turns the watch off.
 
 ## Keyboard
 
@@ -64,6 +64,7 @@ Every build leaves one `CppSpy.exe` in `src\CppSpy.App\bin\<configuration>\net10
 | Ctrl+O / Ctrl+Shift+O | Open a binary / open a project |
 | Ctrl+S | Save the project |
 | Ctrl+W | Close the tab |
+| Ctrl+, | Settings |
 | Ctrl+P | Go to anything |
 | Ctrl+Shift+P | Command palette |
 | Ctrl+G | Jump to address |
@@ -90,7 +91,7 @@ Every build leaves one `CppSpy.exe` in `src\CppSpy.App\bin\<configuration>\net10
 - Code analysis is arm64-v8a only. x86_64 libraries open for types, strings and dumps. x86 and armeabi-v7a libraries are refused with a message.
 - Function boundaries come from symbols, PLT, `.eh_frame` and heuristics. Hand-written assembly without unwind data can be missed or mis-sized.
 - Pseudocode is not a decompiler. It has no type recovery and no full control-flow structuring.
-- The offline assembler covers the instructions patching needs, not the whole arm64-v8a instruction set.
+- The offline assembler covers most of the instructions games use, not the whole arm64-v8a instruction set.
 - Jump tables are resolved for the common clang and gcc patterns. Other indirect jumps are not, and unreached blocks after them appear as inferred switch cases of the preceding `br`.
 - Recovered C# shows try blocks with their catch and cleanup handlers, but the handler shows the raw catch code (type checks and runtime calls) rather than `catch (SomeException e)`. Cleanup code shows as `finally` when it only releases resources. Multi-dimensional arrays are not handled yet. Very large methods are skipped in whole-type views.
 
@@ -98,7 +99,7 @@ Every build leaves one `CppSpy.exe` in `src\CppSpy.App\bin\<configuration>\net10
 
 | Path | Contents |
 | --- | --- |
-| `src/CppSpy.Core/` | The headless library: ELF and APK loading, IL2CPP metadata, the decompiler, scanners, exporters and the build report (C#, .NET 8) |
+| `src/CppSpy.Core/` | The headless library: ELF and APK loading, IL2CPP metadata, the decompiler, scanners and exporters (C#, .NET 8) |
 | `src/CppSpy.App/` | The WPF app, its views, dialogs and services (C#, .NET 10, Windows) |
 | `docs/` | Architecture, features, privacy and platform notes |
 | `examples/` | Example `.csx` scripts for the console |
