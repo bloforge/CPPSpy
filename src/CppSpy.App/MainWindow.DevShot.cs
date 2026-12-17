@@ -96,8 +96,8 @@ public partial class MainWindow
                             palette.Close();
                             break;
                         }
-                    case "theme" when arg == "dark": OnTheme(ThemeDark, new RoutedEventArgs()); await Task.Delay(500); break;
-                    case "theme" when arg == "light": OnTheme(ThemeLight, new RoutedEventArgs()); await Task.Delay(500); break;
+                    case "theme" when arg == "dark": SetThemeMode("Dark"); await Task.Delay(500); break;
+                    case "theme" when arg == "light": SetThemeMode("Light"); await Task.Delay(500); break;
                     case "wait": await Task.Delay(int.Parse(arg)); break;
                 }
                 await Task.Delay(500);

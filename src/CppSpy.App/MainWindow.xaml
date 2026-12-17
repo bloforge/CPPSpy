@@ -103,25 +103,6 @@
                         <MenuItem x:Name="XRefMenu" Header="Cross-references Panel" IsCheckable="True" IsChecked="True" Click="OnToggleXRefs"/>
                     </MenuItem>
                 </MenuItem>
-                <MenuItem x:Name="ThemeMenu" Header="_Theme">
-                    <MenuItem Header="_Appearance">
-                        <MenuItem x:Name="ThemeSystem" Header="Follow System" IsCheckable="True" IsChecked="True" Click="OnTheme"/>
-                        <MenuItem x:Name="ThemeLight" Header="Light" IsCheckable="True" Click="OnTheme"/>
-                        <MenuItem x:Name="ThemeDark" Header="Dark" IsCheckable="True" Click="OnTheme"/>
-                    </MenuItem>
-                    <MenuItem x:Name="BackgroundMenu" Header="_Background">
-                        <MenuItem Header="Browse Backgrounds..." Click="OnBrowseBackgrounds"/>
-                        <Separator/>
-                    </MenuItem>
-                    <MenuItem x:Name="StarMenu" Header="_Star Colour"/>
-                    <MenuItem x:Name="AccentMenu" Header="_Accent Colour"/>
-                    <MenuItem x:Name="CodeSchemeMenu" Header="_Code Colours"/>
-                    <MenuItem Header="_Wallpaper">
-                        <MenuItem Header="Choose Wallpaper..." Click="OnChooseWallpaper"/>
-                        <MenuItem Header="Remove Wallpaper" Click="OnRemoveWallpaper"/>
-                        <MenuItem Header="Wallpaper Options..." Click="OnWallpaperOptions"/>
-                    </MenuItem>
-                </MenuItem>
                 <MenuItem Header="_Navigate">
                     <MenuItem Command="{x:Static local:AppCommands.GoToAnything}"/>
                     <MenuItem Command="{x:Static local:AppCommands.CommandPalette}"/>

@@ -94,11 +94,7 @@ public partial class MainWindow : Window
         Welcome.SetRecent(_settings.Recent);
         Welcome.SetRecovery(_settings.ExitedCleanly ? null : _settings.OpenedPath);
         ApplyThemeSetting(_settings.Theme);
-        BuildBackgroundMenu();
-        BuildStarMenu();
         CodeColorSchemes.Selected = _settings.CodeScheme;
-        BuildCodeSchemeMenu();
-        BuildAccentMenu();
         ApplyBackground();
         if (_settings.FirstRunDone) FirstRun.Visibility = Visibility.Collapsed;
         else ShowFirstRunPage();
@@ -108,7 +104,7 @@ public partial class MainWindow : Window
             _settings.Wallpaper = null;
             ApplyBackground();
         };
-        FirstRun.PictureRequested += () => OnChooseWallpaper(this, new RoutedEventArgs());
+        FirstRun.PictureRequested += ChooseWallpaper;
         FirstRun.StarRequested += OpenRepo;
         FirstRun.Saved += rating =>
         {
@@ -597,12 +593,6 @@ public partial class MainWindow : Window
         XRefSplitter.Visibility = XRefs.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void OnTheme(object sender, RoutedEventArgs e)
-    {
-        string mode = sender == ThemeLight ? "Light" : sender == ThemeDark ? "Dark" : "System";
-        SetThemeMode(mode);
-    }
-
     internal void SetThemeMode(string mode)
     {
         _settings.Theme = mode;
@@ -612,9 +602,6 @@ public partial class MainWindow : Window
 
     private void ApplyThemeSetting(string mode)
     {
-        ThemeSystem.IsChecked = mode == "System";
-        ThemeLight.IsChecked = mode == "Light";
-        ThemeDark.IsChecked = mode == "Dark";
         Application.Current.ThemeMode = mode == "Light" ? ThemeMode.Light : mode == "Dark" ? ThemeMode.Dark : ThemeMode.System;
         ThemePalette.Apply(ThemePalette.IsDark(Application.Current.ThemeMode), AccentColor());
         ApplyLook();
@@ -630,33 +617,6 @@ public partial class MainWindow : Window
     private void UpdateMaximizeGlyph() =>
         MaximizeButton.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
 
-    private void BuildBackgroundMenu()
-    {
-        foreach (var group in PremadeThemes.All.GroupBy(theme => theme.Group))
-        {
-            var groupItem = new MenuItem { Header = group.Key };
-            foreach (var theme in group)
-            {
-                var item = new MenuItem { Header = theme.Name, Tag = theme.Name, IsCheckable = true };
-                item.Click += OnBackgroundTheme;
-                groupItem.Items.Add(item);
-            }
-            BackgroundMenu.Items.Add(groupItem);
-        }
-    }
-
-    private void BuildStarMenu()
-    {
-        foreach (var (name, hex) in PremadeThemes.StarColors)
-        {
-            var item = new MenuItem { Header = name, Tag = hex, IsCheckable = true };
-            item.Click += OnStarColor;
-            StarMenu.Items.Add(item);
-        }
-    }
-
-    private void OnStarColor(object sender, RoutedEventArgs e) => SetStarColor((string)((MenuItem)sender).Tag);
-
     internal void SetStarColor(string hex)
     {
         _settings.StarColor = hex is { Length: > 0 } ? hex : null;
@@ -668,44 +628,9 @@ public partial class MainWindow : Window
     {
         var theme = PremadeThemes.Find(_settings.BackgroundTheme);
         Stars.Tint = PremadeThemes.ParseColor(_settings.StarColor) ?? theme.StarColor;
-        foreach (var item in StarMenu.Items.OfType<MenuItem>())
-            item.IsChecked = (string)item.Tag == (_settings.StarColor ?? "");
     }
 
     private Color AccentColor() => PremadeThemes.ParseColor(_settings.Accent) ?? ThemePalette.DefaultAccent;
-
-    private void BuildAccentMenu()
-    {
-        AddAccentItem("Default", "");
-        foreach (var (name, hex) in ThemePalette.AccentPresets) AddAccentItem(name, hex);
-        AccentMenu.Items.Add(new Separator());
-        AddAccentItem("From Background", "background");
-        AddAccentItem("Custom...", "custom");
-        ApplyAccent();
-    }
-
-    private void AddAccentItem(string header, string tag)
-    {
-        var item = new MenuItem { Header = header, Tag = tag, IsCheckable = tag is not ("background" or "custom") };
-        item.Click += OnAccentColor;
-        AccentMenu.Items.Add(item);
-    }
-
-    private void OnAccentColor(object sender, RoutedEventArgs e)
-    {
-        switch ((string)((MenuItem)sender).Tag)
-        {
-            case "background":
-                _ = SetAccentFromBackgroundAsync();
-                break;
-            case "custom":
-                AskCustomAccent();
-                break;
-            case var hex:
-                SetAccent(hex);
-                break;
-        }
-    }
 
     internal async Task SetAccentFromBackgroundAsync()
     {
@@ -737,22 +662,7 @@ public partial class MainWindow : Window
     private void ApplyAccent()
     {
         ThemePalette.Apply(ThemeBus.IsDark, AccentColor());
-        foreach (var item in AccentMenu.Items.OfType<MenuItem>())
-            item.IsChecked = (string)item.Tag == (_settings.Accent ?? "");
-        ApplyCodeMenu();
     }
-
-    private void BuildCodeSchemeMenu()
-    {
-        foreach (var name in CodeColorSchemes.Names)
-        {
-            var item = new MenuItem { Header = name, Tag = name, IsCheckable = true };
-            item.Click += OnCodeScheme;
-            CodeSchemeMenu.Items.Add(item);
-        }
-    }
-
-    private void OnCodeScheme(object sender, RoutedEventArgs e) => SetCodeScheme((string)((MenuItem)sender).Tag);
 
     internal void SetCodeScheme(string name)
     {
@@ -761,27 +671,6 @@ public partial class MainWindow : Window
         _settings.Save();
         ApplyAccent();
     }
-
-    private void ApplyCodeMenu()
-    {
-        foreach (var item in CodeSchemeMenu.Items.OfType<MenuItem>())
-        {
-            string name = (string)item.Tag;
-            item.IsChecked = name == CodeColorSchemes.Selected;
-            item.IsEnabled = CodeColorSchemes.All.Any(scheme => scheme.Name == name && scheme.Dark == ThemeBus.IsDark);
-        }
-    }
-
-    private void OnBrowseBackgrounds(object sender, RoutedEventArgs e) =>
-        BackgroundPickerDialog.Ask(this, _settings.BackgroundTheme, name =>
-        {
-            _settings.BackgroundTheme = name;
-            _settings.Wallpaper = null;
-            _settings.Save();
-            ApplyBackground();
-        });
-
-    private void OnBackgroundTheme(object sender, RoutedEventArgs e) => SetBackground((string)((MenuItem)sender).Tag);
 
     internal void SetBackground(string name)
     {
@@ -797,8 +686,6 @@ public partial class MainWindow : Window
         Backdrop.Background = Brushes.Black;
         ApplyStars();
         ApplyLook();
-        foreach (var item in BackgroundMenu.Items.OfType<MenuItem>().SelectMany(group => group.Items.OfType<MenuItem>()))
-            item.IsChecked = (string)item.Tag == theme.Name;
         if (_settings.Wallpaper is { } custom)
         {
             if (ApplyWallpaper(custom)) return;
@@ -909,8 +796,6 @@ public partial class MainWindow : Window
 
     private static void OpenRepo() => Process.Start(new ProcessStartInfo(RepoUrl) { UseShellExecute = true });
 
-    private void OnChooseWallpaper(object sender, RoutedEventArgs e) => ChooseWallpaper();
-
     internal void ChooseWallpaper()
     {
         var dialog = new OpenFileDialog
@@ -928,31 +813,11 @@ public partial class MainWindow : Window
         _settings.Save();
     }
 
-    private void OnRemoveWallpaper(object sender, RoutedEventArgs e) => RemoveWallpaper();
-
     internal void RemoveWallpaper()
     {
         _settings.Wallpaper = null;
         _settings.Save();
         ApplyBackground();
-    }
-
-    private void PreviewWallpaperOptions(WallpaperOptionsDialog.Look look)
-    {
-        bool blurChanged = look.Blur != _settings.WallpaperBlur;
-        _settings.WallpaperBlur = look.Blur;
-        _settings.WallpaperIntensity = look.Intensity;
-        _settings.WallpaperDim = look.Dim;
-        _settings.PanelOpacity = look.Panel;
-        if (blurChanged)
-        {
-            ApplyBackground();
-            return;
-        }
-        WallpaperImage.Opacity = WallpaperOpacity;
-        WallpaperVideo.Opacity = WallpaperOpacity;
-        ApplyLook();
-        Glass.Capture(Backdrop, this);
     }
 
     internal void SetWallpaperLook(bool blur, int intensity, int dim, int panel)
@@ -981,21 +846,6 @@ public partial class MainWindow : Window
     }
 
     internal int PanelOpacityNow => _settings.PanelOpacity ?? (ThemeBus.IsDark ? 0 : 100);
-
-    private void OnWallpaperOptions(object sender, RoutedEventArgs e)
-    {
-        var current = new WallpaperOptionsDialog.Look(_settings.WallpaperBlur, _settings.WallpaperIntensity, _settings.WallpaperDim, PanelOpacityNow);
-        int? panel = _settings.PanelOpacity;
-        var chosen = WallpaperOptionsDialog.Ask(this, current, PreviewWallpaperOptions);
-        _settings.PanelOpacity = panel;
-        if (chosen is not { } options) return;
-        _settings.WallpaperBlur = options.Blur;
-        _settings.WallpaperIntensity = options.Intensity;
-        _settings.WallpaperDim = options.Dim;
-        if (options.Panel != PanelOpacityNow) _settings.PanelOpacity = options.Panel;
-        _settings.Save();
-        ApplyBackground();
-    }
 
     private void ToggleConsole()
     {
