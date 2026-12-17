@@ -91,20 +91,14 @@ public partial class MainWindow
             }
         }
 
-        if (!await Task.Run(() => MetadataRecovery.NeedsRepair(raw)))
-        {
-            SetBusy(false, $"failed to attach {name}");
-            MessageBox.Show(this, originalError, "Cannot use this metadata", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return null;
-        }
-
-        SetBusy(true, $"repairing {name}...");
+        bool damaged = await Task.Run(() => MetadataRecovery.NeedsRepair(raw));
+        if (damaged) SetBusy(true, $"repairing {name}...");
         var recovered = await Task.Run(() => MetadataRecovery.Recover(raw, progress));
         if (workspace != _ws) return null;
         if (!recovered.IsOk)
         {
-            SetBusy(false, $"failed to repair {name}");
-            MessageBox.Show(this, recovered.Error, "Cannot repair this metadata", MessageBoxButton.OK, MessageBoxImage.Warning);
+            SetBusy(false, $"failed to attach {name}");
+            MessageBox.Show(this, damaged ? recovered.Error : originalError, "Cannot use this metadata", MessageBoxButton.OK, MessageBoxImage.Warning);
             return null;
         }
         var (data, report) = recovered.Value!;
@@ -114,7 +108,7 @@ public partial class MainWindow
         if (!attached.IsOk)
         {
             SetBusy(false, $"failed to attach {name}");
-            MessageBox.Show(this, attached.Error, "Cannot use this metadata", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, damaged ? attached.Error : originalError, "Cannot use this metadata", MessageBoxButton.OK, MessageBoxImage.Warning);
             return null;
         }
 
@@ -134,7 +128,9 @@ public partial class MainWindow
         SetBusy(true, "Attaching metadata...");
         try
         {
-            var result = await workspace.AttachMetadataFileAsync(path, default, progress);
+            var result = IsPackageMetadata(workspace, path)
+                ? await workspace.AttachMetadataAsync(workspace.MetadataBytes!, path, default, progress)
+                : await workspace.AttachMetadataFileAsync(path, default, progress);
             if (workspace != _ws) return;
             if (!result.IsOk)
             {
@@ -194,7 +190,7 @@ public partial class MainWindow
         StatusState.Text = result.IsOk ? $"exported {Path.GetFileName(dialog.FileName)} ({_ws.LiteralEdits().Count} string(s) replaced)" : result.Error!;
     }
 
-    private async void SaveRepairedMetadata()
+    private async Task SaveRepairedMetadataAsync()
     {
         if (_ws?.MetadataBytes is not { } bytes || _ws.MetadataRecovery is not { Recovered: true } recovery) return;
         var dialog = new SaveFileDialog { Title = "Save repaired global-metadata.dat", Filter = "Unity metadata (global-metadata.dat)|global-metadata.dat|All files (*.*)|*.*", FileName = "global-metadata.repaired.dat" };

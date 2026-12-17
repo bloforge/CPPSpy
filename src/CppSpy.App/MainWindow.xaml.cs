@@ -174,7 +174,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.CopySignature, async () => await CopySignatureAsync(), () => CurrentFunction() is not null && _ws?.Image.IsArm64 == true);
 
         Bind(AppCommands.LoadMetadata, async () => await LoadMetadataDialogAsync(), () => HasImage);
-        Bind(AppCommands.SaveRepairedMetadata, SaveRepairedMetadata, () => _ws?.Il2Cpp is { } program && _ws.MetadataRecovery is { Recovered: true });
+        Bind(AppCommands.SaveRepairedMetadata, async () => await SaveRepairedMetadataAsync(), () => _ws?.Il2Cpp is { } program && _ws.MetadataRecovery is { Recovered: true });
         Bind(AppCommands.ExportPatchedMetadata, ExportPatchedMetadata, () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.DeobfuscateMetadata, async () => await DeobfuscateMetadataAsync(), () => _ws is not null);
         Bind(AppCommands.ApplyDeobfuscationMap, async () => await ApplyDeobfuscationMapAsync(), () => _ws?.Il2Cpp is not null);
