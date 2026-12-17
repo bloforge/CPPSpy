@@ -110,6 +110,7 @@ public partial class AppearancePage : SettingsPage
         CodeSizeText.Text = Math.Round(e.NewValue).ToString();
         AppSettings.Shared.CodeFontSize = Math.Round(e.NewValue);
         AppSettings.Shared.Save();
+        CodeFontBus.Update();
         RebuildSample();
     }
 

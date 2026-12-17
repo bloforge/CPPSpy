@@ -23,6 +23,7 @@ public partial class CodeView : UserControl
     private CodeRef? _caret;
     private readonly RefColorizer _colorizer;
     private string _language = "C#";
+    private bool _zoomed;
 
     public CodeView()
     {
@@ -43,6 +44,8 @@ public partial class CodeView : UserControl
 
         Loaded += OnThemeLoaded;
         Unloaded += OnThemeUnloaded;
+        Loaded += OnCodeFontLoaded;
+        Unloaded += OnCodeFontUnloaded;
     }
 
     public event Action<CodeRef>? RefActivated;
@@ -182,9 +185,9 @@ public partial class CodeView : UserControl
             e.Handled = true;
             GoToLine();
         }
-        else if (e.Key == Key.OemPlus && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { CodeFontSize += 1; e.Handled = true; }
-        else if (e.Key == Key.OemMinus && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { CodeFontSize -= 1; e.Handled = true; }
-        else if (e.Key == Key.D0 && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { CodeFontSize = 13; e.Handled = true; }
+        else if (e.Key == Key.OemPlus && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { CodeFontSize += 1; _zoomed = true; e.Handled = true; }
+        else if (e.Key == Key.OemMinus && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { CodeFontSize -= 1; _zoomed = true; e.Handled = true; }
+        else if (e.Key == Key.D0 && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { CodeFontSize = AppSettings.Shared.CodeFontSize; _zoomed = false; e.Handled = true; }
     }
 
     private void OnPreviewRightDown(object sender, MouseButtonEventArgs e)
@@ -256,7 +259,21 @@ public partial class CodeView : UserControl
     {
         if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
         CodeFontSize += e.Delta > 0 ? 1 : -1;
+        _zoomed = true;
         e.Handled = true;
+    }
+
+    private void OnCodeFontLoaded(object sender, RoutedEventArgs e)
+    {
+        CodeFontBus.Changed -= OnCodeFontChanged;
+        CodeFontBus.Changed += OnCodeFontChanged;
+    }
+
+    private void OnCodeFontUnloaded(object sender, RoutedEventArgs e) => CodeFontBus.Changed -= OnCodeFontChanged;
+
+    private void OnCodeFontChanged()
+    {
+        if (!_zoomed) CodeFontSize = AppSettings.Shared.CodeFontSize;
     }
 
     private int _foldGeneration;
