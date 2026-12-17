@@ -444,6 +444,14 @@ public partial class MainWindow : Window
         StatusProject.Text = name + (_ws.HasUnsavedChanges ? " *" : "") + (patches > 0 ? $"  |  {patches} patch(es)" : "");
     }
 
+    internal void ClearRecent()
+    {
+        _settings.Recent.Clear();
+        _settings.Save();
+        RefreshRecentMenu();
+        Welcome.SetRecent(_settings.Recent);
+    }
+
     private void RefreshRecentMenu()
     {
         RecentMenu.Items.Clear();

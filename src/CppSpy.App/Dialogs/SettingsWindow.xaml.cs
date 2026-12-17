@@ -17,6 +17,7 @@ public partial class SettingsWindow : Window
         _entries.Add(new SettingsEntry("Appearance", "\uE790", new AppearancePage { Host = owner }));
         _entries.Add(new SettingsEntry("Background", "\uE8B9", new BackgroundPage { Host = owner }));
         _entries.Add(new SettingsEntry("Updates and News", "\uE895", new UpdatesPage { Host = owner }));
+        _entries.Add(new SettingsEntry("Files", "\uE8B7", new FilesPage { Host = owner }));
         Nav.ItemsSource = _entries;
         Nav.SelectedIndex = 0;
     }
