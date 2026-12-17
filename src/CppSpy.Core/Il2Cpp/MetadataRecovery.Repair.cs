@@ -197,7 +197,7 @@ public static class MetadataRecovery
         }
         if (litCount < 16) return Result<(byte[], MetadataRecoveryReport)>.Fail("string literal table not found; the metadata is damaged in an unknown way");
         int litStart = litTable + litCount * 8;
-        int heapGuess = (int)(litStart + litBytes);
+        int heapGuess = Align8(litStart + litBytes);
         report.Add($"string literal table at 0x{litTable:X} ({litCount:N0} literals, {litBytes:N0} bytes of text)");
 
         progress?.Report("Locating the numeric tables...");
@@ -216,7 +216,7 @@ public static class MetadataRecovery
         var tables = new (int Off, int Size)[TableNames.Length + 0];
         for (int i = 0; i < tables.Length; i++) tables[i] = (0, 0);
         tables[T_StringLiteral] = (litTable, litCount * 8);
-        tables[T_StringLiteralData] = (litStart, (int)litBytes);
+        tables[T_StringLiteralData] = (litStart, heapGuess - litStart);
 
         int firstPlain = new[] { events?.Offset, properties?.Offset, methods.Offset }.Where(o => o.HasValue).Min()!.Value;
         tables[T_Events] = events is null ? (firstPlain, 0) : (events.Offset, events.Size);
@@ -368,7 +368,7 @@ public static class MetadataRecovery
         int pdv = Chain(start, paramCount);
         int fdvStart = start + pdv * 12;
         int fdv = Chain(fdvStart, fieldCount);
-        int blobStart = fdvStart + fdv * 12;
+        int blobStart = Align8(fdvStart + fdv * 12);
 
         int marshaled = 0;
         long next = long.MaxValue;
@@ -441,6 +441,8 @@ public static class MetadataRecovery
         if (bestShift != 0) report.Add($"identifier heap start corrected by {bestShift} bytes");
         return guess + bestShift;
     }
+
+    private static int Align8(long value) => (int)((value + 7) & ~7L);
 
     private static void FillRemaining(byte[] metadataBytes, (int Off, int Size)[] tables)
     {
