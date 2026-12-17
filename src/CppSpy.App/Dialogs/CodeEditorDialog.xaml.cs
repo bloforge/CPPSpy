@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -47,18 +48,19 @@ public partial class CodeEditorDialog : Window
     private void Check()
     {
         var result = _check(Editor.Text);
-        if (result.IsOk) ShowStatus(result.Value!, 0, applyEnabled: true);
-        else ShowStatus(result.Error!, LineOf(result.Error!), applyEnabled: false);
+        if (result.IsOk) ShowStatus(result.Value!, failed: false, applyEnabled: true);
+        else ShowStatus(result.Error!, failed: true, applyEnabled: false);
     }
 
     private static int LineOf(string message) =>
         LineError.Match(message) is { Success: true } match ? int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) : 0;
 
-    private void ShowStatus(string text, int line, bool applyEnabled)
+    private void ShowStatus(string text, bool failed, bool applyEnabled)
     {
         Status.Text = text;
-        _errorLine = line;
-        Status.Cursor = line > 0 ? Cursors.Hand : Cursors.Arrow;
+        Status.SetResourceReference(TextBlock.ForegroundProperty, failed ? "CodeReturnBrush" : ThemePalette.TextKey);
+        _errorLine = failed ? LineOf(text) : 0;
+        Status.Cursor = _errorLine > 0 ? Cursors.Hand : Cursors.Arrow;
         ApplyButton.IsEnabled = applyEnabled;
     }
 
@@ -80,7 +82,9 @@ public partial class CodeEditorDialog : Window
     private void OnApply(object sender, RoutedEventArgs e)
     {
         var result = _apply(Editor.Text);
-        if (!result.IsOk) { ShowStatus(result.Error!, LineOf(result.Error!), applyEnabled: true); return; }
+        if (!result.IsOk) { ShowStatus(result.Error!, failed: true, applyEnabled: true); return; }
         DialogResult = true;
     }
+
+    private void OnCancel(object sender, RoutedEventArgs e) => Close();
 }
