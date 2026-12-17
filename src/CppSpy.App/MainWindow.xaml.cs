@@ -826,7 +826,7 @@ public partial class MainWindow : Window
         _settings.WallpaperBlur = blur;
         _settings.WallpaperIntensity = intensity;
         _settings.WallpaperDim = dim;
-        _settings.PanelOpacity = panel;
+        if (panel != PanelOpacityNow) _settings.PanelOpacity = panel;
         _settings.Save();
         if (blurChanged)
         {
