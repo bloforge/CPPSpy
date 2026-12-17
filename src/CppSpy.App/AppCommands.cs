@@ -30,7 +30,6 @@ public static class AppCommands
     public static readonly RoutedUICommand ExportDot = Make("Export CFG as DOT...", nameof(ExportDot));
     public static readonly RoutedUICommand CallGraph = Make("Call Graph", nameof(CallGraph));
     public static readonly RoutedUICommand ExportCallGraph = Make("Export Call Graph as DOT...", nameof(ExportCallGraph));
-    public static readonly RoutedUICommand ExportClassDiagram = Make("Export Class Diagram...", nameof(ExportClassDiagram));
     public static readonly RoutedUICommand Symbols = Make("Imports & Exports", nameof(Symbols), Key.I, ModifierKeys.Control | ModifierKeys.Shift);
     public static readonly RoutedUICommand Rename = Make("Rename Function...", nameof(Rename));
     public static readonly RoutedUICommand CopySignature = Make("Copy Byte Signature", nameof(CopySignature));
