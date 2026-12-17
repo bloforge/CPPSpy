@@ -129,7 +129,6 @@
                         <MenuItem Command="{x:Static local:AppCommands.TypeHierarchy}"/>
                         <MenuItem Command="{x:Static local:AppCommands.BrowseUnityAssets}"/>
                         <MenuItem Command="{x:Static local:AppCommands.BrowseScenes}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.ExportSceneJson}"/>
                         <MenuItem Command="{x:Static local:AppCommands.FindInAssets}"/>
                         <MenuItem Command="{x:Static local:AppCommands.StringsInAssets}"/>
                         <MenuItem Command="{x:Static local:AppCommands.SizeAndDuplicates}"/>

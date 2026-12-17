@@ -466,12 +466,6 @@ public partial class MainWindow
 
     private CancellationTokenSource? _irDumpCancel;
 
-    private static void DeletePartial(string path)
-    {
-        try { File.Delete(path); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
-    }
-
     private void OnCancelBusy(object sender, RoutedEventArgs e) => _irDumpCancel?.Cancel();
 
     internal CancellationTokenSource BeginCancellable(string state)

@@ -179,7 +179,6 @@ public partial class MainWindow : Window
         Bind(AppCommands.FindInDecompiledCode, ShowCodeSearch, () => _ws?.Il2Cpp is not null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.BrowseUnityAssets, async () => await BrowseUnityAssetsAsync(), () => _ws is not null);
         Bind(AppCommands.BrowseScenes, async () => await BrowseScenesAsync(), () => _ws is not null);
-        Bind(AppCommands.ExportSceneJson, async () => await ExportSceneJsonAsync(), () => _ws is not null);
         Bind(AppCommands.FindInAssets, async () => await FindInAssetsAsync(), () => _ws is not null);
         Bind(AppCommands.StringsInAssets, async () => await StringsInAssetsAsync(), () => _ws is not null);
         Bind(AppCommands.SizeAndDuplicates, async () => await SizeAndDuplicatesAsync(), () => _ws is not null);
