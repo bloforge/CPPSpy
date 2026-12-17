@@ -70,6 +70,9 @@
                     <MenuItem Command="ApplicationCommands.Open" Header="_Open Library or APK..."/>
                     <MenuItem Command="{x:Static local:AppCommands.OpenProject}"/>
                     <MenuItem x:Name="RecentMenu" Header="Open _Recent"/>
+                    <Separator/>
+                    <MenuItem Command="{x:Static local:AppCommands.LoadMetadata}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ApplyDeobfuscationMap}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ShowManifest}"/>
                     <Separator/>
                     <MenuItem Command="ApplicationCommands.Save" Header="_Save Project"/>
@@ -81,6 +84,7 @@
                 <MenuItem Header="_Edit">
                     <MenuItem Command="{x:Static local:AppCommands.Undo}"/>
                     <MenuItem Command="{x:Static local:AppCommands.Redo}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.RevertPatches}"/>
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.Settings}" InputGestureText="Ctrl+,"/>
                 </MenuItem>
@@ -109,20 +113,20 @@
                     <MenuItem Command="{x:Static local:AppCommands.Search}"/>
                     <MenuItem Command="{x:Static local:AppCommands.FocusNavigator}"/>
                 </MenuItem>
-                <MenuItem Header="_IL2CPP">
-                    <MenuItem Header="_Metadata">
-                        <MenuItem Command="{x:Static local:AppCommands.LoadMetadata}"/>
-                        <Separator/>
-                        <MenuItem Command="{x:Static local:AppCommands.ApplyDeobfuscationMap}"/>
-                    </MenuItem>
-                    <MenuItem Header="_Analyze">
-                        <MenuItem Command="{x:Static local:AppCommands.ScanAntiCheat}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.FindInDecompiledCode}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.IndexFieldAccesses}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.MatchBuild}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.CompareBuilds}"/>
-                        <MenuItem Command="{x:Static local:AppCommands.TypeHierarchy}"/>
-                    </MenuItem>
+                <MenuItem Header="_Analysis">
+                    <MenuItem Command="{x:Static local:AppCommands.FindInDecompiledCode}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.IndexFieldAccesses}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.ScanAntiCheat}"/>
+                    <Separator/>
+                    <MenuItem Command="{x:Static local:AppCommands.Cfg}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.CallGraph}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.TypeHierarchy}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.CopySignature}"/>
+                    <Separator/>
+                    <MenuItem Command="{x:Static local:AppCommands.MatchBuild}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.CompareBuilds}"/>
+                    <Separator/>
+                    <MenuItem Command="{x:Static local:AppCommands.RunScript}"/>
                 </MenuItem>
                 <MenuItem Header="A_ssets">
                     <MenuItem Command="{x:Static local:AppCommands.BrowseUnityAssets}"/>
@@ -163,17 +167,6 @@
                         <MenuItem Command="{x:Static local:AppCommands.ExportHookedFiles}"/>
                         <MenuItem Command="{x:Static local:AppCommands.ExportFridaScript}"/>
                     </MenuItem>
-                </MenuItem>
-                <MenuItem Header="_Analysis">
-                    <MenuItem Command="{x:Static local:AppCommands.Cfg}"/>
-                    <Separator/>
-                    <MenuItem Command="{x:Static local:AppCommands.CallGraph}"/>
-                    <MenuItem Command="{x:Static local:AppCommands.CopySignature}"/>
-                </MenuItem>
-                <MenuItem Header="_Tools">
-                    <MenuItem Command="{x:Static local:AppCommands.RevertPatches}"/>
-                    <Separator/>
-                    <MenuItem Command="{x:Static local:AppCommands.RunScript}"/>
                 </MenuItem>
                 <MenuItem Header="E_xport">
                     <MenuItem Command="{x:Static local:AppCommands.ExportAllScripts}"/>

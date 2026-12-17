@@ -37,7 +37,7 @@ public partial class SidebarView : UserControl
             tree.ToggleHookRequested += node => ToggleHookRequested?.Invoke(node);
             tree.RevertPatchRequested += node => RevertPatchRequested?.Invoke(node);
         }
-        TypesTree.EmptyMessage = "No managed types.\nLoad a global-metadata.dat\n(File > Load IL2CPP metadata).";
+        TypesTree.EmptyMessage = "No managed types.\nLoad a global-metadata.dat\n(File > Load global-metadata.dat).";
         ScriptsTree.EmptyMessage = "No scripts.\nLoad a global-metadata.dat\nto list the game's scripts.";
         FunctionsTree.EmptyMessage = "no functions found";
         StringsTree.EmptyMessage = "no strings found";

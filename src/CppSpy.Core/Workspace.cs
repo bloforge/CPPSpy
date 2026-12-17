@@ -46,7 +46,7 @@ public sealed class Workspace : IDisposable
             : ArchivePath is not null ? "This package has no global-metadata.dat."
             : "No global-metadata.dat was found next to this library.";
         return cause + "\n\nClass, method and field names and the C# view are not available without it. Functions, assembly and native strings still work." +
-               "\n\nIf you have the global-metadata.dat of this exact build, use IL2CPP > Metadata > Load global-metadata.dat. CPPSpy does not decrypt protected files.";
+               "\n\nIf you have the global-metadata.dat of this exact build, use File > Load global-metadata.dat. CPPSpy does not decrypt protected files.";
     }
 
     public bool NeedsMetadata => Il2CppLocator.LooksLikeIl2Cpp(Image) && Image.Il2Cpp is null;
