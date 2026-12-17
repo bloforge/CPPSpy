@@ -192,7 +192,6 @@ public partial class MainWindow : Window
         Bind(AppCommands.TypeHierarchy, async () => await ShowTypeHierarchyAsync(CurrentHierarchyRoot()), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportHeader, async () => await ExportTextAsync("il2cpp.h", "il2cpp.h", "C header (*.h)|*.h", headerSource => HeaderExporter.Write(headerSource.Il2Cpp!, headerSource.Decompiler!.Environment.Model)), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportSecretsReport, async () => await ExportSecretsReportAsync(), () => _ws is not null);
-        Bind(AppCommands.ExportEndpoints, async () => await ExportEndpointsAsync(), () => _ws is not null);
         Bind(AppCommands.ExportStringLiterals, async () => await ExportTextAsync("string-literals.csv", "string literals", "CSV (*.csv)|*.csv|All files (*.*)|*.*", source => CppSpy.Core.Analysis.StringLiteralCsv.Build(source.Il2Cpp!, source.EnsureUsages()!)), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportDump, async () => await ExportDumpAsync(), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportDummyDlls, async () => await ExportDummyDllsAsync(), () => _ws?.Il2Cpp is not null);
