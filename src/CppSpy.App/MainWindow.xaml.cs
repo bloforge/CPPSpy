@@ -195,7 +195,6 @@ public partial class MainWindow : Window
         Bind(AppCommands.TypeHierarchy, async () => await ShowTypeHierarchyAsync(CurrentHierarchyRoot()), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportHeader, async () => await ExportTextAsync("il2cpp.h", "il2cpp.h", "C header (*.h)|*.h", headerSource => HeaderExporter.Write(headerSource.Il2Cpp!, headerSource.Decompiler!.Environment.Model)), () => _ws?.Il2Cpp is not null);
         Bind(AppCommands.ExportBuildReport, () => ExportBuildReport(), () => _ws?.Il2Cpp is not null);
-        Bind(AppCommands.ComplexityReport, async () => await ShowComplexityReportAsync(), () => _ws is not null && _irDumpCancel is null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.ExportSecretsReport, async () => await ExportSecretsReportAsync(), () => _ws is not null);
         Bind(AppCommands.ExportEndpoints, async () => await ExportEndpointsAsync(), () => _ws is not null);
         Bind(AppCommands.ExportMethodDump, () => ExportMethodDump(), () => _ws?.Il2Cpp is not null);
