@@ -27,7 +27,6 @@ public static class AppCommands
     public static readonly RoutedUICommand FocusNavigator = Make("Filter Sidebar", nameof(FocusNavigator), Key.L, ModifierKeys.Control);
 
     public static readonly RoutedUICommand Cfg = Make("Control Flow Graph", nameof(Cfg), Key.G, ModifierKeys.Control | ModifierKeys.Shift);
-    public static readonly RoutedUICommand ExportDot = Make("Export CFG as DOT...", nameof(ExportDot));
     public static readonly RoutedUICommand CallGraph = Make("Call Graph", nameof(CallGraph));
     public static readonly RoutedUICommand Symbols = Make("Imports & Exports", nameof(Symbols), Key.I, ModifierKeys.Control | ModifierKeys.Shift);
     public static readonly RoutedUICommand Rename = Make("Rename Function...", nameof(Rename));

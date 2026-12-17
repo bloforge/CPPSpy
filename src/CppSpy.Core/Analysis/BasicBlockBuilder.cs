@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Text;
 using CppSpy.Core.Arch;
 
 namespace CppSpy.Core.Analysis;
@@ -79,41 +78,9 @@ public static class BasicBlockBuilder
         return function.BasicBlocks;
     }
 
-    public static string ToDot(Function function)
-    {
-        if (function.BasicBlocks.Count == 0) Build(function);
-        var builder = new StringBuilder();
-        builder.AppendLine($"digraph \"{Escape(function.DisplayName)}\" {{");
-        builder.AppendLine("  node [shape=box, fontname=\"Consolas\", fontsize=10];");
-        foreach (var block in function.BasicBlocks)
-        {
-            builder.Append($"  \"{block.Start:X}\" [label=\"");
-            foreach (var instruction in block.Instructions)
-                builder.Append($"{instruction.Addr:X}  {Escape(instruction.Mnemonic)} {Escape(instruction.OpStr)}\\l");
-            builder.AppendLine("\"];");
-        }
-        foreach (var block in function.BasicBlocks)
-            foreach (var edge in block.Edges)
-            {
-                string color = edge.Kind switch
-                {
-                    EdgeKind.ConditionalTrue => "darkgreen",
-                    EdgeKind.ConditionalFalse => "red",
-                    EdgeKind.Indirect => "purple",
-                    _ => "blue",
-                };
-                string style = edge.Kind == EdgeKind.Indirect ? ", style=dashed" : "";
-                builder.AppendLine($"  \"{block.Start:X}\" -> \"{edge.Target:X}\" [color={color}{style}];");
-            }
-        builder.AppendLine("}");
-        return builder.ToString();
-    }
-
     private static bool EndsBlock(uint word) =>
         A64.IsB(word) || A64.IsBCond(word) || A64.IsCbzCbnz(word) || A64.IsTbzTbnz(word) || A64.IsBr(word) || A64.IsRet(word);
 
     private static uint WordOf(Instruction instruction) =>
         instruction.Bytes.Length == 4 ? BinaryPrimitives.ReadUInt32LittleEndian(instruction.Bytes) : 0;
-
-    private static string Escape(string text) => text.Replace("\\", "\\\\").Replace("\"", "\\\"");
 }

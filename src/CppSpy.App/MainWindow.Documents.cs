@@ -479,33 +479,4 @@ public partial class MainWindow
         _search.Activate();
         _search.FocusQuery();
     }
-
-    private void ExportDot()
-    {
-        if (_ws is null || CurrentFunction() is not { } function) return;
-        var prepared = Analyzer.Prepare(_ws.Image, function);
-        if (!prepared.IsOk)
-        {
-            MessageBox.Show(this, prepared.Error, "Cannot export", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-        var invalid = Path.GetInvalidFileNameChars();
-        string name = new(function.DisplayName.Select(c => invalid.Contains(c) ? '_' : c).Take(80).ToArray());
-        var dialog = new Microsoft.Win32.SaveFileDialog
-        {
-            Title = "Export control flow graph",
-            Filter = "Graphviz DOT (*.dot)|*.dot",
-            FileName = name + ".dot",
-        };
-        if (dialog.ShowDialog(this) != true) return;
-        try
-        {
-            File.WriteAllText(dialog.FileName, BasicBlockBuilder.ToDot(function));
-            StatusState.Text = $"exported {Path.GetFileName(dialog.FileName)}";
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            MessageBox.Show(this, exception.Message, "Cannot write file", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
 }

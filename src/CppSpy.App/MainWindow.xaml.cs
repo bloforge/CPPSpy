@@ -163,7 +163,6 @@ public partial class MainWindow : Window
         Bind(AppCommands.Settings, () => Dialogs.SettingsWindow.Show(this));
 
         Bind(AppCommands.Cfg, () => { if (CurrentFunctionDocument() is { } d) d.ShowView("graph"); }, () => CurrentFunctionDocument() is not null && _ws?.Image.IsArm64 == true);
-        Bind(AppCommands.ExportDot, () => ExportDot(), () => CurrentFunction() is not null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.CallGraph, async () => await ShowCallGraphAsync(), () => CurrentFunction() is not null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.Symbols, OpenSymbols, () => HasImage);
         Bind(AppCommands.CopySignature, async () => await CopySignatureAsync(), () => CurrentFunction() is not null && _ws?.Image.IsArm64 == true);
