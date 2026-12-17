@@ -25,6 +25,16 @@ public class FridaScriptTests
     public void EscapesNames() => Assert.Contains("name: \"say \\u0022hi\\u0022\"", Sample());
 
     [Fact]
+    public void NamesEachSkippedHookWithItsReason()
+    {
+        string script = FridaScript.Build("libil2cpp.so", new List<(string, string, IReadOnlyList<(ulong, byte[])>)>(),
+            new List<(string Name, string Reason)> { ("Greeting", "string literal, changed in global-metadata.dat") });
+
+        Assert.Contains("{ name: \"Greeting\", reason: \"string literal, changed in global-metadata.dat\" }", script);
+        Assert.Contains("[cppspy] not applied: ", script);
+    }
+
+    [Fact]
     public void PatchesThroughPatchCodeAndWaitsForTheModule()
     {
         string script = Sample();

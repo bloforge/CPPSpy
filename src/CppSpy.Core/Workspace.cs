@@ -661,16 +661,21 @@ public sealed class Workspace : IDisposable
     {
         ulong loadBase = Image.Segments.Where(segment => segment.Type == "LOAD").Select(segment => segment.Addr & ~0xFFFUL).DefaultIfEmpty(0UL).Min();
         var entries = new List<(string Name, string Kind, IReadOnlyList<(ulong Rva, byte[] Bytes)> Patches)>();
-        foreach (var hook in Hooks().Where(hook => !hook.Disabled && hook.Kind is not (HookKind.Literal or HookKind.Custom)))
+        var skipped = new List<(string Name, string Reason)>();
+        foreach (var hook in Hooks())
         {
+            if (hook.Kind is HookKind.Literal) { skipped.Add((hook.Name, "string literal, changed in global-metadata.dat")); continue; }
+            if (hook.Kind is HookKind.Custom) { skipped.Add((hook.Name, "custom asm, needs the exported library")); continue; }
+            if (hook.Disabled) { skipped.Add((hook.Name, "turned off")); continue; }
             var patches = new List<(ulong Rva, byte[] Bytes)>();
             foreach (long offset in hook.Offsets)
                 if (Image.Patches.FirstOrDefault(patch => patch.Offset == offset) is { } patch && Image.OffsetToVaddr((ulong)offset) is { } address)
                     patches.Add((address - loadBase, patch.Replacement));
             if (patches.Count > 0) entries.Add((hook.Name, hook.Kind.ToString().ToLowerInvariant(), patches));
+            else skipped.Add((hook.Name, "no bytes to write"));
         }
         if (entries.Count == 0) return Result<int>.Fail("no hooks can be exported; string and custom asm hooks need the exported game files");
-        string script = FridaScript.Build(Path.GetFileName(Image.Path.Split("!/")[^1]), entries);
+        string script = FridaScript.Build(Path.GetFileName(Image.Path.Split("!/")[^1]), entries, skipped);
         try { File.WriteAllText(path, script); return Result<int>.Ok(entries.Count); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return Result<int>.Fail($"failed to write {path}: {exception.Message}"); }
     }

@@ -6,10 +6,14 @@ namespace CppSpy.Core.Analysis;
 
 public static class FridaScript
 {
-    public static string Build(string moduleName, IReadOnlyList<(string Name, string Kind, IReadOnlyList<(ulong Rva, byte[] Bytes)> Patches)> hooks)
+    public static string Build(string moduleName, IReadOnlyList<(string Name, string Kind, IReadOnlyList<(ulong Rva, byte[] Bytes)> Patches)> hooks, IReadOnlyList<(string Name, string Reason)>? skipped = null)
     {
         var builder = new StringBuilder();
         builder.Append("const moduleName = ").Append(JsonSerializer.Serialize(moduleName)).Append(";\n");
+        builder.Append("const skipped = [\n");
+        foreach (var (name, reason) in skipped ?? Array.Empty<(string Name, string Reason)>())
+            builder.Append("  { name: ").Append(JsonSerializer.Serialize(name)).Append(", reason: ").Append(JsonSerializer.Serialize(reason)).Append(" },\n");
+        builder.Append("];\n");
         builder.Append("const hooks = [\n");
         foreach (var (name, kind, patches) in hooks)
         {
@@ -23,6 +27,7 @@ public static class FridaScript
             function apply() {
               const module = Process.findModuleByName(moduleName);
               if (module === null) return false;
+              for (const item of skipped) console.log("[cppspy] not applied: " + item.name + " (" + item.reason + ")");
               for (const hook of hooks) {
                 for (const [rva, bytes] of hook.patches) {
                   Memory.patchCode(module.base.add(rva), bytes.length, code => code.writeByteArray(bytes));
