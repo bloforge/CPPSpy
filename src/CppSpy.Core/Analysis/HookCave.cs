@@ -33,7 +33,7 @@ public static class HookCave
         string text = hook.Text
             .Replace("{original}", $"0x{slotAddress:X}", StringComparison.Ordinal)
             .Replace("{method}", $"0x{hook.Method:X}", StringComparison.Ordinal);
-        var code = Arm64Assembler.Assemble(text, codeAddress);
+        var code = Arm64Body.Assemble(text, codeAddress);
         if (!code.IsOk) return Result<CustomHookBuild>.Fail(code.Error!);
         if ((ulong)code.Value!.Length > SlotSize - TrampolineSize) return Result<CustomHookBuild>.Fail($"hook code is too long ({code.Value.Length} bytes, limit {SlotSize - TrampolineSize})");
 

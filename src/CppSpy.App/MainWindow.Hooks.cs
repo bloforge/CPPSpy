@@ -216,17 +216,36 @@ public partial class MainWindow
     private void CustomHookAsm(Il2CppProgram program, MethodInfo method)
     {
         if (!CanHook(program, method) || !Fits(method, HookCave.EntrySize) || _ws is null) return;
-        string initial = _ws.Hooks().FirstOrDefault(hook => hook.Kind == HookKind.Custom && hook.Target == method.Address) is { } existing ? existing.Input
-            : "stp x29, x30, [sp, #-16]!\nbl {original}\nldp x29, x30, [sp], #16\nret";
-        string? text = MultilineDialog.Ask(this, "Custom hook (asm)", $"Code that runs instead of {method.Name}:", initial,
-            "bl {original} calls the original. Save x30 around that call (stp x29, x30, [sp, #-16]! and ldp x29, x30, [sp], #16). {method} is the method address. End with ret.");
-        if (text is null) return;
-        if (text.Trim().Length == 0) { MessageBox.Show(this, "write some code for the hook", "Cannot hook", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        const string template = "stp x29, x30, [sp, #-16]!\nbl {original}\nldp x29, x30, [sp], #16\nret";
+        string initial = _ws.Hooks().FirstOrDefault(hook => IsCustomAsm(hook) && hook.Target == method.Address) is { } existing ? existing.Input : template;
+        string hint = "bl {original} calls the original. Save x30 around that call (stp x29, x30, [sp, #-16]! and ldp x29, x30, [sp], #16). {method} is the method address. End with ret.";
+        CodeEditorDialog.Edit(this, "Custom hook (asm)", $"Code that runs instead of {method.Name}:", hint, initial, template,
+            text => CheckCustomHook(method, text), text => ApplyCustomHook(program, method, text));
+    }
+
+    private bool IsCustomAsm(HookRecord hook) =>
+        hook.Kind == HookKind.Custom && _ws is not null && !_ws.CustomHooks().Any(custom => custom.Method == hook.Target && custom.Replace);
+
+    private Result<string> CheckCustomHook(MethodInfo method, string text)
+    {
+        if (_ws is null) return Result<string>.Fail("nothing is open");
+        if (text.Trim().Length == 0) return Result<string>.Fail("write some code for the hook");
+        if (_ws.Image.ReadAt(method.Address, HookCave.EntrySize) is not { } original) return Result<string>.Fail($"0x{method.Address:X} is not mapped in the file");
+        var built = HookCave.Build(_ws.Image, new CustomHook(0, method.Address, method.Name, text, original.ToArray()));
+        return built.IsOk ? Result<string>.Ok("ready to hook") : Result<string>.Fail(built.Error!);
+    }
+
+    private Result<string> ApplyCustomHook(Il2CppProgram program, MethodInfo method, string text)
+    {
+        if (_ws is null) return Result<string>.Fail("nothing is open");
+        var check = CheckCustomHook(method, text);
+        if (!check.IsOk) return check;
         ReplaceExisting(HookKind.Custom, method.Address);
         var result = _ws.AddCustomHook(method.Address, method.Name, text, new HookKeys(program).Method(method));
-        if (!result.IsOk) { MessageBox.Show(this, result.Error, "Cannot hook", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        if (!result.IsOk) return Result<string>.Fail(result.Error!);
         Sidebar.RefreshHooks();
         AfterPatch($"custom hook on {method.Name}");
+        return Result<string>.Ok("hooked");
     }
 
     private void EditMethodCode(Il2CppProgram program, MethodInfo method)
@@ -244,30 +263,51 @@ public partial class MainWindow
             return;
         }
         if (_ws.Image.ReadAt(method.Address, length) is not { } memory) return;
-        string text = Arm64Body.Listing(memory.Span, method.Address);
+        byte[] original = memory.ToArray();
+        string text = Arm64Body.Listing(original, method.Address);
         string hint = $"up to {length / 4} instruction(s) in place. Longer code is placed in new space, up to {HookCave.SlotSize / 4} instructions. Labels work as name: on their own line, and // starts a comment. .inst 0x<hex> writes a raw word.";
-        while (true)
+        CodeEditorDialog.Edit(this, "Edit code", $"Arm64 code for {method.Name}:", hint, text, text,
+            edited => CheckMethodCode(method, length, original, edited), edited => ApplyMethodCode(method, length, original, edited));
+    }
+
+    private Result<string> CheckMethodCode(MethodInfo method, int length, byte[] original, string text)
+    {
+        if (_ws is null) return Result<string>.Fail("nothing is open");
+        var assembled = Arm64Body.Assemble(text, method.Address);
+        if (!assembled.IsOk) return Result<string>.Fail(assembled.Error!);
+        int count = assembled.Value!.Length / 4;
+        string note = count != length / 4 && Arm64Body.HasRegisterJump(original) ? "; this method jumps through a register (br), so a jump table may point at old positions" : "";
+        if (assembled.Value.Length <= length) return Result<string>.Ok($"fits: {count} of {length / 4} instructions{note}");
+        if (length < HookCave.EntrySize) return Result<string>.Fail($"{method.Name} is {length} bytes, too short for the {HookCave.EntrySize}-byte jump to new space");
+        var placed = HookCave.Build(_ws.Image, new CustomHook(0, method.Address, method.Name, text, new byte[HookCave.EntrySize], true));
+        return placed.IsOk
+            ? Result<string>.Ok($"longer than the method: will be placed in new space ({count} of {HookCave.SlotSize / 4} instructions){note}")
+            : Result<string>.Fail(placed.Error!);
+    }
+
+    private Result<string> ApplyMethodCode(MethodInfo method, int length, byte[] original, string text)
+    {
+        if (_ws is null) return Result<string>.Fail("nothing is open");
+        var check = CheckMethodCode(method, length, original, text);
+        if (!check.IsOk) return check;
+        var assembled = Arm64Body.Assemble(text, method.Address).Value!;
+        string status;
+        if (assembled.Length <= length)
         {
-            var edited = MultilineDialog.Ask(this, "Edit code", $"Arm64 code for {method.Name}:", text, hint);
-            if (edited is null) return;
-            text = edited;
-            var assembled = Arm64Body.Assemble(text, method.Address);
-            if (!assembled.IsOk) { hint = assembled.Error!; continue; }
-            if (assembled.Value!.Length / 4 != length / 4 && Arm64Body.HasRegisterJump(memory.Span) && MessageBox.Show(this, "This method jumps through a register (br). A jump table may point at old positions now that the number of instructions changed. Apply anyway?", "Edit code", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) continue;
-            if (assembled.Value.Length > length)
-            {
-                if (length < HookCave.EntrySize) { MessageBox.Show(this, $"{method.Name} is {length} bytes, too short for the {HookCave.EntrySize}-byte jump to new space", "Cannot edit", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-                var placed = _ws.AddCustomHook(method.Address, method.Name, text, "", replace: true);
-                if (!placed.IsOk) { hint = placed.Error!; continue; }
-                Sidebar.RefreshHooks();
-                AfterPatch($"edited {method.Name}, code placed in new space");
-                return;
-            }
-            var plan = new HookPlan(method.Name, $"edited, {assembled.Value.Length / 4} instruction(s)", method.Address,
-                new() { (method.Address, Arm64Body.Pad(assembled.Value, length)) }, "", text);
-            CommitHook(HookKind.Code, plan, $"edited {method.Name}");
-            return;
+            var applied = _ws.ApplyHook(HookKind.Code, method.Name, $"edited, {assembled.Length / 4} instruction(s)", method.Address,
+                new[] { (method.Address, Arm64Body.Pad(assembled, length)) }, "", text);
+            if (!applied.IsOk) return Result<string>.Fail(applied.Error!);
+            status = $"edited {method.Name}";
         }
+        else
+        {
+            var placed = _ws.AddCustomHook(method.Address, method.Name, text, "", replace: true);
+            if (!placed.IsOk) return Result<string>.Fail(placed.Error!);
+            status = $"edited {method.Name}, code placed in new space";
+        }
+        Sidebar.RefreshHooks();
+        AfterPatch(status);
+        return Result<string>.Ok("edited");
     }
 
     private void LockProperty(Il2CppProgram program, PropertyTag tag)

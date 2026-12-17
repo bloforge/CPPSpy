@@ -78,6 +78,14 @@ public class HookCaveReplacementTests
     }
 
     [Fact]
+    public void CustomHookAcceptsLabelsAndComments()
+    {
+        var built = HookCave.Build(Image(), new CustomHook(0, 0x1000, "Method", "loop: nop // wait\nb loop", new byte[16]));
+        Assert.True(built.IsOk, built.Error);
+        Assert.Equal(new[] { Nop, 0x17FFFFFFu }, Words(built.Value!.Code)[64..66]);
+    }
+
+    [Fact]
     public void AssemblerErrorNamesItsLine()
     {
         var built = HookCave.Build(Image(), Hook("nop\nfrobnicate x0\nret"));
