@@ -5,6 +5,10 @@
              StartupUri="MainWindow.xaml"
              ThemeMode="System">
     <Application.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="PanelStyles.xaml"/>
+        </ResourceDictionary.MergedDictionaries>
         <SolidColorBrush x:Key="ThemeTextBrush" Color="#EBFFFFFF"/>
         <SolidColorBrush x:Key="ThemeMutedTextBrush" Color="#B3FFFFFF"/>
         <SolidColorBrush x:Key="ThemeControlBrush" Color="#26FFFFFF"/>
@@ -132,5 +136,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>
