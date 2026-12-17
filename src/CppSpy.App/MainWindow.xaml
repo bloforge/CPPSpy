@@ -142,7 +142,6 @@
                             <MenuItem Command="{x:Static local:AppCommands.ExportCSharpProject}"/>
                             <Separator/>
                             <MenuItem Command="{x:Static local:AppCommands.ExportDump}"/>
-                            <MenuItem Command="{x:Static local:AppCommands.ExportDumpWithCallers}"/>
                         </MenuItem>
                         <MenuItem Header="_DLLs">
                             <MenuItem Command="{x:Static local:AppCommands.ExportDummyDlls}"/>

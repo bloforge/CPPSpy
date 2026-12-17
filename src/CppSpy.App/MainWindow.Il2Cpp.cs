@@ -399,15 +399,6 @@ public partial class MainWindow
 
     private Task ExportDumpAsync() => SaveDumpAsync("Export C# dump", "dump.cs", null);
 
-    private Task ExportDumpWithCallersAsync()
-    {
-        if (_ws is null) return Task.CompletedTask;
-        var xRefs = _ws.Image.XRefs;
-        var options = new CSharpOptions { CallerCount = method => method.Address == 0 ? 0 : xRefs.To(method.Address).Count(xRef => xRef.Kind == XRefKind.Call) };
-        return SaveDumpAsync("Export C# dump with caller counts", "dump-with-callers.cs", options);
-    }
-
-
     private async Task ExportDummyDllsAsync()
     {
         if (_ws?.Il2Cpp is not { } program) return;

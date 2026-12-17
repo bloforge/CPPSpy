@@ -20,8 +20,6 @@ public sealed class CSharpOptions
 
     public Func<MethodInfo, SourceBuilder, CSharpWriter, bool>? BodyWriter { get; set; }
 
-    public Func<MethodInfo, int>? CallerCount { get; set; }
-
     public IReadOnlyDictionary<int, MethodCalls>? CallAnalysis { get; set; }
 
     public bool CompileSafe { get; set; }
@@ -414,7 +412,6 @@ public sealed class CSharpWriter
         var typeInfo = _p.Types[typeDef];
         bool isInterface = typeInfo.IsInterface;
         if (_o.Annotations) WriteOffsets(method);
-        if (_o.CallerCount is { } callerCount) _sb.Line($"// callers: {callerCount(method)}");
         EmitAttributes(definition.Token, typeDef);
         EmitCallAnalysis(method);
         _sb.AnchorMethod(method.Index);
