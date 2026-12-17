@@ -3,7 +3,7 @@ using System.Globalization;
 
 namespace CppSpy.Core.Arch;
 
-public static class Arm64Assembler
+public static partial class Arm64Assembler
 {
     private static readonly string[] Conditions =
         { "eq", "ne", "cs", "cc", "mi", "pl", "vs", "vc", "hi", "ls", "ge", "lt", "gt", "le", "al", "nv" };
@@ -69,23 +69,18 @@ public static class Arm64Assembler
                     return testOpcode | ((bit >> 5) << 31) | ((bit & 0x1F) << 19) | Offset(operands[2], programCounter, 14, 5) | testRegister.Num;
                 }
 
-            case "movz" or "movk" or "movn" or "mov" when operands.Count >= 2 && IsImm(operands[1]):
+            case "movz" or "movk" or "movn" when operands.Count >= 2 && IsImm(operands[1]):
                 {
                     var destination = Reg(operands[0]);
                     long moveImmediate = ParseImm(operands[1]);
-                    int shift = 0;
-                    if (operands.Count > 2) shift = ParseShiftAmount(operands[2], "lsl");
-                    string operation = mnemonic;
-                    if (operation == "mov")
-                    {
-                        ulong value = destination.Wide ? (ulong)moveImmediate : (uint)moveImmediate;
-                        (operation, moveImmediate, shift) = FitMovImmediate(value, destination.Wide);
-                    }
-                    if (moveImmediate is < 0 or > 0xFFFF) throw new AsmException($"immediate {moveImmediate} must fit in 16 bits");
-                    if (shift % 16 != 0 || shift > (destination.Wide ? 48 : 16)) throw new AsmException($"bad shift {shift}");
-                    uint moveOpcode = operation switch { "movz" => 0x52800000u, "movk" => 0x72800000u, _ => 0x12800000u };
+                    int shift = operands.Count > 2 ? ParseShiftAmount(operands[2], "lsl") : 0;
+                    if (moveImmediate is < 0 or > 0xFFFF) throw new AsmException($"immediate {moveImmediate} must be 0..65535");
+                    if (shift % 16 != 0 || shift > (destination.Wide ? 48 : 16)) throw new AsmException($"shift {shift} must be 0, 16{(destination.Wide ? ", 32 or 48" : "")}");
+                    uint moveOpcode = mnemonic switch { "movz" => 0x52800000u, "movk" => 0x72800000u, _ => 0x12800000u };
                     return moveOpcode | (destination.Wide ? 0x80000000u : 0) | (uint)(shift / 16) << 21 | (uint)moveImmediate << 5 | destination.Num;
                 }
+            case "mov" when operands.Count == 2 && IsImm(operands[1]):
+                return MovImmediate(Reg(operands[0]), ParseImm(operands[1]));
             case "mov" when operands.Count == 2:
                 {
                     var moveDestination = Reg(operands[0]); var moveSource = Reg(operands[1]);
@@ -137,6 +132,8 @@ public static class Arm64Assembler
                     Need(operands, 3);
                     var logicalDestination = Reg(operands[0]); var logicalSource = Reg(operands[1]);
                     uint logicalOpcode = mnemonic switch { "and" => 0x0A000000u, "orr" => 0x2A000000u, "eor" => 0x4A000000u, _ => 0x6A000000u };
+                    if (IsImm(operands[2]))
+                        return LogicalImmediate(mnemonic, logicalDestination, logicalSource, ParseImm(operands[2]));
                     return LogicalReg(logicalOpcode, logicalDestination, logicalSource, Reg(operands[2]), operands.Count > 3 ? operands[3] : null);
                 }
 
@@ -229,6 +226,7 @@ public static class Arm64Assembler
                 {
                     Need(operands, 2);
                     var tested = Reg(operands[0]);
+                    if (IsImm(operands[1])) return LogicalImmediate("ands", new Register(31, tested.Wide, false), tested, ParseImm(operands[1]));
                     var testedAgainst = Reg(operands[1]);
                     RequireSameWidth(tested, testedAgainst);
                     return LogicalReg(0x6A000000u, new Register(31, tested.Wide, false), tested, testedAgainst, operands.Count > 2 ? operands[2] : null);
@@ -432,21 +430,37 @@ public static class Arm64Assembler
         return ((uint)delta & (uint)((1L << bits) - 1)) << shift;
     }
 
-    private static (string Op, long Imm, int Shift) FitMovImmediate(ulong value, bool wide)
+    private static uint MovImmediate(Register destination, long value)
+    {
+        if (destination.IsSp) throw new AsmException("mov to sp takes a register, not an immediate");
+        int size = destination.Wide ? 64 : 32;
+        if (!TryBits(value, size, out ulong bits)) throw new AsmException($"immediate {value} must be 0..{(destination.Wide ? "2^64-1" : "4294967295")} for a {(destination.Wide ? "x" : "w")} register");
+        var zero = new Register(31, destination.Wide, false);
+        if (TryFitMove(bits, destination.Wide, out uint moveOpcode, out long moveImmediate, out int shift))
+            return moveOpcode | (destination.Wide ? 0x80000000u : 0) | (uint)(shift / 16) << 21 | (uint)moveImmediate << 5 | destination.Num;
+        return LogicalImmediate("orr", destination, zero, value);
+    }
+
+    private static bool TryFitMove(ulong value, bool wide, out uint opcode, out long immediate, out int shift)
     {
         int halves = wide ? 4 : 2;
         for (int h = 0; h < halves; h++)
         {
             ulong rest = value & ~(0xFFFFUL << (h * 16));
-            if (rest == 0) return ("movz", (long)((value >> (h * 16)) & 0xFFFF), h * 16);
+            if (rest != 0) continue;
+            (opcode, immediate, shift) = (0x52800000u, (long)((value >> (h * 16)) & 0xFFFF), h * 16);
+            return true;
         }
         ulong inverted = wide ? ~value : (~value & 0xFFFFFFFF);
         for (int h = 0; h < halves; h++)
         {
             ulong rest = inverted & ~(0xFFFFUL << (h * 16));
-            if (rest == 0) return ("movn", (long)((inverted >> (h * 16)) & 0xFFFF), h * 16);
+            if (rest != 0) continue;
+            (opcode, immediate, shift) = (0x12800000u, (long)((inverted >> (h * 16)) & 0xFFFF), h * 16);
+            return true;
         }
-        throw new AsmException($"immediate 0x{value:X} cannot be encoded with a single mov; use movz/movk");
+        (opcode, immediate, shift) = (0, 0, 0);
+        return false;
     }
 
     private static List<string> Need(List<string> operands, int count) =>
