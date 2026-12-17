@@ -357,6 +357,23 @@ public sealed class Workspace : IDisposable
         return WriteExport(path, stream => stream.Write(patched.Value!));
     }
 
+    public Result<Il2CppMetadata> SaveRepairedMetadata(string path, IReadOnlyDictionary<int, string> edits)
+    {
+        if (MetadataBytes is not { } bytes) return Result<Il2CppMetadata>.Fail("no il2cpp metadata loaded");
+        var patched = LiteralPatcher.Apply(bytes, edits);
+        if (!patched.IsOk) return Result<Il2CppMetadata>.Fail(patched.Error!);
+        var written = WriteExport(path, stream => stream.Write(patched.Value!));
+        if (!written.IsOk) return Result<Il2CppMetadata>.Fail(written.Error!);
+        byte[] saved;
+        try { saved = File.ReadAllBytes(path); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Result<Il2CppMetadata>.Fail($"failed to read {PathDisplay.Mask(path)} back: {exception.Message}");
+        }
+        var parsed = MetadataParser.Parse(saved);
+        return parsed.IsOk ? parsed : Result<Il2CppMetadata>.Fail($"saved file does not parse: {parsed.Error}");
+    }
+
     public void MarkMetadataRecovered(MetadataRecoveryReport report) => MetadataRecovery = report;
 
     public Result<DeobfuscationStats> ApplyDeobfuscationMap(string path)

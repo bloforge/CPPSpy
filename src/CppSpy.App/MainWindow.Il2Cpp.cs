@@ -181,13 +181,13 @@ public partial class MainWindow
 
     private async Task SaveRepairedMetadataAsync()
     {
-        if (_ws?.MetadataBytes is not { } bytes || _ws.MetadataRecovery is not { Recovered: true } recovery) return;
+        if (_ws is not { MetadataBytes: not null, MetadataRecovery: { Recovered: true } recovery } workspace) return;
         var dialog = new SaveFileDialog { Title = "Save repaired global-metadata.dat", Filter = "Unity metadata (global-metadata.dat)|global-metadata.dat|All files (*.*)|*.*", FileName = "global-metadata.repaired.dat" };
         if (dialog.ShowDialog(this) != true) return;
         string path = dialog.FileName, name = Path.GetFileName(path);
-        var edits = _ws.LiteralEdits();
+        var edits = workspace.LiteralEdits();
         SetBusy(true, $"saving {name}...");
-        var saved = await Task.Run(() => WriteAndReadBack(bytes, edits, path));
+        var saved = await Task.Run(() => workspace.SaveRepairedMetadata(path, edits));
         if (!saved.IsOk)
         {
             SetBusy(false, $"failed to save {name}");
@@ -197,22 +197,6 @@ public partial class MainWindow
         var parsed = saved.Value!;
         string missing = recovery.Missing.Count > 0 ? $"; not recovered: {string.Join(", ", recovery.Missing)}" : "";
         SetBusy(false, $"saved {name} and read it back: {parsed.Types.Length:N0} types, {parsed.Methods.Length:N0} methods{missing}");
-    }
-
-    private static Result<Il2CppMetadata> WriteAndReadBack(byte[] bytes, IReadOnlyDictionary<int, string> edits, string path)
-    {
-        var patched = LiteralPatcher.Apply(bytes, edits);
-        if (!patched.IsOk) return Result<Il2CppMetadata>.Fail(patched.Error!);
-        try
-        {
-            File.WriteAllBytes(path, patched.Value!);
-            var parsed = MetadataParser.Parse(File.ReadAllBytes(path));
-            return parsed.IsOk ? parsed : Result<Il2CppMetadata>.Fail($"saved file does not parse: {parsed.Error}");
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return Result<Il2CppMetadata>.Fail(exception.Message);
-        }
     }
 
     private void ShowRecoveryNotice()
