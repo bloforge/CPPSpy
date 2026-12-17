@@ -75,7 +75,7 @@ public static partial class Arm64Assembler
     {
         if (operands.Count is < 2 or > 3) throw new AsmException($"{mnemonic} takes a register, an immediate and an optional shift");
         bool inverted = mnemonic == "mvni";
-        uint quad, number, sizeSuffixCode;
+        uint quad, number;
         string suffix;
         if (!IsVectorOperand(operands[0]))
         {
@@ -90,7 +90,6 @@ public static partial class Arm64Assembler
             quad = Arrangement(suffix, out _, out _);
             number = destination.Num;
         }
-        sizeSuffixCode = 0;
         long value = ParseImm(operands[1]);
         string shiftName = "lsl";
         long shift = 0;
