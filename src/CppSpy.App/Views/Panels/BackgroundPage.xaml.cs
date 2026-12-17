@@ -104,6 +104,7 @@ public partial class BackgroundPage : SettingsPage
                 Style = (Style)FindResource("PanelButton"),
                 Width = 24,
                 Height = 24,
+                MinHeight = 0,
                 Padding = new Thickness(0),
                 Margin = new Thickness(0, 0, 6, 6),
                 Tag = hex,
