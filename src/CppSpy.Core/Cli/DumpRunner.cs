@@ -99,9 +99,6 @@ public static class DumpRunner
             case "report":
                 WriteText(path, BuildReport.Create(program, Path.GetFileName(input)));
                 break;
-            case "callmap":
-                await Task.Run(() => WriteText(path, CallMapJson.Build(workspace.Image, cancellationToken)), cancellationToken);
-                break;
         }
     }
 
