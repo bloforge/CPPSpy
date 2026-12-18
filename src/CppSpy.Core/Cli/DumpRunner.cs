@@ -8,6 +8,7 @@ public static class DumpRunner
 {
     public static async Task<int> RunAsync(DumpOptions options, TextWriter output, TextWriter error, CancellationToken cancellationToken = default)
     {
+        if (Directory.Exists(options.Input)) return await DumpBatch.RunAsync(options, output, error, cancellationToken);
         string folder = Path.GetFullPath(options.Output);
         if (CheckExisting(options, folder) is { } existing)
         {

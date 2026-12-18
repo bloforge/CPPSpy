@@ -24,6 +24,7 @@
 - Types, scripts, methods, fields and properties can have a note, added with Note... in the sidebar's right-click menu. Notes are saved in the project by name, and a Notes group at the top of the Types tab lists them. Before, comments could only be put on instructions.
 - The cross-references panel has Call, Jump and Data toggles that hide those references in both lists, and Enter on a selected row goes to its address. Before, every reference was always listed and only double-click opened one.
 - `CppSpy.exe run <input> <script.csx>` runs a C# script against a library or package without the window, with the same names as the console (`Image`, `Fn`, `Disasm`, `Pseudo`, `XRefsTo`, `FindStrings`, `Print`), and prints its output. It exits with 1 when the script does not compile or throws. Before, scripts could only be run in the app.
+- `CppSpy.exe dump <folder> --out <folder>` dumps every `.apk`, `.aab`, `.xapk` and `.so` in the folder, one after another, each into a subfolder of `--out` named after the file. A file that fails does not stop the others, and the exit code is 1 if any failed. Before, `dump` took one file.
 
 ## 1.3.1 - 2026-12-18
 
