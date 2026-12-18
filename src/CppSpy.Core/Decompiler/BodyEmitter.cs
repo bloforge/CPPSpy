@@ -72,11 +72,96 @@ public sealed class BodyEmitter
         };
     }
 
+    private void AdoptEnumSourceTypes(List<Node> body)
+    {
+        var sources = new Dictionary<Var, CsType>();
+        var blocked = new HashSet<Var>();
+        foreach (var node in NodesIn(body))
+        {
+            if (node is StmtNode { Stmt: var stmt })
+            {
+                foreach (var operand in stmt.Operands()) BlockArithmetic(operand, blocked);
+                if (stmt is not Assign assign) { foreach (var defined in stmt.Defs()) blocked.Add(defined); continue; }
+                if (assign.Value is Const) continue;
+                if (assign.Value is not (FieldAccess or VarRef)) { blocked.Add(assign.Dst); continue; }
+                var type = TypeOf(assign.Value);
+                if (type.Kind != CsKind.Int || type.Ref is not { TypeDef: >= 0 } enumRef || !_p.Types[enumRef.TypeDef].IsEnum) { blocked.Add(assign.Dst); continue; }
+                if (sources.TryGetValue(assign.Dst, out var known) && known.Ref!.TypeDef != enumRef.TypeDef) blocked.Add(assign.Dst);
+                else sources[assign.Dst] = type;
+            }
+            else
+            {
+                foreach (var condition in ConditionsOf(node)) BlockArithmetic(condition, blocked);
+            }
+        }
+        foreach (var (variable, type) in sources)
+            if (!blocked.Contains(variable) && TypeOfVar(variable).Kind == CsKind.Int) _ctx.Types[variable] = type;
+    }
+
+    private static void BlockArithmetic(Expr root, HashSet<Var> blocked) => ExprUtil.Visit(root, expression =>
+    {
+        if (expression is Bin binary)
+        {
+            if (StripWidth(binary.A) is VarRef { Var: var left }) blocked.Add(left);
+            if (StripWidth(binary.B) is VarRef { Var: var right }) blocked.Add(right);
+        }
+        else if (expression is Cmp compare)
+        {
+            if (StripWidth(compare.A) is VarRef { Var: var a } && StripWidth(compare.B) is Const { Value: not 0 }) blocked.Add(a);
+            if (StripWidth(compare.B) is VarRef { Var: var b } && StripWidth(compare.A) is Const { Value: not 0 }) blocked.Add(b);
+        }
+    });
+
+    private static IEnumerable<Expr> ConditionsOf(Node node)
+    {
+        switch (node)
+        {
+            case IfNode ifNode: yield return ifNode.Cond; break;
+            case WhileNode { Cond: not null } whileNode: yield return whileNode.Cond; break;
+            case DoWhileNode doWhileNode: yield return doWhileNode.Cond; break;
+            case ForNode forNode when forNode.Cond is not null: yield return forNode.Cond; break;
+            case SwitchNode switchNode: yield return switchNode.Value; break;
+            case ReturnNode { Value: not null } returnNode: yield return returnNode.Value; break;
+        }
+    }
+
+    private static IEnumerable<Node> NodesIn(List<Node> nodes)
+    {
+        foreach (var node in nodes)
+        {
+            yield return node;
+            switch (node)
+            {
+                case IfNode ifNode:
+                    foreach (var inner in NodesIn(ifNode.Then)) yield return inner;
+                    if (ifNode.Else is not null) foreach (var inner in NodesIn(ifNode.Else)) yield return inner;
+                    break;
+                case WhileNode whileNode: foreach (var inner in NodesIn(whileNode.Body)) yield return inner; break;
+                case ForEachNode forEachNode: foreach (var inner in NodesIn(forEachNode.Body)) yield return inner; break;
+                case DoWhileNode doWhileNode: foreach (var inner in NodesIn(doWhileNode.Body)) yield return inner; break;
+                case ForNode forNode:
+                    foreach (var inner in NodesIn(forNode.Init)) yield return inner;
+                    foreach (var inner in NodesIn(forNode.Step)) yield return inner;
+                    foreach (var inner in NodesIn(forNode.Body)) yield return inner;
+                    break;
+                case SwitchNode switchNode:
+                    foreach (var switchCase in switchNode.Cases) foreach (var inner in NodesIn(switchCase.Body)) yield return inner;
+                    if (switchNode.Default is not null) foreach (var inner in NodesIn(switchNode.Default)) yield return inner;
+                    break;
+                case TryNode tryNode:
+                    foreach (var inner in NodesIn(tryNode.Body)) yield return inner;
+                    foreach (var inner in NodesIn(tryNode.Handler)) yield return inner;
+                    break;
+            }
+        }
+    }
+
     public void WriteBody(List<Node> body)
     {
         _operatorLookup = InfixPrecedence;
         StripDecls(body);
         if (!_cpp) DelegateAssignments.Fold(body, DelegateCall);
+        AdoptEnumSourceTypes(body);
         TrailingReturns.Fold(body);
         for (int i = 0; i < _ctx.ParamVars.Count; i++)
         {

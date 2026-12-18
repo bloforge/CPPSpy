@@ -18,6 +18,7 @@
 - In a method that returns nothing, an `if` whose branch ends with `return;` before the rest of the method is written as `if`/`else`, without the `return;`. Before, these early returns made short methods hard to follow.
 - Recovered C# leaves out `this.` before fields and methods when no local or parameter has the same name. Before, every member use started with `this.`.
 - Adding or removing a handler on a delegate field reads `x.F += Handler;` or `x.F -= Handler;` in recovered C#. Before, it was written as a `Delegate.Combine` call followed by a null check and two assignments. Event `+=` and `-=` lines name the method directly instead of `new T(this.Handler)`. Event accessors that the game compiles into a lock-free loop are not changed.
+- A local copied from an enum field or parameter is declared with that enum type, and comparing it with 0 names the enum member, as in `if (status != NetworkSpawnStatus.Queued)`. Before, such locals were `uint` or `int` compared with numbers. Locals used in arithmetic keep their number type.
 
 ## 1.3.1 - 2026-12-18
 
