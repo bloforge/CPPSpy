@@ -76,7 +76,7 @@ public sealed class BodyEmitter
     {
         _operatorLookup = InfixPrecedence;
         StripDecls(body);
-        if (body.Count > 0 && body[^1] is ReturnNode { Value: null }) body.RemoveAt(body.Count - 1);
+        TrailingReturns.Fold(body);
         for (int i = 0; i < _ctx.ParamVars.Count; i++)
         {
             var parameterVar = _ctx.ParamVars[i];
