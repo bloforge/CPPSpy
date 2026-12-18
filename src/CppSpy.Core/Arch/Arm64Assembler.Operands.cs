@@ -27,6 +27,9 @@ public static partial class Arm64Assembler
         "ubfx" or "sbfx" or "bfi" or "bfxil" or "ubfiz" or "sbfiz" or "extr" or "ccmp" or "ccmn" or "smaddl" or "umaddl" or "smsubl" or "umsubl" or "ext" => (4, 4),
         "ldp" or "stp" or "ldpsw" => (3, 4),
         "ldr" or "str" or "ldrb" or "strb" or "ldrh" or "strh" or "ldur" or "stur" or "ldurb" or "sturb" or "ldurh" or "sturh" or "ldrsw" or "ldrsb" or "ldrsh" or "ldursw" or "ldursb" or "ldursh" => (2, 3),
+        "cmeq" or "cmgt" or "cmge" or "cmlt" or "cmle" or "cmhi" or "cmhs" or "cmtst" or "sshl" or "ushl" or "shl" or "sshr" or "ushr" => (3, 3),
+        "rev64" or "cnt" or "uaddlv" => (2, 2),
+        "ld1" or "st1" => (2, 3),
         "fmla" or "fmls" or "zip1" or "zip2" or "uzp1" or "uzp2" or "trn1" or "trn2" or "bsl" or "bit" or "bif" => (3, 3),
         _ => mnemonic.StartsWith("b.", StringComparison.Ordinal) ? (1, 1) : (-1, -1),
     };

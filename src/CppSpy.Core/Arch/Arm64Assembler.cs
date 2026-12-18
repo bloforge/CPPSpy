@@ -418,8 +418,8 @@ public static partial class Arm64Assembler
         int depth = 0, start = 0;
         for (int i = 0; i < text.Length; i++)
         {
-            if (text[i] == '[') depth++;
-            else if (text[i] == ']') depth--;
+            if (text[i] is '[' or '{') depth++;
+            else if (text[i] is ']' or '}') depth--;
             else if (text[i] == ',' && depth == 0) { list.Add(text[start..i].Trim()); start = i + 1; }
         }
         if (start < text.Length) list.Add(text[start..].Trim());

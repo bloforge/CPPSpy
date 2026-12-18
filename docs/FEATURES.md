@@ -91,7 +91,7 @@ Local variables in decompiled C# can be renamed: right-click one and choose **Re
 
 ## Patching
 
-- **Patch instruction** takes arm64-v8a assembly or hex bytes. A preview shows the bytes before you accept. If the text cannot be assembled, the dialog says why and does not let you accept. The assembler covers most of the instructions games use: integer, floating point, SIMD and vector maths, loads and stores of every common form, branches and system instructions. It is not the whole instruction set. An operand an instruction does not take is refused.
+- **Patch instruction** takes arm64-v8a assembly or hex bytes. A preview shows the bytes before you accept. If the text cannot be assembled, the dialog says why and does not let you accept. The assembler covers most of the instructions games use: integer, floating point, SIMD and vector maths, loads and stores of every common form, branches and system instructions. It is not the whole instruction set. An operand an instruction does not take is refused. Vector compares and shifts, `cnt`, `uaddlv`, `rev64`, and `ld1` and `st1` with one to four registers are covered too.
 - **Replace with NOP** writes a NOP at the instruction.
 - **Hex view > Patch bytes** writes raw bytes.
 - **Revert patch** on a patch in the Binary tab undoes only that patch. A patch that belongs to a hook is undone by turning the hook off.

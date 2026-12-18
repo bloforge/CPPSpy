@@ -13,6 +13,9 @@ public static partial class Arm64Assembler
             case "ins": return VectorInsert(operands);
             case "faddp": return VectorPairwiseAdd(operands);
             case "umov": return VectorToGeneral(operands);
+            case "uaddlv": return VectorAddAcrossLanes(operands);
+            case "ld1" or "st1": return VectorStructure(mnemonic, operands);
+            case "scvtf" or "ucvtf" when operands.Count == 2 && IsFpRegister(operands[0]) && IsFpRegister(operands[1]): return ScalarFpConvert(mnemonic, operands);
             case "mov" when operands.Count == 2 && IsVectorOperand(operands[0]): return VectorMove(operands);
             case "mov" when operands.Count == 2 && operands.Any(IsVectorOperand) && IsVectorOperand(operands[1]) && !IsVectorOperand(operands[0]):
                 return IsGeneralOperand(operands[0]) ? VectorToGeneral(operands) : ScalarDuplicate(operands);

@@ -19,6 +19,12 @@ public static partial class Arm64Assembler
             case "ext": return VectorExtract(operands);
             case "xtn" or "xtn2": return VectorNarrow(mnemonic, operands);
             case "fneg" or "fabs" or "fsqrt" or "fcvtzs" or "fcvtzu" or "scvtf" or "ucvtf": return VectorTwoRegister(mnemonic, operands);
+            case "cmeq" or "cmgt" or "cmge" when operands.Count == 3 && IsImm(operands[2]): return VectorCompareZero(mnemonic, operands);
+            case "cmlt" or "cmle": return VectorCompareZero(mnemonic, operands);
+            case "cmeq" or "cmgt" or "cmge" or "cmhi" or "cmhs" or "cmtst" or "sshl" or "ushl":
+                return VectorIntegerCompare(mnemonic, operands);
+            case "shl" or "sshr" or "ushr": return VectorShiftImmediate(mnemonic, operands);
+            case "rev64" or "cnt": return VectorReverseOrCount(mnemonic, operands);
             case "fmov": return VectorFloatImmediate(operands);
             default: return null;
         }
