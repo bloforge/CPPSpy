@@ -48,6 +48,7 @@ A function opens in a tab with a row of view buttons: **C#**, **C++**, **Pseudo 
 
 - A type view shows one type as **C#** or **C++**. Two toggles control **Method bodies** and **Offsets & addresses**.
 - A script view shows the recovered C# and the C++ for a script side by side, with the same stack button and an export button.
+- Recovered C# is tidied for reading: obfuscator attributes such as `[RequiredByNativeCode]` are hidden, `Object.op_Implicit(x)` reads as `x`, bool toggles read as `b = !b`, the implicit `base()` call and needless `return;` lines are left out, and `this.` is left out when no local or parameter has the same name.
 
 ## Disassembly
 
