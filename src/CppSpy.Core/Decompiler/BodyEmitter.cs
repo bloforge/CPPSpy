@@ -1391,6 +1391,10 @@ public sealed class BodyEmitter
             WriteCoerced(args[0], _m.ToCs(signature.Params[0].Type)); _sb.Write($" {operatorText} "); WriteCoerced(args[1], _m.ToCs(signature.Params[1].Type)); return;
         }
         if (name is ".ctor") { _sb.Write(signature.DeclaringType == _ctx.Sig.DeclaringType ? "this" : "base"); _sb.Write("("); WriteArgsTyped(args.Skip(1).ToList(), signature, 0); _sb.Write(")"); return; }
+        if (UnityConversions.IsObjectToBoolOrObject(name, signature.IsStatic, args.Count, _p.Types[signature.DeclaringType].Namespace, _p.Types[signature.DeclaringType].Name))
+        {
+            WriteExpr(StripAddress(args[0]), PrecPrimary); return;
+        }
 
         if (signature.IsStatic || args.Count == 0)
         {
