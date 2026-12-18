@@ -80,6 +80,8 @@ Drawn from the basic blocks of one function. Edge colors: green for taken, red f
 
 The cross-references panel (View menu, on by default) shows what refers to the selected address, and what it refers to. Each row has an address, a kind (Call, Jump, or Data), and a description. Double-click a row to go there. References are built when the file is loaded, and again after a patch or after metadata is attached.
 
+The Call, Jump and Data toggles in the panel header hide references of that kind in both lists, and the headers show how many are shown of the total. Enter on a selected row goes to its address, as double-click does.
+
 ## Renames and comments
 
 - Rename a function with F2. The name is saved in the project by the function's original name. Renames show up in the search index.

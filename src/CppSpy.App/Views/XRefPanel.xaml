@@ -10,12 +10,19 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <TextBlock x:Name="Title" Grid.Row="0" Margin="8,6" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                   Text="Cross-references"/>
+        <DockPanel Grid.Row="0" Margin="8,6">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <ToggleButton Content="Call" Tag="Call" IsChecked="True" Margin="4,0,0,0" Padding="6,0" Checked="OnKindChecked" Unchecked="OnKindChecked"/>
+                <ToggleButton Content="Jump" Tag="Jump" IsChecked="True" Margin="4,0,0,0" Padding="6,0" Checked="OnKindChecked" Unchecked="OnKindChecked"/>
+                <ToggleButton Content="Data" Tag="Data" IsChecked="True" Margin="4,0,0,0" Padding="6,0" Checked="OnKindChecked" Unchecked="OnKindChecked"/>
+            </StackPanel>
+            <TextBlock x:Name="Title" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                       Text="Cross-references"/>
+        </DockPanel>
 
         <TextBlock x:Name="ToHeader" Grid.Row="1" Margin="8,2" Text="Referenced from (0)"/>
         <ListView x:Name="ToList" Grid.Row="2" BorderThickness="0,1,0,0" FontFamily="{StaticResource MonoFont}"
-                  MouseDoubleClick="OnRowDoubleClick">
+                  MouseDoubleClick="OnRowDoubleClick" KeyDown="OnRowKeyDown">
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">
                     <Setter Property="MinHeight" Value="20"/>
@@ -36,7 +43,7 @@
         <DockPanel Grid.Row="4">
             <TextBlock x:Name="FromHeader" DockPanel.Dock="Top" Margin="8,2" Text="References (0)"/>
             <ListView x:Name="FromList" BorderThickness="0,1,0,0" FontFamily="{StaticResource MonoFont}"
-                      MouseDoubleClick="OnRowDoubleClick">
+                      MouseDoubleClick="OnRowDoubleClick" KeyDown="OnRowKeyDown">
                 <ListView.ItemContainerStyle>
                     <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">
                         <Setter Property="MinHeight" Value="20"/>
