@@ -113,6 +113,7 @@
                 <MenuItem Header="_Analysis">
                     <MenuItem Command="{x:Static local:AppCommands.FindInDecompiledCode}"/>
                     <MenuItem Command="{x:Static local:AppCommands.IndexFieldAccesses}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.SuggestFieldNames}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ScanAntiCheat}"/>
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.Cfg}"/>

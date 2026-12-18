@@ -44,6 +44,7 @@ public static class AppCommands
     public static readonly RoutedUICommand ExportUnityScripts = Make("Export Unity Scripts (Assets)...", nameof(ExportUnityScripts));
     public static readonly RoutedUICommand ScanAntiCheat = Make("Scan for Anti-Cheat Checks...", nameof(ScanAntiCheat));
     public static readonly RoutedUICommand IndexFieldAccesses = Make("Index Field Reads and Writes...", nameof(IndexFieldAccesses));
+    public static readonly RoutedUICommand SuggestFieldNames = Make("Suggest Field Names...", nameof(SuggestFieldNames));
     public static readonly RoutedUICommand FindInDecompiledCode = Make("Find in Decompiled Code...", nameof(FindInDecompiledCode));
     public static readonly RoutedUICommand MatchBuild = Make("Match Methods with Another Build...", nameof(MatchBuild));
     public static readonly RoutedUICommand CompareBuilds = Make("Compare with Another Build...", nameof(CompareBuilds));

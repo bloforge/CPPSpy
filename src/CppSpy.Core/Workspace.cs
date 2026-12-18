@@ -313,6 +313,7 @@ public sealed class Workspace : IDisposable
             _writer = null;
             Project.SetMeta(MetaIl2CppMetadata, displayPath);
             if (Image.Il2Cpp is { } loaded) foreach (var (index, text) in LiteralEdits()) loaded.Meta.LiteralOverrides[index] = text;
+            if (Image.Il2Cpp is { } named) FieldNameSuggestions.Reapply(named, FieldNameEdits());
 
             _search?.Dispose();
             _search = null;
@@ -337,6 +338,32 @@ public sealed class Workspace : IDisposable
         if (string.IsNullOrEmpty(json)) return new();
         try { return System.Text.Json.JsonSerializer.Deserialize<Dictionary<int, string>>(json) ?? new(); }
         catch (System.Text.Json.JsonException) { return new(); }
+    }
+
+    private const string MetaFieldNames = "field_names";
+
+    public IReadOnlyList<FieldNameSuggestion> SuggestFieldNames() =>
+        Il2Cpp is { } program ? FieldNameSuggestions.Suggest(program) : Array.Empty<FieldNameSuggestion>();
+
+    public Dictionary<string, string> FieldNameEdits()
+    {
+        var json = Project.GetMeta(MetaFieldNames);
+        if (string.IsNullOrEmpty(json)) return new();
+        try { return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? new(); }
+        catch (System.Text.Json.JsonException) { return new(); }
+    }
+
+    public void SetFieldNames(IReadOnlyList<(int Field, string Key, string? Name)> changes)
+    {
+        var edits = FieldNameEdits();
+        foreach (var (field, key, name) in changes)
+        {
+            if (name is null) edits.Remove(key); else edits[key] = name;
+            if (Il2Cpp is not { } program) continue;
+            if (name is null) program.Names.FieldOverrides.Remove(field); else program.Names.FieldOverrides[field] = name;
+        }
+        Project.SetMeta(MetaFieldNames, System.Text.Json.JsonSerializer.Serialize(edits));
+        _writer = null;
     }
 
     public void SetLiteral(int index, string? text)

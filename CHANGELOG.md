@@ -9,6 +9,7 @@
 - Export Patched global-metadata.dat encrypts the file again with the same XOR key when the loaded metadata was XOR-encrypted, so a game that decrypts it at start still reads it.
 - The assembler writes compare (`cmeq`, `cmgt`, `cmge`, `cmlt`, `cmle`, `cmhi`, `cmhs`, `cmtst`), shift (`shl`, `sshr`, `ushr`, `sshl`, `ushl`), `rev64`, `cnt`, `uaddlv`, `ld1` and `st1` with one to four registers, and scalar `scvtf` and `ucvtf` from a floating point register. Before, these lines showed as `.inst` words in the code editor and could not be typed.
 - Method hooks have Multiply return value, which runs the original and multiplies an int, long, float or double result (int and long take a whole number or one over a whole number, such as 0.5), and Set argument, which forces one parameter to a value before the original runs. Both are saved to hook files and re-applied by Load Hooks. The Frida script skips them because they need the exported library. They were checked by assembling the generated code, not on a device.
+- Analysis > Suggest Field Names... proposes names for fields whose names are obfuscated, taken from the field's type (a field of type `Rigidbody` becomes `rigidbody`), lists them for review, and applies the ones you tick as one undo step. The names are saved in the project. Fields with readable names are never changed. It has not been run in the app or on a real game.
 
 ## 1.3.1 - 2026-12-18
 

@@ -82,6 +82,7 @@ The cross-references panel (View menu, on by default) shows what refers to the s
 ## Renames and comments
 
 - Rename a function with F2. The name is saved in the project by the function's original name. Renames show up in the search index.
+- **Analysis > Suggest Field Names...** proposes names for fields whose names are obfuscated, from the name of the field's type, with a number added when two would clash. You tick the ones to apply. Applying is one undo step, and the names are saved in the project. Hook files use the shown names, so apply the same names in each build you port hooks between.
 - Add a comment to an instruction with `;`. Comments are saved by address.
 - Bookmarks are saved with a label. They show in the Binary tab.
 
