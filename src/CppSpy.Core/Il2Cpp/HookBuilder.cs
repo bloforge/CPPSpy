@@ -213,7 +213,7 @@ public static class HookBuilder
         return Result<List<uint>>.Ok(words);
     }
 
-    private static bool IsEnum(Il2CppProgram program, TypeRef type) =>
+    internal static bool IsEnum(Il2CppProgram program, TypeRef type) =>
         type.Code == Et.ValueType && type.TypeDef >= 0 && type.TypeDef < program.Types.Length && program.Types[type.TypeDef].IsEnum;
 
     internal static bool? ParseBool(string value) => value.ToLowerInvariant() switch

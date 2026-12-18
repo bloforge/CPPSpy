@@ -31,6 +31,12 @@ public partial class MainWindow
             case HookAction.Edit when tag is MethodTag editTag:
                 EditMethodCode(program, program.Methods[editTag.Method]);
                 break;
+            case HookAction.Scale when tag is MethodTag scaleTag:
+                ScaleReturnHook(program, program.Methods[scaleTag.Method]);
+                break;
+            case HookAction.Argument when tag is MethodTag argumentTag:
+                SetArgumentHook(program, program.Methods[argumentTag.Method]);
+                break;
             case HookAction.Lock when tag is PropertyTag propertyTag:
                 LockProperty(program, propertyTag);
                 break;
@@ -63,7 +69,7 @@ public partial class MainWindow
 
     private static bool HookApplies(object? tag, HookAction action) => (action, tag) switch
     {
-        (HookAction.Return or HookAction.Custom or HookAction.Edit or HookAction.BlockCalls, MethodTag) => true,
+        (HookAction.Return or HookAction.Custom or HookAction.Edit or HookAction.BlockCalls or HookAction.Scale or HookAction.Argument, MethodTag) => true,
         (HookAction.Lock, PropertyTag or FieldTag) => true,
         (HookAction.Disable or HookAction.Callbacks, ScriptTag or TypeTag) => true,
         (HookAction.Replace, LiteralTag) => true,
@@ -173,7 +179,7 @@ public partial class MainWindow
         var program = _ws.Il2Cpp;
         switch (hook.Kind)
         {
-            case HookKind.Method or HookKind.Custom or HookKind.Code or HookKind.Property or HookKind.Calls:
+            case HookKind.Method or HookKind.Custom or HookKind.Scale or HookKind.Argument or HookKind.Code or HookKind.Property or HookKind.Calls:
                 NavigateTo(hook.Target);
                 break;
             case HookKind.Script or HookKind.Callbacks:
@@ -246,6 +252,58 @@ public partial class MainWindow
         Sidebar.RefreshHooks();
         AfterPatch($"custom hook on {method.Name}");
         return Result<string>.Ok("hooked");
+    }
+
+    private sealed record GeneratedHook(string Text, string Detail);
+
+    private void ScaleReturnHook(Il2CppProgram program, MethodInfo method)
+    {
+        if (!CanHook(program, method) || _ws is null) return;
+        string initial = _ws.Hooks().FirstOrDefault(hook => hook.Kind == HookKind.Scale && hook.Target == method.Address) is { } existing ? existing.Input : "2";
+        var factor = InputDialog.Ask(this, "Multiply return value", $"Multiply what {method.Name} returns by:", initial,
+            "A number such as 2, 1.5 or 0.5. int and long returns take whole numbers and one over a whole number, such as 0.5 or 0.25. float and double returns take any number.");
+        if (factor is null) return;
+        ApplyGeneratedHook(program, method, HookKind.Scale, factor.Trim());
+    }
+
+    private void SetArgumentHook(Il2CppProgram program, MethodInfo method)
+    {
+        if (!CanHook(program, method) || _ws is null) return;
+        var position = InputDialog.Ask(this, "Set argument", $"Parameter of {method.Name} to set:", "0",
+            "Numbered from 0. Instance methods do not count this, so the first real parameter is 0.",
+            validate: input => int.TryParse(input.Trim(), out _) ? null : "enter a parameter number");
+        if (position is null || !int.TryParse(position.Trim(), out int index)) return;
+        var value = InputDialog.Ask(this, "Set argument", $"Always pass parameter {index} of {method.Name} as:", "",
+            "bool, a whole number, a float like 0.5, an enum member or null.");
+        if (value is null) return;
+        ApplyGeneratedHook(program, method, HookKind.Argument, HookAsm.ArgumentInput(index, value.Trim()));
+    }
+
+    private void ApplyGeneratedHook(Il2CppProgram program, MethodInfo method, HookKind kind, string input)
+    {
+        if (_ws is null) return;
+        var plan = PlanGenerated(program, method, kind, input);
+        if (!plan.IsOk) { MessageBox.Show(this, plan.Error, "Cannot hook", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        ReplaceExisting(kind, method.Address);
+        var result = _ws.AddGeneratedHook(kind, method.Address, method.Name, plan.Value!.Text, plan.Value.Detail, new HookKeys(program).Method(method), input);
+        if (!result.IsOk) { MessageBox.Show(this, result.Error, "Cannot hook", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        Sidebar.RefreshHooks();
+        AfterPatch($"{(kind == HookKind.Scale ? "multiply return value" : "set argument")} on {method.Name}");
+    }
+
+    private static Result<GeneratedHook> PlanGenerated(Il2CppProgram program, MethodInfo method, HookKind kind, string input)
+    {
+        if (method.Address == 0) return Result<GeneratedHook>.Fail($"{method.Name} has no code in this build");
+        if (kind == HookKind.Scale)
+        {
+            var scaled = HookAsm.ScaleReturn(program, method, input);
+            return scaled.IsOk ? Result<GeneratedHook>.Ok(new GeneratedHook(scaled.Value!, $"returns its value times {input}")) : Result<GeneratedHook>.Fail(scaled.Error!);
+        }
+        var split = HookAsm.SplitArgument(input);
+        if (!split.IsOk) return Result<GeneratedHook>.Fail(split.Error!);
+        var (index, value) = split.Value!;
+        var argument = HookAsm.SetArgument(program, method, index, value);
+        return argument.IsOk ? Result<GeneratedHook>.Ok(new GeneratedHook(argument.Value!, $"parameter {index} is {value}")) : Result<GeneratedHook>.Fail(argument.Error!);
     }
 
     private void EditMethodCode(Il2CppProgram program, MethodInfo method)
@@ -603,6 +661,13 @@ public partial class MainWindow
                 if (method.Address == 0) return Result<bool>.Fail("the method has no code in this build");
                 var custom = _ws.AddCustomHook(method.Address, method.Name, entry.Input, entry.Key);
                 return custom.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(custom.Error!);
+            case HookKind.Scale or HookKind.Argument:
+                if (keys.FindMethod(entry.Key) is not { } generatedMethod) return Result<bool>.Fail("method not found in this build");
+                var generatedTarget = program.Methods[generatedMethod];
+                var generated = PlanGenerated(program, generatedTarget, entry.Kind, entry.Input);
+                if (!generated.IsOk) return Result<bool>.Fail(generated.Error!);
+                var added = _ws.AddGeneratedHook(entry.Kind, generatedTarget.Address, generatedTarget.Name, generated.Value!.Text, generated.Value.Detail, entry.Key, entry.Input);
+                return added.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(added.Error!);
             case HookKind.Literal:
                 if (keys.FindLiteral(entry.Key) is not { } literal) return Result<bool>.Fail("string not found in this build");
                 var replaced = _ws.ReplaceLiteral(literal, entry.Input);
@@ -649,6 +714,10 @@ public partial class MainWindow
             case HookKind.Custom:
                 if (keys.FindMethod(entry.Key) is not { } customMethod) return Result<bool>.Fail("method not found in this build");
                 return program.Methods[customMethod].Address == 0 ? Result<bool>.Fail("the method has no code in this build") : Result<bool>.Ok(true);
+            case HookKind.Scale or HookKind.Argument:
+                if (keys.FindMethod(entry.Key) is not { } checkMethod) return Result<bool>.Fail("method not found in this build");
+                var checkPlan = PlanGenerated(program, program.Methods[checkMethod], entry.Kind, entry.Input);
+                return checkPlan.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(checkPlan.Error!);
             case HookKind.Literal:
                 return keys.FindLiteral(entry.Key) is null ? Result<bool>.Fail("string not found in this build") : Result<bool>.Ok(true);
             default:

@@ -8,6 +8,7 @@
 - A `global-metadata.dat` encrypted over the whole file with a repeating XOR key of up to 8 bytes is decrypted in memory when it is loaded. Before, it failed with a message asking for it to be decrypted first. This was checked on made-up files, not on a real encrypted game.
 - Export Patched global-metadata.dat encrypts the file again with the same XOR key when the loaded metadata was XOR-encrypted, so a game that decrypts it at start still reads it.
 - The assembler writes compare (`cmeq`, `cmgt`, `cmge`, `cmlt`, `cmle`, `cmhi`, `cmhs`, `cmtst`), shift (`shl`, `sshr`, `ushr`, `sshl`, `ushl`), `rev64`, `cnt`, `uaddlv`, `ld1` and `st1` with one to four registers, and scalar `scvtf` and `ucvtf` from a floating point register. Before, these lines showed as `.inst` words in the code editor and could not be typed.
+- Method hooks have Multiply return value, which runs the original and multiplies an int, long, float or double result (int and long take a whole number or one over a whole number, such as 0.5), and Set argument, which forces one parameter to a value before the original runs. Both are saved to hook files and re-applied by Load Hooks. The Frida script skips them because they need the exported library. They were checked by assembling the generated code, not on a device.
 
 ## 1.3.1 - 2026-12-18
 

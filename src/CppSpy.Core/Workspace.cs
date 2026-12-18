@@ -536,7 +536,13 @@ public sealed class Workspace : IDisposable
         return Result<HookRecord>.Ok(record);
     }
 
-    public Result<HookRecord> AddCustomHook(ulong method, string name, string text, string key = "", bool replace = false)
+    public Result<HookRecord> AddCustomHook(ulong method, string name, string text, string key = "", bool replace = false) =>
+        AddCaveHook(HookKind.Custom, method, name, text, replace ? "edited code in new space" : "custom asm", key, text, replace);
+
+    public Result<HookRecord> AddGeneratedHook(HookKind kind, ulong method, string name, string text, string detail, string key, string input) =>
+        AddCaveHook(kind, method, name, text, detail, key, input, false);
+
+    private Result<HookRecord> AddCaveHook(HookKind kind, ulong method, string name, string text, string detail, string key, string input, bool replace)
     {
         if (Image.ReadAt(method, HookCave.EntrySize) is not { Length: HookCave.EntrySize } original) return Result<HookRecord>.Fail($"0x{method:X} is not mapped in the file");
         var customs = CustomHooks();
@@ -544,7 +550,7 @@ public sealed class Workspace : IDisposable
         var hook = new CustomHook(slot, method, name, text, original.ToArray(), replace);
         var built = HookCave.Build(Image, hook);
         if (!built.IsOk) return Result<HookRecord>.Fail(built.Error!);
-        var applied = ApplyHook(HookKind.Custom, name, replace ? "edited code in new space" : "custom asm", method, new[] { (method, built.Value!.Entry) }, key, text);
+        var applied = ApplyHook(kind, name, detail, method, new[] { (method, built.Value!.Entry) }, key, input);
         if (!applied.IsOk) return applied;
         customs.Add(hook);
         SaveCustomHooks(customs);
@@ -576,7 +582,7 @@ public sealed class Workspace : IDisposable
         var hooks = Hooks();
         if (hooks.FirstOrDefault(hook => hook.Id == id) is not { } hook) return Result<bool>.Fail("that hook is already removed");
         if (hook.Kind == HookKind.Literal) SetLiteral((int)hook.Target, null);
-        if (hook.Kind == HookKind.Custom) SaveCustomHooks(CustomHooks().Where(custom => custom.Method != hook.Target).ToList());
+        if (hook.Kind.UsesCave()) SaveCustomHooks(CustomHooks().Where(custom => custom.Method != hook.Target).ToList());
         foreach (long offset in hook.Offsets) RevertAt(offset);
         if (hook.Offsets.Length > 0) RefreshXRefs();
         hooks.Remove(hook);
@@ -620,7 +626,7 @@ public sealed class Workspace : IDisposable
 
     public Result<bool> ExportPatched(string path)
     {
-        var off = Hooks().Where(hook => hook.Kind == HookKind.Custom && hook.Disabled).Select(hook => hook.Target).ToHashSet();
+        var off = Hooks().Where(hook => hook.Kind.UsesCave() && hook.Disabled).Select(hook => hook.Target).ToHashSet();
         var extended = HookCave.Extend(Image, Image.Raw, CustomHooks().Where(custom => !off.Contains(custom.Method)).ToList());
         if (!extended.IsOk) return Result<bool>.Fail(extended.Error!);
         return WriteExport(path, stream => stream.Write(extended.Value!));
@@ -698,7 +704,7 @@ public sealed class Workspace : IDisposable
         foreach (var hook in Hooks())
         {
             if (hook.Kind is HookKind.Literal) { skipped.Add((hook.Name, "string literal, changed in global-metadata.dat")); continue; }
-            if (hook.Kind is HookKind.Custom) { skipped.Add((hook.Name, "custom asm, needs the exported library")); continue; }
+            if (hook.Kind.UsesCave()) { skipped.Add((hook.Name, "custom code, needs the exported library")); continue; }
             if (hook.Disabled) { skipped.Add((hook.Name, "turned off")); continue; }
             var patches = new List<(ulong Rva, byte[] Bytes)>();
             foreach (long offset in hook.Offsets)

@@ -164,6 +164,8 @@ public partial class ExplorerTree : UserControl
         HookItem.Visibility = managedMethod || tag is PropertyTag or FieldTag or ScriptTag or TypeTag or LiteralTag ? Visibility.Visible : Visibility.Collapsed;
         HookReturnItem.Visibility = managedMethod ? Visibility.Visible : Visibility.Collapsed;
         HookCustomItem.Visibility = HookReturnItem.Visibility;
+        HookScaleItem.Visibility = HookReturnItem.Visibility;
+        HookArgumentItem.Visibility = HookReturnItem.Visibility;
         HookEditItem.Visibility = HookReturnItem.Visibility;
         HookCallsItem.Visibility = HookReturnItem.Visibility;
         HookLockItem.Visibility = tag is PropertyTag or FieldTag ? Visibility.Visible : Visibility.Collapsed;
