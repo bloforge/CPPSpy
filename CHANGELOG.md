@@ -20,6 +20,7 @@
 - Adding or removing a handler on a delegate field reads `x.F += Handler;` or `x.F -= Handler;` in recovered C#. Before, it was written as a `Delegate.Combine` call followed by a null check and two assignments. Event `+=` and `-=` lines name the method directly instead of `new T(this.Handler)`. Event accessors that the game compiles into a lock-free loop are not changed.
 - A local copied from an enum field or parameter is declared with that enum type, and comparing it with 0 names the enum member, as in `if (status != NetworkSpawnStatus.Queued)`. Before, such locals were `uint` or `int` compared with numbers. Locals used in arithmetic keep their number type.
 - A struct rebuilt field by field from one value of the same type, such as `new Vector3(v.x, v.y, v.z)`, is written as `v`.
+- Reading an auto-property's hidden backing field (`<Name>k__BackingField`) is written as the property, `x.Name`. Writing it is written as the property when the property has a setter. Before, the compiler's backing field name was shown.
 
 ## 1.3.1 - 2026-12-18
 

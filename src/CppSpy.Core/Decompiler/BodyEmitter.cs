@@ -15,6 +15,7 @@ public sealed class BodyEmitter
     private readonly Il2CppProgram _p;
     private readonly Il2CppModel _m;
     private readonly Dictionary<Var, string> _names = new();
+    private bool _inStore;
     private readonly Dictionary<Var, string> _original = new();
     private readonly HashSet<string> _used = new();
     private readonly HashSet<Var> _declared = new();
@@ -561,7 +562,9 @@ public sealed class BodyEmitter
                     break;
                 }
             case StoreStmt storeStmt:
+                _inStore = true;
                 WriteStore(storeStmt);
+                _inStore = false;
                 break;
             case DelegateAssign delegateAssign:
                 WriteExpr(delegateAssign.Target, 15);
@@ -1298,9 +1301,23 @@ public sealed class BodyEmitter
 
     private void WriteFieldAccess(FieldAccess fieldAccess)
     {
-        string name = Identifier(FieldName(fieldAccess.FieldIndex));
+        string name = Identifier(PropertyForBackingField(fieldAccess.FieldIndex) ?? FieldName(fieldAccess.FieldIndex));
         if (!OmitsThis(fieldAccess.Object, name)) { WriteExpr(fieldAccess.Object, PrecPrimary); _sb.Write("."); }
         _sb.Ref(name, RefKind.Field, fieldAccess.FieldIndex);
+    }
+
+    private string? PropertyForBackingField(int fieldIndex)
+    {
+        if (BackingFields.PropertyName(FieldName(fieldIndex)) is not { } propertyName) return null;
+        int owner = _p.Index.FieldOwner(fieldIndex);
+        if (owner < 0 || owner >= _p.Meta.Types.Length) return null;
+        var type = _p.Meta.Types[owner];
+        for (int i = type.PropertyStart; i < type.PropertyStart + type.PropertyCount && i < _p.Meta.Properties.Length; i++)
+        {
+            var property = _p.Meta.Properties[i];
+            if ((property.Set >= 0 || !_inStore) && _p.Meta.GetString(property.NameIndex) == propertyName) return propertyName;
+        }
+        return null;
     }
 
     private bool OmitsThis(Expr receiver, string name) =>
