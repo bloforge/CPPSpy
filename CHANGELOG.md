@@ -21,6 +21,7 @@
 - A local copied from an enum field or parameter is declared with that enum type, and comparing it with 0 names the enum member, as in `if (status != NetworkSpawnStatus.Queued)`. Before, such locals were `uint` or `int` compared with numbers. Locals used in arithmetic keep their number type.
 - A struct rebuilt field by field from one value of the same type, such as `new Vector3(v.x, v.y, v.z)`, is written as `v`.
 - Reading an auto-property's hidden backing field (`<Name>k__BackingField`) is written as the property, `x.Name`. Writing it is written as the property when the property has a setter. Before, the compiler's backing field name was shown.
+- Types, scripts, methods, fields and properties can have a note, added with Note... in the sidebar's right-click menu. Notes are saved in the project by name, and a Notes group at the top of the Types tab lists them. Before, comments could only be put on instructions.
 
 ## 1.3.1 - 2026-12-18
 

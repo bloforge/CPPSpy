@@ -513,6 +513,24 @@ public sealed class Workspace : IDisposable
 
     private void SaveCustomHooks(List<CustomHook> hooks) => Project.SetMeta(MetaCustomHooks, System.Text.Json.JsonSerializer.Serialize(hooks));
 
+    private const string MetaNotes = "notes";
+
+    public Dictionary<string, string> Notes()
+    {
+        var json = Project.GetMeta(MetaNotes);
+        if (string.IsNullOrEmpty(json)) return new(StringComparer.Ordinal);
+        try { return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? new(StringComparer.Ordinal); }
+        catch (System.Text.Json.JsonException) { return new(StringComparer.Ordinal); }
+    }
+
+    public void SetNote(string key, string? text)
+    {
+        var notes = Notes();
+        if (NoteText.Clean(text) is { } clean) notes[key] = clean;
+        else notes.Remove(key);
+        Project.SetMeta(MetaNotes, System.Text.Json.JsonSerializer.Serialize(notes));
+    }
+
     private List<HookRecord>? _hooks;
 
     public int HookCount => LoadHooks().Count;

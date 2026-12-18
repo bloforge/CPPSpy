@@ -36,6 +36,7 @@ public partial class SidebarView : UserControl
             tree.RemoveHookRequested += node => RemoveHookRequested?.Invoke(node);
             tree.ToggleHookRequested += node => ToggleHookRequested?.Invoke(node);
             tree.RevertPatchRequested += node => RevertPatchRequested?.Invoke(node);
+            tree.NoteRequested += node => NoteRequested?.Invoke(node);
         }
         TypesTree.EmptyMessage = "No managed types.\nLoad a global-metadata.dat\n(File > Load global-metadata.dat).";
         ScriptsTree.EmptyMessage = "No scripts.\nLoad a global-metadata.dat\nto list the game's scripts.";
@@ -57,6 +58,7 @@ public partial class SidebarView : UserControl
     public event Action<ExplorerNode>? RemoveHookRequested;
     public event Action<ExplorerNode>? ToggleHookRequested;
     public event Action<ExplorerNode>? RevertPatchRequested;
+    public event Action<ExplorerNode>? NoteRequested;
 
     public SidebarTab Current { get; private set; } = SidebarTab.Functions;
 
@@ -153,7 +155,8 @@ public partial class SidebarView : UserControl
         var secrets = _secretsCache;
         var bookmarks = tab == SidebarTab.Binary ? workspace.Project.Bookmarks() : null;
         var hooks = tab == SidebarTab.Hooks ? workspace.Hooks() : null;
-        var roots = await Task.Run(() => Roots(workspace, tab, secrets, bookmarks, hooks));
+        var notes = tab == SidebarTab.Types ? workspace.Notes() : null;
+        var roots = await Task.Run(() => Roots(workspace, tab, secrets, bookmarks, hooks, notes));
         if (workspace != _ws || !_populated.Contains(tab)) return;
         TreeFor(tab).SetRoots(roots);
     }
@@ -166,11 +169,11 @@ public partial class SidebarView : UserControl
         if (workspace == _ws) _secretsCache ??= findings;
     }
 
-    private static IReadOnlyList<ExplorerNode> Roots(Workspace workspace, SidebarTab tab, List<SecretFinding>? secrets, List<Bookmark>? bookmarks, List<HookRecord>? hooks)
+    private static IReadOnlyList<ExplorerNode> Roots(Workspace workspace, SidebarTab tab, List<SecretFinding>? secrets, List<Bookmark>? bookmarks, List<HookRecord>? hooks, Dictionary<string, string>? notes)
     {
         return tab switch
         {
-            SidebarTab.Types when workspace.Il2Cpp is { } program => ExplorerBuilder.Types(program),
+            SidebarTab.Types when workspace.Il2Cpp is { } program => NoteNodes.TypesWithGroup(program, notes ?? new()),
             SidebarTab.Scripts when workspace.Il2Cpp is { } scriptsProgram => ExplorerBuilder.Scripts(scriptsProgram),
             SidebarTab.Functions => ExplorerBuilder.Functions(workspace.Image),
             SidebarTab.Strings => ExplorerBuilder.Strings(workspace.Image),
@@ -185,6 +188,12 @@ public partial class SidebarView : UserControl
     {
         _populated.Remove(SidebarTab.Binary);
         if (_ws is not null && Current == SidebarTab.Binary && string.IsNullOrWhiteSpace(Filter.Text)) _ = Populate(SidebarTab.Binary);
+    }
+
+    public void RefreshTypes()
+    {
+        _populated.Remove(SidebarTab.Types);
+        if (_ws is not null && Current == SidebarTab.Types && string.IsNullOrWhiteSpace(Filter.Text)) _ = Populate(SidebarTab.Types);
     }
 
     public void RefreshHooks()
