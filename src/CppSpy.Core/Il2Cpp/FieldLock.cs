@@ -6,39 +6,42 @@ public static class FieldLock
 {
     private const uint Nop = 0xD503201F;
 
-    public static Result<List<FieldLockPatch>> Plan(BinaryImage image, Il2CppProgram program, UsageIndex usages, int fieldIndex, string value)
+    public static Result<FieldLockPlan> Plan(BinaryImage image, Il2CppProgram program, UsageIndex usages, int fieldIndex, string value)
     {
         ushort attributes = program.FieldAttributes(fieldIndex);
-        if ((attributes & 0x40) != 0) return Result<List<FieldLockPatch>>.Fail("constant fields cannot be locked");
+        if ((attributes & 0x40) != 0) return Result<FieldLockPlan>.Fail("constant fields cannot be locked");
         bool isStatic = (attributes & 0x10) != 0;
         int owner = program.Index.FieldOwner(fieldIndex);
-        if (owner < 0) return Result<List<FieldLockPatch>>.Fail("cannot find the class that owns this field");
+        if (owner < 0) return Result<FieldLockPlan>.Fail("cannot find the class that owns this field");
         int offset = program.FieldOffset(owner, fieldIndex - program.Meta.Types[owner].FieldStart);
-        if (offset < 0 || (offset == 0 && !isStatic)) return Result<List<FieldLockPatch>>.Fail("this field has no offset, so it cannot be locked");
+        if (offset < 0 || (offset == 0 && !isStatic)) return Result<FieldLockPlan>.Fail("this field has no offset, so it cannot be locked");
         var type = program.TypeTable.Get(program.Meta.Fields[fieldIndex].TypeIndex);
         var read = ReadEncoder(type.Code, value);
-        if (!read.IsOk) return Result<List<FieldLockPatch>>.Fail(read.Error!);
+        if (!read.IsOk) return Result<FieldLockPlan>.Fail(read.Error!);
 
         var uses = usages.FieldUses(fieldIndex);
-        if (uses.Count == 0) return Result<List<FieldLockPatch>>.Fail("no code reads or writes this field; run Analysis > Index Field Reads and Writes first");
+        if (uses.Count == 0) return Result<FieldLockPlan>.Fail("no code reads or writes this field; run Analysis > Index Field Reads and Writes first");
         if (isStatic) return PlanSites(image, uses, offset, read.Value!);
 
         var functions = uses.Select(use => use.Function).Distinct().ToList();
         var patches = new List<FieldLockPatch>();
+        int pairLoads = 0;
         foreach (ulong start in functions)
         {
             if (image.FunctionAt(start) is not { } function || function.Size == 0) continue;
             for (ulong address = function.Addr; address + 4 <= function.End; address += 4)
             {
                 if (image.ReadAt(address, 4) is not { Length: 4 } memory) break;
-                if (Rewrite(address, BitConverter.ToUInt32(memory.Span), offset, read.Value!) is { } patch) patches.Add(patch);
+                uint word = BitConverter.ToUInt32(memory.Span);
+                if (Rewrite(address, word, offset, read.Value!) is { } patch) patches.Add(patch);
+                else if (IsPairLoadAt(word, offset)) pairLoads++;
             }
         }
-        if (patches.Count == 0) return Result<List<FieldLockPatch>>.Fail($"no loads or stores at offset 0x{offset:X} were found in the {functions.Count} method(s) that use this field");
-        return Result<List<FieldLockPatch>>.Ok(patches);
+        if (patches.Count == 0) return Result<FieldLockPlan>.Fail($"no loads or stores at offset 0x{offset:X} were found in the {functions.Count} method(s) that use this field");
+        return Result<FieldLockPlan>.Ok(new FieldLockPlan(patches, pairLoads));
     }
 
-    private static Result<List<FieldLockPatch>> PlanSites(BinaryImage image, IReadOnlyList<Use> uses, int offset, Func<Accessed, uint?> read)
+    private static Result<FieldLockPlan> PlanSites(BinaryImage image, IReadOnlyList<Use> uses, int offset, Func<Accessed, uint?> read)
     {
         var patches = new List<FieldLockPatch>();
         int missed = 0;
@@ -47,8 +50,23 @@ public static class FieldLock
             if (image.ReadAt(site, 4) is { Length: 4 } memory && Rewrite(site, BitConverter.ToUInt32(memory.Span), offset, read) is { } patch) patches.Add(patch);
             else missed++;
         }
-        if (missed > 0) return Result<List<FieldLockPatch>>.Fail($"{missed} access(es) to this static field at offset 0x{offset:X} are not a plain load or store, so the lock would miss them");
-        return Result<List<FieldLockPatch>>.Ok(patches);
+        if (missed > 0) return Result<FieldLockPlan>.Fail($"{missed} access(es) to this static field at offset 0x{offset:X} are not a plain load or store, so the lock would miss them");
+        return Result<FieldLockPlan>.Ok(new FieldLockPlan(patches, 0));
+    }
+
+    internal static bool IsPairLoadAt(uint word, int fieldOffset)
+    {
+        if ((word & 0x3BC00000) != 0x29400000) return false;
+        uint opc = word >> 30;
+        int scale = opc switch
+        {
+            0 => 4,
+            2 => 8,
+            _ => 0,
+        };
+        if (scale == 0) return false;
+        int first = ((int)(word << 10) >> 25) * scale;
+        return first == fieldOffset || first + scale == fieldOffset;
     }
 
     internal static FieldLockPatch? Rewrite(ulong address, uint word, int offset, Func<Accessed, uint?> read)

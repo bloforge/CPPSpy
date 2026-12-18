@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Field locks count the paired loads (`ldp`) of the field that they cannot change, and the hook's detail in the Hooks tab says how many. Before, those loads were left unchanged without a note.
+
 ## 1.3.1 - 2026-12-18
 
 - The anti-cheat scan and the C# view no longer fail on a method whose default value is a ulong enum value above 9,223,372,036,854,775,807, such as AngleSharp's FilterSettings. Before, the scan stopped with "Value was either too large or too small for an Int64". The value is shown as an unsigned number.

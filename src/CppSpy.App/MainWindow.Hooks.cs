@@ -405,10 +405,11 @@ public partial class MainWindow
         if (_ws is null) return Result<HookPlan>.Fail("nothing is open");
         var planned = FieldLock.Plan(_ws.Image, program, usages, fieldIndex, text);
         if (!planned.IsOk) return Result<HookPlan>.Fail(planned.Error!);
-        var free = planned.Value!.Where(patch => !_ws.IsPatched(patch.Address, patch.Bytes.Length)).ToList();
+        var free = planned.Value!.Patches.Where(patch => !_ws.IsPatched(patch.Address, patch.Bytes.Length)).ToList();
         if (free.Count == 0) return Result<HookPlan>.Fail("every access to this field is already patched by another hook");
         int reads = free.Count(patch => !patch.IsWrite), writes = free.Count - reads;
         string detail = $"always {text}, {reads} read(s) and {writes} write(s) changed";
+        if (planned.Value!.PairLoads > 0) detail += $", {planned.Value.PairLoads} paired load(s) left unchanged";
         return Result<HookPlan>.Ok(new HookPlan(program.FieldDisplayName(fieldIndex), detail, (ulong)fieldIndex,
             free.Select(patch => (patch.Address, patch.Bytes)).ToList(), new HookKeys(program).Field(fieldIndex), text));
     }
