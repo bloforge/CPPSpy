@@ -134,6 +134,7 @@
                     <MenuItem Command="{x:Static local:AppCommands.FindInAssets}"/>
                     <MenuItem Command="{x:Static local:AppCommands.StringsInAssets}"/>
                     <MenuItem Command="{x:Static local:AppCommands.SizeAndDuplicates}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.CompareUnityAssets}"/>
                 </MenuItem>
                 <MenuItem Header="Ho_oks">
                     <MenuItem Command="{x:Static local:AppCommands.ShowHooks}"/>

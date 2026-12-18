@@ -25,6 +25,7 @@
 - The cross-references panel has Call, Jump and Data toggles that hide those references in both lists, and Enter on a selected row goes to its address. Before, every reference was always listed and only double-click opened one.
 - `CppSpy.exe run <input> <script.csx>` runs a C# script against a library or package without the window, with the same names as the console (`Image`, `Fn`, `Disasm`, `Pseudo`, `XRefsTo`, `FindStrings`, `Print`), and prints its output. It exits with 1 when the script does not compile or throws. Before, scripts could only be run in the app.
 - `CppSpy.exe dump <folder> --out <folder>` dumps every `.apk`, `.aab`, `.xapk` and `.so` in the folder, one after another, each into a subfolder of `--out` named after the file. A file that fails does not stop the others, and the exit code is 1 if any failed. Before, `dump` took one file.
+- Assets > Compare Unity Assets with Another Build... compares the open package's Unity objects with another APK or asset file and lists each as changed, added, removed or unchanged, with a filter and CSV export. Objects are matched by type, name and order within the type, and count as changed when their size or bytes differ. It has not been run in the app or on a real game.
 
 ## 1.3.1 - 2026-12-18
 

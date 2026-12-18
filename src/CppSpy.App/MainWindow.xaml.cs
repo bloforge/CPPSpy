@@ -185,6 +185,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.FindInAssets, async () => await FindInAssetsAsync(), () => _ws is not null);
         Bind(AppCommands.StringsInAssets, async () => await StringsInAssetsAsync(), () => _ws is not null);
         Bind(AppCommands.SizeAndDuplicates, async () => await SizeAndDuplicatesAsync(), () => _ws is not null);
+        Bind(AppCommands.CompareUnityAssets, async () => await CompareUnityAssetsAsync(), () => _ws is not null);
         Bind(AppCommands.ShowManifest, async () => await ShowManifestAsync(), () => _ws?.ArchivePath is not null);
         Bind(AppCommands.MatchBuild, async () => await MatchBuildAsync(), () => _ws?.Il2Cpp is not null && _busyCancel is null);
         Bind(AppCommands.CompareBuilds, async () => await CompareBuildsAsync(), () => _ws?.Il2Cpp is not null && _busyCancel is null);

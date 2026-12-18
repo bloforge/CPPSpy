@@ -1,0 +1,31 @@
+<UserControl x:Class="CppSpy.App.Views.AssetCompareView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Margin="10">
+        <DockPanel DockPanel.Dock="Top">
+            <Button x:Name="ExportButton" DockPanel.Dock="Right" Content="Export CSV..." Margin="8,0,0,0" Padding="12,2" Click="OnExport"/>
+            <ComboBox x:Name="Filter" Width="220">
+                <ComboBoxItem Content="all differences" IsSelected="True"/>
+                <ComboBoxItem Content="changed"/>
+                <ComboBoxItem Content="added"/>
+                <ComboBoxItem Content="removed"/>
+                <ComboBoxItem Content="unchanged"/>
+            </ComboBox>
+        </DockPanel>
+        <TextBlock x:Name="Summary" DockPanel.Dock="Top" Margin="0,8,0,8" TextWrapping="Wrap" FontWeight="SemiBold"/>
+        <DataGrid x:Name="Grid" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
+                  GridLinesVisibility="None" SelectionMode="Single" BorderThickness="0">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90"/>
+                <DataGridTextColumn Header="Type" Binding="{Binding TypeName}" Width="110"/>
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*"/>
+                <DataGridTextColumn Header="Old file" Binding="{Binding LeftFile}" Width="170"/>
+                <DataGridTextColumn Header="Old path id" Binding="{Binding LeftPathId}" Width="90"/>
+                <DataGridTextColumn Header="Old bytes" Binding="{Binding LeftSize, StringFormat=N0}" Width="100"/>
+                <DataGridTextColumn Header="New file" Binding="{Binding RightFile}" Width="170"/>
+                <DataGridTextColumn Header="New path id" Binding="{Binding RightPathId}" Width="90"/>
+                <DataGridTextColumn Header="New bytes" Binding="{Binding RightSize, StringFormat=N0}" Width="100"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

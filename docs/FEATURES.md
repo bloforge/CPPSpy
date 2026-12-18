@@ -171,6 +171,8 @@ Local variables in decompiled C# can be renamed: right-click one and choose **Re
 
 **Find in Unity Assets** searches names, text, script values and bytes. **Strings in Unity Assets** lists all readable text, with a filter for webhooks and keys, and CSV export. **Size and Duplicates Report** shows which assets take the most space.
 
+**Assets > Compare Unity Assets with Another Build...** compares the open package with another APK or asset file. Each object is listed as changed, added, removed or unchanged, and the list can be filtered and exported as CSV. Objects are matched by type, name and order within their type, and an object is changed when its size or bytes differ. Objects without names can be paired wrongly when one is added or removed earlier in the same type. Objects that cannot be read count as changed.
+
 HDR ASTC blocks, 3D textures from Unity 6 and meshes from before Unity 2018 are not decoded. Crunched textures and texture arrays have not been tested on a real file.
 
 ## Android manifest
