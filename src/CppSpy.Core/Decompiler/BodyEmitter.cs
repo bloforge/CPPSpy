@@ -617,6 +617,8 @@ public sealed class BodyEmitter
             case BoolAnd boolAnd: return new BoolAnd(Boolify(boolAnd.A), Boolify(boolAnd.B));
             case BoolOr boolOr: return new BoolOr(Boolify(boolOr.A), Boolify(boolOr.B));
             case Select select: return new Select(Boolify(select.Cond), select.IfTrue, select.IfFalse);
+            case Bin { Op: BinOp.Xor, B: Const { Value: 1 } } toggle when TypeOf(StripWidth(toggle.A)).Kind == CsKind.Bool:
+                return Simplify.Fold(new BoolNot(StripWidth(toggle.A)));
             case Ext or Trunc or Bin { Op: BinOp.And, B: Const { Value: 1 } }:
                 {
                     var inner = StripWidth(expression is Bin binary ? binary.A : expression);
