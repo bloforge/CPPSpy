@@ -106,6 +106,26 @@ public class MetadataDecryptorTests
         Assert.False(result.IsOk);
     }
 
+    [Fact]
+    public void ReplacedLiteralIsWrittenEncryptedWithTheSameKey()
+    {
+        var fixture = MetadataFixture.Build(31);
+        var key = new byte[] { 0x21, 0x9C, 0x4E };
+        var encrypted = XorWith(fixture.Data, key);
+
+        var patched = LiteralPatcher.Apply(encrypted, new Dictionary<int, string> { [2] = "replaced text" });
+
+        Assert.True(patched.IsOk, patched.Error);
+        Assert.NotEqual(MetadataParser.Sanity, BitConverter.ToUInt32(patched.Value!, 0));
+        var decrypted = MetadataDecryptor.Decrypt(patched.Value!);
+        Assert.True(decrypted.IsOk, decrypted.Error);
+        Assert.Equal(key, decrypted.Value!.Key);
+        var parsed = MetadataParser.Parse(decrypted.Value.Data);
+        Assert.True(parsed.IsOk, parsed.Error);
+        Assert.Equal("replaced text", parsed.Value!.OriginalStringLiteral(2));
+        Assert.Equal("literal 3 of the metadata fixture", parsed.Value.OriginalStringLiteral(3));
+    }
+
     private static byte[] XorWith(byte[] data, byte[] key)
     {
         var result = (byte[])data.Clone();

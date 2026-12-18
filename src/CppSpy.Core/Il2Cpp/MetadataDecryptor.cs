@@ -78,7 +78,7 @@ internal static class MetadataDecryptor
         return true;
     }
 
-    private static byte[] Apply(byte[] data, byte[] key)
+    internal static byte[] Apply(byte[] data, byte[] key)
     {
         var result = (byte[])data.Clone();
         for (int i = 0; i < result.Length; i++) result[i] ^= key[i % key.Length];

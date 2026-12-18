@@ -7,6 +7,16 @@ public static class LiteralPatcher
 {
     public static Result<byte[]> Apply(byte[] metadata, IReadOnlyDictionary<int, string> edits)
     {
+        if (metadata.Length < 24 || BinaryPrimitives.ReadUInt32LittleEndian(metadata) == MetadataParser.Sanity) return ApplyPlain(metadata, edits);
+        var decrypted = MetadataDecryptor.Decrypt(metadata);
+        if (!decrypted.IsOk) return ApplyPlain(metadata, edits);
+        var (plain, key) = decrypted.Value!;
+        var patched = ApplyPlain(plain, edits);
+        return patched.IsOk ? Result<byte[]>.Ok(MetadataDecryptor.Apply(patched.Value!, key)) : patched;
+    }
+
+    private static Result<byte[]> ApplyPlain(byte[] metadata, IReadOnlyDictionary<int, string> edits)
+    {
         if (metadata.Length < 24) return Result<byte[]>.Fail("metadata file is too small");
         int version = BinaryPrimitives.ReadInt32LittleEndian(metadata.AsSpan(4));
         int tableOffset = BinaryPrimitives.ReadInt32LittleEndian(metadata.AsSpan(8));
