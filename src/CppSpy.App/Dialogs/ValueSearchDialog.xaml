@@ -1,0 +1,14 @@
+<Window x:Class="CppSpy.App.Dialogs.ValueSearchDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Find Uses" Width="560" SizeToContent="Height" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize">
+    <StackPanel Margin="12">
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
+                   Text="Enter a number (5649, 0x1611, -1), a float (1611f), a string in quotes (&quot;text&quot;), or a field or method name."/>
+        <TextBox x:Name="Query" FontSize="14" MinHeight="28" KeyDown="OnKeyDown"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Find" Width="90" IsDefault="True" Click="OnFind"/>
+            <Button Content="Cancel" Width="90" Margin="8,0,0,0" IsCancel="True"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

@@ -137,6 +137,7 @@ Local variables in decompiled C# can be renamed: right-click one and choose **Re
 ## Search and navigation
 
 - **Go to Anything** (Ctrl+P) ranks exact names first, then names that start with the text, then word starts, other matches, camel-case initials (`PH` finds `PlayerHealth`) and letters in order with gaps. With an empty box it lists the last 30 items opened from it.
+- **Navigate > Find Uses of Value...** lists the code that uses a number (`5649`, `0x1611`, `-1`), a float (`1611f`), a quoted string, or a field or method by name, in a results tab. Double-click a row to go there. Numbers and floats are found when the code loads them with MOV, MOVZ or MOVN and MOVK, FMOV, or from a literal pool, also when a float is loaded through an integer register. Values built from three or more instructions or with ADRP are not found. Field reads and writes need Analysis > Index Field Reads and Writes first.
 - **Command Palette** (Ctrl+Shift+P), and **Jump to Address** (Ctrl+G).
 - **Analysis > Find in Decompiled Code** decompiles every method and lists the lines that contain the text, up to 1,000. It can be cancelled. Each search repeats the work.
 - **Edit > Undo** and **Redo** (Ctrl+Z, Ctrl+Y) cover the last 100 renames, comments and bookmarks. Patches and hooks are not included.

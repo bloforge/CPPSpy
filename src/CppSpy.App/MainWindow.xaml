@@ -108,6 +108,7 @@
                     <MenuItem Command="{x:Static local:AppCommands.Jump}"/>
                     <MenuItem Command="{x:Static local:AppCommands.FindBytePattern}"/>
                     <MenuItem Command="{x:Static local:AppCommands.Search}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.FindValueUses}"/>
                     <MenuItem Command="{x:Static local:AppCommands.FocusNavigator}"/>
                 </MenuItem>
                 <MenuItem Header="_Analysis">

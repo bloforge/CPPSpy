@@ -178,6 +178,7 @@ public partial class MainWindow : Window
         Bind(AppCommands.ScanAntiCheat, async () => await ScanAntiCheatAsync(), () => _ws?.Il2Cpp is not null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.IndexFieldAccesses, async () => await IndexFieldAccessesAsync(), () => _ws?.Il2Cpp is not null && _busyCancel is null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.FindInDecompiledCode, ShowCodeSearch, () => _ws?.Il2Cpp is not null && _ws?.Image.IsArm64 == true);
+        Bind(AppCommands.FindValueUses, ShowValueSearch, () => _ws?.Il2Cpp is not null && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.BrowseUnityAssets, async () => await BrowseUnityAssetsAsync(), () => _ws is not null);
         Bind(AppCommands.BrowseScenes, async () => await BrowseScenesAsync(), () => _ws is not null);
         Bind(AppCommands.FindInAssets, async () => await FindInAssetsAsync(), () => _ws is not null);

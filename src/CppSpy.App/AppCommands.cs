@@ -22,6 +22,7 @@ public static class AppCommands
     public static readonly RoutedUICommand GoToAnything = Make("Go to Anything...", nameof(GoToAnything), Key.P, ModifierKeys.Control);
     public static readonly RoutedUICommand CommandPalette = Make("Command Palette...", nameof(CommandPalette), Key.P, ModifierKeys.Control | ModifierKeys.Shift);
     public static readonly RoutedUICommand Search = Make("Search Everything...", nameof(Search), Key.F, ModifierKeys.Control | ModifierKeys.Shift);
+    public static readonly RoutedUICommand FindValueUses = Make("Find Uses of Value...", nameof(FindValueUses));
     public static readonly RoutedUICommand Back = Make("Back", nameof(Back), Key.Left, ModifierKeys.Alt, Key.BrowserBack);
     public static readonly RoutedUICommand Forward = Make("Forward", nameof(Forward), Key.Right, ModifierKeys.Alt, Key.BrowserForward);
     public static readonly RoutedUICommand FocusNavigator = Make("Filter Sidebar", nameof(FocusNavigator), Key.L, ModifierKeys.Control);
