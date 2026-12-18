@@ -1374,11 +1374,22 @@ public sealed class BodyEmitter
 
     private void WriteMakeStruct(MakeStruct makeStruct)
     {
+        if (RebuildSource(makeStruct) is { } source) { WriteExpr(source, 0); return; }
         _sb.Write("new ");
         if (makeStruct.Type.Ref is not null) WriteType(makeStruct.Type); else _sb.Write(makeStruct.Type.Name);
         _sb.Write("(");
         WriteArgs(makeStruct.Parts);
         _sb.Write(")");
+    }
+
+    private Expr? RebuildSource(MakeStruct makeStruct)
+    {
+        if (makeStruct.Parts.Count == 0 || makeStruct.Type.Ref is not { TypeDef: >= 0 } typeRef) return null;
+        if (makeStruct.Parts[0] is not StructPart { Struct: var source }) return null;
+        if (TypeOf(source).Ref is not { TypeDef: var sourceType } || sourceType != typeRef.TypeDef) return null;
+        for (int i = 0; i < makeStruct.Parts.Count; i++)
+            if (makeStruct.Parts[i] is not StructPart part || part.Index != i || part.Struct != source) return null;
+        return source;
     }
 
     private void WritePart(StructPart structPart)
