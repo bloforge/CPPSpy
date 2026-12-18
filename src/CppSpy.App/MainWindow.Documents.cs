@@ -29,6 +29,8 @@ public partial class MainWindow
     private readonly Dictionary<string, TabEntry> _tabs = new();
     private TabEntry? _previewTab;
     private readonly NavigationHistory _history = new();
+    private const int MaxRecentPicks = 30;
+    private readonly List<ExplorerNode> _recentPicks = new();
     private bool _navigatingHistory;
     private SearchDialog? _search;
     private bool _restoringTabs;
@@ -435,18 +437,38 @@ public partial class MainWindow
     {
         if (_ws is null) return;
         var workspace = _ws;
-        var palette = new PaletteWindow(this, "Go to type, method, function or string...", query =>
+        var recent = _recentPicks.ToList();
+        var palette = new PaletteWindow(this, "Go to type, method, field, function or string...", query =>
         {
             var items = new List<PaletteItem>();
+            if (query.Length == 0)
+            {
+                foreach (var node in recent) items.Add(new PaletteItem(node.Title, node.Detail, NodeStyle.For(node.Kind), node));
+                return items;
+            }
             if (query.Length < 2) return items;
-            IEnumerable<ExplorerNode> hits = ExplorerBuilder.SearchFunctions(workspace.Image, query, 60);
-            if (workspace.Il2Cpp is { } program) hits = ExplorerBuilder.SearchTypes(program, query, 60).Concat(hits);
-            hits = hits.Concat(ExplorerBuilder.SearchStrings(workspace.Image, query, 20));
-            foreach (var node in hits.Take(120))
+            IEnumerable<ExplorerNode> hits = ExplorerBuilder.SearchFunctions(workspace.Image, query, 400);
+            if (workspace.Il2Cpp is { } program) hits = ExplorerBuilder.SearchTypes(program, query, 400).Concat(hits);
+            hits = hits.Concat(ExplorerBuilder.SearchStrings(workspace.Image, query, 200));
+            var ranked = hits.Select(node => (Rank: NameRank.Score(node.Title, query) ?? int.MaxValue, Node: node))
+                .OrderBy(hit => hit.Rank).Take(120);
+            foreach (var (_, node) in ranked)
                 items.Add(new PaletteItem(node.Title, node.Detail, NodeStyle.For(node.Kind), node));
             return items;
-        }, item => { if (item.Tag is ExplorerNode selectedNode) ActivateNode(selectedNode, false); });
+        }, item =>
+        {
+            if (item.Tag is not ExplorerNode selectedNode) return;
+            RememberPick(selectedNode);
+            ActivateNode(selectedNode, false);
+        }, showAllWhenEmpty: true);
         palette.Show();
+    }
+
+    private void RememberPick(ExplorerNode node)
+    {
+        _recentPicks.RemoveAll(picked => picked.Kind == node.Kind && picked.Title == node.Title);
+        _recentPicks.Insert(0, node);
+        if (_recentPicks.Count > MaxRecentPicks) _recentPicks.RemoveRange(MaxRecentPicks, _recentPicks.Count - MaxRecentPicks);
     }
 
     private void ShowCommandPalette()

@@ -133,7 +133,8 @@ Local variables in decompiled C# can be renamed: right-click one and choose **Re
 
 ## Search and navigation
 
-- **Go to Anything** (Ctrl+P), **Command Palette** (Ctrl+Shift+P), and **Jump to Address** (Ctrl+G).
+- **Go to Anything** (Ctrl+P) ranks exact names first, then names that start with the text, then word starts and other matches. With an empty box it lists the last 30 items opened from it.
+- **Command Palette** (Ctrl+Shift+P), and **Jump to Address** (Ctrl+G).
 - **Analysis > Find in Decompiled Code** decompiles every method and lists the lines that contain the text, up to 1,000. It can be cancelled. Each search repeats the work.
 - **Edit > Undo** and **Redo** (Ctrl+Z, Ctrl+Y) cover the last 100 renames, comments and bookmarks. Patches and hooks are not included.
 - **Analysis > Call Graph** lists the callers and callees of the current function, two levels each way and up to 300 functions.

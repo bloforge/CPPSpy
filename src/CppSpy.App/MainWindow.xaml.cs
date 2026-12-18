@@ -375,6 +375,7 @@ public partial class MainWindow : Window
         _restoringTabs = true;
         CloseAllTabs();
         _history.Clear();
+        _recentPicks.Clear();
 
         var image = workspace.Image;
         string name = Path.GetFileName(image.Path.Split("!/")[^1]);
