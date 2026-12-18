@@ -128,9 +128,7 @@ public static class MetadataParser
     {
         if (data.Length < 16) return Result<Il2CppMetadata>.Fail($"file is too small to be global-metadata.dat: {data.Length} bytes");
         uint sanity = BinaryPrimitives.ReadUInt32LittleEndian(data);
-        if (sanity != Sanity)
-            return Result<Il2CppMetadata>.Fail(
-                $"not a standard global-metadata.dat (magic 0x{sanity:X8}, expected 0xFAB11BAF); it may be encrypted, so decrypt it first");
+        if (sanity != Sanity) return ParseXorEncrypted(data, sanity);
 
         int version = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(4));
         try
@@ -143,6 +141,17 @@ public static class MetadataParser
         {
             return Result<Il2CppMetadata>.Fail($"corrupt global-metadata.dat (version {version}): {e.Message}");
         }
+    }
+
+    private static Result<Il2CppMetadata> ParseXorEncrypted(byte[] data, uint sanity)
+    {
+        var decrypted = MetadataDecryptor.Decrypt(data);
+        if (!decrypted.IsOk)
+            return Result<Il2CppMetadata>.Fail($"not a standard global-metadata.dat (magic 0x{sanity:X8}, expected 0xFAB11BAF); {decrypted.Error}");
+        var (bytes, key) = decrypted.Value!;
+        var parsed = Parse(bytes);
+        if (parsed.IsOk) parsed.Value!.Warnings.Add($"metadata was xor-decrypted in memory with a {key.Length}-byte key");
+        return parsed;
     }
 
     private static void ClampRanges(Il2CppMetadata metadata)

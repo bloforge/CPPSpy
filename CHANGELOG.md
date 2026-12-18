@@ -5,6 +5,7 @@
 - Field locks count the paired loads (`ldp`) of the field that they cannot change, and the hook's detail in the Hooks tab says how many. Before, those loads were left unchanged without a note.
 - Go to Anything (Ctrl+P) ranks exact names first, then names that start with the text, then word starts and other matches. With an empty box it lists the last 30 items opened from it. Before, results came in index order, so an exact match could fall past the 120-result limit.
 - Go to Anything also matches camel-case initials (`PH` finds `PlayerHealth`) and letters in order with gaps (`plyhlth`), and it searches in the background so typing does not stall. Before, only exact substrings matched, and the search ran on the UI thread.
+- A `global-metadata.dat` encrypted over the whole file with a repeating XOR key of up to 8 bytes is decrypted in memory when it is loaded. Before, it failed with a message asking for it to be decrypted first. This was checked on made-up files, not on a real encrypted game.
 
 ## 1.3.1 - 2026-12-18
 

@@ -187,7 +187,7 @@ The results open in a tab. Double-click a row to open the method. **Export Repor
 
 ## Metadata repair and deobfuscation
 
-**File > Load global-metadata.dat** repairs a file with a scrambled header or string table in memory, then attaches it. This covers metadata versions 29 and 31. **Export > Save Repaired global-metadata.dat** writes the repaired file. CPPSpy reads the result back before it reports success. If a part could not be rebuilt, the message names it. The command is available only when the open file was repaired. If a file is encrypted in another way, it must be decrypted first. CPPSpy does not decrypt it.
+**File > Load global-metadata.dat** repairs a file with a scrambled header or string table in memory, then attaches it. This covers metadata versions 29 and 31. **Export > Save Repaired global-metadata.dat** writes the repaired file. CPPSpy reads the result back before it reports success. If a part could not be rebuilt, the message names it. The command is available only when the open file was repaired. If the whole file is XOR-encrypted with a repeating key of up to 8 bytes, CPPSpy finds the key from the header and decrypts it in memory. If a file is encrypted in another way, it must be decrypted first.
 
 ## Export
 
