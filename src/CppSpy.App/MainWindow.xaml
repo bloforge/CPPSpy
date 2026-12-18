@@ -158,6 +158,7 @@
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.SaveHooks}"/>
                     <MenuItem Command="{x:Static local:AppCommands.LoadHooks}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.LoadHooksFromOlderBuild}"/>
                     <MenuItem Command="{x:Static local:AppCommands.CheckHooks}"/>
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportHookedFiles}"/>
