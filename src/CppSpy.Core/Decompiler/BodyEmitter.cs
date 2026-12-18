@@ -76,6 +76,7 @@ public sealed class BodyEmitter
     {
         _operatorLookup = InfixPrecedence;
         StripDecls(body);
+        if (!_cpp) DelegateAssignments.Fold(body, DelegateCall);
         TrailingReturns.Fold(body);
         for (int i = 0; i < _ctx.ParamVars.Count; i++)
         {
@@ -477,6 +478,12 @@ public sealed class BodyEmitter
             case StoreStmt storeStmt:
                 WriteStore(storeStmt);
                 break;
+            case DelegateAssign delegateAssign:
+                WriteExpr(delegateAssign.Target, 15);
+                _sb.Write(delegateAssign.Add ? " += " : " -= ");
+                WriteHandler(delegateAssign.Handler);
+                _sb.Line(";");
+                break;
             case ExprStmt exprStmt:
                 if (IsImplicitBaseCall(exprStmt.Value)) break;
                 if (TryWriteAccessorStatement(exprStmt.Value)) break;
@@ -517,6 +524,27 @@ public sealed class BodyEmitter
         _sb.Line(";");
     }
 
+    private bool? DelegateCall(CallExpr call)
+    {
+        if (call.Target is not ManagedTarget target || _p.Methods[target.MethodIndex] is not { Name: "Combine" or "Remove" } method) return null;
+        return _m.IsSystemType(method.TypeIndex, "Delegate") ? method.Name == "Combine" : null;
+    }
+
+    private void WriteHandler(Expr handler)
+    {
+        if (!_cpp && handler is NewWithCtor { Args: [VarRef { Var.Name: "this" }, MethodInfoOf methodInfoOf] } created
+            && _p.TypeTable.Get(created.TypeIndex) is { TypeDef: >= 0 } delegateType && IsDelegateDef(delegateType.TypeDef))
+        {
+            string name = Identifier(_p.Names.Method(methodInfoOf.MethodIndex));
+            if (!_names.Values.Contains(name))
+            {
+                _sb.Ref(name, RefKind.Method, methodInfoOf.MethodIndex);
+                return;
+            }
+        }
+        WriteExpr(handler, 2);
+    }
+
     private bool IsImplicitBaseCall(Expr expression) =>
         expression is CallExpr { Target: ManagedTarget target, Args.Count: 1 } call && StripAddress(call.Args[0]) is VarRef { Var.Name: "this" }
         && _p.Methods[target.MethodIndex] is var callee
@@ -542,7 +570,7 @@ public sealed class BodyEmitter
             bool isAdd = method.Name.StartsWith("add_", StringComparison.Ordinal);
             WriteMemberTarget(callExpr, signature, methodIndex, method.Name[(isAdd ? 4 : 7)..]);
             _sb.Write(isAdd ? " += " : " -= ");
-            WriteExpr(callExpr.Args[^1], 2);
+            WriteHandler(callExpr.Args[^1]);
             _sb.Line(";");
             return true;
         }
