@@ -478,6 +478,7 @@ public sealed class BodyEmitter
                 WriteStore(storeStmt);
                 break;
             case ExprStmt exprStmt:
+                if (IsImplicitBaseCall(exprStmt.Value)) break;
                 if (TryWriteAccessorStatement(exprStmt.Value)) break;
                 WriteExpr(exprStmt.Value, 0);
                 _sb.Line(";");
@@ -515,6 +516,11 @@ public sealed class BodyEmitter
         WriteExpr(storeStmt.Value, 2);
         _sb.Line(";");
     }
+
+    private bool IsImplicitBaseCall(Expr expression) =>
+        expression is CallExpr { Target: ManagedTarget target, Args.Count: 1 } call && StripAddress(call.Args[0]) is VarRef { Var.Name: "this" }
+        && _p.Methods[target.MethodIndex] is var callee
+        && ImplicitBaseCall.Matches(callee.Name, callee.TypeIndex, _ctx.Sig.DeclaringType, _ctx.Sig.IsCtor, 1);
 
     private bool TryWriteAccessorStatement(Expr expression)
     {

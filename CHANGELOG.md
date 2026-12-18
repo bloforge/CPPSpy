@@ -14,6 +14,7 @@
 - C# views and scripts no longer show `[CompilerGenerated]` on members with ordinary names, `[RequiredByNativeCode]` or `[ReflectedPropertyBag]`. Obfuscators add these to every member, so they said nothing. Compiler-made members, whose names contain `<`, still show `[CompilerGenerated]`.
 - `UnityEngine.Object.op_Implicit(x)` is written as `x` in recovered C#, as Unity code writes it (`if (shadow)`). Before, it was written as a method call.
 - A bool flipped with `^ 1` is written as `!b` where the value is known to be a bool, so `b = b ^ 1;` reads `b = !b;`. Bools the decompiler sees only as whole numbers are still written with `^ 1`.
+- Constructors no longer show the `base();` call with no arguments, which C# makes by itself. Before, almost every constructor showed it.
 
 ## 1.3.1 - 2026-12-18
 
