@@ -551,10 +551,14 @@ public sealed class BodyEmitter
 
     private void WriteMemberTarget(CallExpr callExpr, MethodSig signature, int methodIndex, string member)
     {
-        if (signature.IsStatic) WriteTypeRef(_m.ClassType(signature.DeclaringType).Ref!);
-        else WriteExpr(StripAddress(callExpr.Args[0]), 15);
-        _sb.Write(".");
-        _sb.Ref(Identifier(member), RefKind.Method, methodIndex);
+        string name = Identifier(member);
+        if (signature.IsStatic) { WriteTypeRef(_m.ClassType(signature.DeclaringType).Ref!); _sb.Write("."); }
+        else
+        {
+            var receiver = StripAddress(callExpr.Args[0]);
+            if (!OmitsThis(receiver, name)) { WriteExpr(receiver, 15); _sb.Write("."); }
+        }
+        _sb.Ref(name, RefKind.Method, methodIndex);
     }
 
     private CsType TypeOfVar(Var variable) => _ctx.Types.TryGetValue(variable, out var knownType) && knownType.IsKnown ? knownType : variable.Type;
@@ -1181,10 +1185,13 @@ public sealed class BodyEmitter
 
     private void WriteFieldAccess(FieldAccess fieldAccess)
     {
-        WriteExpr(fieldAccess.Object, PrecPrimary);
-        _sb.Write(".");
-        _sb.Ref(Identifier(FieldName(fieldAccess.FieldIndex)), RefKind.Field, fieldAccess.FieldIndex);
+        string name = Identifier(FieldName(fieldAccess.FieldIndex));
+        if (!OmitsThis(fieldAccess.Object, name)) { WriteExpr(fieldAccess.Object, PrecPrimary); _sb.Write("."); }
+        _sb.Ref(name, RefKind.Field, fieldAccess.FieldIndex);
     }
+
+    private bool OmitsThis(Expr receiver, string name) =>
+        !_cpp && receiver is VarRef { Var: var variable } && variable.Name == "this" && !_names.Values.Contains(name);
 
     private void WriteTypeIndex(int typeIndex)
     {

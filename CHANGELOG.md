@@ -16,6 +16,7 @@
 - A bool flipped with `^ 1` is written as `!b` where the value is known to be a bool, so `b = b ^ 1;` reads `b = !b;`. Bools the decompiler sees only as whole numbers are still written with `^ 1`.
 - Constructors no longer show the `base();` call with no arguments, which C# makes by itself. Before, almost every constructor showed it.
 - In a method that returns nothing, an `if` whose branch ends with `return;` before the rest of the method is written as `if`/`else`, without the `return;`. Before, these early returns made short methods hard to follow.
+- Recovered C# leaves out `this.` before fields and methods when no local or parameter has the same name. Before, every member use started with `this.`.
 
 ## 1.3.1 - 2026-12-18
 
