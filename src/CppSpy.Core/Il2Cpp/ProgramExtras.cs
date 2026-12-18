@@ -7,12 +7,17 @@ public enum TypeKind { Class, StaticClass, Struct, Interface, Enum, Delegate }
 public sealed class ProgramIndex
 {
     private readonly Il2CppProgram _p;
-    private string[]? _typeFull;
-    private int[]? _fieldOwner;
-    private HashSet<int>? _accessors;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<int, string> _typeFull = new();
+    private readonly Lazy<int[]> _fieldOwner;
+    private readonly Lazy<HashSet<int>> _accessors;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<int, TypeKind> _kinds = new();
 
-    public ProgramIndex(Il2CppProgram program) => _p = program;
+    public ProgramIndex(Il2CppProgram program)
+    {
+        _p = program;
+        _fieldOwner = new Lazy<int[]>(BuildFieldOwners, LazyThreadSafetyMode.ExecutionAndPublication);
+        _accessors = new Lazy<HashSet<int>>(BuildAccessors, LazyThreadSafetyMode.ExecutionAndPublication);
+    }
 
     public TypeKind KindOf(int typeDef)
     {
@@ -32,60 +37,59 @@ public sealed class ProgramIndex
 
     public string TypeFullName(int typeDef)
     {
-        _typeFull ??= new string[_p.Types.Length];
-        return _typeFull[typeDef] ??= _p.TypeName(typeDef, full: true);
+        return _typeFull.GetOrAdd(typeDef, key => _p.TypeName(key, full: true));
     }
 
     public int FieldOwner(int fieldIndex)
     {
-        if (_fieldOwner is null)
-        {
-            var offsets = new int[_p.Meta.Fields.Length];
-            Array.Fill(offsets, -1);
-            for (int typeIndex = 0; typeIndex < _p.Meta.Types.Length; typeIndex++)
-            {
-                var definition = _p.Meta.Types[typeIndex];
-                for (int i = 0; i < definition.FieldCount; i++)
-                {
-                    int globalFieldIndex = definition.FieldStart + i;
-                    if (globalFieldIndex >= 0 && globalFieldIndex < offsets.Length) offsets[globalFieldIndex] = typeIndex;
-                }
-            }
-            _fieldOwner = offsets;
-        }
-        return fieldIndex >= 0 && fieldIndex < _fieldOwner.Length ? _fieldOwner[fieldIndex] : -1;
+        var owners = _fieldOwner.Value;
+        return fieldIndex >= 0 && fieldIndex < owners.Length ? owners[fieldIndex] : -1;
     }
 
-    public bool IsAccessor(int methodIndex)
+    public bool IsAccessor(int methodIndex) => _accessors.Value.Contains(methodIndex);
+
+    private int[] BuildFieldOwners()
     {
-        if (_accessors is null)
+        var offsets = new int[_p.Meta.Fields.Length];
+        Array.Fill(offsets, -1);
+        for (int typeIndex = 0; typeIndex < _p.Meta.Types.Length; typeIndex++)
         {
-            var accessors = new HashSet<int>();
-            var metadata = _p.Meta;
-            for (int typeIndex = 0; typeIndex < metadata.Types.Length; typeIndex++)
+            var definition = _p.Meta.Types[typeIndex];
+            for (int i = 0; i < definition.FieldCount; i++)
             {
-                var definition = metadata.Types[typeIndex];
-                for (int i = 0; i < definition.PropertyCount; i++)
-                {
-                    int propertyIndex = definition.PropertyStart + i;
-                    if (propertyIndex < 0 || propertyIndex >= metadata.Properties.Length) continue;
-                    var property = metadata.Properties[propertyIndex];
-                    if (property.Get >= 0) accessors.Add(definition.MethodStart + property.Get);
-                    if (property.Set >= 0) accessors.Add(definition.MethodStart + property.Set);
-                }
-                for (int i = 0; i < definition.EventCount; i++)
-                {
-                    int eventIndex = definition.EventStart + i;
-                    if (eventIndex < 0 || eventIndex >= metadata.Events.Length) continue;
-                    var eventDef = metadata.Events[eventIndex];
-                    if (eventDef.Add >= 0) accessors.Add(definition.MethodStart + eventDef.Add);
-                    if (eventDef.Remove >= 0) accessors.Add(definition.MethodStart + eventDef.Remove);
-                    if (eventDef.Raise >= 0) accessors.Add(definition.MethodStart + eventDef.Raise);
-                }
+                int globalFieldIndex = definition.FieldStart + i;
+                if (globalFieldIndex >= 0 && globalFieldIndex < offsets.Length) offsets[globalFieldIndex] = typeIndex;
             }
-            _accessors = accessors;
         }
-        return _accessors.Contains(methodIndex);
+        return offsets;
+    }
+
+    private HashSet<int> BuildAccessors()
+    {
+        var accessors = new HashSet<int>();
+        var metadata = _p.Meta;
+        for (int typeIndex = 0; typeIndex < metadata.Types.Length; typeIndex++)
+        {
+            var definition = metadata.Types[typeIndex];
+            for (int i = 0; i < definition.PropertyCount; i++)
+            {
+                int propertyIndex = definition.PropertyStart + i;
+                if (propertyIndex < 0 || propertyIndex >= metadata.Properties.Length) continue;
+                var property = metadata.Properties[propertyIndex];
+                if (property.Get >= 0) accessors.Add(definition.MethodStart + property.Get);
+                if (property.Set >= 0) accessors.Add(definition.MethodStart + property.Set);
+            }
+            for (int i = 0; i < definition.EventCount; i++)
+            {
+                int eventIndex = definition.EventStart + i;
+                if (eventIndex < 0 || eventIndex >= metadata.Events.Length) continue;
+                var eventDef = metadata.Events[eventIndex];
+                if (eventDef.Add >= 0) accessors.Add(definition.MethodStart + eventDef.Add);
+                if (eventDef.Remove >= 0) accessors.Add(definition.MethodStart + eventDef.Remove);
+                if (eventDef.Raise >= 0) accessors.Add(definition.MethodStart + eventDef.Raise);
+            }
+        }
+        return accessors;
     }
 
     public string MethodSignature(MethodInfo method, bool withReturn = true)

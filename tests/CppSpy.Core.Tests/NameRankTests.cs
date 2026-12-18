@@ -70,4 +70,44 @@ public class NameRankTests
     {
         Assert.NotNull(NameRank.Score("Game.Player.Heal", "HEAL"));
     }
+
+    [Fact]
+    public void InitialsFindCamelCaseName()
+    {
+        Assert.NotNull(NameRank.Score("Game.Unit.PlayerHealth", "PH"));
+    }
+
+    [Fact]
+    public void InitialsRankAfterSubstringMatches()
+    {
+        int initials = NameRank.Score("Game.Unit.PlayerHealth", "PH") ?? -1;
+        int substring = NameRank.Score("Game.Unit.Graphics", "ph") ?? -1;
+        Assert.True(substring < initials);
+    }
+
+    [Fact]
+    public void SubsequenceFindsSkippedLetters()
+    {
+        Assert.NotNull(NameRank.Score("Game.Unit.PlayerHealth", "plyhlth"));
+    }
+
+    [Fact]
+    public void SubsequenceRanksAfterInitials()
+    {
+        int initials = NameRank.Score("Game.Unit.PlayerHealth", "PH") ?? -1;
+        int subsequence = NameRank.Score("Game.Unit.PlayerHealth", "plyhlth") ?? -1;
+        Assert.True(initials < subsequence);
+    }
+
+    [Fact]
+    public void SubsequenceNeedsLettersInOrder()
+    {
+        Assert.Null(NameRank.Score("Game.Unit.PlayerHealth", "htlhyalp"));
+    }
+
+    [Fact]
+    public void FuzzyMatchUsesOnlyMemberName()
+    {
+        Assert.Null(NameRank.Score("Game.Unit.Shield", "gu"));
+    }
 }

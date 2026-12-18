@@ -599,7 +599,7 @@ public static class ExplorerBuilder
 
         for (int typeIndex = 0; typeIndex < program.Types.Length && results.Count < limit; typeIndex++)
             if (index.TypeFullName(typeIndex).Contains(query, StringComparison.OrdinalIgnoreCase))
-                results.Add(new ExplorerNode { Kind = KindFor(index.KindOf(typeIndex)), Title = index.TypeFullName(typeIndex), Tag = new TypeTag(typeIndex), Detail = program.Images.ElementAtOrDefault(program.Types[typeIndex].ImageIndex)?.ShortName });
+                results.Add(TypeLeaf(program, typeIndex));
 
         int budget = limit * 2;
         for (int methodIndex = 0; methodIndex < program.Methods.Length && results.Count < budget; methodIndex++)
@@ -608,13 +608,7 @@ public static class ExplorerBuilder
             bool hit = methodInfo.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                        (query.Contains('.') && (index.TypeFullName(methodInfo.TypeIndex) + "." + methodInfo.Name).Contains(query, StringComparison.OrdinalIgnoreCase));
             if (!hit || index.IsAccessor(methodIndex) && !methodInfo.Name.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
-            results.Add(new ExplorerNode
-            {
-                Kind = methodInfo.IsConstructor ? NodeKind.Constructor : NodeKind.Method,
-                Tag = new MethodTag(methodIndex),
-                Title = index.TypeFullName(methodInfo.TypeIndex) + "." + index.MethodSignature(methodInfo, withReturn: false),
-                Detail = methodInfo.Address != 0 ? methodInfo.Address.ToString("X8") : null,
-            });
+            results.Add(MethodLeaf(program, methodIndex));
         }
 
         budget = limit * 3;
@@ -622,11 +616,38 @@ public static class ExplorerBuilder
         {
             string name = metadata.GetString(metadata.Fields[fieldIndex].NameIndex);
             if (!name.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
-            int owner = index.FieldOwner(fieldIndex);
-            if (owner < 0) continue;
-            results.Add(new ExplorerNode { Kind = NodeKind.Field, Tag = new FieldTag(fieldIndex), Title = index.TypeFullName(owner) + "." + program.FieldDisplayName(fieldIndex) });
+            var field = FieldLeaf(program, fieldIndex);
+            if (field is not null) results.Add(field);
         }
         return results;
+    }
+
+    internal static ExplorerNode TypeLeaf(Il2CppProgram program, int typeIndex) => new()
+    {
+        Kind = KindFor(program.Index.KindOf(typeIndex)),
+        Title = program.Index.TypeFullName(typeIndex),
+        Tag = new TypeTag(typeIndex),
+        Detail = program.Images.ElementAtOrDefault(program.Types[typeIndex].ImageIndex)?.ShortName,
+    };
+
+    internal static ExplorerNode MethodLeaf(Il2CppProgram program, int methodIndex)
+    {
+        var index = program.Index;
+        var methodInfo = program.Methods[methodIndex];
+        return new ExplorerNode
+        {
+            Kind = methodInfo.IsConstructor ? NodeKind.Constructor : NodeKind.Method,
+            Tag = new MethodTag(methodIndex),
+            Title = index.TypeFullName(methodInfo.TypeIndex) + "." + index.MethodSignature(methodInfo, withReturn: false),
+            Detail = methodInfo.Address != 0 ? methodInfo.Address.ToString("X8") : null,
+        };
+    }
+
+    internal static ExplorerNode? FieldLeaf(Il2CppProgram program, int fieldIndex)
+    {
+        int owner = program.Index.FieldOwner(fieldIndex);
+        if (owner < 0) return null;
+        return new ExplorerNode { Kind = NodeKind.Field, Tag = new FieldTag(fieldIndex), Title = program.Index.TypeFullName(owner) + "." + program.FieldDisplayName(fieldIndex) };
     }
 
     public static IReadOnlyList<ExplorerNode> SearchFunctions(BinaryImage image, string query, int limit = 1000)

@@ -438,6 +438,7 @@ public partial class MainWindow
         if (_ws is null) return;
         var workspace = _ws;
         var recent = _recentPicks.ToList();
+        var pool = new Lazy<IReadOnlyList<ExplorerNode>>(() => SearchPool.Build(workspace.Image), LazyThreadSafetyMode.ExecutionAndPublication);
         var palette = new PaletteWindow(this, "Go to type, method, field, function or string...", query =>
         {
             var items = new List<PaletteItem>();
@@ -447,12 +448,7 @@ public partial class MainWindow
                 return items;
             }
             if (query.Length < 2) return items;
-            IEnumerable<ExplorerNode> hits = ExplorerBuilder.SearchFunctions(workspace.Image, query, 400);
-            if (workspace.Il2Cpp is { } program) hits = ExplorerBuilder.SearchTypes(program, query, 400).Concat(hits);
-            hits = hits.Concat(ExplorerBuilder.SearchStrings(workspace.Image, query, 200));
-            var ranked = hits.Select(node => (Rank: NameRank.Score(node.Title, query) ?? int.MaxValue, Node: node))
-                .OrderBy(hit => hit.Rank).Take(120);
-            foreach (var (_, node) in ranked)
+            foreach (var node in SearchPool.Rank(pool.Value, query, 120))
                 items.Add(new PaletteItem(node.Title, node.Detail, NodeStyle.For(node.Kind), node));
             return items;
         }, item =>

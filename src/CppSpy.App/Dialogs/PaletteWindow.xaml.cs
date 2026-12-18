@@ -21,6 +21,7 @@ public partial class PaletteWindow : Window
     private readonly bool _showAllWhenEmpty;
     private readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(110) };
     private bool _closing;
+    private int _generation;
 
     public PaletteWindow(Window owner, string placeholder, Func<string, IReadOnlyList<PaletteItem>> query, Action<PaletteItem> invoke, bool showAllWhenEmpty = false)
     {
@@ -41,10 +42,21 @@ public partial class PaletteWindow : Window
         _debounce.Start();
     }
 
-    private void Refresh()
+    private async void Refresh()
     {
         string text = Query.Text.Trim();
-        var items = text.Length == 0 && !_showAllWhenEmpty ? Array.Empty<PaletteItem>() : _query(text);
+        int generation = ++_generation;
+        if (text.Length == 0 && !_showAllWhenEmpty)
+        {
+            Show(Array.Empty<PaletteItem>());
+            return;
+        }
+        var items = await Task.Run(() => _query(text));
+        if (generation == _generation && !_closing) Show(items);
+    }
+
+    private void Show(IReadOnlyList<PaletteItem> items)
+    {
         Results.ItemsSource = items;
         Results.Visibility = items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (items.Count > 0) Results.SelectedIndex = 0;

@@ -4,6 +4,7 @@
 
 - Field locks count the paired loads (`ldp`) of the field that they cannot change, and the hook's detail in the Hooks tab says how many. Before, those loads were left unchanged without a note.
 - Go to Anything (Ctrl+P) ranks exact names first, then names that start with the text, then word starts and other matches. With an empty box it lists the last 30 items opened from it. Before, results came in index order, so an exact match could fall past the 120-result limit.
+- Go to Anything also matches camel-case initials (`PH` finds `PlayerHealth`) and letters in order with gaps (`plyhlth`), and it searches in the background so typing does not stall. Before, only exact substrings matched, and the search ran on the UI thread.
 
 ## 1.3.1 - 2026-12-18
 
