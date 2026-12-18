@@ -176,11 +176,11 @@ public sealed class Constants
         if (value is null) return type.Code is Et.String or Et.Class or Et.Object ? "null" : "default";
         if (type.Code == Et.ValueType && type.TypeDef >= 0 && _p.Types[type.TypeDef].IsEnum)
         {
-            long number = Convert.ToInt64(value, CultureInfo.InvariantCulture);
+            long number = EnumBits(value);
             string? member = EnumMember(type.TypeDef, number);
             string typeName = _p.TypeTable.Name(type);
             if (member is not null) return typeName + "." + member;
-            return number == 0 ? "default" : $"({typeName}){number}";
+            return number == 0 ? "default" : $"({typeName}){Convert.ToString(value, CultureInfo.InvariantCulture)}";
         }
         return value switch
         {
@@ -205,10 +205,13 @@ public sealed class Constants
             int fieldIndex = definition.FieldStart + i;
             if ((_p.FieldAttributes(fieldIndex) & 0x40) == 0 || _p.FieldDisplayName(fieldIndex) != member) continue;
             if (TryFieldDefault(fieldIndex, out var defaultValue) && Read(under, defaultValue.DataIndex) is { } fieldValue)
-                return Convert.ToInt64(fieldValue, CultureInfo.InvariantCulture);
+                return EnumBits(fieldValue);
         }
         return null;
     }
+
+    internal static long EnumBits(object value) =>
+        value is ulong unsigned ? unchecked((long)unsigned) : Convert.ToInt64(value, CultureInfo.InvariantCulture);
 
     private string? EnumMember(int enumTypeDef, long value)
     {
@@ -228,7 +231,7 @@ public sealed class Constants
                 int fieldIndex = definition.FieldStart + i;
                 if ((_p.FieldAttributes(fieldIndex) & 0x40) == 0) continue;
                 if (TryFieldDefault(fieldIndex, out var defaultValue) && Read(under, defaultValue.DataIndex) is { } fieldValue &&
-                    Convert.ToInt64(fieldValue, CultureInfo.InvariantCulture) == value)
+                    EnumBits(fieldValue) == value)
                     name = _p.FieldDisplayName(fieldIndex);
             }
             _enumNames[(enumTypeDef, value)] = name!;

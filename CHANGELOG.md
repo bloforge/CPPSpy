@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The anti-cheat scan and the C# view no longer fail on a method whose default value is a ulong enum value above 9,223,372,036,854,775,807, such as AngleSharp's FilterSettings. Before, the scan stopped with "Value was either too large or too small for an Int64". The value is shown as an unsigned number.
+
 ## 1.3.0 - 2026-12-17
 
 - Edit Code (asm) lets you add and remove lines. The listing has labels for the places a method jumps to, so jumps stay correct. Before, every jump was a fixed address, and adding one line sent the jumps after it to the wrong place.
