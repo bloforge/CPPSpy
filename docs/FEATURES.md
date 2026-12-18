@@ -240,6 +240,8 @@ Right-click a method, field, type, property, event or string literal in the side
 
 `CppSpy.exe info` prints a short summary of a binary and its IL2CPP metadata, and `CppSpy.exe find` lists types, methods, fields and string literals whose names match a wildcard pattern such as get_Is* or *Player.Jump, with method RVAs, one line per hit.
 
+`CppSpy.exe run <input> <script.csx>` runs a C# script with the console's names (`Image`, `Fn`, `Disasm`, `Pseudo`, `XRefsTo`, `FindStrings`, `Print`) and prints what it prints when it ends. `--metadata` names a `global-metadata.dat`. The exit code is 1 when the script does not compile or throws.
+
 ## Projects
 
 A project is a `.cppspy` file. It is a SQLite database with these tables: `meta`, `annotations` (comments), `renames`, `bookmarks`, and `patches`. `meta` holds the binary path, the SHA-256 of the binary, the architecture, the creation time, and the metadata path.

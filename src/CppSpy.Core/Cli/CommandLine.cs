@@ -9,8 +9,10 @@ public static class CommandLine
           CppSpy.exe                                  start the app
           CppSpy.exe <file>                           start the app with a file
           CppSpy.exe dump <input> --out <folder> [options]
+          CppSpy.exe dump <folder> --out <folder> [options]
           CppSpy.exe info <input> [--metadata <file>]
           CppSpy.exe find <input> <pattern> [--metadata <file>] [--kind type|method|field|string]
+          CppSpy.exe run <input> <script.csx> [--metadata <file>]
           CppSpy.exe --help
           CppSpy.exe --version
 
@@ -20,8 +22,15 @@ public static class CommandLine
                                default: cs,header,strings
           --force              replace files that already exist in the folder
 
+        a folder input dumps every .apk, .aab, .xapk and .so file in it, one at a time,
+        into a subfolder of --out named after the file; it cannot be used with --metadata
+
         info prints the file, architecture, size, sha-256, function, import and export counts,
         and the il2cpp metadata version and image, type, method, field and string literal counts
+
+        run executes a C# script against the input, with the same globals as the console
+        (Image, Fn, Disasm, Pseudo, XRefsTo, FindStrings, Print), and prints what it prints;
+        it exits 1 when the script does not compile or throws
 
         find options:
           --metadata <file>    global-metadata.dat, when the input has none
@@ -39,6 +48,7 @@ public static class CommandLine
         if (args[0] == "dump") return ParseDump(args.Skip(1).ToList());
         if (args[0] == "info") return ParseInfo(args.Skip(1).ToList());
         if (args[0] == "find") return ParseFind(args.Skip(1).ToList());
+        if (args[0] == "run") return ParseRun(args.Skip(1).ToList());
         if (args.Count == 1 && !args[0].StartsWith('-')) return Result<CliRequest>.Ok(new CliRequest(CliMode.Gui));
         return Result<CliRequest>.Fail($"unknown command {args[0]}");
     }
@@ -87,6 +97,17 @@ public static class CommandLine
         if (positional.Count == 0) return Result<CliRequest>.Fail("missing input file");
         if (positional.Count > 1) return Result<CliRequest>.Fail($"unexpected argument {positional[1]}");
         return Result<CliRequest>.Ok(new CliRequest(CliMode.Info, Info: new InfoOptions(positional[0], values.GetValueOrDefault("--metadata"))));
+    }
+
+    private static Result<CliRequest> ParseRun(IReadOnlyList<string> args)
+    {
+        var parsed = ParseInputs(args, ["--metadata"]);
+        if (!parsed.IsOk) return Result<CliRequest>.Fail(parsed.Error!);
+        var (positional, values) = parsed.Value!;
+        if (positional.Count == 0) return Result<CliRequest>.Fail("missing input file");
+        if (positional.Count == 1) return Result<CliRequest>.Fail("missing script file");
+        if (positional.Count > 2) return Result<CliRequest>.Fail($"unexpected argument {positional[2]}");
+        return Result<CliRequest>.Ok(new CliRequest(CliMode.RunScript, RunScript: new RunScriptOptions(positional[0], values.GetValueOrDefault("--metadata"), positional[1])));
     }
 
     private static Result<CliRequest> ParseFind(IReadOnlyList<string> args)

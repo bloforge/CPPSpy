@@ -8,4 +8,5 @@ public enum CliMode
     Dump,
     Info,
     Find,
+    RunScript,
 }

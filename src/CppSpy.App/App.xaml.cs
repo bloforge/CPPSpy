@@ -109,6 +109,8 @@ public partial class App : Application
                 return Task.Run(() => InfoRunner.RunAsync(request.Info!, stdout, stderr)).GetAwaiter().GetResult();
             case CliMode.Find:
                 return Task.Run(() => FindRunner.RunAsync(request.Find!, stdout, stderr)).GetAwaiter().GetResult();
+            case CliMode.RunScript:
+                return Task.Run(() => RunScriptRunner.RunAsync(request.RunScript!, stdout, stderr)).GetAwaiter().GetResult();
             default:
                 return Task.Run(() => DumpRunner.RunAsync(request.Dump!, stdout, stderr)).GetAwaiter().GetResult();
         }
