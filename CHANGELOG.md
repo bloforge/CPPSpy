@@ -7,6 +7,7 @@
 - An `if`/`else if` chain that compares one variable with three or more different numbers or string literals is written as a `switch` statement. Before, it stayed as an `else if` chain.
 - An `il2cpp_*` export named for unboxing whose body is only `add x0, x0, #16; ret` is recognised as the unbox runtime call.
 - In coroutine `MoveNext` methods, the resume path and the first-run path are joined into one `if`/`else if` chain. Before, the resume path jumped into the middle of the first-run block with `goto`.
+- A catch handler that IL2CPP checks against one exception type is written as `catch (Exception exception)` with that type, and a handler for `System.Object` is written as a bare `catch`. Before, it was written as nested runtime code with `__cxa_begin_catch`, `il2cpp_class_is_assignable_from` and a rethrow path.
 
 ## 1.5.0 - 2026-12-20
 
