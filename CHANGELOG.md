@@ -25,6 +25,7 @@ Setter calls on indexers are written as `a[i] = value;`. Before, they were writt
 Calls to `op_Implicit` and `op_Explicit` on types other than `UnityEngine.Object` are written as casts, such as `(int)layerMask`. Before, they were written as calls such as `LayerMask.op_Implicit(layerMask)`.
 `String.get_Chars` calls are written as `s[i]`. Before, they were written as `s.get_Chars(i)`.
 Static calls to methods marked `[Extension]` are written with receiver syntax, `value.Method(...)`. Before, they were written as `Class.Method(value, ...)`.
+Generic method type arguments that C# infers from the arguments are left out, so `Object.Instantiate<Anchor>(prefab)` shows as `Object.Instantiate(prefab)`.
 
 ## 1.4.0 - 2026-12-18
 
