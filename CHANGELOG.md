@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 - 2026-12-20
 
 - Recovered C# turns inlined `List<T>.Add` and `List<T>.Clear` code back into `list.Add(x)` and `list.Clear()`, and shows `list.Count` instead of `list._size`. Before, the list's internal fields and `AddWithResize` were shown.
 - A lambda the compiler caches in a static field is written as one call with the lambda inline (`a => …`) or as a method group. Before, a null check created and cached the delegate, and the call was written out twice.
