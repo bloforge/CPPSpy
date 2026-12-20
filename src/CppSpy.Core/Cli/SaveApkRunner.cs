@@ -13,8 +13,18 @@ public static class SaveApkRunner
             return 1;
         }
         using var signing = key.Value!;
-        var changes = new ApkChanges(options.Library, options.Metadata);
-        var saved = ApkSaver.Save(options.Input, options.Output, changes, signing);
+        byte[]? library, metadata;
+        try
+        {
+            library = options.Library is null ? null : File.ReadAllBytes(options.Library);
+            metadata = options.Metadata is null ? null : File.ReadAllBytes(options.Metadata);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            error.WriteLine($"cannot read a replacement file: {exception.Message}");
+            return 1;
+        }
+        var saved = ApkSaver.Save(options.Input, options.Output, new ApkChanges(library, metadata), signing);
         if (!saved.IsOk)
         {
             error.WriteLine(saved.Error);

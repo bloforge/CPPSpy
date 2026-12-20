@@ -18,7 +18,7 @@ internal static class ApkSigner
         byte[] manifest = Encoding.UTF8.GetBytes(JarManifest.Header() + string.Concat(sections.Select(item => item.Section)));
         byte[] signature = Encoding.UTF8.GetBytes(JarManifest.SignatureFile(manifest, sections));
         byte[] certificate = Pkcs7Signature.Create(signature, key);
-        ushort time = DosTime(now), date = DosDate(now);
+        var (time, date) = DosStamp(now);
         return Result<IReadOnlyList<(string, byte[], ushort, ushort)>>.Ok(
         [
             (ManifestName, manifest, time, date),
@@ -49,7 +49,6 @@ internal static class ApkSigner
         return SHA256.HashData(stream);
     }
 
-    private static ushort DosTime(DateTime value) => (ushort)((value.Hour << 11) | (value.Minute << 5) | (value.Second / 2));
-
-    private static ushort DosDate(DateTime value) => (ushort)(((value.Year - 1980) << 9) | (value.Month << 5) | value.Day);
+    public static (ushort Time, ushort Date) DosStamp(DateTime value) =>
+        ((ushort)((value.Hour << 11) | (value.Minute << 5) | (value.Second / 2)), (ushort)(((value.Year - 1980) << 9) | (value.Month << 5) | value.Day));
 }

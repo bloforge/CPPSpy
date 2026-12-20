@@ -379,10 +379,15 @@ public sealed class Workspace : IDisposable
 
     public Result<bool> ExportMetadata(string path)
     {
-        if (MetadataBytes is null) return Result<bool>.Fail("no il2cpp metadata loaded");
-        var patched = LiteralPatcher.Apply(MetadataBytes, LiteralEdits());
+        var patched = PatchedMetadata();
         if (!patched.IsOk) return Result<bool>.Fail(patched.Error!);
         return WriteExport(path, stream => stream.Write(patched.Value!));
+    }
+
+    private Result<byte[]> PatchedMetadata()
+    {
+        if (MetadataBytes is null) return Result<byte[]>.Fail("no il2cpp metadata loaded");
+        return LiteralPatcher.Apply(MetadataBytes, LiteralEdits());
     }
 
     public Result<Il2CppMetadata> SaveRepairedMetadata(string path, IReadOnlyDictionary<int, string> edits)
@@ -672,46 +677,32 @@ public sealed class Workspace : IDisposable
 
     public Result<bool> ExportPatched(string path)
     {
-        var off = Hooks().Where(hook => hook.Kind.UsesCave() && hook.Disabled).Select(hook => hook.Target).ToHashSet();
-        var extended = HookCave.Extend(Image, Image.Raw, CustomHooks().Where(custom => !off.Contains(custom.Method)).ToList());
-        if (!extended.IsOk) return Result<bool>.Fail(extended.Error!);
-        return WriteExport(path, stream => stream.Write(extended.Value!));
+        var patched = PatchedLibrary();
+        if (!patched.IsOk) return Result<bool>.Fail(patched.Error!);
+        return WriteExport(path, stream => stream.Write(patched.Value!));
     }
 
-    public Result<long> SaveApk(string outputPath, IReadOnlyDictionary<string, string>? assets = null)
+    private Result<byte[]> PatchedLibrary()
     {
-        if (ArchivePath is null) return Result<long>.Fail("no apk is open");
-        if (IsOpenFile(outputPath)) return Result<long>.Fail($"cannot write over {PathDisplay.Mask(outputPath)}, which is open in cppspy");
-        var key = ApkSigningKey.LoadOrCreate(ApkSigningKey.DefaultFolder);
-        if (!key.IsOk) return Result<long>.Fail(key.Error!);
-        using var signing = key.Value!;
-        string folder = Path.Combine(Path.GetTempPath(), "cppspy-save-" + Guid.NewGuid().ToString("N"));
-        try
+        var off = Hooks().Where(hook => hook.Kind.UsesCave() && hook.Disabled).Select(hook => hook.Target).ToHashSet();
+        return HookCave.Extend(Image, Image.Raw, CustomHooks().Where(custom => !off.Contains(custom.Method)).ToList());
+    }
+
+    public Result<ApkChanges> BuildApkChanges()
+    {
+        if (ArchivePath is null) return Result<ApkChanges>.Fail("no apk is open");
+        var library = PatchedLibrary();
+        if (!library.IsOk) return Result<ApkChanges>.Fail(library.Error!);
+        byte[]? metadata = null;
+        if (MetadataBytes is not null && LiteralEdits().Count > 0)
         {
-            Directory.CreateDirectory(folder);
-            string library = Path.Combine(folder, "libil2cpp.so");
-            var exported = ExportPatched(library);
-            if (!exported.IsOk) return Result<long>.Fail(exported.Error!);
-            string? metadata = null;
-            if (MetadataBytes is not null && LiteralEdits().Count > 0)
-            {
-                metadata = Path.Combine(folder, "global-metadata.dat");
-                var written = ExportMetadata(metadata);
-                if (!written.IsOk) return Result<long>.Fail(written.Error!);
-            }
-            string prefix = ArchivePath + "!/";
-            string? entry = Image.Path.StartsWith(prefix, StringComparison.Ordinal) ? Image.Path[prefix.Length..] : null;
-            return ApkSaver.Save(ArchivePath, outputPath, new ApkChanges(library, metadata, assets, entry), signing);
+            var patched = PatchedMetadata();
+            if (!patched.IsOk) return Result<ApkChanges>.Fail(patched.Error!);
+            metadata = patched.Value;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return Result<long>.Fail($"cannot save the package: {exception.Message}");
-        }
-        finally
-        {
-            try { Directory.Delete(folder, recursive: true); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
-        }
+        string prefix = ArchivePath + "!/";
+        string? entry = Image.Path.StartsWith(prefix, StringComparison.Ordinal) ? Image.Path[prefix.Length..] : null;
+        return Result<ApkChanges>.Ok(new ApkChanges(library.Value, metadata, null, entry));
     }
 
     private Result<bool> WriteExport(string path, Action<Stream> write)

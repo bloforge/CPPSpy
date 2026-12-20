@@ -7,6 +7,14 @@ namespace CppSpy.Core.Scripting.Apk;
 
 public static class ApkSaver
 {
+    public static Result<long> Save(string sourceApk, string outputApk, ApkChanges changes, CancellationToken token = default)
+    {
+        var key = ApkSigningKey.LoadOrCreate(ApkSigningKey.DefaultFolder);
+        if (!key.IsOk) return Result<long>.Fail(key.Error!);
+        using var signing = key.Value!;
+        return Save(sourceApk, outputApk, changes, signing, token);
+    }
+
     public static Result<long> Save(string sourceApk, string outputApk, ApkChanges changes, ApkSigningKey key, CancellationToken token = default)
     {
         if (Path.GetFullPath(sourceApk) == Path.GetFullPath(outputApk)) return Result<long>.Fail("the new package must be a different file");
@@ -14,19 +22,24 @@ public static class ApkSaver
         try
         {
             Directory.CreateDirectory(folder);
-            var replacements = Replacements(sourceApk, changes);
-            if (!replacements.IsOk) return Result<long>.Fail(replacements.Error!);
-            var digests = ContentDigests(sourceApk, replacements.Value!);
+            var files = Files(sourceApk, changes);
+            if (!files.IsOk) return Result<long>.Fail(files.Error!);
+            var planned = Plan(sourceApk, files.Value!, folder);
+            if (!planned.IsOk) return Result<long>.Fail(planned.Error!);
+            var digests = ContentDigests(sourceApk, planned.Value!.Replacements, planned.Value.Extras);
             if (!digests.IsOk) return Result<long>.Fail(digests.Error!);
-            var manifest = ApkSigner.ManifestFiles(digests.Value!, key, DateTime.Now);
+            var now = DateTime.Now;
+            var manifest = ApkSigner.ManifestFiles(digests.Value!, key, now);
             if (!manifest.IsOk) return Result<long>.Fail(manifest.Error!);
+            var (time, date) = ApkSigner.DosStamp(now);
+            var leading = manifest.Value!.Concat(planned.Value.Extras.Select(extra => (extra.Name, extra.Data, time, date))).ToList();
             string signable = Path.Combine(folder, "signable.apk");
-            var rewritten = ApkRewriter.Write(sourceApk, signable, replacements.Value!, token, keepCompression: true, manifest.Value);
+            var rewritten = ApkRewriter.Write(sourceApk, signable, planned.Value.Replacements, token, keepCompression: true, leading);
             if (!rewritten.IsOk) return Result<long>.Fail(rewritten.Error!);
             var plan = ApkSigner.Plan(signable, key);
             if (!plan.IsOk) return Result<long>.Fail(plan.Error!);
             AtomicFile.Write(outputApk, stream => plan.Value!.WriteTo(signable, stream));
-            return CheckSaved(outputApk, replacements.Value!);
+            return CheckSaved(outputApk, files.Value!);
         }
         catch (OperationCanceledException)
         {
@@ -42,42 +55,63 @@ public static class ApkSaver
         }
     }
 
-    private static Result<Dictionary<string, string>> Replacements(string sourceApk, ApkChanges changes)
+    private static Result<Dictionary<string, byte[]>> Files(string sourceApk, ApkChanges changes)
     {
-        var replacements = new Dictionary<string, string>(StringComparer.Ordinal);
-        var opened = ApkArchive.Open(sourceApk);
-        if (!opened.IsOk) return Result<Dictionary<string, string>>.Fail(opened.Error!);
-        using (var archive = opened.Value!)
+        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        if (changes.Library is not null || changes.Metadata is not null)
         {
+            var opened = ApkArchive.Open(sourceApk);
+            if (!opened.IsOk) return Result<Dictionary<string, byte[]>>.Fail(opened.Error!);
+            using var archive = opened.Value!;
             if (changes.Library is not null)
             {
                 string? entry = changes.LibraryEntry ?? archive.DefaultLibrary();
-                if (entry is null) return Result<Dictionary<string, string>>.Fail("the package has no arm64-v8a library");
-                replacements[entry] = changes.Library;
+                if (entry is null) return Result<Dictionary<string, byte[]>>.Fail("the package has no arm64-v8a library");
+                files[entry] = changes.Library;
             }
             if (changes.Metadata is not null)
             {
                 string? entry = archive.MetadataEntry();
-                if (entry is null) return Result<Dictionary<string, string>>.Fail("the package has no global-metadata.dat");
-                replacements[entry] = changes.Metadata;
+                if (entry is null) return Result<Dictionary<string, byte[]>>.Fail("the package has no global-metadata.dat");
+                files[entry] = changes.Metadata;
             }
         }
         if (changes.Assets is not null)
-            foreach (var (name, path) in changes.Assets) replacements[name] = path;
-        return Result<Dictionary<string, string>>.Ok(replacements);
+            foreach (var (name, data) in changes.Assets) files[name] = data;
+        return Result<Dictionary<string, byte[]>>.Ok(files);
     }
 
-    private static Result<List<(string Name, byte[] Digest)>> ContentDigests(string sourceApk, IReadOnlyDictionary<string, string> replacements)
+    private static Result<Planned> Plan(string sourceApk, Dictionary<string, byte[]> files, string folder)
     {
         using var zip = ZipFile.OpenRead(sourceApk);
-        foreach (string name in replacements.Keys)
-            if (zip.GetEntry(name) is null) return Result<List<(string Name, byte[] Digest)>>.Fail($"{name} is not a file in the package");
+        var replacements = new Dictionary<string, string>(StringComparer.Ordinal);
+        var extras = new List<(string Name, byte[] Data)>();
+        foreach (var (name, data) in files)
+        {
+            if (name.EndsWith('/') || name.StartsWith("META-INF/", StringComparison.Ordinal))
+                return Result<Planned>.Fail($"{name} is in META-INF or a folder, and cannot be saved");
+            if (zip.GetEntry(name) is null)
+            {
+                extras.Add((name, data));
+                continue;
+            }
+            string path = Path.Combine(folder, Guid.NewGuid().ToString("N"));
+            File.WriteAllBytes(path, data);
+            replacements[name] = path;
+        }
+        return Result<Planned>.Ok(new Planned(replacements, extras));
+    }
+
+    private static Result<List<(string Name, byte[] Digest)>> ContentDigests(string sourceApk, IReadOnlyDictionary<string, string> replacements, IReadOnlyList<(string Name, byte[] Data)> extras)
+    {
+        using var zip = ZipFile.OpenRead(sourceApk);
         var digests = new List<(string Name, byte[] Digest)>();
         foreach (var entry in zip.Entries)
         {
             if (entry.FullName.EndsWith('/') || entry.FullName.StartsWith("META-INF/", StringComparison.Ordinal)) continue;
             digests.Add((entry.FullName, replacements.TryGetValue(entry.FullName, out var path) ? FileDigest(path) : ApkSigner.Sha256(entry)));
         }
+        foreach (var (name, data) in extras) digests.Add((name, SHA256.HashData(data)));
         return Result<List<(string Name, byte[] Digest)>>.Ok(digests);
     }
 
@@ -87,7 +121,7 @@ public static class ApkSaver
         return SHA256.HashData(file);
     }
 
-    private static Result<long> CheckSaved(string outputApk, IReadOnlyDictionary<string, string> replacements)
+    private static Result<long> CheckSaved(string outputApk, IReadOnlyDictionary<string, byte[]> files)
     {
         var status = ApkSignatureVerifier.Verify(outputApk);
         if (!status.IsOk)
@@ -101,10 +135,10 @@ public static class ApkSaver
             return Result<long>.Fail($"signature check failed: {status.Value.Problem}");
         }
         using var zip = ZipFile.OpenRead(outputApk);
-        foreach (var (name, path) in replacements)
+        foreach (var (name, data) in files)
         {
             var entry = zip.GetEntry(name);
-            if (entry is null || !SameBytes(entry, path))
+            if (entry is null || !SameBytes(entry, data))
             {
                 DeleteQuietly(outputApk);
                 return Result<long>.Fail($"{name} in the saved package does not match the file it replaces");
@@ -113,20 +147,13 @@ public static class ApkSaver
         return Result<long>.Ok(new FileInfo(outputApk).Length);
     }
 
-    private static bool SameBytes(ZipArchiveEntry entry, string path)
+    private static bool SameBytes(ZipArchiveEntry entry, byte[] data)
     {
-        if (entry.Length != new FileInfo(path).Length) return false;
-        using var saved = entry.Open();
-        using var file = File.OpenRead(path);
-        var left = new byte[1 << 16];
-        var right = new byte[1 << 16];
-        while (true)
-        {
-            int read = saved.ReadAtLeast(left, left.Length, throwOnEndOfStream: false);
-            int other = file.ReadAtLeast(right, right.Length, throwOnEndOfStream: false);
-            if (read != other || !left.AsSpan(0, read).SequenceEqual(right.AsSpan(0, other))) return false;
-            if (read == 0) return true;
-        }
+        if (entry.Length != data.Length) return false;
+        using var stream = entry.Open();
+        var actual = new byte[data.Length];
+        stream.ReadExactly(actual);
+        return actual.AsSpan().SequenceEqual(data);
     }
 
     private static void DeleteQuietly(string path)
@@ -150,4 +177,6 @@ public static class ApkSaver
         {
         }
     }
+
+    private sealed record Planned(IReadOnlyDictionary<string, string> Replacements, IReadOnlyList<(string Name, byte[] Data)> Extras);
 }

@@ -41,10 +41,10 @@ public class ApkSaverTests : IDisposable
         ("META-INF/CERT.RSA", ApkTestPackage.Bytes(10, 8), false),
         (Dex, ApkTestPackage.Bytes(3000, 9), false)));
 
-    private ApkChanges Changes() => new(
-        Write("lib.so", ApkTestPackage.Bytes(40000, 10)),
-        Write("meta.dat", ApkTestPackage.Bytes(12000, 11)),
-        new Dictionary<string, string> { [Asset] = Write("asset.bin", ApkTestPackage.Bytes(7100, 12)) });
+    private static ApkChanges Changes() => new(
+        ApkTestPackage.Bytes(40000, 10),
+        ApkTestPackage.Bytes(12000, 11),
+        new Dictionary<string, byte[]> { [Asset] = ApkTestPackage.Bytes(7100, 12) });
 
     private string Save(string source, ApkChanges changes, string name = "out.apk")
     {
@@ -142,10 +142,39 @@ public class ApkSaverTests : IDisposable
     public void Save_fails_when_the_package_has_no_metadata()
     {
         string source = Write("nometa.apk", ApkTestPackage.Build((Library, ApkTestPackage.Bytes(100, 1), false)));
-        var result = ApkSaver.Save(source, Path.Combine(_folder, "out.apk"), new ApkChanges(null, Write("meta.dat", [1, 2, 3])), _key);
+        var result = ApkSaver.Save(source, Path.Combine(_folder, "out.apk"), new ApkChanges(null, [1, 2, 3]), _key);
         Assert.False(result.IsOk);
         Assert.Equal("the package has no global-metadata.dat", result.Error);
         Assert.False(File.Exists(Path.Combine(_folder, "out.apk")));
+    }
+
+    [Fact]
+    public void Save_adds_entries_that_the_package_does_not_have()
+    {
+        const string added = "assets/bin/Data/ScriptingAssemblies.json";
+        var changes = new ApkChanges(Assets: new Dictionary<string, byte[]> { [added] = "{}"u8.ToArray() });
+        string output = Save(Source(), changes);
+        Assert.Equal("{}"u8.ToArray(), ApkTestPackage.ReadEntry(output, added));
+        var status = ApkSignatureVerifier.Verify(output).Unwrap();
+        Assert.True(status.Complete, status.Problem);
+        var names = ApkTestPackage.Entries(File.ReadAllBytes(output)).Select(entry => entry.Name).ToList();
+        Assert.Equal(new[] { "META-INF/MANIFEST.MF", "META-INF/CERT.SF", "META-INF/CERT.RSA" }, names.Take(3));
+    }
+
+    [Fact]
+    public void Save_refuses_to_replace_or_add_a_meta_inf_entry()
+    {
+        var result = ApkSaver.Save(Source(), Path.Combine(_folder, "out.apk"), new ApkChanges(Assets: new Dictionary<string, byte[]> { ["META-INF/CERT.SF"] = [1] }), _key);
+        Assert.False(result.IsOk);
+        Assert.StartsWith("META-INF/CERT.SF is in META-INF", result.Error);
+    }
+
+    [Fact]
+    public void Save_with_no_changes_signs_the_package_again()
+    {
+        string output = Save(Source(), new ApkChanges());
+        Assert.True(ApkSignatureVerifier.Verify(output).Unwrap().Complete);
+        Assert.Equal(ApkTestPackage.Bytes(3000, 9), ApkTestPackage.ReadEntry(output, Dex));
     }
 
     [Fact]
