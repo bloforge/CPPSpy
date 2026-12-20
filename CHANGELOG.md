@@ -46,6 +46,7 @@ Local variable updates such as `x = x * n` are written as `x *= n`. Before, they
 `x != null ? x : y` is written as `x ?? y` for reference types. Before, it was written as a ternary.
 An `if`/`else` that assigns or returns one short value without calls on each side is written as one ternary. Before, it was written as two branches.
 Object allocations whose class is loaded through an IL2CPP helper are written as `new X(...)`. Before, they were written as `il2cpp_object_new(...)` calls.
+Class-init helper calls whose result is unused are removed from decompiled methods. Before, they were left as statements.
 
 ## 1.4.0 - 2026-12-18
 
