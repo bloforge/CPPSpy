@@ -58,6 +58,7 @@ A function opens in a tab with a row of view buttons: **C#**, **C++**, **Pseudo 
 - Values are written with the types source code most likely used: shift counts without casts, combined flag enum values as `A | B`, `float.MaxValue` and similar names for limits, unsigned logical shifts, and `int` for loop counters bounded by an array length.
 - Locals are named from what they hold: generic types give their plain name (`list`), foreach and array elements take the element class name, `out` and `ref` arguments take the parameter name, and operator method names and `Internal_` prefixes are never used. A local that would hide a property gets a number suffix.
 - Shorter source forms are used where they fit exactly: `+` for string concatenation, `++` and `+=` for updates, `??` for null-or-value, one ternary for an `if`/`else` that yields one value on each side, and `new X(...)` for allocations. Unused IL2CPP class-init helper calls are removed.
+- An `if`/`else if` chain that tests one variable against three or more different numbers or string literals is shown as a `switch` statement. Chains with a `break`, `goto` or repeated value stay as they are.
 
 ## Disassembly
 
