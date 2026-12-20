@@ -12,7 +12,7 @@ internal static class NodeTree
         DoWhileNode doWhileNode => new DoWhileNode(Clone(doWhileNode.Body), doWhileNode.Cond),
         ForNode forNode => new ForNode(Clone(forNode.Init), forNode.Cond, Clone(forNode.Step), Clone(forNode.Body)),
         SwitchNode switchNode => new SwitchNode(switchNode.Value, switchNode.Cases.Select(c => new SwitchCase(c.Values, Clone(c.Body), c.Texts)).ToList(), switchNode.Default is null ? null : Clone(switchNode.Default)),
-        TryNode tryNode => new TryNode(Clone(tryNode.Body), Clone(tryNode.Handler), tryNode.Kind, tryNode.HandlerAddress),
+        TryNode tryNode => new TryNode(Clone(tryNode.Body), Clone(tryNode.Handler), tryNode.Kind, tryNode.HandlerAddress) { CatchType = tryNode.CatchType },
         ReturnNode returnNode => new ReturnNode(returnNode.Value),
         ThrowNode throwNode => new ThrowNode(throwNode.Value),
         _ => node,

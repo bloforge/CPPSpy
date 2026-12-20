@@ -431,6 +431,7 @@ public sealed class Block
 
     public Block? Unwind { get; set; }
     public HandlerKind Handler { get; set; }
+    public int CatchType { get; set; } = -1;
 
     public Block? IDom { get; set; }
     public int Rpo { get; set; } = -1;

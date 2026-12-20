@@ -50,6 +50,7 @@ public sealed class TryNode(List<Node> body, List<Node> handler, HandlerKind kin
     public List<Node> Handler { get; } = handler;
     public HandlerKind Kind { get; } = kind;
     public ulong HandlerAddress { get; } = handlerAddress;
+    public int CatchType { get; init; } = -1;
 }
 public sealed class RethrowNode : Node { }
 public sealed class BreakNode : Node { }
@@ -180,7 +181,7 @@ public sealed class Structurer
         }
         var handler = Seq(region.Pad, end, context);
         _tryDepth--;
-        return (new TryNode(body, handler, region.Pad.Handler, region.Pad.Addr), region.Follow);
+        return (new TryNode(body, handler, region.Pad.Handler, region.Pad.Addr) { CatchType = region.Pad.CatchType }, region.Follow);
     }
 
     private static bool CannotThrow(Block block) =>
