@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
@@ -16,6 +17,7 @@ public static class ApkRewriter
     private const int MaxDirectoryBytes = 256 << 20;
     private const int CopyBuffer = 1 << 20;
     private const ushort Stored = 0;
+    private const ushort Deflated = 8;
     private const ushort VersionNeeded = 20;
     private const ushort EncryptedFlag = 0x01;
     private const ushort DataDescriptorFlag = 0x08;
@@ -25,11 +27,14 @@ public static class ApkRewriter
 
     private sealed record Entry(string Name, byte[] NameBytes, ushort VersionMade, ushort Flags, ushort Method, ushort Time, ushort Date, uint Crc, long Compressed, long Size, ushort InternalAttributes, uint ExternalAttributes, long DataOffset);
 
+    private sealed record Replacement(string Path, long Size, uint Crc, ushort Method, long Compressed);
+
     private static readonly uint[] CrcTable = BuildCrcTable();
 
-    public static Result<long> Write(string sourcePath, string outputPath, IReadOnlyDictionary<string, string> replacements, CancellationToken token = default)
+    public static Result<long> Write(string sourcePath, string outputPath, IReadOnlyDictionary<string, string> replacements, CancellationToken token = default, bool keepCompression = false, IReadOnlyList<(string Name, byte[] Data, ushort Time, ushort Date)>? leading = null)
     {
         if (Path.GetFullPath(sourcePath) == Path.GetFullPath(outputPath)) return Result<long>.Fail("the new package must be a different file");
+        var packed = new List<string>();
         try
         {
             using var source = File.OpenHandle(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -38,16 +43,17 @@ public static class ApkRewriter
             var entries = directory.Value!;
             foreach (string name in replacements.Keys)
                 if (!entries.Any(entry => entry.Name == name)) return Result<long>.Fail($"{name} is not a file in the package");
-            var sizes = new Dictionary<string, (long Size, uint Crc)>(StringComparer.Ordinal);
+            var prepared = new Dictionary<string, Replacement>(StringComparer.Ordinal);
             foreach (var (name, path) in replacements)
             {
-                var measured = Measure(path);
-                if (!measured.IsOk) return Result<long>.Fail(measured.Error!);
-                sizes[name] = measured.Value;
+                bool deflate = keepCompression && entries.First(entry => entry.Name == name).Method == Deflated;
+                var replacement = Prepare(path, deflate, packed);
+                if (!replacement.IsOk) return Result<long>.Fail(replacement.Error!);
+                prepared[name] = replacement.Value!;
             }
             Result<long> written;
             using (var output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                written = WriteArchive(source, output, entries, replacements, sizes, token);
+                written = WriteArchive(source, output, entries, prepared, leading ?? [], token);
             if (!written.IsOk) DeleteQuietly(outputPath);
             return written;
         }
@@ -60,24 +66,69 @@ public static class ApkRewriter
         {
             return Result<long>.Fail($"cannot write the package: {exception.Message}");
         }
+        finally
+        {
+            foreach (string file in packed) DeleteQuietly(file);
+        }
     }
 
-    private static Result<long> WriteArchive(SafeFileHandle source, FileStream output, List<Entry> entries, IReadOnlyDictionary<string, string> replacements, Dictionary<string, (long Size, uint Crc)> sizes, CancellationToken token)
+    private static Result<Replacement> Prepare(string path, bool deflate, List<string> packed)
+    {
+        var measured = Measure(path);
+        if (!measured.IsOk) return Result<Replacement>.Fail(measured.Error!);
+        var (size, crc) = measured.Value;
+        if (!deflate) return Result<Replacement>.Ok(new Replacement(path, size, crc, Stored, size));
+        string temp = Path.GetTempFileName();
+        packed.Add(temp);
+        using (var input = File.OpenRead(path))
+        using (var output = File.Create(temp))
+        using (var deflater = new DeflateStream(output, CompressionLevel.Optimal, leaveOpen: true))
+            input.CopyTo(deflater);
+        return Result<Replacement>.Ok(new Replacement(temp, size, crc, Deflated, new FileInfo(temp).Length));
+    }
+
+    private static Result<long> WriteArchive(SafeFileHandle source, FileStream output, List<Entry> entries, IReadOnlyDictionary<string, Replacement> replacements, IReadOnlyList<(string Name, byte[] Data, ushort Time, ushort Date)> leading, CancellationToken token)
     {
         var directory = new MemoryStream();
         long written = 0;
         int count = 0;
         var buffer = new byte[CopyBuffer];
+        foreach (var (name, data, time, date) in leading)
+        {
+            token.ThrowIfCancellationRequested();
+            byte[] nameBytes = Encoding.UTF8.GetBytes(name);
+            uint crc = Crc(data);
+            long localOffset = written;
+            byte[] extra = AlignmentExtra(written + LocalHeaderSize + nameBytes.Length, name.EndsWith(".so", StringComparison.OrdinalIgnoreCase));
+            var header = new byte[LocalHeaderSize];
+            BinaryPrimitives.WriteUInt32LittleEndian(header, LocalSignature);
+            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), VersionNeeded);
+            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(10), time);
+            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(12), date);
+            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(14), crc);
+            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(18), (uint)data.Length);
+            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(22), (uint)data.Length);
+            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(26), (ushort)nameBytes.Length);
+            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(28), (ushort)extra.Length);
+            output.Write(header);
+            output.Write(nameBytes);
+            output.Write(extra);
+            output.Write(data);
+            written += LocalHeaderSize + nameBytes.Length + extra.Length + data.Length;
+            var leadingEntry = new Entry(name, nameBytes, VersionNeeded, 0, Stored, time, date, crc, data.Length, data.Length, 0, 0, localOffset + LocalHeaderSize + nameBytes.Length + extra.Length);
+            WriteCentral(directory, leadingEntry, 0, Stored, crc, data.Length, data.Length, localOffset, extra);
+            count++;
+        }
         foreach (var entry in entries)
         {
             token.ThrowIfCancellationRequested();
             if (IsSignatureFile(entry.Name)) continue;
             if ((entry.Flags & EncryptedFlag) != 0) return Result<long>.Fail($"{entry.Name} is encrypted and cannot be copied");
-            bool replaced = replacements.TryGetValue(entry.Name, out var path);
-            ushort method = replaced ? Stored : entry.Method;
-            long size = replaced ? sizes[entry.Name].Size : entry.Size;
-            uint crc = replaced ? sizes[entry.Name].Crc : entry.Crc;
-            long compressed = replaced ? size : entry.Compressed;
+            bool replaced = replacements.TryGetValue(entry.Name, out var replacement);
+            ushort method = replaced ? replacement!.Method : entry.Method;
+            long size = replaced ? replacement!.Size : entry.Size;
+            uint crc = replaced ? replacement!.Crc : entry.Crc;
+            long compressed = replaced ? replacement!.Compressed : entry.Compressed;
             if (compressed > uint.MaxValue || size > uint.MaxValue || written > uint.MaxValue) return Result<long>.Fail("the package is too large for the zip format");
             ushort flags = (ushort)(entry.Flags & ~DataDescriptorFlag);
             byte[] extra = method == Stored ? AlignmentExtra(written + LocalHeaderSize + entry.NameBytes.Length, entry.Name.EndsWith(".so", StringComparison.OrdinalIgnoreCase)) : [];
@@ -102,13 +153,13 @@ public static class ApkRewriter
 
             if (replaced)
             {
-                using var file = File.OpenRead(path!);
+                using var file = File.OpenRead(replacement!.Path);
                 for (int read; (read = file.Read(buffer)) > 0;)
                 {
                     token.ThrowIfCancellationRequested();
                     output.Write(buffer, 0, read);
                 }
-                written += size;
+                written += compressed;
             }
             else
             {
@@ -131,6 +182,13 @@ public static class ApkRewriter
         BinaryPrimitives.WriteUInt32LittleEndian(end.AsSpan(16), directoryOffset);
         output.Write(end);
         return Result<long>.Ok(output.Length);
+    }
+
+    private static uint Crc(ReadOnlySpan<byte> data)
+    {
+        uint crc = 0xFFFFFFFF;
+        foreach (byte item in data) crc = CrcTable[(crc ^ item) & 0xFF] ^ (crc >> 8);
+        return ~crc;
     }
 
     private static void WriteCentral(MemoryStream directory, Entry entry, ushort flags, ushort method, uint crc, long compressed, long size, long localOffset, byte[] extra)
@@ -158,7 +216,7 @@ public static class ApkRewriter
         directory.Write(extra);
     }
 
-    private static byte[] AlignmentExtra(long dataStart, bool library)
+    internal static byte[] AlignmentExtra(long dataStart, bool library)
     {
         int alignment = library ? LibraryAlignment : WordAlignment;
         int pad = (int)((alignment - dataStart % alignment) % alignment);
