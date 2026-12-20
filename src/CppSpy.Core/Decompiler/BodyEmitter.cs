@@ -1174,6 +1174,7 @@ public sealed partial class BodyEmitter
         if (double.IsNaN(floatValue)) return floatConstant.IsDouble ? "double.NaN" : "float.NaN";
         if (double.IsPositiveInfinity(floatValue)) return floatConstant.IsDouble ? "double.PositiveInfinity" : "float.PositiveInfinity";
         if (double.IsNegativeInfinity(floatValue)) return floatConstant.IsDouble ? "double.NegativeInfinity" : "float.NegativeInfinity";
+        if (Constants.FloatLimitName(floatValue, floatConstant.IsDouble) is { } limitName) return limitName;
         string text = floatConstant.IsDouble ? floatValue.ToString("R", CultureInfo.InvariantCulture) : ((float)floatValue).ToString("R", CultureInfo.InvariantCulture);
         return floatConstant.IsDouble ? text : text + "f";
     }

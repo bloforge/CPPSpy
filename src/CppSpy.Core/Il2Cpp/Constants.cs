@@ -228,6 +228,15 @@ public sealed class Constants
         return rest == 0 && names.Count > 1 ? names : null;
     }
 
+    internal static string? FloatLimitName(double value, bool isDouble) => (isDouble, value) switch
+    {
+        (false, _) when value == float.MaxValue => "float.MaxValue",
+        (false, _) when value == float.MinValue => "float.MinValue",
+        (true, _) when value == double.MaxValue => "double.MaxValue",
+        (true, _) when value == double.MinValue => "double.MinValue",
+        _ => null,
+    };
+
     private List<(string Name, long Bits)> EnumFlagMembers(int enumTypeDef)
     {
         var definition = _p.Meta.Types[enumTypeDef];
