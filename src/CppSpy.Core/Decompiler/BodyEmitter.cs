@@ -607,6 +607,7 @@ public sealed partial class BodyEmitter
         foreach (var switchCase in switchNode.Cases)
         {
             foreach (var caseValue in switchCase.Values) _sb.Line($"case {caseValue + shift}:");
+            foreach (var caseText in switchCase.Texts) _sb.Line($"case \"{Constants.EscapeString(caseText)}\":");
             _sb.Indent();
             WriteNodes(switchCase.Body);
             _sb.Unindent();

@@ -32,9 +32,10 @@ public sealed class ForNode(List<Node> init, Expr cond, List<Node> step, List<No
     public List<Node> Step { get; } = step;
     public List<Node> Body { get; } = body;
 }
-public sealed class SwitchCase(List<long> values, List<Node> body)
+public sealed class SwitchCase(List<long> values, List<Node> body, List<string>? texts = null)
 {
     public List<long> Values { get; } = values;
+    public List<string> Texts { get; } = texts ?? [];
     public List<Node> Body { get; } = body;
 }
 public sealed class SwitchNode(Expr value, List<SwitchCase> cases, List<Node>? @default) : Node
