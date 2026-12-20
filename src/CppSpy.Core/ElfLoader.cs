@@ -320,7 +320,7 @@ public static class ElfLoader
         return (relocations, gotSlotToSymbol);
     }
 
-    private static (List<Symbol> Imports, List<Symbol> Exports, List<Symbol> Defined, Dictionary<ulong, Symbol> GotSlots) BuildSymbols(
+    internal static (List<Symbol> Imports, List<Symbol> Exports, List<Symbol> Defined, Dictionary<ulong, Symbol> GotSlots) BuildSymbols(
         List<RawSym> dynamicSymbols, ushort[] versionSymbols, Dictionary<ushort, string> versionLibrary, Dictionary<ulong, int> gotSlotToSymbol)
     {
         var gotBySymbol = new Dictionary<int, ulong>();
@@ -331,6 +331,7 @@ public static class ElfLoader
         var exports = new List<Symbol>();
         var defined = new List<Symbol>();
         var importBySymbol = new Dictionary<int, Symbol>();
+        var definedBySymbol = new Dictionary<int, Symbol>();
         for (int i = 1; i < dynamicSymbols.Count; i++)
         {
             var dynamicSymbol = dynamicSymbols[i];
@@ -347,13 +348,17 @@ public static class ElfLoader
             {
                 var symbol = new Symbol(dynamicSymbol.Name, dynamicSymbol.Value, dynamicSymbol.Size, dynamicSymbol.Kind);
                 defined.Add(symbol);
+                definedBySymbol[i] = symbol;
                 if (dynamicSymbol.Bind is 1 or 2) exports.Add(symbol);
             }
         }
 
         var gotSlots = new Dictionary<ulong, Symbol>();
         foreach (var (slot, slotSymbolIndex) in gotSlotToSymbol)
+        {
             if (importBySymbol.TryGetValue(slotSymbolIndex, out var slotImport)) gotSlots[slot] = slotImport;
+            else if (definedBySymbol.TryGetValue(slotSymbolIndex, out var target)) gotSlots[slot] = new Symbol(target.Name, target.Addr, target.Size, target.Kind);
+        }
         return (imports, exports, defined, gotSlots);
     }
 
@@ -405,7 +410,7 @@ public static class ElfLoader
     private readonly record struct RawSection(
         uint NameOff, uint Type, ulong Flags, ulong Addr, ulong Offset, ulong Size, uint Link, uint Info);
 
-    private readonly record struct RawSym(string Name, int Type, int Bind, ushort Shndx, ulong Value, ulong Size)
+    internal readonly record struct RawSym(string Name, int Type, int Bind, ushort Shndx, ulong Value, ulong Size)
     {
         public SymbolKind Kind => Type switch { 2 or 10 => SymbolKind.Function, 1 => SymbolKind.Object, _ => SymbolKind.Other };
     }
@@ -541,7 +546,7 @@ public static class ElfLoader
         }
 
         if (type is R_AARCH64_JUMP_SLOT or R_AARCH64_GLOB_DAT or R_AARCH64_ABS64
-            && symbolIndex > 0 && symbolIndex < dynamicSymbols.Count && dynamicSymbols[symbolIndex].Shndx == 0)
+            && symbolIndex > 0 && symbolIndex < dynamicSymbols.Count && (dynamicSymbols[symbolIndex].Shndx == 0 || type == R_AARCH64_JUMP_SLOT))
             gotSlotToSymbol.TryAdd(slotOffset, symbolIndex);
     }
 
