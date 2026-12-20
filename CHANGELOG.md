@@ -26,6 +26,7 @@ Calls to `op_Implicit` and `op_Explicit` on types other than `UnityEngine.Object
 `String.get_Chars` calls are written as `s[i]`. Before, they were written as `s.get_Chars(i)`.
 Static calls to methods marked `[Extension]` are written with receiver syntax, `value.Method(...)`. Before, they were written as `Class.Method(value, ...)`.
 Generic method type arguments that C# infers from the arguments are left out, so `Object.Instantiate<Anchor>(prefab)` shows as `Object.Instantiate(prefab)`.
+A short block that ends in a return is copied into each path that reaches it. Before, the paths reached it with `goto`.
 
 ## 1.4.0 - 2026-12-18
 
