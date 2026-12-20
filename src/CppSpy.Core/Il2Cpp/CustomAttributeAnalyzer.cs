@@ -7,6 +7,7 @@ namespace CppSpy.Core.Il2Cpp;
 public sealed class CustomAttributeAnalyzer
 {
     private const byte SystemTypeCode = 0xFF;
+    internal const string EmptyArray = "new[] {  }";
 
     private readonly Il2CppProgram _p;
     private readonly Constants _consts;
@@ -103,6 +104,7 @@ public sealed class CustomAttributeAnalyzer
 
         var parts = new List<string>();
         for (uint i = 0; i < positional; i++) parts.Add(ReadValue(reader));
+        if (positional > 0) TrimEmptyParams(parts, EndsWithArrayParameter(constructor, (int)positional));
         for (uint i = 0; i < fields; i++)
         {
             string value = ReadValue(reader);
@@ -114,6 +116,18 @@ public sealed class CustomAttributeAnalyzer
             parts.Add($"{ReadMemberName(reader, constructor, property: true)} = {value}");
         }
         return parts.Count == 0 ? "" : $"({string.Join(", ", parts)})";
+    }
+
+    internal static void TrimEmptyParams(List<string> positional, bool endsWithArray)
+    {
+        if (endsWithArray && positional.Count > 0 && positional[^1] == EmptyArray) positional.RemoveAt(positional.Count - 1);
+    }
+
+    private bool EndsWithArrayParameter(MethodInfo constructor, int positional)
+    {
+        if (constructor.Def.ParameterCount != positional) return false;
+        int index = constructor.Def.ParameterStart + positional - 1;
+        return index >= 0 && index < _p.Meta.Parameters.Length && _p.TypeTable.Get(_p.Meta.Parameters[index].TypeIndex).Code == Et.SzArray;
     }
 
     private string ReadValue(BinaryReader reader) => ReadPayload(reader, reader.ReadByte());

@@ -142,7 +142,7 @@ public sealed class CSharpWriter
         var typeInfo = _p.Types[typeDef];
         var definition = typeInfo.Def;
         _sb.AnchorType(typeDef);
-        EmitAttributes(definition.Token, typeDef, _p.Types[typeDef].Name);
+        EmitAttributes(definition.Token, typeDef, new AttributeTarget(_p.Types[typeDef].Name, IsType: true, InGeneratedType: typeInfo.DeclaringIndex >= 0 && IsGenerated(typeInfo.DeclaringIndex), InStaticClass: typeInfo.IsAbstract && typeInfo.IsSealed, IsScriptableObject: Derives(typeDef, "UnityEngine", "ScriptableObject")));
 
         string kind = Kind(typeInfo, out bool isDelegate);
         var header = new StringBuilder();
@@ -197,12 +197,26 @@ public sealed class CSharpWriter
         _sb.Line("}");
     }
 
-    private void EmitAttributes(uint token, int typeDef, string memberName)
+    private void EmitAttributes(uint token, int typeDef, AttributeTarget target)
     {
         foreach (var attribute in _attributes.Describe(token, _p.Types[typeDef].ImageIndex))
         {
-            if (!AttributeNoise.IsHidden(attribute, memberName)) _sb.Line(attribute);
+            if (!AttributeNoise.IsHidden(attribute, target)) _sb.Line(attribute);
         }
+    }
+
+    private bool IsGenerated(int typeDef) => _p.Types[typeDef].RawName.StartsWith('<');
+
+    private bool Derives(int typeDef, string ns, string name)
+    {
+        for (int current = typeDef, depth = 0; current >= 0 && current < _p.Types.Length && depth < 64; depth++)
+        {
+            var info = _p.Types[current];
+            if (info.Namespace == ns && info.RawName == name) return true;
+            if (info.Def.ParentIndex < 0) return false;
+            current = _p.TypeTable.Get(info.Def.ParentIndex).TypeDef;
+        }
+        return false;
     }
 
     private void EmitDelegate(int typeDef, string modifiers)
@@ -294,7 +308,7 @@ public sealed class CSharpWriter
         bool isStatic = (attrs & 0x10) != 0, isLiteral = (attrs & 0x40) != 0, isReadonly = (attrs & 0x20) != 0;
         var type = _p.TypeTable.Get(field.TypeIndex);
 
-        EmitAttributes(field.Token, typeDef, _p.Meta.GetString(field.NameIndex));
+        EmitAttributes(field.Token, typeDef, new AttributeTarget(_p.Meta.GetString(field.NameIndex), IsField: true, IsStatic: isStatic || isLiteral, IsPublic: (attrs & 7) == 6, InGeneratedType: IsGenerated(typeDef)));
         _sb.AnchorField(fieldIndex);
         _sb.Write(FieldAccess(attrs));
         if (isLiteral) _sb.Write("const ");
@@ -353,7 +367,7 @@ public sealed class CSharpWriter
         bool indexer = get is { Def.ParameterCount: > 0 } || (get is null && set is { Def.ParameterCount: > 1 });
 
         if (_o.Annotations) WriteOffsets(representative);
-        EmitAttributes(property.Token, typeDef, _p.Names.Method(representative.Index));
+        EmitAttributes(property.Token, typeDef, new AttributeTarget(_p.Names.Method(representative.Index), InGeneratedType: IsGenerated(typeDef)));
         _sb.AnchorMethod(representative.Index);
         _sb.Write(MethodModifiers(representative, typeDef, forProperty: true));
         WriteType(type);
@@ -393,7 +407,7 @@ public sealed class CSharpWriter
         if (representative is null) return;
 
         if (_o.Annotations) WriteOffsets(representative);
-        EmitAttributes(eventDef.Token, typeDef, _p.Names.Event(eventIndex));
+        EmitAttributes(eventDef.Token, typeDef, new AttributeTarget(_p.Names.Event(eventIndex), InGeneratedType: IsGenerated(typeDef)));
         _sb.AnchorMethod(representative.Index);
         _sb.Write(MethodModifiers(representative, typeDef, forProperty: true)).Write("event ");
         WriteType(_p.TypeTable.Get(eventDef.TypeIndex));
@@ -412,7 +426,7 @@ public sealed class CSharpWriter
         var typeInfo = _p.Types[typeDef];
         bool isInterface = typeInfo.IsInterface;
         if (_o.Annotations) WriteOffsets(method);
-        EmitAttributes(definition.Token, typeDef, method.Name);
+        EmitAttributes(definition.Token, typeDef, new AttributeTarget(method.Name, IsMethod: true, IsStatic: method.IsStatic, InGeneratedType: IsGenerated(typeDef), InStaticClass: typeInfo.IsAbstract && typeInfo.IsSealed));
         EmitCallAnalysis(method);
         _sb.AnchorMethod(method.Index);
 

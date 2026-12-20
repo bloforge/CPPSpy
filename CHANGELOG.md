@@ -11,6 +11,8 @@
 - Trailing arguments equal to the parameter's declared default value are left out of calls, so PlayFab calls no longer end in `, null, null`.
 - Recovered C# writes counted array loops as `for` loops, and as `foreach` when the index is only used to read the element. Before, they showed as `while (true)` with a separate counter and an `if (Length >= 1)` guard. Loops that really read one fixed element forever, which some obfuscators add, are kept as written.
 - A `for` loop's counter is declared inside the `for` statement when nothing after the loop uses it.
+- Recovered C# hides attributes that obfuscators move onto the wrong members: `[CreateAssetMenu]` on classes that are not ScriptableObjects, `[SerializeField]` on public fields, inspector attributes on static fields and on members of compiler-made types, `[Extension]` outside static methods of static classes, and `[CompilerGenerated]` inside compiler-made types.
+- Attribute arguments no longer end in an empty `new[] { }` for an array parameter, so `[Interface(typeof(IHand), new[] { })]` reads `[Interface(typeof(IHand))]`.
 
 ## 1.4.0 - 2026-12-18
 
