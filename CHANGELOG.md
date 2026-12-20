@@ -40,6 +40,7 @@ Foreach and array element locals are named after the element class, such as `tra
 Locals are no longer named after operator methods such as `op_Multiply`; they are named after their type.
 Locals named after `Internal_` wrapper methods drop the prefix. Before, they were named such as `internal_FromEulerRad`.
 A local no longer takes the name of a property that the method reads through `this`; it gets a number suffix. Before, it could hide the property.
+`string.Concat` with two to four string arguments is written as `a + b`. Before, it was written as `string.Concat(a, b)`.
 
 ## 1.4.0 - 2026-12-18
 
