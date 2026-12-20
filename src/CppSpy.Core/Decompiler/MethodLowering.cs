@@ -68,6 +68,7 @@ public static partial class Il2CppLowering
         DemoteStackSlots(context);
         new Optimizer(function).Run();
         InferTypes(context);
+        NarrowIndexVars(context);
         InferFlagVars(context);
     }
 }
