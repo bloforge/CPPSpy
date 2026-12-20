@@ -55,7 +55,11 @@ public sealed class RuntimeRoles
             if (export.Size == 0 || export.Size > 96 || image.SectionAt(export.Addr) is not { IsExec: true }) continue;
             if (!export.Name.StartsWith("il2cpp_", StringComparison.Ordinal) && !export.Name.StartsWith("mono_", StringComparison.Ordinal)) continue;
             ulong target = ExportTarget(export.Addr, (int)export.Size);
-            if (target == 0) continue;
+            if (target == 0)
+            {
+                if (IsValueAddressStub(ReadWords(export.Addr, (int)export.Size))) _byTerminal.TryAdd(export.Addr, new RoleInfo(RuntimeRole.Unbox, export.Name));
+                continue;
+            }
             ulong terminal = Terminal(target);
             var role = Known.TryGetValue(export.Name, out var knownRole) ? knownRole : RuntimeRole.Other;
 
@@ -85,6 +89,19 @@ public sealed class RuntimeRoles
         }
         return 0;
     }
+
+    private List<uint> ReadWords(ulong address, int size)
+    {
+        var words = new List<uint>();
+        if (_image.ReadAt(address, size) is not { } memory) return words;
+        for (int i = 0; i + 4 <= memory.Length; i += 4) words.Add(BinaryPrimitives.ReadUInt32LittleEndian(memory.Span[i..]));
+        return words;
+    }
+
+    internal static bool IsValueAddressStub(IReadOnlyList<uint> words) =>
+        words.Count >= 2 && words[0] == AddValueOffset && A64.IsRet(words[1]);
+
+    private const uint AddValueOffset = 0x91004000;
 
     private static bool IsPlainMove(uint word) => (word & 0x7FE0FFE0) == 0x2A0003E0;
 
