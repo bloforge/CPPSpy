@@ -38,7 +38,15 @@ internal static class SwitchChains
             break;
         }
         if (cases.Count < MinCases || defaultNodes is not null && HasJump(defaultNodes)) return null;
-        return new SwitchNode(head.Subject, cases, defaultNodes);
+        return new SwitchNode(head.Subject, cases, DefaultSection(defaultNodes));
+    }
+
+    private static List<Node>? DefaultSection(List<Node>? nodes)
+    {
+        if (nodes is not { Count: > 0 }) return null;
+        var section = new List<Node>(nodes);
+        if (!EndsFlow(section)) section.Add(new BreakNode());
+        return section;
     }
 
     private static Test? Match(Expr cond, Func<CallExpr, bool> isStringEquality) => cond switch

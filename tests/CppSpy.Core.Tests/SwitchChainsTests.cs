@@ -28,7 +28,18 @@ public class SwitchChainsTests
         SwitchChains.Fold(body, IsNever);
         var switchNode = Assert.IsType<SwitchNode>(Assert.Single(body));
         Assert.Equal(new long[] { 3 }, switchNode.Cases[2].Values);
-        Assert.IsType<StmtNode>(Assert.Single(switchNode.Default!));
+        Assert.Equal(2, switchNode.Default!.Count);
+        Assert.IsType<StmtNode>(switchNode.Default[0]);
+        Assert.IsType<BreakNode>(switchNode.Default[1]);
+    }
+
+    [Fact]
+    public void EmptyElseGivesNoDefault()
+    {
+        var tail = new IfNode(Test(3), Body(3), []);
+        var body = new List<Node> { new IfNode(Test(1), Body(1), [new IfNode(Test(2), Body(2), [tail])]) };
+        SwitchChains.Fold(body, IsNever);
+        Assert.Null(Assert.IsType<SwitchNode>(Assert.Single(body)).Default);
     }
 
     [Fact]
