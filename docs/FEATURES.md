@@ -53,6 +53,7 @@ A function opens in a tab with a row of view buttons: **C#**, **C++**, **Pseudo 
 - Counted array loops are written as `for` and `foreach` statements. Attributes, constructors and closure fields that the compiler or an obfuscator added, and that never appear in source, are hidden. Loops that really read one fixed element forever are kept as written.
 - `foreach` loops are rebuilt from IL2CPP code, including loops wrapped in the C++ landing pad IL2CPP uses for a C# `finally`: the enumerator, its `MoveNext`/`Current` loop and its `Dispose` collapse into `foreach (T item in source)`. Other `finally` blocks from the same mechanism are shown as `try`/`finally`, or as a `catch` that throws again when the cleanup code is not repeated after the try. Pads that do more than run the cleanup and rethrow are kept as they are.
 - Conditions written in source as `a || b || c` or `a && b && c` are rebuilt from the separate checks IL2CPP emits for them, instead of `goto` lines that jump into the last check.
+- Calls are written with the syntax source code uses: indexers as `a[i]` and `a[i] = value`, conversion operators as casts, extension methods as `value.Method(...)`, and generic methods without type arguments when C# can infer them.
 
 ## Disassembly
 
