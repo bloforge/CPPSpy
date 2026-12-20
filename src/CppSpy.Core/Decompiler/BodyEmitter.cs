@@ -164,6 +164,7 @@ public sealed partial class BodyEmitter
         CountedLoops.Fold(body, TypeOf);
         if (!_cpp) DelegateAssignments.Fold(body, DelegateCall);
         if (!_cpp) body = ExpressionIdioms.Run(body, Idioms(body));
+        ShortCircuits.Fold(body);
         AdoptEnumSourceTypes(body);
         TrailingReturns.Fold(body);
         for (int i = 0; i < _ctx.ParamVars.Count; i++)
