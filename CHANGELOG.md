@@ -7,6 +7,7 @@
 - C# scripts are checked against the game's IL2CPP classes, methods, fields and properties, with overload resolution, conversions and clear errors for unsupported code.
 - C# method bodies compile to ARM64 that follows IL2CPP's calling convention: calls (static, instance, virtual and interface), fields, arrays, loops, casts, boxing and string literals. `try`/`catch`, struct values and string concatenation are refused with a message for now.
 - Script addresses (methods, types, string literals, field offsets, static fields and runtime helpers) are read from each build's metadata and exports, never from fixed addresses.
+- New `CSharp` hook kind: compiled C# replaces a method, or runs before or after it with `Original(...)` calling the original. The C# source is saved in hook files and compiled again when they are loaded, so C# hooks carry over to game updates. There is no menu for it yet.
 
 ## 1.6.0 - 2026-12-20
 
