@@ -67,7 +67,7 @@ public sealed partial class ScriptSymbols
     private CsType? PredefinedClass(string name, byte code, CsTypeKind kind, string display)
     {
         if (TypeDefinition(name) is not { } def) return null;
-        var reference = ByvalType(def) ?? new TypeRef { Code = code, TypeDef = def };
+        var reference = new TypeRef { Code = code, TypeDef = def };
         return new CsType(kind, display, def, reference, null);
     }
 

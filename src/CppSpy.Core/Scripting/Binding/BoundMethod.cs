@@ -1,3 +1,5 @@
+using CppSpy.Core.Scripting.Syntax;
+
 namespace CppSpy.Core.Scripting.Binding;
 
 public sealed record BoundMethod(
@@ -8,4 +10,7 @@ public sealed record BoundMethod(
     CsType ReturnType,
     IReadOnlyList<BoundVariable> Parameters,
     IReadOnlyList<BoundVariable> Locals,
-    BoundBlock Body);
+    BoundBlock Body)
+{
+    public TextSpan Span { get; init; }
+}
