@@ -20,33 +20,33 @@
 - More `foreach` loops are recovered: `while (true)` loops that call `MoveNext` and break, and loops that read `_current` directly. The loop variable is named after its type (for example `gameObject`). Before, these stayed as enumerator code with variables named `current`, `current2` and so on.
 - The landing pad IL2CPP's C++ code adds for a C# `finally` is recovered as a cleanup that runs the finally code and rethrows, so `foreach` loops and `using` blocks wrapped in it read as normal C#. Before, it was written as runtime catch code with calls such as `unnamed_function_051686D0`, a `try`/`catch` around every statement, and an orphan "catch handler … could not be placed in a try block" comment, and the code after a loop could end up inside that catch.
 - A cleanup handler is written as `finally` only when the same code also follows the `try` block, and that copy is then not shown again. Otherwise it is written as a `catch` that throws again. Before, `finally` was written and the copy stayed, so the cleanup appeared to run twice.
-Conditions joined with `||` or `&&` are recovered when each part is a separate check that jumps into the same branch. Before, they were written as a run of `if (...) goto IL_...;` lines with a label inside the last `if`.
-Setter calls on indexers are written as `a[i] = value;`. Before, they were written as `a.set_Item(i, value);`.
-Calls to `op_Implicit` and `op_Explicit` on types other than `UnityEngine.Object` are written as casts, such as `(int)layerMask`. Before, they were written as calls such as `LayerMask.op_Implicit(layerMask)`.
-`String.get_Chars` calls are written as `s[i]`. Before, they were written as `s.get_Chars(i)`.
-Static calls to methods marked `[Extension]` are written with receiver syntax, `value.Method(...)`. Before, they were written as `Class.Method(value, ...)`.
-Generic method type arguments that C# infers from the arguments are left out, so `Object.Instantiate<Anchor>(prefab)` shows as `Object.Instantiate(prefab)`.
-A short block that ends in a return is copied into each path that reaches it. Before, the paths reached it with `goto`.
-A short shared tail that falls into the join of an enclosing branch is copied into each branch, except inside `try` blocks. Before, it was reached with `goto`.
-`while (true)` loops that end with `if (c) { ...; continue; } break;` test their exit first with `if (!c) break;`, so more `foreach` loops over enumerators are recovered. Before, they stayed as enumerator code inside `try`/`finally`.
-Shift counts are written without a cast, such as `x >> 32`. Before, they were written as `x >> (ulong)32`.
-Enum values made of several single-bit members are written as `A | B`. Before, they were written as a number cast such as `(MeshUpdateFlags)15`.
-float and double limits are written as `float.MaxValue`, `float.MinValue`, `double.MaxValue` and `double.MinValue`. Before, they were written as exponent literals such as `3.4028235E+38f`.
-A logical shift of a signed value is typed as unsigned, so comparisons no longer need a `(uint)` cast around the shift result.
-64-bit counters that index arrays or are compared with an array length, and are otherwise only compared with or stepped by small constants, are declared as `int`. Before, they were declared as `long`.
-Locals named after a generic type no longer keep the arity suffix, so `list_1` is now `list`.
-Foreach and array element locals are named after the element class, such as `transform`. Before, they were named `item`.
-`out` and `ref` locals take the parameter name of the method they are passed to, such as `out hitInfo`. Before, they were named after their type or `num`.
-Locals are no longer named after operator methods such as `op_Multiply`; they are named after their type.
-Locals named after `Internal_` wrapper methods drop the prefix. Before, they were named such as `internal_FromEulerRad`.
-A local no longer takes the name of a property that the method reads through `this`; it gets a number suffix. Before, it could hide the property.
-`string.Concat` with two to four string arguments is written as `a + b`. Before, it was written as `string.Concat(a, b)`.
-Field, member and array element updates such as `x = x + n` are written as `x++` or `x += n`, and the same for the other operators. Before, they were written out in full.
-Local variable updates such as `x = x * n` are written as `x *= n`. Before, they were written out in full.
-`x != null ? x : y` is written as `x ?? y` for reference types. Before, it was written as a ternary.
-An `if`/`else` that assigns or returns one short value without calls on each side is written as one ternary. Before, it was written as two branches.
-Object allocations whose class is loaded through an IL2CPP helper are written as `new X(...)`. Before, they were written as `il2cpp_object_new(...)` calls.
-Class-init helper calls whose result is unused are removed from decompiled methods. Before, they were left as statements.
+- Conditions joined with `||` or `&&` are recovered when each part is a separate check that jumps into the same branch. Before, they were written as a run of `if (...) goto IL_...;` lines with a label inside the last `if`.
+- Setter calls on indexers are written as `a[i] = value;`. Before, they were written as `a.set_Item(i, value);`.
+- Calls to `op_Implicit` and `op_Explicit` on types other than `UnityEngine.Object` are written as casts, such as `(int)layerMask`. Before, they were written as calls such as `LayerMask.op_Implicit(layerMask)`.
+- `String.get_Chars` calls are written as `s[i]`. Before, they were written as `s.get_Chars(i)`.
+- Static calls to methods marked `[Extension]` are written with receiver syntax, `value.Method(...)`. Before, they were written as `Class.Method(value, ...)`.
+- Generic method type arguments that C# infers from the arguments are left out, so `Object.Instantiate<Anchor>(prefab)` shows as `Object.Instantiate(prefab)`.
+- A short block that ends in a return is copied into each path that reaches it. Before, the paths reached it with `goto`.
+- A short shared tail that falls into the join of an enclosing branch is copied into each branch, except inside `try` blocks. Before, it was reached with `goto`.
+- `while (true)` loops that end with `if (c) { ...; continue; } break;` test their exit first with `if (!c) break;`, so more `foreach` loops over enumerators are recovered. Before, they stayed as enumerator code inside `try`/`finally`.
+- Shift counts are written without a cast, such as `x >> 32`. Before, they were written as `x >> (ulong)32`.
+- Enum values made of several single-bit members are written as `A | B`. Before, they were written as a number cast such as `(MeshUpdateFlags)15`.
+- float and double limits are written as `float.MaxValue`, `float.MinValue`, `double.MaxValue` and `double.MinValue`. Before, they were written as exponent literals such as `3.4028235E+38f`.
+- A logical shift of a signed value is typed as unsigned, so comparisons no longer need a `(uint)` cast around the shift result.
+- 64-bit counters that index arrays or are compared with an array length, and are otherwise only compared with or stepped by small constants, are declared as `int`. Before, they were declared as `long`.
+- Locals named after a generic type no longer keep the arity suffix, so `list_1` is now `list`.
+- Foreach and array element locals are named after the element class, such as `transform`. Before, they were named `item`.
+- `out` and `ref` locals take the parameter name of the method they are passed to, such as `out hitInfo`. Before, they were named after their type or `num`.
+- Locals are no longer named after operator methods such as `op_Multiply`; they are named after their type.
+- Locals named after `Internal_` wrapper methods drop the prefix. Before, they were named such as `internal_FromEulerRad`.
+- A local no longer takes the name of a property that the method reads through `this`; it gets a number suffix. Before, it could hide the property.
+- `string.Concat` with two to four string arguments is written as `a + b`. Before, it was written as `string.Concat(a, b)`.
+- Field, member and array element updates such as `x = x + n` are written as `x++` or `x += n`, and the same for the other operators. Before, they were written out in full.
+- Local variable updates such as `x = x * n` are written as `x *= n`. Before, they were written out in full.
+- `x != null ? x : y` is written as `x ?? y` for reference types. Before, it was written as a ternary.
+- An `if`/`else` that assigns or returns one short value without calls on each side is written as one ternary. Before, it was written as two branches.
+- Object allocations whose class is loaded through an IL2CPP helper are written as `new X(...)`. Before, they were written as `il2cpp_object_new(...)` calls.
+- Class-init helper calls whose result is unused are removed from decompiled methods. Before, they were left as statements.
 
 ## 1.4.0 - 2026-12-18
 
