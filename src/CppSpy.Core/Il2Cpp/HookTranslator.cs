@@ -28,6 +28,7 @@ public sealed class HookTranslator
             case HookKind.Calls:
             case HookKind.Scale:
             case HookKind.Argument:
+            case HookKind.CSharp:
                 if (_oldKeys.FindMethod(entry.Key) is not { } oldMethod) return Result<HookPackEntry>.Fail("method not found in the older build");
                 if (!_oldToNewMethod.TryGetValue(oldMethod, out int newMethod)) return Result<HookPackEntry>.Fail("the method has no match in this build");
                 return Result<HookPackEntry>.Ok(entry with { Key = _newKeys.Method(_new.Methods[newMethod]) });

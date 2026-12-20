@@ -33,6 +33,7 @@ public class HookTranslatorTests
     [Theory]
     [InlineData(HookKind.Scale)]
     [InlineData(HookKind.Argument)]
+    [InlineData(HookKind.CSharp)]
     public void TranslatesGeneratedMethodHooks(HookKind kind)
     {
         var program = Program();
