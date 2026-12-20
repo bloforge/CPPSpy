@@ -1,0 +1,178 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using CppSpy.App.Services;
+using CppSpy.Core;
+using CppSpy.Core.Scripting.Patching;
+using CppSpy.Core.Scripting.Syntax;
+using ICSharpCode.AvalonEdit.Highlighting;
+
+namespace CppSpy.App.Documents;
+
+public partial class ScriptEditorDocument : UserControl, IDocumentView
+{
+    private readonly Workspace _ws;
+    private readonly ScriptEdit _edit;
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    private int _checkGeneration;
+    private string _recovered = "";
+    private bool _errors;
+
+    public ScriptEditorDocument(Workspace workspace, ScriptEdit edit)
+    {
+        InitializeComponent();
+        _ws = workspace;
+        _edit = edit;
+        Prompt.Text = edit.Prompt;
+        Editor.FontSize = AppSettings.Shared.CodeFontSize;
+        _timer.Tick += (_, _) => { _timer.Stop(); _ = CheckAsync(); };
+        Editor.TextChanged += (_, _) => { _timer.Stop(); _timer.Start(); };
+        Editor.PreviewKeyDown += OnEditorKeyDown;
+        Loaded += (_, _) => { ThemeBus.Changed -= ApplyTheme; ThemeBus.Changed += ApplyTheme; ApplyTheme(); };
+        Unloaded += (_, _) => ThemeBus.Changed -= ApplyTheme;
+        ApplyTheme();
+        _ = LoadAsync();
+    }
+
+    public string Key => _edit.Key;
+    public string Title => _edit.Title;
+
+    public void RefreshContent()
+    {
+    }
+
+    private async Task LoadAsync()
+    {
+        int generation = ++_checkGeneration;
+        SetStatus("loading...", failed: false);
+        var loaded = await _edit.Load();
+        if (generation != _checkGeneration) return;
+        if (!loaded.IsOk)
+        {
+            SetStatus(loaded.Error!, failed: true);
+            return;
+        }
+        _recovered = loaded.Value!;
+        Editor.Text = _recovered;
+        Editor.Document.UndoStack.ClearAll();
+        Editor.ScrollToHome();
+        await CheckAsync();
+    }
+
+    private async Task CheckAsync()
+    {
+        int generation = ++_checkGeneration;
+        string text = Editor.Text;
+        var report = await CompileAsync(text);
+        if (generation != _checkGeneration) return;
+        ShowReport(text, report);
+    }
+
+    private Task<Result<CompiledScript>> CompileAsync(string text)
+    {
+        if (_ws.Il2Cpp is not { } program) return Task.FromResult(Result<CompiledScript>.Fail("nothing is open"));
+        var image = _ws.Image;
+        return Task.Run(() => ScriptCompiler.Compile(program, image, text, new ScriptCompileOptions()));
+    }
+
+    private void ShowReport(string text, Result<CompiledScript> report)
+    {
+        Diagnostics.Items.Clear();
+        if (!report.IsOk)
+        {
+            _errors = true;
+            Diagnostics.Visibility = Visibility.Collapsed;
+            SetStatus(report.Error!, failed: true);
+            return;
+        }
+        var items = report.Value!.Diagnostics.OrderBy(diagnostic => diagnostic.Span.Start)
+            .Select(diagnostic => new DiagnosticItem(LineOf(text, diagnostic.Span.Start), diagnostic.Severity, diagnostic.Message))
+            .ToList();
+        foreach (var item in items) Diagnostics.Items.Add(item);
+        Diagnostics.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        int errors = items.Count(item => item.Severity == DiagnosticSeverity.Error);
+        int warnings = items.Count - errors;
+        _errors = errors > 0;
+        if (errors > 0) SetStatus($"{errors} error(s)", failed: true);
+        else if (warnings > 0) SetStatus($"{warnings} warning(s), ready to apply", failed: false);
+        else SetStatus("compiles, ready to apply", failed: false);
+    }
+
+    private async Task ApplyAsync()
+    {
+        string text = Editor.Text;
+        int generation = ++_checkGeneration;
+        var report = await CompileAsync(text);
+        if (generation != _checkGeneration) return;
+        ShowReport(text, report);
+        if (_errors || !report.IsOk) return;
+        var result = _edit.Apply(text);
+        if (!result.IsOk) { SetStatus(result.Error!, failed: true); return; }
+        SetStatus(result.Value!, failed: false);
+    }
+
+    private void OnApply(object sender, RoutedEventArgs e) => _ = ApplyAsync();
+
+    private void OnReset(object sender, RoutedEventArgs e)
+    {
+        Editor.Document.Replace(0, Editor.Document.TextLength, _recovered);
+        Editor.Focus();
+    }
+
+    private void OnEditorKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.S || Keyboard.Modifiers != ModifierKeys.Control) return;
+        e.Handled = true;
+        _ = ApplyAsync();
+    }
+
+    private void OnDiagnosticSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (Diagnostics.SelectedItem is not DiagnosticItem { Line: > 0 } item || item.Line > Editor.Document.LineCount) return;
+        var line = Editor.Document.GetLineByNumber(item.Line);
+        Editor.CaretOffset = line.Offset;
+        Editor.ScrollTo(item.Line, 0);
+        Editor.Focus();
+    }
+
+    private void SetStatus(string text, bool failed)
+    {
+        Status.Text = text;
+        Status.SetResourceReference(TextBlock.ForegroundProperty, failed ? "CodeReturnBrush" : ThemePalette.TextKey);
+    }
+
+    private static int LineOf(string text, int offset)
+    {
+        int line = 1;
+        for (int i = 0; i < offset && i < text.Length; i++)
+            if (text[i] == '\n') line++;
+        return line;
+    }
+
+    private void ApplyTheme()
+    {
+        var definition = HighlightingManager.Instance.GetDefinition("C#");
+        var scheme = CodeColorSchemes.For(ThemeBus.IsDark);
+        if (definition is not null)
+        {
+            CodeColorSchemes.Colorize(definition, scheme);
+            Editor.SyntaxHighlighting = null;
+            Editor.SyntaxHighlighting = definition;
+        }
+        Editor.Foreground = new SolidColorBrush(scheme.Text);
+        Editor.LineNumbersForeground = new SolidColorBrush(scheme.LineNumber);
+        Editor.TextArea.TextView.CurrentLineBackground = new SolidColorBrush(scheme.CurrentLine);
+        Editor.TextArea.TextView.CurrentLineBorder = new Pen(Brushes.Transparent, 0);
+        Editor.TextArea.TextView.Options.HighlightCurrentLine = true;
+        Editor.TextArea.SelectionBrush = new SolidColorBrush(scheme.Selection);
+        Editor.TextArea.SelectionForeground = null;
+        Editor.TextArea.TextView.Redraw();
+    }
+
+    private sealed record DiagnosticItem(int Line, DiagnosticSeverity Severity, string Message)
+    {
+        public override string ToString() => $"line {Line}: {Message}";
+    }
+}
