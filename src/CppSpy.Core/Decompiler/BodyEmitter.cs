@@ -1231,10 +1231,9 @@ public sealed partial class BodyEmitter
             return;
         }
         int prec = Prec(binary);
-        bool unsigned = binary.Op is BinOp.LShr or BinOp.UDiv;
-        void Operand(Expr operandExpr, int minPrec)
+        void Operand(Expr operandExpr, int minPrec, bool isShiftCount)
         {
-            if (unsigned && !(TypeOf(operandExpr).IsInteger && !TypeOf(operandExpr).Signed))
+            if (UnsignedCasts.NeedsOperandCast(binary.Op, isShiftCount) && !(TypeOf(operandExpr).IsInteger && !TypeOf(operandExpr).Signed))
             {
                 _sb.Write(binary.Width == 32 ? "(uint)" : "(ulong)");
                 WriteExpr(operandExpr, PrecUnary);
@@ -1242,9 +1241,10 @@ public sealed partial class BodyEmitter
             else WriteExpr(operandExpr, minPrec);
         }
         if (binary.Op == BinOp.Add && binary.B is Const { Value: < 0 } negative && negative.Width == 64) { WriteExpr(binary.A, prec); _sb.Write(" - "); _sb.Write((-negative.Value).ToString(CultureInfo.InvariantCulture)); return; }
-        Operand(binary.A, prec);
+        bool isShift = binary.Op is BinOp.Shl or BinOp.LShr or BinOp.AShr;
+        Operand(binary.A, prec, false);
         _sb.Write($" {OpText(binary.Op)} ");
-        Operand(binary.B, prec + 1);
+        Operand(binary.B, prec + 1, isShift);
     }
 
     private void WriteUn(Un unary)
