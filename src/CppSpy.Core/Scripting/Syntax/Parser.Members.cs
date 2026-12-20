@@ -1,0 +1,199 @@
+namespace CppSpy.Core.Scripting.Syntax;
+
+internal sealed partial class Parser
+{
+    private void ParseMember(string className, List<MemberDeclaration> members)
+    {
+        int start = _current.Start;
+        SkipAttributeLists();
+        if (Accept(";")) return;
+        List<string> modifiers = ParseModifiers();
+        if (IsTypeKeyword())
+        {
+            members.Add(ParseTypeDeclaration(start, modifiers));
+            return;
+        }
+        if (Is("event") || Is("~") || Is("operator") || ((Is("implicit") || Is("explicit")) && PeekIs("operator")))
+        {
+            NotSupported(Is("event") ? "events" : "operators and finalizers");
+            SkipMember();
+            return;
+        }
+        if (IsIdentifier && PeekIs("("))
+        {
+            members.Add(ParseConstructor(start, modifiers));
+            return;
+        }
+        if (Is("this"))
+        {
+            NotSupported("indexers");
+            SkipMember();
+            return;
+        }
+        TypeSyntax type = ParseType();
+        if (Is("this"))
+        {
+            NotSupported("indexers");
+            SkipMember();
+            return;
+        }
+        int nameStart = _current.Start;
+        string name = ParseMemberName();
+        if (Is("(") || Is("<"))
+        {
+            members.Add(ParseMethod(start, modifiers, type, name));
+        }
+        else if (Is("{"))
+        {
+            members.Add(ParseProperty(start, modifiers, type, name));
+        }
+        else if (Is("=>"))
+        {
+            Block body = ParseExpressionBody(false);
+            members.Add(new PropertyDeclaration(SpanFrom(start), modifiers, type, name, [new Accessor(body.Span, "get", [], body)]));
+        }
+        else
+        {
+            members.Add(ParseField(start, modifiers, type, nameStart, name));
+        }
+    }
+
+    private string ParseMemberName()
+    {
+        string name = ExpectIdentifier();
+        while (Is(".") && PeekIsIdentifier())
+        {
+            Advance();
+            name = $"{name}.{Advance().Text}";
+        }
+        return name;
+    }
+
+    private FieldDeclaration ParseField(int start, IReadOnlyList<string> modifiers, TypeSyntax type, int nameStart, string firstName)
+    {
+        var variables = new List<VariableDeclarator>();
+        string name = firstName;
+        int variableStart = nameStart;
+        while (true)
+        {
+            Expression? initializer = Accept("=") ? ParseVariableInitializer() : null;
+            variables.Add(new VariableDeclarator(SpanFrom(variableStart), name, initializer));
+            if (!Accept(",")) break;
+            variableStart = _current.Start;
+            name = ExpectIdentifier();
+        }
+        Expect(";");
+        return new FieldDeclaration(SpanFrom(start), modifiers, type, variables);
+    }
+
+    private MethodDeclaration ParseMethod(int start, IReadOnlyList<string> modifiers, TypeSyntax returnType, string name)
+    {
+        IReadOnlyList<TypeParameter> typeParameters = ParseTypeParameters();
+        IReadOnlyList<Parameter> parameters = ParseParameterList();
+        IReadOnlyList<TypeConstraint> constraints = ParseConstraints();
+        Block? body = null;
+        if (Is("=>")) body = ParseExpressionBody(returnType is PredefinedType { Keyword: "void" });
+        else if (Is("{")) body = ParseBlock();
+        else Expect(";");
+        return new MethodDeclaration(SpanFrom(start), modifiers, returnType, name, typeParameters, parameters, constraints, body);
+    }
+
+    private ConstructorDeclaration ParseConstructor(int start, IReadOnlyList<string> modifiers)
+    {
+        string name = Advance().Text;
+        IReadOnlyList<Parameter> parameters = ParseParameterList();
+        ConstructorInitializer? initializer = null;
+        if (Accept(":"))
+        {
+            int initializerStart = _current.Start;
+            bool isBase = Is("base");
+            if (!Accept("base") && !Accept("this")) Error(DiagnosticCodes.ExpectedToken, "expected 'base' or 'this'", CurrentSpan());
+            IReadOnlyList<Argument> arguments = Is("(") ? ParseArguments(")") : [];
+            initializer = new ConstructorInitializer(SpanFrom(initializerStart), isBase, arguments);
+        }
+        Block? body = null;
+        if (Is("{")) body = ParseBlock();
+        else Expect(";");
+        return new ConstructorDeclaration(SpanFrom(start), modifiers, name, parameters, initializer, body);
+    }
+
+    private PropertyDeclaration ParseProperty(int start, IReadOnlyList<string> modifiers, TypeSyntax type, string name)
+    {
+        Advance();
+        var accessors = new List<Accessor>();
+        while (!AtEnd && !Is("}"))
+        {
+            int before = _current.Start;
+            accessors.Add(ParseAccessor());
+            if (_current.Start == before) Advance();
+        }
+        Expect("}");
+        if (Is("="))
+        {
+            NotSupported("property initializers");
+            SkipMember();
+        }
+        return new PropertyDeclaration(SpanFrom(start), modifiers, type, name, accessors);
+    }
+
+    private Accessor ParseAccessor()
+    {
+        int start = _current.Start;
+        List<string> modifiers = ParseModifiers();
+        if (!IsContextual("get") && !IsContextual("set") && !IsContextual("init"))
+        {
+            Error(DiagnosticCodes.ExpectedToken, "expected 'get' or 'set'", CurrentSpan());
+            return new Accessor(SpanFrom(start), "", modifiers, null);
+        }
+        string kind = Advance().Text;
+        Block? body = null;
+        if (Is("=>")) body = ParseExpressionBody(false);
+        else if (Is("{")) body = ParseBlock();
+        else Expect(";");
+        return new Accessor(SpanFrom(start), kind, modifiers, body);
+    }
+
+    private IReadOnlyList<Parameter> ParseParameterList()
+    {
+        var parameters = new List<Parameter>();
+        if (!Expect("(")) return parameters;
+        while (!AtEnd && !Is(")"))
+        {
+            parameters.Add(ParseParameter());
+            if (!Accept(",")) break;
+        }
+        Expect(")");
+        return parameters;
+    }
+
+    private Parameter ParseParameter()
+    {
+        int start = _current.Start;
+        SkipAttributeLists();
+        bool isParams = Accept("params");
+        RefKind kind = ParseRefKind();
+        TypeSyntax type = ParseType();
+        string name = ExpectIdentifier();
+        Expression? defaultValue = Accept("=") ? ParseExpression() : null;
+        return new Parameter(SpanFrom(start), kind, isParams, type, name, defaultValue);
+    }
+
+    private RefKind ParseRefKind()
+    {
+        if (Accept("ref")) return RefKind.Ref;
+        if (Accept("out")) return RefKind.Out;
+        if (Accept("in")) return RefKind.In;
+        return RefKind.None;
+    }
+
+    private Block ParseExpressionBody(bool isVoid)
+    {
+        Advance();
+        Expression expression = ParseExpression();
+        Expect(";");
+        Statement statement = isVoid
+            ? new ExpressionStatement(expression.Span, expression)
+            : new ReturnStatement(expression.Span, expression);
+        return new Block(expression.Span, [statement]);
+    }
+}

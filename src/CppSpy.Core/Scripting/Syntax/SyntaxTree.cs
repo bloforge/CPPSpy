@@ -17,8 +17,8 @@ public sealed class SyntaxTree
 
     public static SyntaxTree Parse(string text)
     {
-        var source = new SourceText(text);
-        var root = new CompilationUnit(new TextSpan(0, text.Length), [], [], []);
-        return new SyntaxTree(source, root, []);
+        var diagnostics = new List<Diagnostic>();
+        CompilationUnit root = Parser.ParseUnit(text, diagnostics);
+        return new SyntaxTree(new SourceText(text), root, diagnostics.OrderBy(d => d.Span.Start).ToArray());
     }
 }
