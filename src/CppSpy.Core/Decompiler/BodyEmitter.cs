@@ -231,11 +231,12 @@ public sealed partial class BodyEmitter
             }
         }
         Collect(body);
+        var argumentNames = ArgumentNames(body);
 
         foreach (var variable in vars)
         {
             if (_names.ContainsKey(variable)) continue;
-            string baseName = SuggestName(variable);
+            string baseName = SuggestName(variable, argumentNames);
             string name = baseName;
             for (int i = 2; !_used.Add(name); i++) name = baseName + i;
             _original[variable] = name;
@@ -249,7 +250,7 @@ public sealed partial class BodyEmitter
         ExprUtil.Visit(expression, node => { if (node is VarRef varRef && !vars.Contains(varRef.Var)) vars.Add(varRef.Var); });
     }
 
-    private string SuggestName(Var variable)
+    private string SuggestName(Var variable, IReadOnlyDictionary<Var, string>? argumentNames = null)
     {
         if (variable.Name == CountedLoops.IndexName) return CountedLoops.IndexName;
         Expr? definition = variable.Def is Assign assign ? assign.Value : null;
@@ -268,6 +269,7 @@ public sealed partial class BodyEmitter
             BoxOf => "obj",
             _ => null,
         };
+        if (hint is null && argumentNames is not null && argumentNames.TryGetValue(variable, out var argumentName)) hint = argumentName;
         if (hint is null)
         {
             var csType = _ctx.Types.TryGetValue(variable, out var mappedType) ? mappedType : variable.Type;
@@ -282,6 +284,30 @@ public sealed partial class BodyEmitter
             };
         }
         return Il2CppLowering.Sanitize(hint);
+    }
+
+    private Dictionary<Var, string> ArgumentNames(List<Node> body)
+    {
+        var names = new Dictionary<Var, string>();
+        foreach (var list in NodeTree.Lists(body))
+            foreach (var node in list)
+                foreach (var expression in NodeTree.Expressions(node))
+                    ExprUtil.Visit(expression, part => AddArgumentName(part, names));
+        return names;
+    }
+
+    private void AddArgumentName(Expr expression, Dictionary<Var, string> names)
+    {
+        if (expression is not CallExpr call || CalleeOf(call) is not { } methodIndex) return;
+        var signature = _m.Sig(methodIndex);
+        int first = signature.IsStatic ? 0 : 1;
+        for (int k = first; k < call.Args.Count && k - first < signature.Params.Length; k++)
+        {
+            var parameter = signature.Params[k - first];
+            if (!parameter.ByRef || call.Args[k] is not AddrOf { Inner: VarRef { Var: var target } } || names.ContainsKey(target)) continue;
+            if (parameter.Name.StartsWith("param_", StringComparison.Ordinal)) continue;
+            names[target] = LowerFirst(parameter.Name);
+        }
     }
 
     private string? ClassName(Var variable)
