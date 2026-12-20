@@ -18,6 +18,7 @@
 - The shared lambda class `<>c` no longer shows its cache fields or its static constructor, so only the lambda bodies remain.
 - Copying an enumerator or another struct into a second local is written as one assignment. Before, it showed raw stack loads and stores such as `*(float*)(&stack[-0x60]) = num`.
 - More `foreach` loops are recovered: `while (true)` loops that call `MoveNext` and break, and loops that read `_current` directly. The loop variable is named after its type (for example `gameObject`). Before, these stayed as enumerator code with variables named `current`, `current2` and so on.
+- The landing pad IL2CPP's C++ code adds for a C# `finally` is recovered as a cleanup that runs the finally code and rethrows, so `foreach` loops and `using` blocks wrapped in it read as normal C#. Before, it was written as runtime catch code with calls such as `unnamed_function_051686D0`, a `try`/`catch` around every statement, and an orphan "catch handler … could not be placed in a try block" comment, and the code after a loop could end up inside that catch.
 
 ## 1.4.0 - 2026-12-18
 

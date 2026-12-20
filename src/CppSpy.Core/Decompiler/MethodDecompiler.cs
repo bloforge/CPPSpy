@@ -234,6 +234,7 @@ public sealed class MethodDecompiler
             Backend.EliminatePhis(context.Fn);
             Backend.Inline(context.Fn);
             Backend.MergeConditions(context.Fn);
+            FinallyPads.Run(context);
             var nodes = new Structurer(context.Fn).Run();
             ForEachRecovery.Run(nodes, context);
             return new Cached(context, nodes, null);
