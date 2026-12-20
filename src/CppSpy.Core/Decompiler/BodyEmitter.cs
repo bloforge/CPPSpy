@@ -682,6 +682,7 @@ public sealed partial class BodyEmitter
     {
         if (storeStmt.IsLValue)
         {
+            if (!_cpp && TryWriteCompoundStore(storeStmt)) return;
             if (!_cpp && storeStmt.Address is FieldAccess targetField) WriteFieldAccess(targetField, target: true);
             else WriteExpr(storeStmt.Address, 15);
             _sb.Write(" = ");
