@@ -44,9 +44,21 @@ internal static class SwitchChains
     private static Test? Match(Expr cond, Func<CallExpr, bool> isStringEquality) => cond switch
     {
         Cmp { Cc: Cc.Eq, A: VarRef subject, B: Const constant } => new Test(subject, constant.Value, null),
-        CallExpr { Args.Count: 2 } call when isStringEquality(call) && call.Args[0] is VarRef subject && call.Args[1] is StringLit text => new Test(subject, 0, text.Value),
+        Cmp { Cc: Cc.Ne, B: Const { Value: 0 }, A: var compared } when StringEquality(BoolValue(compared), isStringEquality, out var subject, out var text) => new Test(subject, 0, text),
         _ => null,
     };
+
+    private static Expr BoolValue(Expr expression) => expression is Bin { Op: BinOp.And, B: Const { Value: 1 } } masked ? masked.A : expression;
+
+    private static bool StringEquality(Expr expression, Func<CallExpr, bool> isStringEquality, out Expr subject, out string text)
+    {
+        subject = null!;
+        text = "";
+        if (expression is not CallExpr { Args.Count: 2 } call || !isStringEquality(call) || call.Args[0] is not VarRef variable || call.Args[1] is not StringLit literal) return false;
+        subject = variable;
+        text = literal.Value;
+        return true;
+    }
 
     private static bool SameSubject(Expr first, Expr second) => first is VarRef a && second is VarRef b && a.Var == b.Var;
 

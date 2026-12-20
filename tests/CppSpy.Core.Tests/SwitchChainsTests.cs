@@ -99,7 +99,7 @@ public class SwitchChainsTests
 
     private static Cmp Test(long number) => new(Cc.Eq, new VarRef(Subject), new Const(number));
 
-    private static CallExpr StringTest(string text) => new(new ManagedTarget(0), [new VarRef(Subject), new StringLit(text)]);
+    private static Cmp StringTest(string text) => new(Cc.Ne, new Bin(BinOp.And, new CallExpr(new ManagedTarget(0), [new VarRef(Subject), new StringLit(text)]), new Const(1)), new Const(0));
 
     private static List<Node> Body(long value) => [new StmtNode(new Assign(Target, new Const(value)))];
 
