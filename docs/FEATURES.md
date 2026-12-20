@@ -257,6 +257,7 @@ Give `dump` a folder instead of a file to dump every `.apk`, `.aab`, `.xapk` and
 `CppSpy.exe info` prints a short summary of a binary and its IL2CPP metadata, and `CppSpy.exe find` lists types, methods, fields and string literals whose names match a wildcard pattern such as get_Is* or *Player.Jump, with method RVAs, one line per hit.
 
 `CppSpy.exe run <input> <script.csx>` runs a C# script with the console's names (`Image`, `Fn`, `Disasm`, `Pseudo`, `XRefsTo`, `FindStrings`, `Print`) and prints what it prints when it ends. `--metadata` names a `global-metadata.dat`. The exit code is 1 when the script does not compile or throws.
+`CppSpy.exe save-apk <input.apk> --out <new.apk> [--library <file>] [--metadata <file>]` writes a new APK with the given libil2cpp.so and global-metadata.dat in place of the originals. Other entries keep their bytes, stored libraries stay 16 KB aligned, and the output is signed with v1, v2 and v3 using a key kept in `%APPDATA%/CPPSpy`. The signatures are checked by reading the file back. The original APK is never changed, and APKs that need zip64 are refused.
 
 ## Projects
 
