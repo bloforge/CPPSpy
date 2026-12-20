@@ -39,6 +39,7 @@ Foreach and array element locals are named after the element class, such as `tra
 `out` and `ref` locals take the parameter name of the method they are passed to, such as `out hitInfo`. Before, they were named after their type or `num`.
 Locals are no longer named after operator methods such as `op_Multiply`; they are named after their type.
 Locals named after `Internal_` wrapper methods drop the prefix. Before, they were named such as `internal_FromEulerRad`.
+A local no longer takes the name of a property that the method reads through `this`; it gets a number suffix. Before, it could hide the property.
 
 ## 1.4.0 - 2026-12-18
 
