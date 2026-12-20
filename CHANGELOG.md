@@ -28,6 +28,7 @@ Static calls to methods marked `[Extension]` are written with receiver syntax, `
 Generic method type arguments that C# infers from the arguments are left out, so `Object.Instantiate<Anchor>(prefab)` shows as `Object.Instantiate(prefab)`.
 A short block that ends in a return is copied into each path that reaches it. Before, the paths reached it with `goto`.
 A short shared tail that falls into the join of an enclosing branch is copied into each branch, except inside `try` blocks. Before, it was reached with `goto`.
+`while (true)` loops that end with `if (c) { ...; continue; } break;` test their exit first with `if (!c) break;`, so more `foreach` loops over enumerators are recovered. Before, they stayed as enumerator code inside `try`/`finally`.
 
 ## 1.4.0 - 2026-12-18
 
