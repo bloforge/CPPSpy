@@ -272,7 +272,7 @@ public sealed class CSharpWriter
         if (eventIndices.Count > 0) { Gap(); if (Labels) _sb.Line("// Events"); }
         foreach (int eventIndex in eventIndices) EmitEvent(typeDef, eventIndex, accessors);
 
-        var methodIndices = _p.TypeMethods(typeDef).Where(i => i >= 0 && i < _p.Methods.Length && (_o.ShowAccessorMethods || !accessors.Contains(i))).ToList();
+        var methodIndices = _p.TypeMethods(typeDef).Where(i => i >= 0 && i < _p.Methods.Length && (_o.ShowAccessorMethods || !accessors.Contains(i)) && !IsImplicitConstructor(typeDef, _p.Methods[i])).ToList();
         if (methodIndices.Count > 0) { Gap(); if (Labels) _sb.Line("// Methods"); }
         bool firstMethod = true;
         foreach (int methodIndex in methodIndices)
@@ -293,6 +293,21 @@ public sealed class CSharpWriter
                 EmitType(nestedIndex, onlyPathTo, depth + 1);
             }
         }
+    }
+
+    private bool IsImplicitConstructor(int typeDef, MethodInfo method)
+    {
+        if (method.Name == ".cctor") return IsEmptyBody(method);
+        if (method.Name != ".ctor" || method.IsStatic) return false;
+        int constructors = _p.TypeMethods(typeDef).Count(i => i >= 0 && i < _p.Methods.Length && _p.Methods[i].Name == ".ctor" && !_p.Methods[i].IsStatic);
+        return ImplicitMembers.IsDefaultConstructorShape(method.Def.ParameterCount, method.Def.Flags & 7, _p.Types[typeDef].IsAbstract, constructors) && IsEmptyBody(method);
+    }
+
+    private bool IsEmptyBody(MethodInfo method)
+    {
+        if (_o.BodyWriter is not { } bodyWriter || method.Address == 0) return false;
+        var scratch = new SourceBuilder();
+        return bodyWriter(method, scratch, this) && ImplicitMembers.IsEmptyBody(scratch.Build().Text);
     }
 
     private List<(int FieldIndex, int IndexInType)> OrderedFields(int typeDef)

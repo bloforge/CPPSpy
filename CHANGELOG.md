@@ -13,6 +13,8 @@
 - A `for` loop's counter is declared inside the `for` statement when nothing after the loop uses it.
 - Recovered C# hides attributes that obfuscators move onto the wrong members: `[CreateAssetMenu]` on classes that are not ScriptableObjects, `[SerializeField]` on public fields, inspector attributes on static fields and on members of compiler-made types, `[Extension]` outside static methods of static classes, and `[CompilerGenerated]` inside compiler-made types.
 - Attribute arguments no longer end in an empty `new[] { }` for an array parameter, so `[Interface(typeof(IHand), new[] { })]` reads `[Interface(typeof(IHand))]`.
+- Script and type views hide an empty default constructor when it is the type's only instance constructor, and hide empty static constructors.
+- Recovered C# writes a type's own static fields, its own static calls and calls on `this` without the type name or `this.`, unless a local has the same name. Before, `BOVRLOGIN.instance = this;` and `this.InvokeRepeating(...)` kept the prefix.
 
 ## 1.4.0 - 2026-12-18
 

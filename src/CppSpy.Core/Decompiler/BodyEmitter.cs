@@ -925,8 +925,9 @@ public sealed partial class BodyEmitter
             case StaticFieldAccess staticField:
                 {
                     int owner = _p.Index.FieldOwner(staticField.FieldIndex);
-                    if (owner >= 0) { WriteTypeRef(_m.ClassType(owner).Ref!); _sb.Write("."); }
-                    _sb.Ref(Identifier(FieldName(staticField.FieldIndex)), RefKind.Field, staticField.FieldIndex);
+                    string staticName = Identifier(FieldName(staticField.FieldIndex));
+                    if (owner >= 0 && !OmitsOwnType(owner, staticName)) { WriteTypeRef(_m.ClassType(owner).Ref!); _sb.Write("."); }
+                    _sb.Ref(staticName, RefKind.Field, staticField.FieldIndex);
                     break;
                 }
             case ArrayElem arrayElem: WriteExpr(arrayElem.Array, PrecPrimary); _sb.Write("["); WriteExpr(Simplify.Fold(arrayElem.Index), 0); _sb.Write("]"); break;
@@ -1354,6 +1355,9 @@ public sealed partial class BodyEmitter
     private bool OmitsThis(Expr receiver, string name) =>
         !_cpp && receiver is VarRef { Var: var variable } && variable.Name == "this" && !_names.Values.Contains(name);
 
+    private bool OmitsOwnType(int owner, string name) =>
+        !_cpp && !_ctx.IsNative && owner == _ctx.Sig.DeclaringType && _p.Meta.Types[owner].GenericContainerIndex < 0 && !_names.Values.Contains(name);
+
     private void WriteTypeIndex(int typeIndex)
     {
         var typeRef = _p.TypeTable.Get(typeIndex);
@@ -1586,13 +1590,12 @@ public sealed partial class BodyEmitter
 
         if (signature.IsStatic || args.Count == 0)
         {
-            WriteTypeRef(_m.ClassType(signature.DeclaringType).Ref!);
-            _sb.Write(".");
+            if (!signature.IsStatic || !OmitsOwnType(signature.DeclaringType, Identifier(_p.Names.Method(methodIndex)))) { WriteTypeRef(_m.ClassType(signature.DeclaringType).Ref!); _sb.Write("."); }
         }
         else
         {
-            WriteExpr(StripAddress(args[0]), PrecPrimary);
-            _sb.Write(".");
+            var receiver = StripAddress(args[0]);
+            if (!OmitsThis(receiver, Identifier(_p.Names.Method(methodIndex)))) { WriteExpr(receiver, PrecPrimary); _sb.Write("."); }
             first = 1;
         }
         _sb.Ref(Identifier(_p.Names.Method(methodIndex)), RefKind.Method, methodIndex);
