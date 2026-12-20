@@ -14,6 +14,17 @@ public sealed partial class BodyEmitter
         return true;
     }
 
+    private bool TryWriteCompoundAssign(Assign assign)
+    {
+        if (!CompoundAssignment.TryMatch(new VarRef(assign.Dst), assign.Value, out var op, out var operand)) return false;
+        var type = TypeOfVar(assign.Dst);
+        if (!IsCompoundType(type, assign.Value is FBin)) return false;
+        WriteVariable(assign.Dst);
+        WriteCompoundTail(op, operand, type);
+        _sb.Line(";");
+        return true;
+    }
+
     private void WriteCompoundTail(string op, Expr operand, CsType type)
     {
         if (type.Kind == CsKind.Int && operand is Const { Value: 1 } && op is "+=" or "-=")

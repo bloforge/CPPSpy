@@ -642,7 +642,7 @@ public sealed partial class BodyEmitter
             case Assign assign:
                 {
                     if (assign.Value is Undef) return;
-                    if (!_declaresHere.Contains(assign) && _declared.Contains(assign.Dst) && TryWriteCompound(assign, asStatement: true)) return;
+                    if (!_declaresHere.Contains(assign) && _declared.Contains(assign.Dst) && (TryWriteCompound(assign, asStatement: true) || !_cpp && TryWriteCompoundAssign(assign))) return;
                     var type = TypeOfVar(assign.Dst);
                     if (_declaresHere.Contains(assign) && _declared.Add(assign.Dst)) { WriteVarType(assign.Dst); _sb.Write(" "); }
                     WriteVariable(assign.Dst); _sb.Write(" = ");
