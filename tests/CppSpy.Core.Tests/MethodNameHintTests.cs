@@ -20,6 +20,12 @@ public sealed class MethodNameHintTests
     }
 
     [Fact]
+    public void InternalWrapperPrefixIsRemoved()
+    {
+        Assert.Equal("fromEulerRad", BodyEmitter.MethodNameHint("Internal_FromEulerRad"));
+    }
+
+    [Fact]
     public void AccessorAndVerbPrefixesAreRemoved()
     {
         Assert.Equal("transform", BodyEmitter.MethodNameHint("get_transform"));

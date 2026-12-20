@@ -345,6 +345,7 @@ public sealed partial class BodyEmitter
     internal static string? MethodNameHint(string name)
     {
         if (name.StartsWith("op_", StringComparison.Ordinal)) return null;
+        if (name.StartsWith("Internal_", StringComparison.Ordinal)) name = name[9..];
         if (name.StartsWith("get_", StringComparison.Ordinal)) name = name[4..];
         else if (name.StartsWith("Get", StringComparison.Ordinal) && name.Length > 3) name = name[3..];
         else if (name.StartsWith("Create", StringComparison.Ordinal) && name.Length > 6) name = name[6..];
