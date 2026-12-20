@@ -560,6 +560,7 @@ public sealed partial class BodyEmitter
                 _sb.Line("try");
                 WriteBlock(tryNode.Body);
                 if (_cpp) _sb.Line(tryNode.Kind == HandlerKind.Catch ? $"catch (Il2CppExceptionWrapper& {Lifter.ExceptionName})" : "catch (...)");
+                else if (tryNode.CatchType >= 0) { WriteTypedCatch(tryNode); break; }
                 else _sb.Line("catch");
                 WriteBlock(tryNode.Handler);
                 break;
