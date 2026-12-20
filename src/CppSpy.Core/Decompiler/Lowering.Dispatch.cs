@@ -35,7 +35,7 @@ public static partial class Il2CppLowering
                     foreach (var block in cfg.Rpo)
                         if (block != entry && block != joinBlock && cfg.Dominates(entry, block) && Reaches(block, joinBlock, cfg, entry)) region.Add(block);
                     if (region.Count == 0 || !region.Contains(slow.Block!)) continue;
-                    if (region.Any(b => b.Succs.Any(s => s != joinBlock && !region.Contains(s)))) continue;
+                    if (region.Any(b => b.Succs.Any(s => s != joinBlock && !region.Contains(s) && !IsPlainUnwindEdge(b, s)))) continue;
                     if (region.SelectMany(b => b.Stmts).Any(s => s is StoreStmt or AsmStmt || (s is CallStmt cs2 && !ReferenceEquals(cs2, slow)))) continue;
 
                     var obj = slow.RegArgs[0];
@@ -58,6 +58,8 @@ public static partial class Il2CppLowering
         }
         return any;
     }
+
+    private static bool IsPlainUnwindEdge(Block from, Block to) => Cfg.IsUnwindOnly(from, to) && to.Handler == HandlerKind.None;
 
     private static bool IsDefinedIn(Var variable, HashSet<Block> blocks) =>
         (variable.Def?.Block is { } db && blocks.Contains(db)) || (variable.PhiDef is { } pd && blocks.Any(b => b.Phis.Contains(pd)));
