@@ -8,6 +8,7 @@ internal static class ExpressionIdioms
         EmptyChecks.Remove(copy);
         ListIdioms.Fold(copy, lookup);
         LambdaCaches.Fold(copy, lookup);
+        SingleUseTemps.Fold(copy, lookup);
         return copy;
     }
 }

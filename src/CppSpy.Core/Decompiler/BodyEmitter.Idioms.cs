@@ -8,13 +8,26 @@ public sealed partial class BodyEmitter
 
     private IdiomLookup Idioms(List<Node> body) => new()
     {
+        IsMovable = variable => Movable(variable, body),
         ListField = fieldIndex => IsListType(_p.Index.FieldOwner(fieldIndex)) ? RawFieldName(fieldIndex) : null,
         ListMethod = call => CalleeOf(call) is { } index && IsListType(_p.Methods[index].TypeIndex) ? _p.Methods[index].Name : null,
         ListCall = (fieldIndex, name, args) => Sibling(_p.Index.FieldOwner(fieldIndex), name, args.Count - 1) is { } sibling ? new CallExpr(new ManagedTarget(sibling), args) : null,
         IsArrayClear = call => CalleeOf(call) is { } index && _p.Methods[index] is { Name: "Clear", IsStatic: true } method && _m.IsSystemType(method.TypeIndex, "Array") && _m.Sig(index).Params.Length == 3,
+        IsReference = variable => TypeOfVar(variable).Kind == CsKind.Ref,
         IsLambdaCache = fieldIndex => IsClosureField(fieldIndex, cache: true),
         IsLambdaSingleton = fieldIndex => IsClosureField(fieldIndex, cache: false),
     };
+
+    private bool Movable(Var variable, List<Node> body)
+    {
+        if (_ctx.Locals.Find(candidate => candidate.Var == variable) is not { } local) return true;
+        bool touched = false;
+        foreach (var list in NodeTree.Lists(body))
+            foreach (var node in list)
+                foreach (var expression in NodeTree.Expressions(node))
+                    ExprUtil.Visit(expression, part => { if (part is StackAddr address && address.Offset < local.Offset + local.Size && local.Offset < address.Offset + 16) touched = true; });
+        return !touched;
+    }
 
     private static int? CalleeOf(CallExpr call) => call.Target switch
     {

@@ -6,6 +6,7 @@
 - A lambda the compiler caches in a static field is written as one call with the lambda inline (`a => …`) or as a method group. Before, a null check created and cached the delegate, and the call was written out twice.
 - Delegate arguments are written as method groups (`ssi` instead of `new Action<T>(this.ssi)`) when the called method has no overloads.
 - Empty class-initialization checks (`if (*(uint*)(typeof(X) + 228) == 0) { }`) are left out of recovered C#.
+- A temporary used once in the next statement is folded into it (`if (list.Contains(name))`) when that does not change the order in which calls and reads run.
 
 ## 1.4.0 - 2026-12-18
 
