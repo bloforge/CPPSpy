@@ -9,4 +9,8 @@ public enum ScriptRuntimeHelper
     RaiseException,
     RuntimeClassInit,
     StringNew,
+    GetCorlib,
+    ExceptionFromNameMessage,
+    ClassIsAssignableFrom,
+    ObjectGetClass,
 }

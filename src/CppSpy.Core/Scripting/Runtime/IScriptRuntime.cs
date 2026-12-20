@@ -18,13 +18,17 @@ public interface IScriptRuntime
 
     Result<ulong> StringLiteralSlot(int literalIndex);
 
+    Result<int> StringLiteralIndex(string text);
+
+    Result<ulong> StringLiteralSlot(string text);
+
     Result<int> FieldOffset(int fieldIndex);
 
     Result<int> StaticFieldsOffset();
 
     Result<int> VirtualEntryOffset(int methodIndex);
 
-    Result<int> InterfaceEntryOffset(int interfaceTypeIndex, int methodIndex);
+    Result<int> InterfaceEntryOffset(int implementingTypeIndex, int methodIndex);
 
     Result<ScriptValueLayout> ValueTypeLayout(TypeRef type);
 
