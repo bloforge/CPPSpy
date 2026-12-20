@@ -17,7 +17,7 @@ internal sealed partial class Parser
         if (_current.Kind == TokenKind.Punctuator && AssignmentOperators.Contains(_current.Text))
         {
             string op = Advance().Text;
-            Expression value = ParseAssignment();
+            Expression value = Is("{") ? ParseInitializer() : ParseAssignment();
             return new AssignmentExpression(SpanFrom(start), op, target, value);
         }
         if (Is("?"))
