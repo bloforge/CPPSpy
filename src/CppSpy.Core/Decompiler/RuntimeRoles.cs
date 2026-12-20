@@ -57,7 +57,7 @@ public sealed class RuntimeRoles
             ulong target = ExportTarget(export.Addr, (int)export.Size);
             if (target == 0)
             {
-                if (IsValueAddressStub(ReadWords(export.Addr, (int)export.Size))) _byTerminal.TryAdd(export.Addr, new RoleInfo(RuntimeRole.Unbox, export.Name));
+                if (export.Name.Contains("unbox", StringComparison.Ordinal) && IsValueAddressStub(ReadWords(export.Addr, (int)export.Size))) _byTerminal.TryAdd(export.Addr, new RoleInfo(RuntimeRole.Unbox, export.Name));
                 continue;
             }
             ulong terminal = Terminal(target);
