@@ -1,0 +1,219 @@
+using System.Buffers.Binary;
+using CppSpy.Core.Decompiler;
+using CppSpy.Core.Il2Cpp;
+
+namespace CppSpy.Core.Scripting.Runtime;
+
+public sealed class Il2CppScriptRuntime : IScriptRuntime
+{
+    private const uint NoSlot = 0xFFFF;
+    private const ushort LiteralFieldAttribute = 0x0040;
+    private const string VtableUnknown = "vtable offset is not detected for this build";
+    private const string StaticFieldDataExport = "il2cpp_class_get_static_field_data";
+
+    private static readonly Dictionary<ScriptRuntimeHelper, string> HelperExports = new()
+    {
+        [ScriptRuntimeHelper.ObjectNew] = "il2cpp_object_new",
+        [ScriptRuntimeHelper.ArrayNewSpecific] = "il2cpp_array_new_specific",
+        [ScriptRuntimeHelper.ValueBox] = "il2cpp_value_box",
+        [ScriptRuntimeHelper.ObjectUnbox] = "il2cpp_object_unbox",
+        [ScriptRuntimeHelper.RaiseException] = "il2cpp_raise_exception",
+        [ScriptRuntimeHelper.RuntimeClassInit] = "il2cpp_runtime_class_init",
+        [ScriptRuntimeHelper.StringNew] = "il2cpp_string_new",
+        [ScriptRuntimeHelper.GetCorlib] = "il2cpp_get_corlib",
+        [ScriptRuntimeHelper.ExceptionFromNameMessage] = "il2cpp_exception_from_name_msg",
+        [ScriptRuntimeHelper.ClassIsAssignableFrom] = "il2cpp_class_is_assignable_from",
+        [ScriptRuntimeHelper.ObjectGetClass] = "il2cpp_object_get_class",
+    };
+
+    private readonly BinaryImage _image;
+    private readonly Il2CppModel _model;
+    private readonly Lazy<Dictionary<(Il2CppProgram.UsageKind Kind, int Index), ulong>> _usages;
+    private readonly Lazy<Dictionary<string, ulong>> _typeInfoSlots;
+    private readonly Lazy<Dictionary<int, ulong>> _genericMethods;
+    private readonly Lazy<int[]> _fieldOwners;
+    private readonly Lazy<Dictionary<string, Symbol>> _exports;
+    private readonly Lazy<Result<int>> _staticFields;
+    private readonly Lazy<Dictionary<string, int>> _literalIndices;
+
+    public Il2CppScriptRuntime(Il2CppProgram program, BinaryImage image)
+    {
+        Program = program;
+        _image = image;
+        _model = new Il2CppModel(program);
+        _usages = new(BuildUsages);
+        _typeInfoSlots = new(BuildTypeInfoSlots);
+        _genericMethods = new(BuildGenericMethods);
+        _fieldOwners = new(BuildFieldOwners);
+        _exports = new(BuildExports);
+        _staticFields = new(DetectStaticFields);
+        _literalIndices = new(BuildLiteralIndices);
+    }
+
+    public Il2CppProgram Program { get; }
+
+    public Result<ulong> MethodAddress(int methodIndex)
+    {
+        if (!IsMethod(methodIndex)) return Result<ulong>.Fail("method index out of range");
+        ulong address = Program.Methods[methodIndex].Address;
+        return address == 0 ? Result<ulong>.Fail("method has no code address") : Result<ulong>.Ok(address);
+    }
+
+    public Result<ulong> MethodInfoSlot(int methodIndex) =>
+        UsageSlot(Il2CppProgram.UsageKind.MethodDef, methodIndex, "method info slot not found");
+
+    public Result<ulong> GenericMethodAddress(int specIndex) =>
+        _genericMethods.Value.TryGetValue(specIndex, out ulong address)
+            ? Result<ulong>.Ok(address)
+            : Result<ulong>.Fail("generic method instance has no code address");
+
+    public Result<ulong> GenericMethodInfoSlot(int specIndex) =>
+        UsageSlot(Il2CppProgram.UsageKind.MethodRef, specIndex, "generic method info slot not found");
+
+    public Result<ulong> TypeInfoSlot(TypeRef type)
+    {
+        string key = Program.TypeTable.Name(type, full: true);
+        return _typeInfoSlots.Value.TryGetValue(key, out ulong address)
+            ? Result<ulong>.Ok(address)
+            : Result<ulong>.Fail("type info slot not found");
+    }
+
+    public Result<ulong> StringLiteralSlot(int literalIndex)
+    {
+        if (literalIndex < 0 || literalIndex >= Program.Meta.StringLiterals.Length) return Result<ulong>.Fail("string literal index out of range");
+        return UsageSlot(Il2CppProgram.UsageKind.StringLiteral, literalIndex, "string literal slot not found");
+    }
+
+    public Result<int> StringLiteralIndex(string text) =>
+        _literalIndices.Value.TryGetValue(text, out int index) ? Result<int>.Ok(index) : Result<int>.Fail("string literal not found in the binary");
+
+    public Result<ulong> StringLiteralSlot(string text) =>
+        StringLiteralIndex(text) is { IsOk: true, Value: { } index } ? StringLiteralSlot(index) : Result<ulong>.Fail("string literal not found in the binary");
+
+    public Result<int> FieldOffset(int fieldIndex)
+    {
+        if (fieldIndex < 0 || fieldIndex >= _fieldOwners.Value.Length || _fieldOwners.Value[fieldIndex] < 0) return Result<int>.Fail("field index out of range");
+        int owner = _fieldOwners.Value[fieldIndex];
+        if (_model.IsGenericDef(owner)) return Result<int>.Fail("field of a generic type needs an instance layout");
+        if ((Program.FieldAttributes(fieldIndex) & LiteralFieldAttribute) != 0) return Result<int>.Fail("constant field has no storage");
+        int offset = Program.FieldOffset(owner, fieldIndex - Program.Meta.Types[owner].FieldStart);
+        return offset < 0 ? Result<int>.Fail("field has no offset") : Result<int>.Ok(offset);
+    }
+
+    public Result<int> StaticFieldsOffset() => _staticFields.Value;
+
+    public Result<int> VirtualEntryOffset(int methodIndex)
+    {
+        if (!IsMethod(methodIndex)) return Result<int>.Fail("method index out of range");
+        var method = Program.Methods[methodIndex];
+        if (Program.Types[method.TypeIndex].IsInterface) return Result<int>.Fail("interface method needs an interface entry");
+        if (method.Def.Slot == NoSlot) return Result<int>.Fail("method has no vtable slot");
+        return Result<int>.Fail(VtableUnknown);
+    }
+
+    public Result<int> InterfaceEntryOffset(int implementingTypeIndex, int methodIndex)
+    {
+        if (implementingTypeIndex < 0 || implementingTypeIndex >= Program.Types.Length) return Result<int>.Fail("type index out of range");
+        if (!IsMethod(methodIndex)) return Result<int>.Fail("method index out of range");
+        var method = Program.Methods[methodIndex];
+        if (!Program.Types[method.TypeIndex].IsInterface) return Result<int>.Fail("method is not an interface method");
+        if (method.Def.Slot == NoSlot) return Result<int>.Fail("interface method has no slot");
+        var definition = Program.Meta.Types[implementingTypeIndex];
+        for (int k = 0; k < definition.InterfaceOffsetsCount; k++)
+        {
+            int pairIndex = definition.InterfaceOffsetsStart + k;
+            if (pairIndex < 0 || pairIndex >= Program.Meta.InterfaceOffsets.Length) break;
+            var pair = Program.Meta.InterfaceOffsets[pairIndex];
+            if (Program.TypeTable.Get(pair.TypeIndex).TypeDef != method.TypeIndex) continue;
+            return Result<int>.Fail(VtableUnknown);
+        }
+        return Result<int>.Fail("type does not implement the interface");
+    }
+
+    public Result<ScriptValueLayout> ValueTypeLayout(TypeRef type)
+    {
+        if (!type.IsValueType && !type.IsPrimitive) return Result<ScriptValueLayout>.Fail("type is not a value type");
+        int size = _model.SizeOf(type, out int align, out bool known);
+        return known
+            ? Result<ScriptValueLayout>.Ok(new ScriptValueLayout(size, align, true))
+            : Result<ScriptValueLayout>.Fail("value type size is not known");
+    }
+
+    public Result<ulong> RuntimeHelper(ScriptRuntimeHelper helper)
+    {
+        if (!HelperExports.TryGetValue(helper, out string? name)) return Result<ulong>.Fail("unknown runtime helper");
+        if (!_exports.Value.TryGetValue(name, out var export)) return Result<ulong>.Fail($"runtime export {name} not found");
+        return _image.SectionAt(export.Addr) is { IsExec: true }
+            ? Result<ulong>.Ok(export.Addr)
+            : Result<ulong>.Fail($"runtime export {name} is not code");
+    }
+
+    private bool IsMethod(int methodIndex) => methodIndex >= 0 && methodIndex < Program.Methods.Length;
+
+    private Result<ulong> UsageSlot(Il2CppProgram.UsageKind kind, int index, string missing) =>
+        _usages.Value.TryGetValue((kind, index), out ulong address) ? Result<ulong>.Ok(address) : Result<ulong>.Fail(missing);
+
+    private Dictionary<(Il2CppProgram.UsageKind Kind, int Index), ulong> BuildUsages()
+    {
+        var usages = new Dictionary<(Il2CppProgram.UsageKind Kind, int Index), ulong>();
+        foreach (var (address, kind, index) in Program.UsageSlots()) usages.TryAdd((kind, index), address);
+        return usages;
+    }
+
+    private Dictionary<string, ulong> BuildTypeInfoSlots()
+    {
+        var slots = new Dictionary<string, ulong>(StringComparer.Ordinal);
+        foreach (var ((kind, index), address) in _usages.Value)
+            if (kind == Il2CppProgram.UsageKind.TypeInfo) slots.TryAdd(Program.TypeTable.Name(index, full: true), address);
+        return slots;
+    }
+
+    private Dictionary<int, ulong> BuildGenericMethods()
+    {
+        var methods = new Dictionary<int, ulong>();
+        foreach (var generic in Program.GenericMethods) methods.TryAdd(generic.SpecIndex, generic.Address);
+        return methods;
+    }
+
+    private int[] BuildFieldOwners()
+    {
+        var owners = new int[Program.Meta.Fields.Length];
+        Array.Fill(owners, -1);
+        for (int type = 0; type < Program.Meta.Types.Length; type++)
+        {
+            var definition = Program.Meta.Types[type];
+            for (int k = 0; k < definition.FieldCount; k++)
+            {
+                int field = definition.FieldStart + k;
+                if (field >= 0 && field < owners.Length && owners[field] < 0) owners[field] = type;
+            }
+        }
+        return owners;
+    }
+
+    private Dictionary<string, int> BuildLiteralIndices()
+    {
+        var indices = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (int i = 0; i < Program.Meta.StringLiterals.Length; i++) indices.TryAdd(Program.Meta.GetStringLiteral(i), i);
+        return indices;
+    }
+
+    private Dictionary<string, Symbol> BuildExports()
+    {
+        var exports = new Dictionary<string, Symbol>(StringComparer.Ordinal);
+        foreach (var export in _image.Exports) exports.TryAdd(export.Name, export);
+        return exports;
+    }
+
+    private Result<int> DetectStaticFields()
+    {
+        var export = _image.Exports.FirstOrDefault(symbol => symbol.Name == StaticFieldDataExport);
+        if (export is null || export.Size is 0 or > 64) return Result<int>.Fail("static field data export not found");
+        if (_image.ReadAt(export.Addr, (int)export.Size) is not { } memory) return Result<int>.Fail("static field data export is not readable");
+        var words = new List<uint>();
+        for (int i = 0; i + 4 <= memory.Length; i += 4) words.Add(BinaryPrimitives.ReadUInt32LittleEndian(memory.Span[i..]));
+        return ClassLayoutProbe.StaticFieldsOffset(words) is { } offset
+            ? Result<int>.Ok(offset)
+            : Result<int>.Fail("static field data export has an unknown shape");
+    }
+}
