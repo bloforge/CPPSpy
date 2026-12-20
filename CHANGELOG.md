@@ -36,6 +36,7 @@ A logical shift of a signed value is typed as unsigned, so comparisons no longer
 64-bit counters that index arrays or are compared with an array length, and are otherwise only compared with or stepped by small constants, are declared as `int`. Before, they were declared as `long`.
 Locals named after a generic type no longer keep the arity suffix, so `list_1` is now `list`.
 Foreach and array element locals are named after the element class, such as `transform`. Before, they were named `item`.
+`out` and `ref` locals take the parameter name of the method they are passed to, such as `out hitInfo`. Before, they were named after their type or `num`.
 
 ## 1.4.0 - 2026-12-18
 
