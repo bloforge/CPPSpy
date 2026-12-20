@@ -1608,6 +1608,17 @@ public sealed partial class BodyEmitter
         {
             _sb.Write("("); WriteType(_m.ToCs(signature.Return)); _sb.Write(")"); WriteExpr(StripAddress(args[0]), PrecUnary); return;
         }
+        if (!_cpp && signature.IsStatic && args.Count >= 1 && StripAddress(args[0]) is not Const && _m.IsExtensionMethod(methodIndex))
+        {
+            WriteExpr(StripAddress(args[0]), PrecPrimary);
+            _sb.Write(".");
+            _sb.Ref(Identifier(_p.Names.Method(methodIndex)), RefKind.Method, methodIndex);
+            WriteMethodTypeArgs(genericInstance);
+            _sb.Write("(");
+            WriteArgsTyped(WithoutDefaults(args.ToList(), methodIndex, signature).Skip(1).ToList(), signature, 1, groups: !HasOverloads(methodIndex));
+            _sb.Write(")");
+            return;
+        }
 
         if (signature.IsStatic || args.Count == 0)
         {
@@ -1620,15 +1631,18 @@ public sealed partial class BodyEmitter
             first = 1;
         }
         _sb.Ref(Identifier(_p.Names.Method(methodIndex)), RefKind.Method, methodIndex);
-        if (genericInstance is { MethodArgs.Length: > 0 })
-        {
-            _sb.Write("<");
-            for (int i = 0; i < genericInstance.MethodArgs.Length; i++) { if (i > 0) _sb.Write(", "); WriteTypeRef(genericInstance.MethodArgs[i]); }
-            _sb.Write(">");
-        }
+        WriteMethodTypeArgs(genericInstance);
         _sb.Write("(");
         WriteArgsTyped(WithoutDefaults(args.Skip(first).ToList(), methodIndex, signature), signature, 0, groups: !_cpp && !HasOverloads(methodIndex));
         _sb.Write(")");
+    }
+
+    private void WriteMethodTypeArgs(GenericMethodInfo? genericInstance)
+    {
+        if (genericInstance is not { MethodArgs.Length: > 0 }) return;
+        _sb.Write("<");
+        for (int i = 0; i < genericInstance.MethodArgs.Length; i++) { if (i > 0) _sb.Write(", "); WriteTypeRef(genericInstance.MethodArgs[i]); }
+        _sb.Write(">");
     }
 
     private static string? BinaryOperator(string name) => name switch
