@@ -139,7 +139,7 @@ public sealed class Structurer
                 _opened.Add(region);
                 var (tryNode, tryFollow) = Try(block, region, stop, context);
                 list.Add(tryNode);
-                block = tryFollow;
+                block = tryFollow is not null && _emitted.Contains(tryFollow) && EndsFlow([tryNode]) ? null : tryFollow;
                 continue;
             }
             if (_loops.ContainsKey(block))
