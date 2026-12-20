@@ -6,13 +6,15 @@ namespace CppSpy.Core.Tests;
 
 public class MetadataWriterTests
 {
-    private const int HeaderSize = 8 + 31 * 8;
-
     [Theory]
     [InlineData(29)]
     [InlineData(31)]
     [InlineData(35)]
     [InlineData(37)]
+    [InlineData(38)]
+    [InlineData(39)]
+    [InlineData(104)]
+    [InlineData(108)]
     public void NewTypeReadsBackThroughMetadataParser(int version)
     {
         var writer = Open(EmptyMetadata(version));
@@ -169,8 +171,8 @@ public class MetadataWriterTests
 
     [Theory]
     [InlineData(24)]
-    [InlineData(38)]
-    [InlineData(108)]
+    [InlineData(40)]
+    [InlineData(109)]
     public void UnsupportedVersionIsRefused(int version)
     {
         var result = MetadataWriter.Open(EmptyMetadata(version));
@@ -186,6 +188,21 @@ public class MetadataWriterTests
         BinaryPrimitives.WriteUInt32LittleEndian(data, 0x12345678);
 
         Assert.False(MetadataWriter.Open(data).IsOk);
+    }
+
+    [Fact]
+    public void AddingPastAnIndexWidthBoundaryIsRefused()
+    {
+        var writer = Open(EmptyMetadata(38));
+        int image = writer.AddImage("Assembly-CSharp.dll").Value;
+        for (int i = 0; i < 255; i++)
+            Assert.True(writer.AddType(image, new ScriptTypeSpec($"T{i}", "", 1, -1, 0, [], [])).IsOk);
+
+        var result = writer.AddType(image, new ScriptTypeSpec("T255", "", 1, -1, 0, [], []));
+
+        Assert.False(result.IsOk);
+        Assert.Contains("widen an index", result.Error);
+        Assert.Equal(255, writer.TypeCount);
     }
 
     [Fact]
@@ -218,10 +235,13 @@ public class MetadataWriterTests
 
     private static byte[] EmptyMetadata(int version)
     {
-        var data = new byte[HeaderSize];
+        int slots = 31 + (version >= 104 ? 1 : 0) + (version >= 108 ? 9 : 0);
+        int entry = version >= 38 ? 12 : 8;
+        int headerSize = 8 + slots * entry;
+        var data = new byte[headerSize];
         BinaryPrimitives.WriteUInt32LittleEndian(data, MetadataParser.Sanity);
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(4), version);
-        for (int slot = 0; slot < 31; slot++) BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(8 + slot * 8), HeaderSize);
+        for (int slot = 0; slot < slots; slot++) BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(8 + slot * entry), headerSize);
         return data;
     }
 }
