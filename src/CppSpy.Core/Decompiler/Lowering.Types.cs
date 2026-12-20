@@ -29,6 +29,7 @@ public static partial class Il2CppLowering
             case BoxOf: return CsType.Object;
             case DefaultOf d: return d.Type;
             case MakeStruct ms: return ms.Type;
+            case ObjectInit objectInit: return TypeOf(context, objectInit.Created);
             case StructPart sp: return sp.IsDouble ? CsType.Double : CsType.Single;
             case Cmp or BoolAnd or BoolOr or BoolNot or BoolConst: return CsType.Bool;
             case Select { IfTrue: Const { Value: 1 }, IfFalse: Const { Value: 0 } }: return CsType.Bool;

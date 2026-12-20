@@ -16,6 +16,7 @@ public sealed partial class BodyEmitter
         IsReference = variable => TypeOfVar(variable).Kind == CsKind.Ref,
         IsLambdaCache = fieldIndex => IsClosureField(fieldIndex, cache: true),
         IsLambdaSingleton = fieldIndex => IsClosureField(fieldIndex, cache: false),
+        IsSetter = call => CalleeOf(call) is { } index && _p.Methods[index] is { IsStatic: false } method && method.Name.StartsWith("set_", StringComparison.Ordinal) && _m.Sig(index).Params.Length == 1,
     };
 
     private bool Movable(Var variable, List<Node> body)
@@ -94,6 +95,58 @@ public sealed partial class BodyEmitter
             return true;
         }
         return false;
+    }
+
+    private void WriteAssigned(Expr value, CsType type)
+    {
+        if (!_cpp && StripWidth(Simplify.Fold(value)) is NewValue { Args: [var inner] } created && NullableArgument(created.Type) is { } underlying)
+        {
+            WriteCoerced(inner, underlying);
+            return;
+        }
+        WriteCoerced(value, type);
+    }
+
+    private CsType? NullableArgument(CsType type)
+    {
+        if (type.Ref is not { TypeDef: >= 0 } typeRef || typeRef.Args is not [var argument]) return null;
+        if (_p.Types[typeRef.TypeDef] is not { Namespace: "System", RawName: "Nullable`1" }) return null;
+        return _m.ToCs(argument);
+    }
+
+    private void WriteObjectInit(ObjectInit init)
+    {
+        if (init.Created is not NewWithCtor created) { WriteExpr(init.Created, PrecPrimary); return; }
+        _sb.Write("new ");
+        WriteTypeIndex(created.TypeIndex);
+        if (created.Args.Count > 0)
+        {
+            _sb.Write("(");
+            WriteArgsTyped(created.Args, _m.Sig(created.MethodIndex), 0);
+            _sb.Write(")");
+        }
+        _sb.Write(" { ");
+        for (int i = 0; i < init.Members.Count; i++)
+        {
+            if (i > 0) _sb.Write(", ");
+            var member = init.Members[i];
+            if (member.FieldIndex >= 0)
+            {
+                _inStore = true;
+                string name = Identifier(PropertyForBackingField(member.FieldIndex) ?? FieldName(member.FieldIndex));
+                _inStore = false;
+                _sb.Ref(name, RefKind.Field, member.FieldIndex);
+                _sb.Write(" = ");
+                WriteAssigned(member.Value, TypeOf(new FieldAccess(init.Created, member.FieldIndex, 8)));
+            }
+            else
+            {
+                _sb.Ref(Identifier(_p.Methods[member.SetterIndex].Name[4..]), RefKind.Method, member.SetterIndex);
+                _sb.Write(" = ");
+                WriteAssigned(member.Value, _m.ToCs(_m.Sig(member.SetterIndex).Params[0].Type));
+            }
+        }
+        _sb.Write(" }");
     }
 
     private bool TryWriteDelegateArgument(Expr argument)

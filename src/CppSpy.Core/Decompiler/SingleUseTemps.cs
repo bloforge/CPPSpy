@@ -25,7 +25,7 @@ internal static class SingleUseTemps
     {
         CallExpr { Target: ManagedTarget or VirtualTarget } => !HasRaw(value),
         FieldAccess or StaticFieldAccess or ArrayElem or ArrayLength or StringLength or StringChar => !HasRaw(value),
-        NewWithCtor or NewValue or NewArray or StringLit or IsInstOf or BoxOf => !HasRaw(value),
+        NewWithCtor or NewValue or NewArray or StringLit or IsInstOf or BoxOf or ObjectInit => !HasRaw(value),
         _ => false,
     };
 

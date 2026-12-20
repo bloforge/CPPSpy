@@ -597,7 +597,7 @@ public sealed partial class BodyEmitter
             if (!_cpp && storeStmt.Address is FieldAccess targetField) WriteFieldAccess(targetField, target: true);
             else WriteExpr(storeStmt.Address, 15);
             _sb.Write(" = ");
-            WriteCoerced(storeStmt.Value, TypeOf(storeStmt.Address));
+            WriteAssigned(storeStmt.Value, TypeOf(storeStmt.Address));
             _sb.Line(";");
             return;
         }
@@ -940,6 +940,7 @@ public sealed partial class BodyEmitter
                 break;
             case CallExpr callExpr: WriteCall(callExpr); break;
             case MakeStruct makeStruct: WriteMakeStruct(makeStruct); break;
+            case ObjectInit objectInit: WriteObjectInit(objectInit); break;
             case StructPart structPart: WritePart(structPart); break;
             case InterfaceInvokeData interfaceInvoke:
                 if (!_compileSafe) { _sb.Write("/* interface slot */ "); WriteExpr(interfaceInvoke.Obj, PrecPrimary); }

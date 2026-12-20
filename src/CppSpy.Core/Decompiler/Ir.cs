@@ -503,6 +503,7 @@ public static class ExprUtil
             NewValue newValue => newValue with { Args = newValue.Args.Select(a => Map(a, mapper)).ToList() },
             AddrOf addressOf => addressOf with { Inner = Map(addressOf.Inner, mapper) },
             MakeStruct makeStruct => makeStruct with { Parts = makeStruct.Parts.Select(a => Map(a, mapper)).ToList() },
+            ObjectInit objectInit => objectInit with { Created = Map(objectInit.Created, mapper), Members = objectInit.Members.Select(m => m with { Value = Map(m.Value, mapper) }).ToList() },
             StructPart structPart => structPart with { Struct = Map(structPart.Struct, mapper) },
             InterfaceInvokeData interfaceData => interfaceData with { Obj = Map(interfaceData.Obj, mapper) },
             VirtualInvokeData virtualData => virtualData with { Obj = Map(virtualData.Obj, mapper) },
@@ -554,6 +555,7 @@ public static class ExprUtil
             case NewValue newValue: foreach (var valueArgument in newValue.Args) Visit(valueArgument, visitor); break;
             case AddrOf addressOf: Visit(addressOf.Inner, visitor); break;
             case MakeStruct makeStruct: foreach (var structMember in makeStruct.Parts) Visit(structMember, visitor); break;
+            case ObjectInit objectInit: Visit(objectInit.Created, visitor); foreach (var member in objectInit.Members) Visit(member.Value, visitor); break;
             case StructPart structPart: Visit(structPart.Struct, visitor); break;
             case InterfaceInvokeData interfaceData: Visit(interfaceData.Obj, visitor); break;
             case VirtualInvokeData virtualData: Visit(virtualData.Obj, visitor); break;
@@ -620,6 +622,7 @@ public static class ExprUtil
             case NewValue newValue: foreach (var valueArgument in newValue.Args) yield return valueArgument; break;
             case AddrOf addressOf: yield return addressOf.Inner; break;
             case MakeStruct makeStruct: foreach (var structMember in makeStruct.Parts) yield return structMember; break;
+            case ObjectInit objectInit: yield return objectInit.Created; foreach (var member in objectInit.Members) yield return member.Value; break;
             case StructPart structPart: yield return structPart.Struct; break;
             case InterfaceInvokeData interfaceData: yield return interfaceData.Obj; break;
             case VirtualInvokeData virtualData: yield return virtualData.Obj; break;

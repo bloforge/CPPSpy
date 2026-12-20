@@ -9,6 +9,7 @@ internal static class ExpressionIdioms
         ListIdioms.Fold(copy, lookup);
         LambdaCaches.Fold(copy, lookup);
         SingleUseTemps.Fold(copy, lookup);
+        ObjectInitializers.Fold(copy, lookup);
         return copy;
     }
 }

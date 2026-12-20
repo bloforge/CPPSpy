@@ -10,4 +10,5 @@ internal sealed class IdiomLookup
     public Func<Var, bool> IsMovable { get; init; } = _ => true;
     public Func<int, bool> IsLambdaCache { get; init; } = _ => false;
     public Func<int, bool> IsLambdaSingleton { get; init; } = _ => false;
+    public Func<CallExpr, bool> IsSetter { get; init; } = _ => false;
 }
