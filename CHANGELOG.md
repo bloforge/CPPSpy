@@ -24,6 +24,7 @@ Conditions joined with `||` or `&&` are recovered when each part is a separate c
 Setter calls on indexers are written as `a[i] = value;`. Before, they were written as `a.set_Item(i, value);`.
 Calls to `op_Implicit` and `op_Explicit` on types other than `UnityEngine.Object` are written as casts, such as `(int)layerMask`. Before, they were written as calls such as `LayerMask.op_Implicit(layerMask)`.
 `String.get_Chars` calls are written as `s[i]`. Before, they were written as `s.get_Chars(i)`.
+Static calls to methods marked `[Extension]` are written with receiver syntax, `value.Method(...)`. Before, they were written as `Class.Method(value, ...)`.
 
 ## 1.4.0 - 2026-12-18
 
