@@ -1613,7 +1613,7 @@ public sealed partial class BodyEmitter
             WriteExpr(StripAddress(args[0]), PrecPrimary);
             _sb.Write(".");
             _sb.Ref(Identifier(_p.Names.Method(methodIndex)), RefKind.Method, methodIndex);
-            WriteMethodTypeArgs(genericInstance);
+            WriteMethodTypeArgs(methodIndex, genericInstance, args);
             _sb.Write("(");
             WriteArgsTyped(WithoutDefaults(args.ToList(), methodIndex, signature).Skip(1).ToList(), signature, 1, groups: !HasOverloads(methodIndex));
             _sb.Write(")");
@@ -1631,18 +1631,35 @@ public sealed partial class BodyEmitter
             first = 1;
         }
         _sb.Ref(Identifier(_p.Names.Method(methodIndex)), RefKind.Method, methodIndex);
-        WriteMethodTypeArgs(genericInstance);
+        WriteMethodTypeArgs(methodIndex, genericInstance, args);
         _sb.Write("(");
         WriteArgsTyped(WithoutDefaults(args.Skip(first).ToList(), methodIndex, signature), signature, 0, groups: !_cpp && !HasOverloads(methodIndex));
         _sb.Write(")");
     }
 
-    private void WriteMethodTypeArgs(GenericMethodInfo? genericInstance)
+    private void WriteMethodTypeArgs(int methodIndex, GenericMethodInfo? genericInstance, IReadOnlyList<Expr> args)
     {
-        if (genericInstance is not { MethodArgs.Length: > 0 }) return;
+        if (genericInstance is not { MethodArgs.Length: > 0 } || InfersMethodTypeArgs(methodIndex, genericInstance, args)) return;
         _sb.Write("<");
         for (int i = 0; i < genericInstance.MethodArgs.Length; i++) { if (i > 0) _sb.Write(", "); WriteTypeRef(genericInstance.MethodArgs[i]); }
         _sb.Write(">");
+    }
+
+    private bool InfersMethodTypeArgs(int methodIndex, GenericMethodInfo genericInstance, IReadOnlyList<Expr> args)
+    {
+        var declared = _m.Sig(methodIndex);
+        int first = declared.IsStatic ? 0 : 1;
+        var parameters = new List<(int GenericNumber, bool ArgMatches)>();
+        for (int i = 0; i < declared.Params.Length; i++)
+        {
+            var type = declared.Params[i].Type;
+            bool isMethodVariable = type.Code == Et.MVar && !type.ByRef && type.GenericParam >= 0 && type.GenericParam < _p.Meta.GenericParams.Length;
+            int number = isMethodVariable ? _p.Meta.GenericParams[type.GenericParam].Num : -1;
+            bool matches = number >= 0 && number < genericInstance.MethodArgs.Length && i + first < args.Count
+                && TypeArgInference.SameType(TypeOf(args[i + first]), _m.ToCs(genericInstance.MethodArgs[number]));
+            parameters.Add((number, matches));
+        }
+        return TypeArgInference.Infers(genericInstance.MethodArgs.Length, parameters);
     }
 
     private static string? BinaryOperator(string name) => name switch
