@@ -2,10 +2,9 @@
 
 ## 2026-12-20
 
-CPPSpy 1.5.0 is out: https://github.com/bloforge/CPPSpy/releases/tag/v1.5.0
-Decompiled scripts read much closer to the original source code.
-a || b || c conditions instead of goto chains, and more foreach loops.
-Better local names: list, transform, out hitInfo instead of list_1, item and op_Multiply.
-Source-style calls: a[i] = v, casts, extension methods, no needless <T>.
-Shorter code: "a" + b, x++, x += n, x ?? y, ternaries and new X(...).
-Cleaner values: flag enums as A | B, float.MaxValue, int loop counters.
+CPPSpy 1.6.0 is out: https://github.com/bloforge/CPPSpy/releases/tag/v1.6.0
+Real catch blocks: catch (Exception e) and catch { } instead of __cxa runtime code.
+Async methods read like the original try/catch.
+if/else if chains on one value become switch statements, including strings.
+Far fewer unresolved CallIndirect calls, and fewer gotos in coroutines.
+Static fields show by name in more games, and more runtime functions are named.
