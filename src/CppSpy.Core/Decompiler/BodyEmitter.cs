@@ -63,6 +63,7 @@ public sealed partial class BodyEmitter
         int methodIndex = callExpr.Target is ManagedTarget managedTarget ? managedTarget.MethodIndex : ((VirtualTarget)callExpr.Target).MethodIndex;
         var method = _p.Methods[methodIndex];
         if (!method.IsStatic) return null;
+        if (!_cpp && IsStringConcat(methodIndex, callExpr.Args.Count)) return PrecAdd;
         return BinaryOperator(method.Name) switch
         {
             "==" or "!=" => PrecEq,
@@ -934,7 +935,7 @@ public sealed partial class BodyEmitter
         BoolNot or Un or Ext or Trunc or FUn { Op: FOp.Neg } => PrecUnary,
         Select => PrecTernary,
         Cvt => PrecUnary,
-        CallExpr { Target: ManagedTarget or VirtualTarget, Args.Count: 2 } callExpr when OperatorPrecedence(callExpr) is { } precedence => precedence,
+        CallExpr { Target: ManagedTarget or VirtualTarget } callExpr when OperatorPrecedence(callExpr) is { } precedence => precedence,
         _ => PrecPrimary,
     };
 
@@ -1649,6 +1650,11 @@ public sealed partial class BodyEmitter
             WriteTypeRef(_m.ClassType(signature.DeclaringType).Ref!); _sb.Write("."); _sb.Ref(Identifier(name[4..]), RefKind.Method, methodIndex); return;
         }
         if (!signature.IsStatic && IndexerAccessors.IsGetter(name, _m.IsSystemType(signature.DeclaringType, "String"), args.Count)) { WriteExpr(StripAddress(args[0]), PrecPrimary); _sb.Write("["); WriteExpr(args[1], 0); _sb.Write("]"); return; }
+        if (!_cpp && args.All(arg => arg is not Undef) && IsStringConcat(methodIndex, args.Count))
+        {
+            WriteStringConcat(args);
+            return;
+        }
         if (signature.IsStatic && args.Count == 2 && signature.Params.Length == 2 && BinaryOperator(name) is { } operatorText)
         {
             WriteCoerced(args[0], _m.ToCs(signature.Params[0].Type)); _sb.Write($" {operatorText} "); WriteCoerced(args[1], _m.ToCs(signature.Params[1].Type)); return;
