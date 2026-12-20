@@ -88,4 +88,54 @@ public sealed class TryShapeTests
         yield return new object[] { (Func<Node>)(() => new GotoNode(null!)) };
         yield return new object[] { (Func<Node>)(() => new RethrowNode()) };
     }
+
+    private static StmtNode Release() => new(new ExprStmt(new CallExpr(new ManagedTarget(7), new List<Expr> { new Const(1) })));
+
+    private static TryNode Finally(params Node[] body) =>
+        new(body.ToList(), new List<Node> { Release(), new RethrowNode() }, HandlerKind.Cleanup, 0x1000);
+
+    [Fact]
+    public void CopyOfTheFinallyAfterTheTryIsCounted()
+    {
+        var tryNode = Finally(new CommentNode("body"));
+        var siblings = new List<Node> { tryNode, Release(), new CommentNode("after") };
+
+        Assert.Equal(1, TryShape.TrailingCopy(tryNode, siblings, 1));
+    }
+
+    [Fact]
+    public void FinallyWithoutACopyAfterItIsNotCounted()
+    {
+        var tryNode = Finally(new CommentNode("body"));
+        var siblings = new List<Node> { tryNode, new CommentNode("after") };
+
+        Assert.Equal(0, TryShape.TrailingCopy(tryNode, siblings, 1));
+    }
+
+    [Fact]
+    public void ReturnInsideTheTryBlocksTheCopy()
+    {
+        var tryNode = Finally(new ReturnNode(null));
+        var siblings = new List<Node> { tryNode, Release() };
+
+        Assert.Equal(0, TryShape.TrailingCopy(tryNode, siblings, 1));
+    }
+
+    [Fact]
+    public void BreakOfALoopInsideTheTryKeepsTheCopy()
+    {
+        var tryNode = Finally(new WhileNode(null, new List<Node> { new BreakNode() }));
+        var siblings = new List<Node> { tryNode, Release() };
+
+        Assert.Equal(1, TryShape.TrailingCopy(tryNode, siblings, 1));
+    }
+
+    [Fact]
+    public void BreakOutOfTheTryBlocksTheCopy()
+    {
+        var tryNode = Finally(new BreakNode());
+        var siblings = new List<Node> { tryNode, Release() };
+
+        Assert.Equal(0, TryShape.TrailingCopy(tryNode, siblings, 1));
+    }
 }
