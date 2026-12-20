@@ -8,7 +8,7 @@ public class InterfaceDispatchTests
 {
     private sealed record Shape(LoweringContext Context, Block Join);
 
-    private static Shape Build(HandlerKind padKind)
+    private static Shape Build(HandlerKind padKind, bool joinUnwindsToPad)
     {
         var function = new IrFunction { Addr = 0x1000 };
         var obj = Local("obj");
@@ -45,13 +45,17 @@ public class InterfaceDispatchTests
         Add(join, new Return());
 
         Add(pad, new Return());
+        if (joinUnwindsToPad) join.Unwind = pad;
         return new Shape(Context(function), join);
     }
 
-    [Fact]
-    public void CachedInterfaceLookupWithPlainUnwindEdgeBecomesInterfaceInvoke()
+    [Theory]
+    [InlineData(HandlerKind.None)]
+    [InlineData(HandlerKind.Catch)]
+    [InlineData(HandlerKind.Cleanup)]
+    public void SlowPathUnwindingToTheJoinsOwnHandlerBecomesInterfaceInvoke(HandlerKind padKind)
     {
-        var shape = Build(HandlerKind.None);
+        var shape = Build(padKind, joinUnwindsToPad: true);
 
         Assert.True(Il2CppLowering.ResolveInterfaceDispatch(shape.Context));
         var assign = Assert.IsType<Assign>(shape.Join.Stmts[0]);
@@ -61,10 +65,12 @@ public class InterfaceDispatchTests
         Assert.Empty(shape.Join.Phis);
     }
 
-    [Fact]
-    public void SlowPathWithCatchHandlerEdgeIsKept()
+    [Theory]
+    [InlineData(HandlerKind.None)]
+    [InlineData(HandlerKind.Catch)]
+    public void SlowPathUnwindingPastTheJoinIsKept(HandlerKind padKind)
     {
-        var shape = Build(HandlerKind.Catch);
+        var shape = Build(padKind, joinUnwindsToPad: false);
 
         Assert.False(Il2CppLowering.ResolveInterfaceDispatch(shape.Context));
         Assert.Single(shape.Join.Phis);
