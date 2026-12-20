@@ -2,6 +2,7 @@ using CppSpy.Core.Decompiler;
 using CppSpy.Core.Analysis;
 using CppSpy.Core.Il2Cpp;
 using CppSpy.Core.Scripting;
+using CppSpy.Core.Scripting.Apk;
 
 namespace CppSpy.Core;
 
@@ -675,6 +676,42 @@ public sealed class Workspace : IDisposable
         var extended = HookCave.Extend(Image, Image.Raw, CustomHooks().Where(custom => !off.Contains(custom.Method)).ToList());
         if (!extended.IsOk) return Result<bool>.Fail(extended.Error!);
         return WriteExport(path, stream => stream.Write(extended.Value!));
+    }
+
+    public Result<long> SaveApk(string outputPath, IReadOnlyDictionary<string, string>? assets = null)
+    {
+        if (ArchivePath is null) return Result<long>.Fail("no apk is open");
+        if (IsOpenFile(outputPath)) return Result<long>.Fail($"cannot write over {PathDisplay.Mask(outputPath)}, which is open in cppspy");
+        var key = ApkSigningKey.LoadOrCreate(ApkSigningKey.DefaultFolder);
+        if (!key.IsOk) return Result<long>.Fail(key.Error!);
+        using var signing = key.Value!;
+        string folder = Path.Combine(Path.GetTempPath(), "cppspy-save-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(folder);
+            string library = Path.Combine(folder, "libil2cpp.so");
+            var exported = ExportPatched(library);
+            if (!exported.IsOk) return Result<long>.Fail(exported.Error!);
+            string? metadata = null;
+            if (MetadataBytes is not null && LiteralEdits().Count > 0)
+            {
+                metadata = Path.Combine(folder, "global-metadata.dat");
+                var written = ExportMetadata(metadata);
+                if (!written.IsOk) return Result<long>.Fail(written.Error!);
+            }
+            string prefix = ArchivePath + "!/";
+            string? entry = Image.Path.StartsWith(prefix, StringComparison.Ordinal) ? Image.Path[prefix.Length..] : null;
+            return ApkSaver.Save(ArchivePath, outputPath, new ApkChanges(library, metadata, assets, entry), signing);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Result<long>.Fail($"cannot save the package: {exception.Message}");
+        }
+        finally
+        {
+            try { Directory.Delete(folder, recursive: true); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+        }
     }
 
     private Result<bool> WriteExport(string path, Action<Stream> write)
