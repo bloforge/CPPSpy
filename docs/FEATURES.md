@@ -55,6 +55,7 @@ A function opens in a tab with a row of view buttons: **C#**, **C++**, **Pseudo 
 - Conditions written in source as `a || b || c` or `a && b && c` are rebuilt from the separate checks IL2CPP emits for them, instead of `goto` lines that jump into the last check.
 - Calls are written with the syntax source code uses: indexers as `a[i]` and `a[i] = value`, conversion operators as casts, extension methods as `value.Method(...)`, and generic methods without type arguments when C# can infer them.
 - Fewer `goto` statements: short blocks that return and short tails shared by two branches are copied into each path, and `while (true)` loops that test at the end test their exit first, so more enumerator loops become `foreach`.
+- Values are written with the types source code most likely used: shift counts without casts, combined flag enum values as `A | B`, `float.MaxValue` and similar names for limits, unsigned logical shifts, and `int` for loop counters bounded by an array length.
 
 ## Disassembly
 
