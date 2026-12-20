@@ -59,6 +59,8 @@ public sealed partial class Binder
         int arity = named.TypeArguments.Count;
         string? qualifier = QualifierText(named.Qualifier);
         int? definition = qualifier is null ? FindType(named.Name, arity) : _symbols.TypeDefinition(QualifiedKey(qualifier, named.Name, arity));
+        if (definition is null && qualifier is null && arity == 0 && ScriptTypeName(named.Name) is { } scriptName)
+            return new CsType(CsTypeKind.Class, scriptName, -1, null, null);
         if (definition is null)
         {
             Error("CS0246", named.Span, $"the type or namespace name {QualifiedKey(qualifier, named.Name, arity)} could not be found");
@@ -105,6 +107,16 @@ public sealed partial class Binder
         foreach (var directive in _usings)
             if (_symbols.TopLevelTypes(ScriptSymbols.Qualify(directive, key)) is { Count: > 0 } found) return found[0];
         return null;
+    }
+
+    private string? ScriptTypeName(string name)
+    {
+        for (string ns = _class?.Namespace ?? ""; ; ns = ParentNamespace(ns))
+        {
+            string full = ScriptSymbols.Qualify(ns, name);
+            if (_scriptTypeNames.Contains(full)) return full;
+            if (ns.Length == 0) return null;
+        }
     }
 
     private static string ParentNamespace(string ns)

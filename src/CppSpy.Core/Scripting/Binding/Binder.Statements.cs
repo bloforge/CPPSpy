@@ -293,8 +293,18 @@ public sealed partial class Binder
         BoundBlock block => block.Statements.Count > 0 && EndsAbruptly(block.Statements[^1]),
         BoundIf branch => branch.Else is not null && EndsAbruptly(branch.Then) && EndsAbruptly(branch.Else),
         BoundWhile { Condition: BoundLiteral { Value: true } } => true,
+        BoundSwitch sw => sw.Sections.Any(section => section.IsDefault) && sw.Sections.Count > 0 && sw.Sections[^1].Statements.Count > 0 && EndsAbruptly(sw.Sections[^1].Statements[^1]) && !sw.Sections.Any(section => section.Statements.Any(s => HasBreakTo(s, sw.Id))),
         BoundFor { Condition: null } => true,
         BoundTry tryStatement => (EndsAbruptly(tryStatement.Body) && tryStatement.Catches.All(c => EndsAbruptly(c.Body))) || (tryStatement.Finally is not null && EndsAbruptly(tryStatement.Finally)),
+        _ => false,
+    };
+
+    private static bool HasBreakTo(BoundStatement statement, int id) => statement switch
+    {
+        BoundBreak breakStatement => breakStatement.TargetId == id,
+        BoundBlock block => block.Statements.Any(s => HasBreakTo(s, id)),
+        BoundIf branch => HasBreakTo(branch.Then, id) || (branch.Else is not null && HasBreakTo(branch.Else, id)),
+        BoundTry tryStatement => HasBreakTo(tryStatement.Body, id) || tryStatement.Catches.Any(c => HasBreakTo(c.Body, id)) || (tryStatement.Finally is not null && HasBreakTo(tryStatement.Finally, id)),
         _ => false,
     };
 

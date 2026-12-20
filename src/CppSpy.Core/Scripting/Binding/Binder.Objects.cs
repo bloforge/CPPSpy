@@ -25,6 +25,8 @@ public sealed partial class Binder
         else
         {
             var constructors = ConstructorCandidates(type);
+            if (constructors.Count == 0 && args.Count == 0 && ScriptClassOf(type) is not null)
+                return BindObjectInitializerOrCreation(new BoundObjectCreation(type, null, Array.Empty<BoundExpression>()), creation.Initializer);
             if (constructors.Count == 0)
             {
                 Error("CS1729", creation.Span, $"{type.Name} has no constructor");
@@ -34,9 +36,11 @@ public sealed partial class Binder
             if (constructor is null) return null;
             bound = new BoundObjectCreation(type, constructor, converted);
         }
-        if (creation.Initializer is null) return bound;
-        return BindObjectInitializer(bound, creation.Initializer);
+        return BindObjectInitializerOrCreation(bound, creation.Initializer);
     }
+
+    private BoundExpression? BindObjectInitializerOrCreation(BoundObjectCreation creation, InitializerExpression? initializer) =>
+        initializer is null ? creation : BindObjectInitializer(creation, initializer);
 
     private IReadOnlyList<MethodSymbol> ConstructorCandidates(CsType type)
     {

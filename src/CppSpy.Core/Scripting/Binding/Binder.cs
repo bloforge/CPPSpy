@@ -13,6 +13,7 @@ public sealed partial class Binder
     private readonly List<DeclaredMethod> _declared = new();
     private readonly List<BoundClass> _boundClasses = new();
     private readonly List<BoundMethod> _methods = new();
+    private readonly HashSet<string> _scriptTypeNames = new(StringComparer.Ordinal);
     private ClassScope? _class;
     private BodyScope? _body;
     private int _nextId;
@@ -29,6 +30,9 @@ public sealed partial class Binder
 
     private BoundScript Run(SyntaxTree tree)
     {
+        _diagnostics.AddRange(tree.Diagnostics);
+        foreach (var ns in tree.Root.Namespaces) CollectTypeNames(ns, "");
+        foreach (var type in tree.Root.Types) CollectTypeName("", type);
         foreach (var directive in tree.Root.Usings) AddUsing(directive);
         foreach (var ns in tree.Root.Namespaces) CollectNamespace(ns, "");
         foreach (var declaration in tree.Root.Types) DeclareType("", declaration);
@@ -37,6 +41,18 @@ public sealed partial class Binder
         if (_options.HookMethod >= 0 && !_hookDeclared)
             Error("CS0103", new TextSpan(0, 0), "the script has no method for the hooked method");
         return new BoundScript(_methods, _boundClasses, _diagnostics);
+    }
+
+    private void CollectTypeNames(NamespaceDeclaration declaration, string parent)
+    {
+        string name = ScriptSymbols.Qualify(parent, declaration.Name);
+        foreach (var type in declaration.Types) CollectTypeName(name, type);
+        foreach (var child in declaration.Namespaces) CollectTypeNames(child, name);
+    }
+
+    private void CollectTypeName(string ns, TypeDeclaration declaration)
+    {
+        if (declaration is ClassDeclaration) _scriptTypeNames.Add(ScriptSymbols.Qualify(ns, declaration.Name));
     }
 
     private void CollectNamespace(NamespaceDeclaration declaration, string parent)
