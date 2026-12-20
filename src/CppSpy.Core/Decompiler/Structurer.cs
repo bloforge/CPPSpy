@@ -124,7 +124,7 @@ public sealed class Structurer
             if (block == context.BreakTo) { list.Add(new BreakNode()); break; }
             if (_emitted.Contains(block))
             {
-                if (IsTinyTerminal(block)) { EmitStatements(block, list, label: false); EmitTerminal(block, list); break; }
+                if (IsTinyTerminal(block)) { EmitStatements(block, list, label: false); EmitTerminal(ReturnTails.ExitOf(block) ?? block, list); break; }
                 list.Add(new GotoNode(block));
                 _labelsUsed.Add(block);
                 break;
@@ -261,7 +261,7 @@ public sealed class Structurer
     }
 
     private static bool IsTinyTerminal(Block block) =>
-        block.Term is Return or ThrowStmt or Unreachable && block.Stmts.Count <= 4 && block.Phis.Count == 0;
+        block.Term is Return or ThrowStmt or Unreachable && block.Stmts.Count <= 4 && block.Phis.Count == 0 || ReturnTails.ExitOf(block) is not null;
 
     private Block? Branch(Block block, CondJump conditionalJump, Block? stop, Ctx context, List<Node> list)
     {
