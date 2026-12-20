@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.0 - 2026-12-20
 
 - Functions inside `libil2cpp.so` that are called through a PLT stub, such as `__cxa_begin_catch`, `__cxa_throw` and the `SystemNative_*` functions, are shown by name. Before, those calls showed as `unnamed_function_XXXXXXXX(...)`.
 - The offset of a class's static fields is read from the build's `il2cpp_class_get_static_field_data` export, falling back to 0xB8. Before, 0xB8 was always used, so in builds with another offset static field accesses showed as raw reads such as `*(ulong*)(typeof(Player) + 152)`.
