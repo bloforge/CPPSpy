@@ -16,6 +16,7 @@
 - Script and type views hide an empty default constructor when it is the type's only instance constructor, and hide empty static constructors.
 - Recovered C# writes a type's own static fields, its own static calls and calls on `this` without the type name or `this.`, unless a local has the same name. Before, `BOVRLOGIN.instance = this;` and `this.InvokeRepeating(...)` kept the prefix.
 - The shared lambda class `<>c` no longer shows its cache fields or its static constructor, so only the lambda bodies remain.
+- Copying an enumerator or another struct into a second local is written as one assignment. Before, it showed raw stack loads and stores such as `*(float*)(&stack[-0x60]) = num`.
 
 ## 1.4.0 - 2026-12-18
 

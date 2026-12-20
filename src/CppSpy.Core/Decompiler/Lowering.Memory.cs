@@ -374,21 +374,25 @@ public static partial class Il2CppLowering
 
                 Expr? source = null;
                 bool ok = true;
+                var seen = new bool[members.Count];
                 for (int k = 0; k < members.Count && ok; k++)
                 {
-                    if (block.Stmts[i + k] is not StoreStmt { IsLValue: true, Address: FieldAccess fieldAccess } store || !fieldAccess.Object.Equals(container) || fieldAccess.FieldIndex != members[k].FieldIndex) { ok = false; break; }
+                    if (block.Stmts[i + k] is not StoreStmt { IsLValue: true, Address: FieldAccess fieldAccess } store || !fieldAccess.Object.Equals(container)) { ok = false; break; }
+                    int member = members.FindIndex(slot => slot.FieldIndex == fieldAccess.FieldIndex);
+                    if (member < 0 || seen[member]) { ok = false; break; }
+                    seen[member] = true;
 
                     var stored = store.Value is VarRef { Var.Def: Assign { Value: FieldAccess } fieldAssign } ? fieldAssign.Value : store.Value;
                     Expr? candidate = stored switch
                     {
-                        StructPart structPart when structPart.Index == k => structPart.Struct,
-                        FieldAccess valueField when valueField.FieldIndex == members[k].FieldIndex => valueField.Object,
+                        StructPart structPart when structPart.Index == member => structPart.Struct,
+                        FieldAccess valueField when valueField.FieldIndex == members[member].FieldIndex => valueField.Object,
                         _ => null,
                     };
                     if (candidate is null || (source is not null && !source.Equals(candidate))) { ok = false; break; }
                     source = candidate;
                 }
-                if (!ok || source is null) continue;
+                if (!ok || source is null || source.Equals(container)) continue;
                 var whole = new StoreStmt(container, source, layout.Size, false) { IsLValue = true, Addr = firstStore.Addr, Block = block };
                 block.Stmts.RemoveRange(i, members.Count);
                 block.Stmts.Insert(i, whole);
@@ -396,6 +400,13 @@ public static partial class Il2CppLowering
             }
         }
         return changed;
+    }
+
+    internal static bool StoresToOtherLocal(LoweringContext context, Stmt statement, Load source)
+    {
+        if (statement is not StoreStmt { IsLValue: true, Address: FieldAccess { Object: VarRef { Var: var target } } } store || ExprUtil.HasCall(store.Value)) return false;
+        if (Simplify.Fold(source.Addr) is not StackAddr from || context.Locals.FirstOrDefault(local => local.Var == target) is not { } written) return false;
+        return from.Offset + source.Bytes <= written.Offset || written.Offset + written.Size <= from.Offset;
     }
 
     public static bool LowerBlockCopies(LoweringContext context)
@@ -411,7 +422,7 @@ public static partial class Il2CppLowering
                 if (defAt < 0 || defAt > i) continue;
 
                 bool clear = true;
-                for (int k = defAt + 1; k < i && clear; k++) clear = block.Stmts[k] is Assign assign && !ExprUtil.HasCall(assign.Value);
+                for (int k = defAt + 1; k < i && clear; k++) clear = block.Stmts[k] is Assign assign && !ExprUtil.HasCall(assign.Value) || StoresToOtherLocal(context, block.Stmts[k], load);
                 if (!clear || CountUses(context.Fn, variable) != 1) continue;
 
                 var sourceTerms = TermsOf(context, load.Addr);
