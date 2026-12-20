@@ -33,6 +33,7 @@ Shift counts are written without a cast, such as `x >> 32`. Before, they were wr
 Enum values made of several single-bit members are written as `A | B`. Before, they were written as a number cast such as `(MeshUpdateFlags)15`.
 float and double limits are written as `float.MaxValue`, `float.MinValue`, `double.MaxValue` and `double.MinValue`. Before, they were written as exponent literals such as `3.4028235E+38f`.
 A logical shift of a signed value is typed as unsigned, so comparisons no longer need a `(uint)` cast around the shift result.
+64-bit counters that index arrays or are compared with an array length, and are otherwise only compared with or stepped by small constants, are declared as `int`. Before, they were declared as `long`.
 
 ## 1.4.0 - 2026-12-18
 
