@@ -263,7 +263,7 @@ public sealed partial class BodyEmitter
             NewObject newObject => TypeHint(newObject.TypeIndex),
             NewArray => "array",
             StringLit => "text",
-            ArrayElem => "item",
+            ArrayElem => ClassName(variable) ?? "item",
             ArrayLength or StringLength => "length",
             BoxOf => "obj",
             _ => null,
@@ -282,6 +282,12 @@ public sealed partial class BodyEmitter
             };
         }
         return Il2CppLowering.Sanitize(hint);
+    }
+
+    private string? ClassName(Var variable)
+    {
+        var csType = TypeOfVar(variable);
+        return csType.Kind is CsKind.Ref or CsKind.Struct && csType.TypeDef >= 0 ? FieldNameSuggester.CamelCase(_p.Names.Type(csType.TypeDef)) : null;
     }
 
     private string? FieldHint(int fieldIndex)
