@@ -5,6 +5,7 @@
 - Functions inside `libil2cpp.so` that are called through a PLT stub, such as `__cxa_begin_catch`, `__cxa_throw` and the `SystemNative_*` functions, are shown by name. Before, those calls showed as `unnamed_function_XXXXXXXX(...)`.
 - The offset of a class's static fields is read from the build's `il2cpp_class_get_static_field_data` export, falling back to 0xB8. Before, 0xB8 was always used, so in builds with another offset static field accesses showed as raw reads such as `*(ulong*)(typeof(Player) + 152)`.
 - An `if`/`else if` chain that compares one variable with three or more different numbers or string literals is written as a `switch` statement. Before, it stayed as an `else if` chain.
+- An `il2cpp_*` export named for unboxing whose body is only `add x0, x0, #16; ret` is recognised as the unbox runtime call.
 
 ## 1.5.0 - 2026-12-20
 
