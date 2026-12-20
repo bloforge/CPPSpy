@@ -340,9 +340,10 @@ public sealed partial class BodyEmitter
         return Tidy(_p.FieldDisplayName(fieldIndex));
     }
 
-    private string? MethodHint(int methodIndex)
+    private string? MethodHint(int methodIndex) => MethodNameHint(_p.Names.Method(methodIndex));
+
+    internal static string? MethodNameHint(string name)
     {
-        string name = _p.Names.Method(methodIndex);
         if (name.StartsWith("op_", StringComparison.Ordinal)) return null;
         if (name.StartsWith("get_", StringComparison.Ordinal)) name = name[4..];
         else if (name.StartsWith("Get", StringComparison.Ordinal) && name.Length > 3) name = name[3..];
