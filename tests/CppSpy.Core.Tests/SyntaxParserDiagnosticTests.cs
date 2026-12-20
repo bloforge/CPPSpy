@@ -32,7 +32,7 @@ public class SyntaxParserDiagnosticTests
     [InlineData("class C { void M() { try { } } }", "SYN021", "expected catch or finally")]
     public void ReportsDiagnosticForEachProblem(string text, string code, string message)
     {
-        var diagnostic = Assert.Single(Diagnose(text).Where(d => d.Code == code));
+        var diagnostic = Assert.Single(Diagnose(text), d => d.Code == code);
         Assert.Equal(message, diagnostic.Message);
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
     }
@@ -47,7 +47,7 @@ public class SyntaxParserDiagnosticTests
     public void MissingSemicolonIsReportedAtTheEndOfThePreviousToken()
     {
         const string text = "class C { void M() { int x = 1 } }";
-        var diagnostic = Assert.Single(Diagnose(text).Where(d => d.Code == "SYN010"));
+        var diagnostic = Assert.Single(Diagnose(text), d => d.Code == "SYN010");
         Assert.Equal(text.IndexOf("1 }", StringComparison.Ordinal) + 1, diagnostic.Span.Start);
         Assert.Equal(0, diagnostic.Span.Length);
     }
