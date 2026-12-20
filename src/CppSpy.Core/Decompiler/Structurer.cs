@@ -70,6 +70,7 @@ public sealed class Structurer
     private readonly Queue<Block> _pending = new();
     private readonly Dictionary<Block, List<TryRegion>> _tries;
     private readonly HashSet<TryRegion> _opened = new();
+    private int _tryDepth;
 
     private sealed class Ctx
     {
@@ -126,6 +127,7 @@ public sealed class Structurer
             if (_emitted.Contains(block))
             {
                 if (IsTinyTerminal(block)) { EmitStatements(block, list, label: false); EmitTerminal(ReturnTails.ExitOf(block) ?? block, list); break; }
+                if (stop is not null && _tryDepth == 0 && JoinTails.FallsTo(block, stop)) { EmitStatements(block, list, label: false); break; }
                 list.Add(new GotoNode(block));
                 _labelsUsed.Add(block);
                 break;
@@ -167,6 +169,7 @@ public sealed class Structurer
     {
         var end = region.Follow ?? stop;
         var body = new List<Node>();
+        _tryDepth++;
         if (head != context.ContinueTo && (_loops.ContainsKey(head) || NextTry(head) is not null)) body.AddRange(Seq(head, end, context));
         else
         {
@@ -175,6 +178,7 @@ public sealed class Structurer
             if (next is not null && next != end) body.AddRange(Seq(next, end, context));
         }
         var handler = Seq(region.Pad, end, context);
+        _tryDepth--;
         return (new TryNode(body, handler, region.Pad.Handler, region.Pad.Addr), region.Follow);
     }
 
