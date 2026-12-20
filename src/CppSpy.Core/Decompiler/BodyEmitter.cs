@@ -232,13 +232,14 @@ public sealed partial class BodyEmitter
         }
         Collect(body);
         var argumentNames = ArgumentNames(body);
+        var members = ImplicitMemberNames(body);
 
         foreach (var variable in vars)
         {
             if (_names.ContainsKey(variable)) continue;
             string baseName = SuggestName(variable, argumentNames);
             string name = baseName;
-            for (int i = 2; !_used.Add(name); i++) name = baseName + i;
+            for (int i = 2; members.Contains(name) || !_used.Add(name); i++) name = baseName + i;
             _original[variable] = name;
             if (_renames.TryGetValue(name, out var renamed) && _used.Add(renamed)) name = renamed;
             _names[variable] = name;
@@ -308,6 +309,23 @@ public sealed partial class BodyEmitter
             if (parameter.Name.StartsWith("param_", StringComparison.Ordinal)) continue;
             names[target] = LowerFirst(parameter.Name);
         }
+    }
+
+    private HashSet<string> ImplicitMemberNames(List<Node> body)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var list in NodeTree.Lists(body))
+            foreach (var node in list)
+                foreach (var expression in NodeTree.Expressions(node))
+                    ExprUtil.Visit(expression, part => AddAccessorName(part, names));
+        return names;
+    }
+
+    private void AddAccessorName(Expr expression, HashSet<string> names)
+    {
+        if (expression is not CallExpr { Target: ManagedTarget or VirtualTarget, Args: [VarRef { Var.Name: "this" }, ..] } call || CalleeOf(call) is not { } methodIndex) return;
+        string methodName = _p.Names.Method(methodIndex);
+        if (methodName.StartsWith("get_", StringComparison.Ordinal) || methodName.StartsWith("set_", StringComparison.Ordinal)) names.Add(methodName[4..]);
     }
 
     private string? ClassName(Var variable)
