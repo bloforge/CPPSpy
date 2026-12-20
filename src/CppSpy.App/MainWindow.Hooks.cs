@@ -537,6 +537,15 @@ public partial class MainWindow
             writes, new HookKeys(program).Method(method), text));
     }
 
+    private Result<HookPlan> PlanCSharp(Il2CppProgram program, MethodInfo method, string source)
+    {
+        if (_ws is null) return Result<HookPlan>.Fail("nothing is open");
+        if (method.Address == 0) return Result<HookPlan>.Fail($"{method.Name} has no code in this build");
+        var checkedScript = _ws.CheckScript(method.Address, source);
+        if (!checkedScript.IsOk) return Result<HookPlan>.Fail(checkedScript.Error!);
+        return Result<HookPlan>.Ok(new HookPlan(method.Name, "compiled C# hook", method.Address, new(), new HookKeys(program).Method(method), source));
+    }
+
     private void DisableCallbacks(Il2CppProgram program, int typeDef)
     {
         if (_ws is null) return;
@@ -672,6 +681,10 @@ public partial class MainWindow
                 if (keys.FindLiteral(entry.Key) is not { } literal) return Result<bool>.Fail("string not found in this build");
                 var replaced = _ws.ReplaceLiteral(literal, entry.Input);
                 return replaced.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(replaced.Error!);
+            case HookKind.CSharp:
+                if (keys.FindMethod(entry.Key) is not { } scriptMethod) return Result<bool>.Fail("method not found in this build");
+                var scripted = _ws.ApplyScript(program.Methods[scriptMethod].Name, entry.Key, program.Methods[scriptMethod].Address, entry.Input);
+                return scripted.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(scripted.Error!);
         }
         var plan = PlanPackEntry(program, keys, entry);
         if (!plan.IsOk) return Result<bool>.Fail(plan.Error!);
@@ -702,6 +715,9 @@ public partial class MainWindow
             case HookKind.Calls:
                 if (keys.FindMethod(entry.Key) is not { } calledMethod) return Result<HookPlan>.Fail("method not found in this build");
                 return PlanCalls(program, program.Methods[calledMethod], entry.Input);
+            case HookKind.CSharp:
+                if (keys.FindMethod(entry.Key) is not { } scriptedMethod) return Result<HookPlan>.Fail("method not found in this build");
+                return PlanCSharp(program, program.Methods[scriptedMethod], entry.Input);
             default:
                 return Result<HookPlan>.Fail("edited code is tied to the build it was made for");
         }
