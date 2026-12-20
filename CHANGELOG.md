@@ -35,6 +35,7 @@ float and double limits are written as `float.MaxValue`, `float.MinValue`, `doub
 A logical shift of a signed value is typed as unsigned, so comparisons no longer need a `(uint)` cast around the shift result.
 64-bit counters that index arrays or are compared with an array length, and are otherwise only compared with or stepped by small constants, are declared as `int`. Before, they were declared as `long`.
 Locals named after a generic type no longer keep the arity suffix, so `list_1` is now `list`.
+Foreach and array element locals are named after the element class, such as `transform`. Before, they were named `item`.
 
 ## 1.4.0 - 2026-12-18
 
