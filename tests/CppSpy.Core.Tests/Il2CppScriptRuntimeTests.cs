@@ -6,6 +6,7 @@ namespace CppSpy.Core.Tests;
 public class Il2CppScriptRuntimeTests
 {
     private const string VtableUnknown = "vtable offset is not detected for this build";
+    private const int DetectedVtableStart = 0x138;
 
     private static ScriptRuntimeFixture Fixture() => new ScriptRuntimeFixture().Build();
 
@@ -182,10 +183,18 @@ public class Il2CppScriptRuntimeTests
     }
 
     [Fact]
-    public void VirtualEntryOffsetWaitsForAVtableProbe()
+    public void VirtualEntryOffsetIsTheDetectedVtableStartPlusTheSlotScaledBy16()
     {
         var runtime = Fixture().Runtime();
-        Assert.Equal(VtableUnknown, runtime.VirtualEntryOffset(ScriptRuntimeFixture.MethodVirt).Error);
+        Assert.Equal(DetectedVtableStart + 2 * 16, runtime.VirtualEntryOffset(ScriptRuntimeFixture.MethodVirt).Value);
+    }
+
+    [Fact]
+    public void VirtualEntryOffsetFailsWhenTheVtableCannotBeDetected()
+    {
+        var fixture = Fixture();
+        fixture.ReplaceVirtualCode(ArmWords.Ret);
+        Assert.Equal(VtableUnknown, fixture.Runtime().VirtualEntryOffset(ScriptRuntimeFixture.MethodVirt).Error);
     }
 
     [Fact]
@@ -210,10 +219,18 @@ public class Il2CppScriptRuntimeTests
     }
 
     [Fact]
-    public void InterfaceEntryOffsetFindsTheImplementedInterfaceThenWaitsForTheVtable()
+    public void InterfaceEntryOffsetAddsTheInterfaceOffsetToTheDetectedVtableStart()
     {
         var runtime = Fixture().Runtime();
-        Assert.Equal(VtableUnknown, runtime.InterfaceEntryOffset(ScriptRuntimeFixture.ClassImplementer, ScriptRuntimeFixture.MethodAct).Error);
+        Assert.Equal(DetectedVtableStart + 4 * 16, runtime.InterfaceEntryOffset(ScriptRuntimeFixture.ClassImplementer, ScriptRuntimeFixture.MethodAct).Value);
+    }
+
+    [Fact]
+    public void InterfaceEntryOffsetFailsWhenTheVtableCannotBeDetected()
+    {
+        var fixture = Fixture();
+        fixture.ReplaceVirtualCode(ArmWords.Ret);
+        Assert.Equal(VtableUnknown, fixture.Runtime().InterfaceEntryOffset(ScriptRuntimeFixture.ClassImplementer, ScriptRuntimeFixture.MethodAct).Error);
     }
 
     [Fact]

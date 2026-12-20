@@ -8,6 +8,7 @@ internal sealed class ScriptRuntimeFixture
 {
     public const ulong ExportCode = 0x1200;
     public const ulong HelperCode = 0x1300;
+    public const ulong VirtualCode = 0x1400;
     public const ulong Slots = 0x4000;
     public const ulong TypesTable = 0x5000;
     public const ulong FieldOffsetsTable = 0x5800;
@@ -44,6 +45,13 @@ internal sealed class ScriptRuntimeFixture
         Put32(ExportCode, 0xF9404C00u);
         Put32(ExportCode + 4, 0xD65F03C0u);
         Put32(HelperCode, 0xD65F03C0u);
+        ReplaceVirtualCode(
+            ArmWords.AddLsl4(8, 8, 9),
+            ArmWords.AddImm(8, 8, 0x138),
+            ArmWords.Branch(VirtualCode + 8, VirtualCode + 0x14),
+            ArmWords.Ret,
+            ArmWords.Ret,
+            ArmWords.LdrX(20, 8, 8));
         AddBlock(Et.Class, 0);
         AddBlock(Et.Class, 1);
         AddBlock(Et.I4, 0);
@@ -188,6 +196,11 @@ internal sealed class ScriptRuntimeFixture
 
     public void Put64(ulong address, ulong value) => BitConverter.TryWriteBytes(_raw.AsSpan((int)address, 8), value);
 
+    public void ReplaceVirtualCode(params uint[] words)
+    {
+        for (int i = 0; i < words.Length; i++) Put32(VirtualCode + (ulong)i * 4, words[i]);
+    }
+
     public void ReplaceExportCode(params uint[] words)
     {
         for (int i = 0; i < words.Length; i++) Put32(ExportCode + (ulong)i * 4, words[i]);
@@ -234,6 +247,7 @@ internal sealed class ScriptRuntimeFixture
     {
         Export("il2cpp_class_get_static_field_data", ExportCode, 8);
         Export("il2cpp_object_new", HelperCode, 4);
+        Export("il2cpp_object_get_virtual_method", VirtualCode, 4);
         Export("il2cpp_value_box", Slots, 8);
     }
 }

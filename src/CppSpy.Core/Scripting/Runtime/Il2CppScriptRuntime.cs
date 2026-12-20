@@ -7,6 +7,7 @@ namespace CppSpy.Core.Scripting.Runtime;
 public sealed class Il2CppScriptRuntime : IScriptRuntime
 {
     private const uint NoSlot = 0xFFFF;
+    private const int VtableEntrySize = 16;
     private const ushort LiteralFieldAttribute = 0x0040;
     private const string VtableUnknown = "vtable offset is not detected for this build";
     private const string StaticFieldDataExport = "il2cpp_class_get_static_field_data";
@@ -34,6 +35,7 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
     private readonly Lazy<int[]> _fieldOwners;
     private readonly Lazy<Dictionary<string, Symbol>> _exports;
     private readonly Lazy<Result<int>> _staticFields;
+    private readonly Lazy<int?> _vtableStart;
     private readonly Lazy<Dictionary<string, int>> _literalIndices;
 
     public Il2CppScriptRuntime(Il2CppProgram program, BinaryImage image)
@@ -47,6 +49,7 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
         _fieldOwners = new(BuildFieldOwners);
         _exports = new(BuildExports);
         _staticFields = new(DetectStaticFields);
+        _vtableStart = new(() => ClassLayoutProbe.VtableStart(image));
         _literalIndices = new(BuildLiteralIndices);
     }
 
@@ -108,7 +111,9 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
         var method = Program.Methods[methodIndex];
         if (Program.Types[method.TypeIndex].IsInterface) return Result<int>.Fail("interface method needs an interface entry");
         if (method.Def.Slot == NoSlot) return Result<int>.Fail("method has no vtable slot");
-        return Result<int>.Fail(VtableUnknown);
+        return _vtableStart.Value is { } vtableStart
+            ? Result<int>.Ok(vtableStart + method.Def.Slot * VtableEntrySize)
+            : Result<int>.Fail(VtableUnknown);
     }
 
     public Result<int> InterfaceEntryOffset(int implementingTypeIndex, int methodIndex)
@@ -125,7 +130,9 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
             if (pairIndex < 0 || pairIndex >= Program.Meta.InterfaceOffsets.Length) break;
             var pair = Program.Meta.InterfaceOffsets[pairIndex];
             if (Program.TypeTable.Get(pair.TypeIndex).TypeDef != method.TypeIndex) continue;
-            return Result<int>.Fail(VtableUnknown);
+            return _vtableStart.Value is { } vtableStart
+                ? Result<int>.Ok(vtableStart + (pair.Offset + method.Def.Slot) * VtableEntrySize)
+                : Result<int>.Fail(VtableUnknown);
         }
         return Result<int>.Fail("type does not implement the interface");
     }
