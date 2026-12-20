@@ -9,6 +9,7 @@
 - In coroutine `MoveNext` methods, the resume path and the first-run path are joined into one `if`/`else if` chain. Before, the resume path jumped into the middle of the first-run block with `goto`.
 - A catch handler that IL2CPP checks against one exception type is written as `catch (Exception exception)` with that type, and a handler for `System.Object` is written as a bare `catch`. Before, it was written as nested runtime code with `__cxa_begin_catch`, `il2cpp_class_is_assignable_from` and a rethrow path.
 - When a typed catch handler covers code that does not all start in one place, such as an async state machine, the `try` block starts at the nearest common entry if the extra code cannot throw. Before, the code was split into many small `try` blocks that jumped to the first handler with `goto`.
+- Code after a `try`/`catch` whose both parts end in `return` or `throw` is no longer repeated after it.
 
 ## 1.5.0 - 2026-12-20
 
