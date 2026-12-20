@@ -92,8 +92,17 @@ public sealed class Il2CppModel
     private readonly ConcurrentDictionary<int, TypeLayout> _layouts = new();
     private readonly ConcurrentDictionary<int, MethodSig> _sigs = new();
     private readonly ConcurrentDictionary<int, int[]> _ancestors = new();
+    private readonly ConcurrentDictionary<int, bool> _extensionMethods = new();
+    private readonly Lazy<CustomAttributeAnalyzer> _attributes;
 
-    public Il2CppModel(Il2CppProgram program) { P = program; }
+    public Il2CppModel(Il2CppProgram program)
+    {
+        P = program;
+        _attributes = new Lazy<CustomAttributeAnalyzer>(() => new CustomAttributeAnalyzer(program, new Constants(program)));
+    }
+
+    public bool IsExtensionMethod(int methodIndex) => _extensionMethods.GetOrAdd(methodIndex, index =>
+        ExtensionMethods.HasAttribute(_attributes.Value.Describe(P.Methods[index].Def.Token, P.Types[P.Methods[index].TypeIndex].ImageIndex)));
 
     private CsType? _stringCs;
 
