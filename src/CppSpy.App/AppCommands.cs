@@ -89,6 +89,9 @@ public static class AppCommands
     public static readonly RoutedUICommand CheckHooks = Make("Check Hook File...", nameof(CheckHooks));
     public static readonly RoutedUICommand ExportHookedFiles = Make("Export Hooked Game Files...", nameof(ExportHookedFiles));
     public static readonly RoutedUICommand ExportFridaScript = Make("Export Frida Script...", nameof(ExportFridaScript));
+    public static readonly RoutedUICommand HookCSharp = Make("Hook with C#...", nameof(HookCSharp));
+    public static readonly RoutedUICommand NewScript = Make("New Script...", nameof(NewScript));
+    public static readonly RoutedUICommand SaveToApk = Make("Save to APK...", nameof(SaveToApk));
 
     public static readonly RoutedUICommand CheckForUpdates = Make("Check for updates", nameof(CheckForUpdates));
     public static readonly RoutedUICommand RemoveOldCopies = Make("Remove Older Copies of CPPSpy...", nameof(RemoveOldCopies));
