@@ -992,6 +992,9 @@ public sealed partial class BodyEmitter
                     break;
                 }
             case BoolNot boolNot: _sb.Write("!"); WriteExpr(Boolify(boolNot.A), PrecUnary); break;
+            case Select coalesce when !_cpp && NullCoalesce.TryMatch(coalesce, out var coalesced, out var fallback) && TypeOf(coalesced).Kind == CsKind.Ref:
+                WriteNullCoalesce(coalesced, fallback);
+                break;
             case Select select: WriteExpr(Boolify(select.Cond), PrecTernary + 1); _sb.Write(" ? "); WriteExpr(select.IfTrue, PrecTernary + 1); _sb.Write(" : "); WriteExpr(select.IfFalse, PrecTernary); break;
             case FieldAccess fieldAccess: WriteFieldAccess(fieldAccess); break;
             case StaticFieldAccess staticField:
