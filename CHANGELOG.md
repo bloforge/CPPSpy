@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The decompiler reads where the vtable starts inside a class from each build's `il2cpp_object_get_virtual_method` code. Before, it always used 0x138, so in builds such as Monkey Rot (0x130) virtual calls were matched to the wrong slot.
+
 ## 1.6.0 - 2026-12-20
 
 - Functions inside `libil2cpp.so` that are called through a PLT stub, such as `__cxa_begin_catch`, `__cxa_throw` and the `SystemNative_*` functions, are shown by name. Before, those calls showed as `unnamed_function_XXXXXXXX(...)`.
