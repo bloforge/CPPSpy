@@ -1,11 +1,11 @@
 # Announcements
 
-## 2026-12-18
+## 2026-12-20
 
-CPPSpy 1.4.0 is out: https://github.com/bloforge/CPPSpy/releases/tag/v1.4.0
-Cleaner scripts: no more this., op_Implicit, base(), junk attributes, and delegates read as +=.
-Load Hooks from Older Build carries your hooks into a game update, even after renames.
-New hooks: multiply a return value, or set an argument.
-Find Uses of Value finds code that uses a number, float or string.
-Notes on types and methods, smarter Ctrl+P search, and Suggest Field Names.
-Compare Unity assets between builds, and XOR-encrypted metadata now opens.
+CPPSpy 1.5.0 is out: https://github.com/bloforge/CPPSpy/releases/tag/v1.5.0
+Decompiled scripts read much closer to the original source code.
+a || b || c conditions instead of goto chains, and more foreach loops.
+Better local names: list, transform, out hitInfo instead of list_1, item and op_Multiply.
+Source-style calls: a[i] = v, casts, extension methods, no needless <T>.
+Shorter code: "a" + b, x++, x += n, x ?? y, ternaries and new X(...).
+Cleaner values: flag enums as A | B, float.MaxValue, int loop counters.
