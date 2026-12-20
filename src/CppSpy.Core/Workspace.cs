@@ -3,6 +3,9 @@ using CppSpy.Core.Analysis;
 using CppSpy.Core.Il2Cpp;
 using CppSpy.Core.Scripting;
 using CppSpy.Core.Scripting.Apk;
+using CppSpy.Core.Scripting.Binding;
+using CppSpy.Core.Scripting.Patching;
+using CppSpy.Core.Scripting.Syntax;
 
 namespace CppSpy.Core;
 
@@ -597,7 +600,7 @@ public sealed class Workspace : IDisposable
     {
         if (Image.ReadAt(method, HookCave.EntrySize) is not { Length: HookCave.EntrySize } original) return Result<HookRecord>.Fail($"0x{method:X} is not mapped in the file");
         var customs = CustomHooks();
-        int slot = Enumerable.Range(0, customs.Count + 1).First(index => customs.All(h => h.Slot != index));
+        int slot = HookCave.FreeSlot(customs.Select(h => (h.Slot, 1)).Concat(Scripts().Select(script => (script.Slot, ScriptBlock.Slots))), 1);
         var hook = new CustomHook(slot, method, name, text, original.ToArray(), replace);
         var built = HookCave.Build(Image, hook);
         if (!built.IsOk) return Result<HookRecord>.Fail(built.Error!);
@@ -606,6 +609,84 @@ public sealed class Workspace : IDisposable
         customs.Add(hook);
         SaveCustomHooks(customs);
         return applied;
+    }
+
+    private const string MetaScripts = "scripts";
+
+    public List<ScriptRecord> Scripts()
+    {
+        var json = Project.GetMeta(MetaScripts);
+        if (string.IsNullOrEmpty(json)) return new();
+        try { return System.Text.Json.JsonSerializer.Deserialize<List<ScriptRecord>>(json) ?? new(); }
+        catch (System.Text.Json.JsonException) { return new(); }
+    }
+
+    private void SaveScripts(List<ScriptRecord> scripts) => Project.SetMeta(MetaScripts, System.Text.Json.JsonSerializer.Serialize(scripts));
+
+    private sealed record ScriptPlan(CompiledScript Script, ulong Method, HookMode Mode);
+
+    public Result<string> CheckScript(ulong target, string source)
+    {
+        var plan = PlanScript(target, source);
+        if (!plan.IsOk) return Result<string>.Fail(plan.Error!);
+        if (Image.ReadAt(target, HookCave.EntrySize) is not { Length: HookCave.EntrySize } original) return Result<string>.Fail($"0x{target:X} is not mapped in the file");
+        var built = BuildScriptBlock(0, plan.Value!, original.ToArray());
+        return built.IsOk ? Result<string>.Ok("ready to hook") : Result<string>.Fail(built.Error!);
+    }
+
+    public Result<HookRecord> ApplyScript(string name, string key, ulong target, string source)
+    {
+        var plan = PlanScript(target, source);
+        if (!plan.IsOk) return Result<HookRecord>.Fail(plan.Error!);
+        foreach (var existing in Hooks().Where(hook => hook.Kind == HookKind.CSharp && hook.Target == target)) RemoveHook(existing.Id);
+        if (Image.ReadAt(target, HookCave.EntrySize) is not { Length: HookCave.EntrySize } original) return Result<HookRecord>.Fail($"0x{target:X} is not mapped in the file");
+        int slot = HookCave.FreeSlot(CustomHooks().Select(h => (h.Slot, 1)).Concat(Scripts().Select(script => (script.Slot, ScriptBlock.Slots))), 1);
+        var built = BuildScriptBlock(slot, plan.Value!, original.ToArray());
+        if (!built.IsOk) return Result<HookRecord>.Fail(built.Error!);
+        string detail = $"{plan.Value!.Mode.ToString().ToLowerInvariant()}, {plan.Value.Script.Methods.Count} method(s)";
+        var applied = ApplyHook(HookKind.CSharp, name, detail, target, new[] { (target, built.Value!.Entry) }, key, source);
+        if (!applied.IsOk) return applied;
+        var scripts = Scripts();
+        scripts.Add(new ScriptRecord(applied.Value!.Id, slot, target, name, source, plan.Value.Mode, original.ToArray()));
+        SaveScripts(scripts);
+        return applied;
+    }
+
+    private Result<ScriptPlan> PlanScript(ulong target, string source)
+    {
+        if (Il2Cpp is not { } program) return Result<ScriptPlan>.Fail("no il2cpp metadata loaded");
+        var compiled = ScriptCompiler.Compile(program, Image, source);
+        if (!compiled.IsOk) return Result<ScriptPlan>.Fail(compiled.Error!);
+        var script = compiled.Value!;
+        if (script.Diagnostics.FirstOrDefault(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error) is { } error) return Result<ScriptPlan>.Fail(error.Message);
+        var choice = ScriptHookTarget.Find(script);
+        if (!choice.IsOk) return Result<ScriptPlan>.Fail(choice.Error!);
+        var method = program.Methods[choice.Value!.MethodIndex];
+        if (method.Address != target) return Result<ScriptPlan>.Fail($"the script changes {method.Name}, not the method chosen");
+        if (Image.FunctionAt(target) is { } function && function.Addr == target && function.Size > 0 && function.Size < (ulong)HookCave.EntrySize)
+            return Result<ScriptPlan>.Fail($"{method.Name} is too short for a hook ({HookCave.EntrySize} bytes needed)");
+        return Result<ScriptPlan>.Ok(new ScriptPlan(script, target, choice.Value!.Mode));
+    }
+
+    private Result<ScriptBuild> BuildScriptBlock(int slot, ScriptPlan plan, byte[] original)
+    {
+        var codes = plan.Script.Methods.Select(method => new ScriptCode(method.Words, method.Fixups)).ToList();
+        return ScriptBlock.Build(Image, slot, plan.Method, original, codes, plan.Script.Modes);
+    }
+
+    private Result<List<(int Slot, byte[] Code)>> ScriptBlocks(HashSet<ulong> off)
+    {
+        var blocks = new List<(int Slot, byte[] Code)>();
+        foreach (var script in Scripts())
+        {
+            if (off.Contains(script.Method)) continue;
+            var plan = PlanScript(script.Method, script.Source);
+            if (!plan.IsOk) return Result<List<(int Slot, byte[] Code)>>.Fail($"{script.Name}: {plan.Error}");
+            var built = BuildScriptBlock(script.Slot, plan.Value!, script.Original);
+            if (!built.IsOk) return Result<List<(int Slot, byte[] Code)>>.Fail($"{script.Name}: {built.Error}");
+            blocks.Add((script.Slot, built.Value!.Block));
+        }
+        return Result<List<(int Slot, byte[] Code)>>.Ok(blocks);
     }
 
     public Result<HookRecord> ReplaceLiteral(int index, string text)
@@ -634,6 +715,7 @@ public sealed class Workspace : IDisposable
         if (hooks.FirstOrDefault(hook => hook.Id == id) is not { } hook) return Result<bool>.Fail("that hook is already removed");
         if (hook.Kind == HookKind.Literal) SetLiteral((int)hook.Target, null);
         if (hook.Kind.UsesCave()) SaveCustomHooks(CustomHooks().Where(custom => custom.Method != hook.Target).ToList());
+        if (hook.Kind == HookKind.CSharp) SaveScripts(Scripts().Where(script => script.HookId != hook.Id).ToList());
         foreach (long offset in hook.Offsets) RevertAt(offset);
         if (hook.Offsets.Length > 0) RefreshXRefs();
         hooks.Remove(hook);
@@ -685,7 +767,9 @@ public sealed class Workspace : IDisposable
     private Result<byte[]> PatchedLibrary()
     {
         var off = Hooks().Where(hook => hook.Kind.UsesCave() && hook.Disabled).Select(hook => hook.Target).ToHashSet();
-        return HookCave.Extend(Image, Image.Raw, CustomHooks().Where(custom => !off.Contains(custom.Method)).ToList());
+        var blocks = ScriptBlocks(off);
+        if (!blocks.IsOk) return Result<byte[]>.Fail(blocks.Error!);
+        return HookCave.Extend(Image, Image.Raw, CustomHooks().Where(custom => !off.Contains(custom.Method)).ToList(), blocks.Value!);
     }
 
     public Result<ApkChanges> BuildApkChanges()
@@ -801,6 +885,7 @@ public sealed class Workspace : IDisposable
         }
         foreach (int index in LiteralEdits().Keys) SetLiteral(index, null);
         SaveCustomHooks(new());
+        SaveScripts(new());
         SaveHooks(new());
         Image.XRefs = XRefBuilder.Refresh(Image);
     }
