@@ -12,4 +12,7 @@ public sealed record MethodSymbol(
     CsType ReturnType,
     IReadOnlyList<CsType> ParameterTypes,
     IReadOnlyList<bool> ParameterByRef,
-    GenericMethodInfo? GenericInstance);
+    GenericMethodInfo? GenericInstance)
+{
+    public string? ScriptType { get; init; }
+}
