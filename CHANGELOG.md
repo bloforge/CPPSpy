@@ -6,6 +6,7 @@
 - New C# scripting core: a parser for the C# subset used by scripts, with syntax errors reported by line and column.
 - C# scripts are checked against the game's IL2CPP classes, methods, fields and properties, with overload resolution, conversions and clear errors for unsupported code.
 - C# method bodies compile to ARM64 that follows IL2CPP's calling convention: calls (static, instance, virtual and interface), fields, arrays, loops, casts, boxing and string literals. `try`/`catch`, struct values and string concatenation are refused with a message for now.
+- Script addresses (methods, types, string literals, field offsets, static fields and runtime helpers) are read from each build's metadata and exports, never from fixed addresses.
 
 ## 1.6.0 - 2026-12-20
 
