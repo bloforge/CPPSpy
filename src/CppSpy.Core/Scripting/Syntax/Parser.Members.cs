@@ -5,7 +5,14 @@ internal sealed partial class Parser
     private void ParseMember(string className, List<MemberDeclaration> members)
     {
         int start = _current.Start;
-        SkipAttributeLists();
+        List<string> attributes = ParseAttributeNames();
+        int first = members.Count;
+        ParseMemberBody(start, className, members);
+        for (int i = first; i < members.Count; i++) members[i] = members[i] with { Attributes = attributes };
+    }
+
+    private void ParseMemberBody(int start, string className, List<MemberDeclaration> members)
+    {
         if (Accept(";")) return;
         List<string> modifiers = ParseModifiers();
         if (IsTypeKeyword())
@@ -13,9 +20,14 @@ internal sealed partial class Parser
             members.Add(ParseTypeDeclaration(start, modifiers));
             return;
         }
-        if (Is("event") || Is("~") || Is("operator") || ((Is("implicit") || Is("explicit")) && PeekIs("operator")))
+        if (Is("event"))
         {
-            NotSupported(Is("event") ? "events" : "operators and finalizers");
+            members.Add(ParseEvent(start, modifiers));
+            return;
+        }
+        if (Is("~") || Is("operator") || ((Is("implicit") || Is("explicit")) && PeekIs("operator")))
+        {
+            NotSupported("operators and finalizers");
             SkipMember();
             return;
         }
@@ -24,17 +36,10 @@ internal sealed partial class Parser
             members.Add(ParseConstructor(start, modifiers));
             return;
         }
-        if (Is("this"))
-        {
-            NotSupported("indexers");
-            SkipMember();
-            return;
-        }
         TypeSyntax type = ParseType();
         if (Is("this"))
         {
-            NotSupported("indexers");
-            SkipMember();
+            members.Add(ParseIndexer(start, modifiers, type));
             return;
         }
         int nameStart = _current.Start;
@@ -139,6 +144,12 @@ internal sealed partial class Parser
     private Accessor ParseAccessor()
     {
         int start = _current.Start;
+        List<string> attributes = ParseAttributeNames();
+        return ParseAccessorBody(start) with { Attributes = attributes };
+    }
+
+    private Accessor ParseAccessorBody(int start)
+    {
         List<string> modifiers = ParseModifiers();
         if (!IsContextual("get") && !IsContextual("set") && !IsContextual("init"))
         {
@@ -195,5 +206,76 @@ internal sealed partial class Parser
             ? new ExpressionStatement(expression.Span, expression)
             : new ReturnStatement(expression.Span, expression);
         return new Block(expression.Span, [statement]);
+    }
+
+    private List<string> ParseAttributeNames()
+    {
+        var names = new List<string>();
+        while (Is("["))
+        {
+            Advance();
+            while (!AtEnd && !Is("]"))
+            {
+                if ((IsIdentifier || _current.Kind == TokenKind.Keyword) && PeekIs(":"))
+                {
+                    Advance();
+                    Advance();
+                }
+                names.Add(ParseQualifiedName());
+                if (Is("(")) SkipBalanced("(", ")");
+                if (!Accept(",")) break;
+            }
+            Expect("]");
+        }
+        return names;
+    }
+
+    private EventDeclaration ParseEvent(int start, IReadOnlyList<string> modifiers)
+    {
+        Advance();
+        TypeSyntax type = ParseType();
+        string name = ExpectIdentifier();
+        if (Is("{"))
+        {
+            NotSupported("event accessors");
+            SkipMember();
+        }
+        else
+        {
+            Expect(";");
+        }
+        return new EventDeclaration(SpanFrom(start), modifiers, type, name);
+    }
+
+    private IndexerDeclaration ParseIndexer(int start, IReadOnlyList<string> modifiers, TypeSyntax type)
+    {
+        Advance();
+        var parameters = new List<Parameter>();
+        if (Expect("["))
+        {
+            while (!AtEnd && !Is("]"))
+            {
+                parameters.Add(ParseParameter());
+                if (!Accept(",")) break;
+            }
+            Expect("]");
+        }
+        var accessors = new List<Accessor>();
+        if (Is("=>"))
+        {
+            Block body = ParseExpressionBody(false);
+            accessors.Add(new Accessor(body.Span, "get", [], body));
+        }
+        else if (Expect("{"))
+        {
+            while (!AtEnd && !Is("}"))
+            {
+                int before = _current.Start;
+                accessors.Add(ParseAccessor());
+                if (_current.Start == before) Advance();
+            }
+            Expect("}");
+        }
+        return new IndexerDeclaration(SpanFrom(start), modifiers, type, parameters, accessors);
     }
 }

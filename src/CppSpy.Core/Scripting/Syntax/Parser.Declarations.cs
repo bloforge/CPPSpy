@@ -26,7 +26,7 @@ internal sealed partial class Parser
     private void ParseTopLevelType(List<TypeDeclaration> types)
     {
         int start = _current.Start;
-        SkipAttributeLists();
+        List<string> attributes = ParseAttributeNames();
         List<string> modifiers = ParseModifiers();
         if (!IsTypeKeyword())
         {
@@ -34,7 +34,7 @@ internal sealed partial class Parser
             SkipMember();
             return;
         }
-        types.Add(ParseTypeDeclaration(start, modifiers));
+        types.Add(ParseTypeDeclaration(start, modifiers) with { Attributes = attributes });
     }
 
     private UsingDirective ParseUsing()

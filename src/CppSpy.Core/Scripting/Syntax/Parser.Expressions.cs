@@ -280,6 +280,10 @@ internal sealed partial class Parser
                 return new BaseExpression(SpanFrom(start));
             case "new":
                 return ParseNew(start);
+            case "throw":
+                Advance();
+                Expression thrown = ParseExpression();
+                return new ThrowExpression(SpanFrom(start), thrown);
             case "typeof":
                 Advance();
                 Expect("(");

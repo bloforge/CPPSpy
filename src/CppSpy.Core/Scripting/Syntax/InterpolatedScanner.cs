@@ -46,7 +46,6 @@ internal static class InterpolatedScanner
                 i += 2;
                 continue;
             }
-            if (c == '}') return -1;
             if (c != '{')
             {
                 i++;
