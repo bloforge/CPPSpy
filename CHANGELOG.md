@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The decompiler reads where the vtable starts inside a class from each build's `il2cpp_object_get_virtual_method` code. Before, it always used 0x138, so in builds such as Monkey Rot (0x130) virtual calls were matched to the wrong slot.
+- New C# scripting core: a parser for the C# subset used by scripts, with syntax errors reported by line and column.
 
 ## 1.6.0 - 2026-12-20
 
