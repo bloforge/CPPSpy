@@ -37,6 +37,7 @@ public sealed class DecompilerEnvironment
         Image = program.Image;
         Model = new Il2CppModel(program);
         Roles = new RuntimeRoles(Image);
+        Class = ClassLayoutProbe.Detect(Image);
         NoReturn = new NoReturnOracle(Image, Roles);
         foreach (var genericMethod in program.GenericMethods) GenericBySpec[genericMethod.SpecIndex] = genericMethod;
         foreach (var (addr, kind, index) in program.UsageSlots()) Slots[addr] = (kind, index);
