@@ -277,7 +277,7 @@ public sealed partial class BodyEmitter
                 CsKind.Int => "num",
                 CsKind.Float or CsKind.Double => "num",
                 CsKind.Ref when csType.Name == "string" => "text",
-                CsKind.Ref or CsKind.Struct => csType.Ref is { TypeDef: >= 0 } typeRef ? LowerFirst(TypeTable.StripArity(_p.Names.Type(typeRef.TypeDef))) : "obj",
+                CsKind.Ref or CsKind.Struct => csType.Ref is { TypeDef: >= 0 } typeRef ? FieldNameSuggester.CamelCase(_p.Names.Type(typeRef.TypeDef)) ?? "obj" : "obj",
                 _ => variable.Class == RegClass.Float ? "num" : "val",
             };
         }
@@ -304,7 +304,7 @@ public sealed partial class BodyEmitter
     private string? TypeHint(int typeIndex)
     {
         var typeRef = _p.TypeTable.Get(typeIndex);
-        return typeRef.TypeDef >= 0 ? LowerFirst(_p.Names.Type(typeRef.TypeDef)) : null;
+        return typeRef.TypeDef >= 0 ? FieldNameSuggester.CamelCase(_p.Names.Type(typeRef.TypeDef)) : null;
     }
 
     private static string Tidy(string name)
