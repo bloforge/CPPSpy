@@ -36,7 +36,7 @@ internal static class FinallyPads
         return true;
     }
 
-    private static HashSet<Block> NormalWorld(IrFunction function)
+    internal static HashSet<Block> NormalWorld(IrFunction function)
     {
         var seen = new HashSet<Block>();
         var stack = new Stack<Block>();
@@ -95,7 +95,7 @@ internal static class FinallyPads
         return new Pad(entry, trampolines, body, test, region, slots);
     }
 
-    private static Block? CaughtTarget(CondJump jump, Var? selector)
+    internal static Block? CaughtTarget(CondJump jump, Var? selector)
     {
         if (jump.Cond is not Cmp { Cc: Cc.Eq or Cc.Ne, B: Const { Value: 1 } } compare || !IsSelector(compare.A, selector)) return null;
         return compare.Cc == Cc.Eq ? jump.IfTrue : jump.IfFalse;
@@ -169,7 +169,7 @@ internal static class FinallyPads
         return compare.Cc == Cc.Eq ? jump.IfFalse : jump.IfTrue;
     }
 
-    private static bool IsNoise(List<Block> seeds, HashSet<Block> normal, List<Block> region, Block entry, Block caught, HashSet<CallExpr> copies)
+    internal static bool IsNoise(List<Block> seeds, HashSet<Block> normal, List<Block> region, Block entry, Block caught, HashSet<CallExpr> copies)
     {
         var seen = new HashSet<Block>();
         var stack = new Stack<Block>(seeds);
@@ -256,7 +256,7 @@ internal static class FinallyPads
         return !used.Overlaps(defined);
     }
 
-    private static HashSet<Var> UsedIn(IrFunction function, List<Block> blocks)
+    internal static HashSet<Var> UsedIn(IrFunction function, List<Block> blocks)
     {
         var used = new HashSet<Var>();
         foreach (var block in blocks)
@@ -347,7 +347,7 @@ internal static class FinallyPads
         _ => node,
     };
 
-    private static void RemoveDeadAssigns(IrFunction function, HashSet<Var> candidates)
+    internal static void RemoveDeadAssigns(IrFunction function, HashSet<Var> candidates)
     {
         for (bool changed = true; changed;)
         {
