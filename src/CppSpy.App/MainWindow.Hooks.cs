@@ -191,6 +191,9 @@ public partial class MainWindow
             case HookKind.Literal:
                 _ = GoToStringUseAsync((int)hook.Target);
                 break;
+            case HookKind.CSharp:
+                OpenCSharpHook(hook);
+                break;
         }
     }
 

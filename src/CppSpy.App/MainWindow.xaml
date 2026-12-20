@@ -139,11 +139,13 @@
                 <MenuItem Header="Ho_oks">
                     <MenuItem Command="{x:Static local:AppCommands.ShowHooks}"/>
                     <MenuItem Command="{x:Static local:AppCommands.HookByName}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.NewScript}"/>
                     <Separator/>
                     <MenuItem Header="_Hook Selected Item">
                         <MenuItem Command="{x:Static local:AppCommands.HookReturn}"/>
                         <MenuItem Command="{x:Static local:AppCommands.HookCustom}"/>
                         <MenuItem Command="{x:Static local:AppCommands.HookEdit}"/>
+                        <MenuItem Command="{x:Static local:AppCommands.HookCSharp}"/>
                         <MenuItem Command="{x:Static local:AppCommands.HookBlockCalls}"/>
                         <Separator/>
                         <MenuItem Command="{x:Static local:AppCommands.HookLock}"/>
@@ -163,6 +165,7 @@
                     <Separator/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportHookedFiles}"/>
                     <MenuItem Command="{x:Static local:AppCommands.ExportFridaScript}"/>
+                    <MenuItem Command="{x:Static local:AppCommands.SaveToApk}"/>
                 </MenuItem>
                 <MenuItem Header="E_xport">
                     <MenuItem Command="{x:Static local:AppCommands.ExportAllScripts}"/>

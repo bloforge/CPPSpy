@@ -34,6 +34,9 @@ public partial class ExplorerTree : UserControl
     public event Action<ExplorerNode>? ToggleHookRequested;
     public event Action<ExplorerNode>? RevertPatchRequested;
     public event Action<ExplorerNode>? NoteRequested;
+    public event Action<ExplorerNode>? CSharpHookRequested;
+    public event Action<ExplorerNode>? ScriptEditRequested;
+    public event Action<ExplorerNode>? ScriptDeleteRequested;
 
     public string EmptyMessage { get; set; } = "nothing to show";
 
@@ -165,6 +168,7 @@ public partial class ExplorerTree : UserControl
         NoteItem.Visibility = tag is TypeTag or ScriptTag or MethodTag or FieldTag or PropertyTag ? Visibility.Visible : Visibility.Collapsed;
         HookItem.Visibility = managedMethod || tag is PropertyTag or FieldTag or ScriptTag or TypeTag or LiteralTag ? Visibility.Visible : Visibility.Collapsed;
         HookReturnItem.Visibility = managedMethod ? Visibility.Visible : Visibility.Collapsed;
+        HookCSharpItem.Visibility = HookReturnItem.Visibility;
         HookCustomItem.Visibility = HookReturnItem.Visibility;
         HookScaleItem.Visibility = HookReturnItem.Visibility;
         HookArgumentItem.Visibility = HookReturnItem.Visibility;
@@ -178,12 +182,29 @@ public partial class ExplorerTree : UserControl
         ToggleHookItem.Visibility = RemoveHookItem.Visibility;
         ToggleHookItem.Header = tag is HookTag { Disabled: true } ? "Turn hook on" : "Turn hook off";
         RevertPatchItem.Visibility = tag is Patch ? Visibility.Visible : Visibility.Collapsed;
+        EditScriptItem.Visibility = tag is TypeTag or ScriptTag ? Visibility.Visible : Visibility.Collapsed;
+        DeleteScriptItem.Visibility = EditScriptItem.Visibility;
     }
 
     private void OnMenuHook(object sender, RoutedEventArgs e)
     {
         if (_menuNode is { Model: { Tag: not null } model } && sender is MenuItem { Tag: string name } && Enum.TryParse<HookAction>(name, out var action))
             HookRequested?.Invoke(model, action);
+    }
+
+    private void OnMenuHookCSharp(object sender, RoutedEventArgs e)
+    {
+        if (_menuNode is { Model: { Tag: not null } model }) CSharpHookRequested?.Invoke(model);
+    }
+
+    private void OnMenuEditScript(object sender, RoutedEventArgs e)
+    {
+        if (_menuNode is { Model: { Tag: TypeTag or ScriptTag } model }) ScriptEditRequested?.Invoke(model);
+    }
+
+    private void OnMenuDeleteScript(object sender, RoutedEventArgs e)
+    {
+        if (_menuNode is { Model: { Tag: TypeTag or ScriptTag } model }) ScriptDeleteRequested?.Invoke(model);
     }
 
     private void OnMenuToggleHook(object sender, RoutedEventArgs e)

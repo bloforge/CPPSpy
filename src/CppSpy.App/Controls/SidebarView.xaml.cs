@@ -37,6 +37,9 @@ public partial class SidebarView : UserControl
             tree.ToggleHookRequested += node => ToggleHookRequested?.Invoke(node);
             tree.RevertPatchRequested += node => RevertPatchRequested?.Invoke(node);
             tree.NoteRequested += node => NoteRequested?.Invoke(node);
+            tree.CSharpHookRequested += node => CSharpHookRequested?.Invoke(node);
+            tree.ScriptEditRequested += node => ScriptEditRequested?.Invoke(node);
+            tree.ScriptDeleteRequested += node => ScriptDeleteRequested?.Invoke(node);
         }
         TypesTree.EmptyMessage = "No managed types.\nLoad a global-metadata.dat\n(File > Load global-metadata.dat).";
         ScriptsTree.EmptyMessage = "No scripts.\nLoad a global-metadata.dat\nto list the game's scripts.";
@@ -59,6 +62,9 @@ public partial class SidebarView : UserControl
     public event Action<ExplorerNode>? ToggleHookRequested;
     public event Action<ExplorerNode>? RevertPatchRequested;
     public event Action<ExplorerNode>? NoteRequested;
+    public event Action<ExplorerNode>? CSharpHookRequested;
+    public event Action<ExplorerNode>? ScriptEditRequested;
+    public event Action<ExplorerNode>? ScriptDeleteRequested;
 
     public SidebarTab Current { get; private set; } = SidebarTab.Functions;
 

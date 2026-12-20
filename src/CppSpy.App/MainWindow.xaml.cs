@@ -84,6 +84,9 @@ public partial class MainWindow : Window
         Sidebar.ToggleHookRequested += ToggleHook;
         Sidebar.RevertPatchRequested += RevertSelectedPatch;
         Sidebar.NoteRequested += EditNote;
+        Sidebar.CSharpHookRequested += HookCSharpNode;
+        Sidebar.ScriptEditRequested += EditScriptNode;
+        Sidebar.ScriptDeleteRequested += DeleteScriptNode;
         XRefs.Navigate += addr => NavigateTo(addr);
         Welcome.OpenRequested += async () => await OpenBinaryDialogAsync();
         Welcome.OpenProjectRequested += async () => await OpenProjectDialogAsync();
@@ -215,6 +218,9 @@ public partial class MainWindow : Window
         Bind(AppCommands.HookCallbacks, () => HookSelected(HookAction.Callbacks), () => CanHookSelected(HookAction.Callbacks) && _ws?.Image.IsArm64 == true);
         Bind(AppCommands.RemoveSelectedHook, RemoveSelectedHook, CanRemoveSelectedHook);
         Bind(AppCommands.HookByName, () => _ = HookMethodsByNameAsync(), () => _ws?.Il2Cpp is not null && _ws?.Image.IsArm64 == true);
+        Bind(AppCommands.HookCSharp, HookCSharpSelected, CanHookCSharp);
+        Bind(AppCommands.NewScript, NewScript, () => _ws?.Il2Cpp is not null);
+        Bind(AppCommands.SaveToApk, async () => await SaveToApkAsync(), () => _ws?.ArchivePath is not null && _busyCancel is null);
         Bind(AppCommands.ToggleSelectedHook, () => { if (Sidebar.SelectedNode is { } node) ToggleHook(node); }, CanRemoveSelectedHook);
         Bind(AppCommands.SaveHooks, SaveHooks, () => _ws?.HookCount > 0);
         Bind(AppCommands.LoadHooks, () => _ = LoadHooksAsync(), () => _ws?.Il2Cpp is not null);
