@@ -11,15 +11,17 @@ function Invoke-Step($name, [scriptblock]$command) {
     if ($LASTEXITCODE -ne 0) { throw "$name failed" }
 }
 
+Invoke-Step "dotnet: restore" { dotnet restore CppSpy.sln }
+
 dotnet format --version *> $null
 if ($LASTEXITCODE -eq 0) {
-    Invoke-Step "dotnet: format" { dotnet format CppSpy.sln --verify-no-changes }
+    Invoke-Step "dotnet: format" { dotnet format CppSpy.sln --verify-no-changes --no-restore }
 } else {
     Write-Host ""
     Write-Host "== dotnet: format skipped, dotnet format is not available"
 }
 
-Invoke-Step "dotnet: build" { dotnet build CppSpy.sln -c Release }
+Invoke-Step "dotnet: build" { dotnet build CppSpy.sln -c Release --no-restore }
 
 $tests = Get-ChildItem -Path . -Recurse -Filter "*.csproj" |
     Where-Object { $_.FullName -notmatch "[\\/](obj|bin)[\\/]" } |
