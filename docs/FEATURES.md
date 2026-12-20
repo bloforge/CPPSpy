@@ -56,6 +56,7 @@ A function opens in a tab with a row of view buttons: **C#**, **C++**, **Pseudo 
 - Calls are written with the syntax source code uses: indexers as `a[i]` and `a[i] = value`, conversion operators as casts, extension methods as `value.Method(...)`, and generic methods without type arguments when C# can infer them.
 - Fewer `goto` statements: short blocks that return and short tails shared by two branches are copied into each path, and `while (true)` loops that test at the end test their exit first, so more enumerator loops become `foreach`.
 - Values are written with the types source code most likely used: shift counts without casts, combined flag enum values as `A | B`, `float.MaxValue` and similar names for limits, unsigned logical shifts, and `int` for loop counters bounded by an array length.
+- Locals are named from what they hold: generic types give their plain name (`list`), foreach and array elements take the element class name, `out` and `ref` arguments take the parameter name, and operator method names and `Internal_` prefixes are never used. A local that would hide a property gets a number suffix.
 
 ## Disassembly
 
