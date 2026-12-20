@@ -20,6 +20,17 @@ public static class HookCave
 
     public static ulong SlotAddress(BinaryImage image, int slot) => Base(image) + HeaderReserve + (ulong)slot * SlotSize;
 
+    public static int FreeSlot(IEnumerable<(int Start, int Count)> taken, int count)
+    {
+        int next = 0;
+        foreach (var (start, length) in taken.OrderBy(range => range.Start))
+        {
+            if (next + count <= start) return next;
+            next = Math.Max(next, start + length);
+        }
+        return next;
+    }
+
     public static Result<CustomHookBuild> Build(BinaryImage image, CustomHook hook)
     {
         if (ArchGate.Refusal(image, "custom hooks") is { } refusal) return Result<CustomHookBuild>.Fail(refusal);
@@ -63,9 +74,11 @@ public static class HookCave
         return A64.IsRet(last) || A64.IsBr(last) || A64.IsB(last) || A64.IsBl(last) || A64.IsBlr(last) || isBreak;
     }
 
-    public static Result<byte[]> Extend(BinaryImage image, byte[] raw, IReadOnlyList<CustomHook> hooks)
+    public static Result<byte[]> Extend(BinaryImage image, byte[] raw, IReadOnlyList<CustomHook> hooks) => Extend(image, raw, hooks, Array.Empty<(int Slot, byte[] Code)>());
+
+    public static Result<byte[]> Extend(BinaryImage image, byte[] raw, IReadOnlyList<CustomHook> hooks, IReadOnlyList<(int Slot, byte[] Code)> blocks)
     {
-        if (hooks.Count == 0) return Result<byte[]>.Ok(raw);
+        if (hooks.Count == 0 && blocks.Count == 0) return Result<byte[]>.Ok(raw);
         if (raw.Length < 64) return Result<byte[]>.Fail("file is too small to be an elf library");
         ulong phoff = BinaryPrimitives.ReadUInt64LittleEndian(raw.AsSpan(0x20));
         int phentsize = BinaryPrimitives.ReadUInt16LittleEndian(raw.AsSpan(0x36));
@@ -75,8 +88,9 @@ public static class HookCave
 
         ulong vaddr = Base(image);
         ulong fileOffset = AlignUp((ulong)raw.Length, Align);
-        int maxSlot = hooks.Max(h => h.Slot);
-        ulong size = HeaderReserve + (ulong)(maxSlot + 1) * SlotSize;
+        int units = hooks.Select(h => h.Slot + 1).Append(0).Max();
+        units = blocks.Select(block => block.Slot + (int)((ulong)block.Code.Length / SlotSize)).Append(units).Max();
+        ulong size = HeaderReserve + (ulong)units * SlotSize;
 
         var segment = new byte[size];
         var headers = new List<byte[]>();
@@ -117,6 +131,7 @@ public static class HookCave
             if (!built.IsOk) return Result<byte[]>.Fail($"{hook.Name}: {built.Error}");
             built.Value!.Code.CopyTo(segment, (int)(HeaderReserve + (ulong)hook.Slot * SlotSize));
         }
+        foreach (var (slot, code) in blocks) code.CopyTo(segment, (int)(HeaderReserve + (ulong)slot * SlotSize));
 
         var output = new byte[fileOffset + size];
         raw.CopyTo(output, 0);
@@ -192,7 +207,7 @@ public static class HookCave
         yield return (uint)(value >> 32);
     }
 
-    private static byte[] AbsoluteJump(ulong target, bool link)
+    internal static byte[] AbsoluteJump(ulong target, bool link)
     {
         var words = new List<uint> { 0x58000051, 0xD61F0220, (uint)target, (uint)(target >> 32) };
         if (link) words = new List<uint> { 0x58000071, 0xD63F0220, 0x14000003, (uint)target, (uint)(target >> 32) };
