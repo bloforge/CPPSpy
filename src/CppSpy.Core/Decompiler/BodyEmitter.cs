@@ -161,6 +161,7 @@ public sealed partial class BodyEmitter
     {
         _operatorLookup = InfixPrecedence;
         StripDecls(body);
+        CountedLoops.Fold(body, TypeOf);
         if (!_cpp) DelegateAssignments.Fold(body, DelegateCall);
         if (!_cpp) body = ExpressionIdioms.Run(body, Idioms(body));
         AdoptEnumSourceTypes(body);
@@ -249,6 +250,7 @@ public sealed partial class BodyEmitter
 
     private string SuggestName(Var variable)
     {
+        if (variable.Name == CountedLoops.IndexName) return CountedLoops.IndexName;
         Expr? definition = variable.Def is Assign assign ? assign.Value : null;
         string? hint = definition switch
         {
@@ -322,10 +324,17 @@ public sealed partial class BodyEmitter
         var refs = new Dictionary<Var, List<List<(List<Node> List, int Index)>>>();
         var firstAssign = new Dictionary<Var, (Assign Stmt, List<Node> List, int Index)>();
         var stack = new List<(List<Node> List, int Index)>();
+        var loopOwned = new HashSet<Var>();
+        foreach (var forNode in NodesIn(root).OfType<ForNode>())
+        {
+            if (forNode.Init is not [StmtNode { Stmt: Assign init }] || _declared.Contains(init.Dst) || Occurrences(root, init.Dst) != Occurrences([forNode], init.Dst)) continue;
+            loopOwned.Add(init.Dst);
+            _declaresHere.Add(init);
+        }
 
         void Note(Var trackedVar, bool isDef, Stmt? statement)
         {
-            if (_declared.Contains(trackedVar)) return;
+            if (_declared.Contains(trackedVar) || loopOwned.Contains(trackedVar)) return;
             if (!refs.TryGetValue(trackedVar, out var occurrences)) refs[trackedVar] = occurrences = new();
             occurrences.Add(new List<(List<Node>, int)>(stack));
             if (isDef && statement is Assign assign && !firstAssign.ContainsKey(trackedVar)) firstAssign[trackedVar] = (assign, stack[^1].List, stack[^1].Index);
@@ -387,6 +396,24 @@ public sealed partial class BodyEmitter
         foreach (var group in inserts.GroupBy(i => i.List))
             foreach (var insert in group.OrderByDescending(i => i.Index).ThenBy(i => _names.GetValueOrDefault(i.Var)))
                 group.Key.Insert(insert.Index, new DeclNode(insert.Var));
+    }
+
+    private static int Occurrences(List<Node> nodes, Var variable)
+    {
+        int found = 0;
+        void Visit(Expr expression) => ExprUtil.Visit(expression, node => { if (node is VarRef { Var: var used } && used == variable) found++; });
+        foreach (var node in NodesIn(nodes))
+        {
+            if (node is StmtNode { Stmt: var statement })
+            {
+                foreach (var operand in statement.Operands()) Visit(operand);
+                found += statement.Defs().Count(defined => defined == variable);
+            }
+            foreach (var condition in ConditionsOf(node)) Visit(condition);
+            if (node is ForEachNode forEachNode) { Visit(forEachNode.Collection); if (forEachNode.Item == variable) found++; }
+            if (node is ThrowNode throwNode) Visit(throwNode.Value);
+        }
+        return found;
     }
 
     private void WriteNodes(List<Node> nodes)

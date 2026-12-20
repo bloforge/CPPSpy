@@ -9,6 +9,8 @@
 - A temporary used once in the next statement is folded into it (`if (list.Contains(name))`) when that does not change the order in which calls and reads run.
 - An object created and then filled field by field is shown as an object initializer, nested ones too, and `new bool?(true)` assigned to a nullable member is shown as `true`.
 - Trailing arguments equal to the parameter's declared default value are left out of calls, so PlayFab calls no longer end in `, null, null`.
+- Recovered C# writes counted array loops as `for` loops, and as `foreach` when the index is only used to read the element. Before, they showed as `while (true)` with a separate counter and an `if (Length >= 1)` guard. Loops that really read one fixed element forever, which some obfuscators add, are kept as written.
+- A `for` loop's counter is declared inside the `for` statement when nothing after the loop uses it.
 
 ## 1.4.0 - 2026-12-18
 
