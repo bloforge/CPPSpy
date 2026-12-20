@@ -354,6 +354,11 @@ public static partial class Il2CppLowering
         callBlock.Stmts.InsertRange(at, replacement);
     }
 
+    internal static Expr ClassArgument(LoweringContext context, Expr argument) =>
+        See(argument) is CallExpr { Target: DirectTarget, Args: [Const { Value: var slot }] } && context.Env.Slots.TryGetValue((ulong)slot, out var usage) && usage.Kind == Il2CppProgram.UsageKind.TypeInfo
+            ? new ClassOf(usage.Index)
+            : argument;
+
     private static bool LowerRuntimeCall(LoweringContext context, Block block, int index, CallStmt callStatement, RoleInfo role)
     {
         Expr Arg(int i) => i < callStatement.RegArgs.Count ? See(callStatement.RegArgs[i]) : new Undef();
@@ -361,7 +366,7 @@ public static partial class Il2CppLowering
 
         switch (role.Role)
         {
-            case RuntimeRole.ObjectNew when Arg(0) is ClassOf cls:
+            case RuntimeRole.ObjectNew when ClassArgument(context, Arg(0)) is ClassOf cls:
                 {
                     var x0 = X0();
                     var type = context.P.TypeTable.Get(cls.TypeIndex);
