@@ -91,4 +91,46 @@ public class HookCaveBlockTests
         Assert.True(extended.IsOk, extended.Error);
         Assert.Same(raw, extended.Value);
     }
+    [Fact]
+    public void DataAddressFollowsTheCaveAndIsAligned()
+    {
+        var block = new byte[HookCave.SlotSize * 16];
+        Assert.Equal(0x20000UL, HookCave.DataAddress(Image(), Array.Empty<CustomHook>(), [(2, block)]));
+        Assert.Equal(18, HookCave.Units(Array.Empty<CustomHook>(), [(2, block)]));
+    }
+
+    [Fact]
+    public void DataSegmentIsAppendedAsAWritableLoadAtTheDataAddress()
+    {
+        var block = new byte[HookCave.SlotSize * 16];
+        var data = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 };
+        var extended = HookCave.Extend(Image(), Library(), Array.Empty<CustomHook>(), [(2, block)], data);
+        Assert.True(extended.IsOk, extended.Error);
+        var output = extended.Value!;
+        Assert.Equal(3, BinaryPrimitives.ReadUInt16LittleEndian(output.AsSpan(0x38)));
+        Assert.Equal(data, output[0x20000..0x20008]);
+        int header = 0x10000 + 2 * 56;
+        Assert.Equal(1u, BinaryPrimitives.ReadUInt32LittleEndian(output.AsSpan(header)));
+        Assert.Equal(6u, BinaryPrimitives.ReadUInt32LittleEndian(output.AsSpan(header + 4)));
+        Assert.Equal(0x20000UL, BinaryPrimitives.ReadUInt64LittleEndian(output.AsSpan(header + 16)));
+        Assert.Equal(8UL, BinaryPrimitives.ReadUInt64LittleEndian(output.AsSpan(header + 32)));
+        Assert.Equal(0x20000UL + 8, (ulong)output.Length);
+    }
+
+    [Fact]
+    public void CaveSegmentStaysExecuteOnlyWhenDataIsAdded()
+    {
+        var extended = HookCave.Extend(Image(), Library(), Array.Empty<CustomHook>(), Array.Empty<(int Slot, byte[] Code)>(), new byte[] { 9 });
+        Assert.True(extended.IsOk, extended.Error);
+        int cave = 0x10000 + 56;
+        Assert.Equal(5u, BinaryPrimitives.ReadUInt32LittleEndian(extended.Value!.AsSpan(cave + 4)));
+    }
+
+    [Fact]
+    public void RefusesAnEmptyDataSegment()
+    {
+        var extended = HookCave.Extend(Image(), Library(), Array.Empty<CustomHook>(), Array.Empty<(int Slot, byte[] Code)>(), Array.Empty<byte>());
+        Assert.False(extended.IsOk);
+        Assert.Equal("data segment is empty", extended.Error);
+    }
 }

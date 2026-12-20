@@ -74,23 +74,34 @@ public static class HookCave
         return A64.IsRet(last) || A64.IsBr(last) || A64.IsB(last) || A64.IsBl(last) || A64.IsBlr(last) || isBreak;
     }
 
+    public static int Units(IReadOnlyList<CustomHook> hooks, IReadOnlyList<(int Slot, byte[] Code)> blocks)
+    {
+        int units = hooks.Select(h => h.Slot + 1).Append(0).Max();
+        return blocks.Select(block => block.Slot + (int)((ulong)block.Code.Length / SlotSize)).Append(units).Max();
+    }
+
+    public static ulong DataAddress(BinaryImage image, IReadOnlyList<CustomHook> hooks, IReadOnlyList<(int Slot, byte[] Code)> blocks) =>
+        AlignUp(Base(image) + HeaderReserve + (ulong)Units(hooks, blocks) * SlotSize, Align);
+
     public static Result<byte[]> Extend(BinaryImage image, byte[] raw, IReadOnlyList<CustomHook> hooks) => Extend(image, raw, hooks, Array.Empty<(int Slot, byte[] Code)>());
 
-    public static Result<byte[]> Extend(BinaryImage image, byte[] raw, IReadOnlyList<CustomHook> hooks, IReadOnlyList<(int Slot, byte[] Code)> blocks)
+    public static Result<byte[]> Extend(BinaryImage image, byte[] raw, IReadOnlyList<CustomHook> hooks, IReadOnlyList<(int Slot, byte[] Code)> blocks, byte[]? data = null)
     {
-        if (hooks.Count == 0 && blocks.Count == 0) return Result<byte[]>.Ok(raw);
+        if (hooks.Count == 0 && blocks.Count == 0 && data is null) return Result<byte[]>.Ok(raw);
+        if (data is { Length: 0 }) return Result<byte[]>.Fail("data segment is empty");
         if (raw.Length < 64) return Result<byte[]>.Fail("file is too small to be an elf library");
         ulong phoff = BinaryPrimitives.ReadUInt64LittleEndian(raw.AsSpan(0x20));
         int phentsize = BinaryPrimitives.ReadUInt16LittleEndian(raw.AsSpan(0x36));
         int phnum = BinaryPrimitives.ReadUInt16LittleEndian(raw.AsSpan(0x38));
         if (phentsize != PhdrSize || phoff + (ulong)(phnum * PhdrSize) > (ulong)raw.Length) return Result<byte[]>.Fail("program header table lies outside the file");
-        if ((ulong)((phnum + 1) * PhdrSize) > HeaderReserve) return Result<byte[]>.Fail("too many program headers");
+        int added = data is null ? 1 : 2;
+        if ((ulong)((phnum + added) * PhdrSize) > HeaderReserve) return Result<byte[]>.Fail("too many program headers");
 
         ulong vaddr = Base(image);
         ulong fileOffset = AlignUp((ulong)raw.Length, Align);
-        int units = hooks.Select(h => h.Slot + 1).Append(0).Max();
-        units = blocks.Select(block => block.Slot + (int)((ulong)block.Code.Length / SlotSize)).Append(units).Max();
-        ulong size = HeaderReserve + (ulong)units * SlotSize;
+        ulong size = HeaderReserve + (ulong)Units(hooks, blocks) * SlotSize;
+        ulong dataFileOffset = AlignUp(fileOffset + size, Align);
+        ulong dataVaddr = DataAddress(image, hooks, blocks);
 
         var segment = new byte[size];
         var headers = new List<byte[]>();
@@ -102,7 +113,7 @@ public static class HookCave
             if (type == 1) lastLoad = headers.Count;
             if (type == 6)
             {
-                ulong tableSize = (ulong)((phnum + 1) * PhdrSize);
+                ulong tableSize = (ulong)((phnum + added) * PhdrSize);
                 BinaryPrimitives.WriteUInt64LittleEndian(entry.AsSpan(8), fileOffset);
                 BinaryPrimitives.WriteUInt64LittleEndian(entry.AsSpan(16), vaddr);
                 BinaryPrimitives.WriteUInt64LittleEndian(entry.AsSpan(24), vaddr);
@@ -113,16 +124,9 @@ public static class HookCave
         }
         if (lastLoad < 0) return Result<byte[]>.Fail("the library has no loadable segment");
 
-        var load = new byte[PhdrSize];
-        BinaryPrimitives.WriteUInt32LittleEndian(load, 1);
-        BinaryPrimitives.WriteUInt32LittleEndian(load.AsSpan(4), 5);
-        BinaryPrimitives.WriteUInt64LittleEndian(load.AsSpan(8), fileOffset);
-        BinaryPrimitives.WriteUInt64LittleEndian(load.AsSpan(16), vaddr);
-        BinaryPrimitives.WriteUInt64LittleEndian(load.AsSpan(24), vaddr);
-        BinaryPrimitives.WriteUInt64LittleEndian(load.AsSpan(32), size);
-        BinaryPrimitives.WriteUInt64LittleEndian(load.AsSpan(40), size);
-        BinaryPrimitives.WriteUInt64LittleEndian(load.AsSpan(48), Align);
-        headers.Insert(lastLoad + 1, load);
+        var loads = new List<byte[]> { LoadHeader(fileOffset, vaddr, size, 5) };
+        if (data is not null) loads.Add(LoadHeader(dataFileOffset, dataVaddr, (ulong)data.Length, 6));
+        headers.InsertRange(lastLoad + 1, loads);
         for (int i = 0; i < headers.Count; i++) headers[i].CopyTo(segment, i * PhdrSize);
 
         foreach (var hook in hooks)
@@ -133,12 +137,28 @@ public static class HookCave
         }
         foreach (var (slot, code) in blocks) code.CopyTo(segment, (int)(HeaderReserve + (ulong)slot * SlotSize));
 
-        var output = new byte[fileOffset + size];
+        ulong total = data is null ? fileOffset + size : dataFileOffset + (ulong)data.Length;
+        var output = new byte[total];
         raw.CopyTo(output, 0);
         segment.CopyTo(output, (int)fileOffset);
+        data?.CopyTo(output, (int)dataFileOffset);
         BinaryPrimitives.WriteUInt64LittleEndian(output.AsSpan(0x20), fileOffset);
         BinaryPrimitives.WriteUInt16LittleEndian(output.AsSpan(0x38), (ushort)headers.Count);
         return Result<byte[]>.Ok(output);
+    }
+
+    private static byte[] LoadHeader(ulong offset, ulong vaddr, ulong size, uint flags)
+    {
+        var load = new byte[PhdrSize];
+        BinaryPrimitives.WriteUInt32LittleEndian(load, 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(load.AsSpan(4), flags);
+        BinaryPrimitives.WriteUInt64LittleEndian(load.AsSpan(8), offset);
+        BinaryPrimitives.WriteUInt64LittleEndian(load.AsSpan(16), vaddr);
+        BinaryPrimitives.WriteUInt64LittleEndian(load.AsSpan(24), vaddr);
+        BinaryPrimitives.WriteUInt64LittleEndian(load.AsSpan(32), size);
+        BinaryPrimitives.WriteUInt64LittleEndian(load.AsSpan(40), size);
+        BinaryPrimitives.WriteUInt64LittleEndian(load.AsSpan(48), Align);
+        return load;
     }
 
     internal static Result<byte[]> Relocate(byte[] original, ulong from, ulong to)
