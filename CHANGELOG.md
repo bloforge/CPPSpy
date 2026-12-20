@@ -43,6 +43,7 @@ A local no longer takes the name of a property that the method reads through `th
 `string.Concat` with two to four string arguments is written as `a + b`. Before, it was written as `string.Concat(a, b)`.
 Field, member and array element updates such as `x = x + n` are written as `x++` or `x += n`, and the same for the other operators. Before, they were written out in full.
 Local variable updates such as `x = x * n` are written as `x *= n`. Before, they were written out in full.
+`x != null ? x : y` is written as `x ?? y` for reference types. Before, it was written as a ternary.
 
 ## 1.4.0 - 2026-12-18
 
