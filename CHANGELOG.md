@@ -21,6 +21,7 @@
 - The landing pad IL2CPP's C++ code adds for a C# `finally` is recovered as a cleanup that runs the finally code and rethrows, so `foreach` loops and `using` blocks wrapped in it read as normal C#. Before, it was written as runtime catch code with calls such as `unnamed_function_051686D0`, a `try`/`catch` around every statement, and an orphan "catch handler … could not be placed in a try block" comment, and the code after a loop could end up inside that catch.
 - A cleanup handler is written as `finally` only when the same code also follows the `try` block, and that copy is then not shown again. Otherwise it is written as a `catch` that throws again. Before, `finally` was written and the copy stayed, so the cleanup appeared to run twice.
 Conditions joined with `||` or `&&` are recovered when each part is a separate check that jumps into the same branch. Before, they were written as a run of `if (...) goto IL_...;` lines with a label inside the last `if`.
+Setter calls on indexers are written as `a[i] = value;`. Before, they were written as `a.set_Item(i, value);`.
 
 ## 1.4.0 - 2026-12-18
 
