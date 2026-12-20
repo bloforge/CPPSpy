@@ -224,6 +224,12 @@ public sealed class Structurer
         {
             var head = members.MinBy(b => b.Rpo)!;
             var own = handlerBlocks[pad];
+            var thrown = members.ToHashSet();
+            if (pad.CatchType >= 0 && !members.All(b => _cfg.Dominates(head, b)) && _cfg.CommonDominator(members) is var common && CannotThrow(common) && !own.Contains(common))
+            {
+                head = common;
+                members.Add(common);
+            }
             for (bool added = true; added;)
             {
                 added = false;
@@ -238,6 +244,7 @@ public sealed class Structurer
                 }
             }
             if (members.Overlaps(own) || !members.All(b => _cfg.Dominates(head, b))) continue;
+            if (!thrown.Contains(head) && members.Any(b => !thrown.Contains(b) && !CannotThrow(b))) continue;
             var follow = members.SelectMany(Cfg.NormalSuccessorsOf).Where(b => !members.Contains(b) && !own.Contains(b)).MinBy(b => b.Rpo);
             if (!tries.TryGetValue(head, out var atHead)) tries[head] = atHead = new List<TryRegion>();
             atHead.Add(new TryRegion(pad, members, follow));

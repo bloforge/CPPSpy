@@ -113,6 +113,8 @@ public sealed class Cfg
         _ => Array.Empty<Block>(),
     };
 
+    public Block CommonDominator(IEnumerable<Block> blocks) => blocks.Aggregate(Intersect);
+
     private static Block Intersect(Block left, Block right)
     {
         while (left != right)
