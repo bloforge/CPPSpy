@@ -37,6 +37,7 @@ A logical shift of a signed value is typed as unsigned, so comparisons no longer
 Locals named after a generic type no longer keep the arity suffix, so `list_1` is now `list`.
 Foreach and array element locals are named after the element class, such as `transform`. Before, they were named `item`.
 `out` and `ref` locals take the parameter name of the method they are passed to, such as `out hitInfo`. Before, they were named after their type or `num`.
+Locals are no longer named after operator methods such as `op_Multiply`; they are named after their type.
 
 ## 1.4.0 - 2026-12-18
 
