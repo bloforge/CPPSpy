@@ -9,4 +9,5 @@ public enum CliMode
     Info,
     Find,
     RunScript,
+    SaveApk,
 }

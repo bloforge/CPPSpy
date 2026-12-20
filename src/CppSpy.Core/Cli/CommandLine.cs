@@ -13,6 +13,7 @@ public static class CommandLine
           CppSpy.exe info <input> [--metadata <file>]
           CppSpy.exe find <input> <pattern> [--metadata <file>] [--kind type|method|field|string]
           CppSpy.exe run <input> <script.csx> [--metadata <file>]
+          CppSpy.exe save-apk <input.apk> --out <new.apk> [--library <file>] [--metadata <file>]
           CppSpy.exe --help
           CppSpy.exe --version
 
@@ -37,6 +38,12 @@ public static class CommandLine
           --kind <kind>        only search type, method, field or string names
         a pattern is a name with * and ? wildcards, such as get_Is*; a dot matches the full type name and member, such as *Player.Jump
 
+        save-apk options:
+          --out <file>         the new apk, which must not be the input
+          --library <file>     replacement for lib/arm64-v8a/libil2cpp.so
+          --metadata <file>    replacement for assets/bin/Data/Managed/Metadata/global-metadata.dat
+        save-apk keeps every other entry, signs the new apk with the cppspy key in %APPDATA%\CPPSpy (v1, v2 and v3), and reads the signatures back before it reports success; the input is never changed
+
         in cmd, use start /wait CppSpy.exe dump ... to wait for it to finish
         """;
 
@@ -49,6 +56,7 @@ public static class CommandLine
         if (args[0] == "info") return ParseInfo(args.Skip(1).ToList());
         if (args[0] == "find") return ParseFind(args.Skip(1).ToList());
         if (args[0] == "run") return ParseRun(args.Skip(1).ToList());
+        if (args[0] == "save-apk") return ParseSaveApk(args.Skip(1).ToList());
         if (args.Count == 1 && !args[0].StartsWith('-')) return Result<CliRequest>.Ok(new CliRequest(CliMode.Gui));
         return Result<CliRequest>.Fail($"unknown command {args[0]}");
     }
@@ -108,6 +116,18 @@ public static class CommandLine
         if (positional.Count == 1) return Result<CliRequest>.Fail("missing script file");
         if (positional.Count > 2) return Result<CliRequest>.Fail($"unexpected argument {positional[2]}");
         return Result<CliRequest>.Ok(new CliRequest(CliMode.RunScript, RunScript: new RunScriptOptions(positional[0], values.GetValueOrDefault("--metadata"), positional[1])));
+    }
+
+    private static Result<CliRequest> ParseSaveApk(IReadOnlyList<string> args)
+    {
+        var parsed = ParseInputs(args, ["--out", "--library", "--metadata"]);
+        if (!parsed.IsOk) return Result<CliRequest>.Fail(parsed.Error!);
+        var (positional, values) = parsed.Value!;
+        if (positional.Count == 0) return Result<CliRequest>.Fail("missing input file");
+        if (positional.Count > 1) return Result<CliRequest>.Fail($"unexpected argument {positional[1]}");
+        if (!values.TryGetValue("--out", out string? output)) return Result<CliRequest>.Fail("missing --out file");
+        var options = new SaveApkOptions(positional[0], output, values.GetValueOrDefault("--library"), values.GetValueOrDefault("--metadata"));
+        return Result<CliRequest>.Ok(new CliRequest(CliMode.SaveApk, SaveApk: options));
     }
 
     private static Result<CliRequest> ParseFind(IReadOnlyList<string> args)
