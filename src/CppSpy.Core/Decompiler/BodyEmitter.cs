@@ -681,6 +681,16 @@ public sealed partial class BodyEmitter
         int methodIndex = callExpr.Target is ManagedTarget managedTarget ? managedTarget.MethodIndex : ((VirtualTarget)callExpr.Target).MethodIndex;
         var method = _p.Methods[methodIndex];
         var signature = _m.Sig(methodIndex);
+        if (IndexerAccessors.IsSetter(method.Name, signature.Params.Length, callExpr.Args.Count))
+        {
+            WriteExpr(StripAddress(callExpr.Args[0]), PrecPrimary);
+            _sb.Write("[");
+            WriteCoerced(callExpr.Args[1], _m.ToCs(signature.Params[0].Type));
+            _sb.Write("] = ");
+            WriteCoerced(callExpr.Args[2], _m.ToCs(signature.Params[1].Type));
+            _sb.Line(";");
+            return true;
+        }
         if (method.Name.StartsWith("set_", StringComparison.Ordinal) && signature.Params.Length == 1 && callExpr.Args.Count == (signature.IsStatic ? 1 : 2))
         {
             WriteMemberTarget(callExpr, signature, methodIndex, method.Name[4..]);
