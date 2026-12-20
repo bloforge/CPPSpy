@@ -11,6 +11,7 @@
 - When a typed catch handler covers code that does not all start in one place, such as an async state machine, the `try` block starts at the nearest common entry if the extra code cannot throw. Before, the code was split into many small `try` blocks that jumped to the first handler with `goto`.
 - Code after a `try`/`catch` whose both parts end in `return` or `throw` is no longer repeated after it.
 - Interface calls through a cached lookup are resolved when the slow path is inside a `try` block covered by the same handler. Before, they stayed as `CallIndirect(...)`.
+- Virtual calls on an object chosen from several branches are resolved to their method. Before, they stayed as `CallIndirect(...)`.
 
 ## 1.5.0 - 2026-12-20
 
