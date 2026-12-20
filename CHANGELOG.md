@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Recovered C# turns inlined `List<T>.Add` and `List<T>.Clear` code back into `list.Add(x)` and `list.Clear()`, and shows `list.Count` instead of `list._size`. Before, the list's internal fields and `AddWithResize` were shown.
+
 ## 1.4.0 - 2026-12-18
 
 - Field locks count the paired loads (`ldp`) of the field that they cannot change, and the hook's detail in the Hooks tab says how many. Before, those loads were left unchanged without a note.

@@ -4,7 +4,7 @@ using CppSpy.Core.Naming;
 
 namespace CppSpy.Core.Decompiler;
 
-public sealed class BodyEmitter
+public sealed partial class BodyEmitter
 {
     private readonly LoweringContext _ctx;
     private readonly CSharpWriter? _w;
@@ -162,6 +162,7 @@ public sealed class BodyEmitter
         _operatorLookup = InfixPrecedence;
         StripDecls(body);
         if (!_cpp) DelegateAssignments.Fold(body, DelegateCall);
+        if (!_cpp) body = ExpressionIdioms.Run(body, Idioms(body));
         AdoptEnumSourceTypes(body);
         TrailingReturns.Fold(body);
         for (int i = 0; i < _ctx.ParamVars.Count; i++)
@@ -593,7 +594,8 @@ public sealed class BodyEmitter
     {
         if (storeStmt.IsLValue)
         {
-            WriteExpr(storeStmt.Address, 15);
+            if (!_cpp && storeStmt.Address is FieldAccess targetField) WriteFieldAccess(targetField, target: true);
+            else WriteExpr(storeStmt.Address, 15);
             _sb.Write(" = ");
             WriteCoerced(storeStmt.Value, TypeOf(storeStmt.Address));
             _sb.Line(";");
@@ -1299,8 +1301,9 @@ public sealed class BodyEmitter
 
     private string FieldName(int fieldIndex) => _p.FieldDisplayName(fieldIndex);
 
-    private void WriteFieldAccess(FieldAccess fieldAccess)
+    private void WriteFieldAccess(FieldAccess fieldAccess, bool target = false)
     {
+        if (!target && TryWriteListCount(fieldAccess)) return;
         string name = Identifier(PropertyForBackingField(fieldAccess.FieldIndex) ?? FieldName(fieldAccess.FieldIndex));
         if (!OmitsThis(fieldAccess.Object, name)) { WriteExpr(fieldAccess.Object, PrecPrimary); _sb.Write("."); }
         _sb.Ref(name, RefKind.Field, fieldAccess.FieldIndex);
