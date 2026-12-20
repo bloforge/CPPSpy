@@ -62,7 +62,7 @@ public static partial class Il2CppLowering
         }
         RemoveDeadLocalStores(context);
         FinishIndirectCalls(context);
-        if (RemoveUnusedClassInits(context)) new Optimizer(function).Run();
+        RemoveUnusedClassInits(context);
         new Optimizer(function).Run();
         CfgEdit.Simplify(function);
         new Optimizer(function).Run();
