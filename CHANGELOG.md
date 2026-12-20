@@ -34,6 +34,7 @@ Enum values made of several single-bit members are written as `A | B`. Before, t
 float and double limits are written as `float.MaxValue`, `float.MinValue`, `double.MaxValue` and `double.MinValue`. Before, they were written as exponent literals such as `3.4028235E+38f`.
 A logical shift of a signed value is typed as unsigned, so comparisons no longer need a `(uint)` cast around the shift result.
 64-bit counters that index arrays or are compared with an array length, and are otherwise only compared with or stepped by small constants, are declared as `int`. Before, they were declared as `long`.
+Locals named after a generic type no longer keep the arity suffix, so `list_1` is now `list`.
 
 ## 1.4.0 - 2026-12-18
 
