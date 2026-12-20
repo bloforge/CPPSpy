@@ -1576,7 +1576,7 @@ public sealed partial class BodyEmitter
             _sb.Write(">");
         }
         _sb.Write("(");
-        WriteArgsTyped(args.Skip(first).ToList(), signature, 0, groups: !_cpp && !HasOverloads(methodIndex));
+        WriteArgsTyped(WithoutDefaults(args.Skip(first).ToList(), methodIndex, signature), signature, 0, groups: !_cpp && !HasOverloads(methodIndex));
         _sb.Write(")");
     }
 

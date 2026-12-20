@@ -228,4 +228,41 @@ public sealed partial class BodyEmitter
         CalleeOf(call) is not { } index || _p.Methods[index].Name.StartsWith("set_", StringComparison.Ordinal)
         || _p.Methods[index].Name.StartsWith("add_", StringComparison.Ordinal) || _p.Methods[index].Name.StartsWith("remove_", StringComparison.Ordinal)
         || _p.Methods[index].Name == ".ctor";
+
+    private List<Expr> WithoutDefaults(List<Expr> args, int methodIndex, MethodSig signature)
+    {
+        if (_cpp || HasOverloads(methodIndex)) return args;
+        var method = _p.Methods[methodIndex];
+        int count = args.Count;
+        while (count > 0 && count <= signature.Params.Length && IsDefaultArgument(args[count - 1], method.Def.ParameterStart + count - 1, signature.Params[count - 1])) count--;
+        return count == args.Count ? args : args.Take(count).ToList();
+    }
+
+    private bool IsDefaultArgument(Expr argument, int parameterIndex, ParamSig parameter)
+    {
+        if (parameter.ByRef || parameterIndex < 0 || parameterIndex >= _p.Meta.Parameters.Length) return false;
+        if ((_p.ParamAttrs(parameterIndex) & 0x1000) == 0 || !_constants.TryParamDefault(parameterIndex, out var stored)) return false;
+        var type = _m.ToCs(parameter.Type);
+        object? value = _constants.Read(parameter.Type, stored.DataIndex);
+        argument = StripWidth(Simplify.Fold(argument));
+        return value switch
+        {
+            null => type.Kind == CsKind.Ref && argument is NullConst or Const { Value: 0 },
+            bool flag => argument is Const flagConstant && (flagConstant.Value != 0) == flag,
+            string text => argument is StringLit literal && literal.Value == text,
+            float single => argument is FConst singleConstant && (float)singleConstant.Value == single,
+            double number => argument is FConst doubleConstant && doubleConstant.Value == number,
+            char character => SameBits(argument, character, type),
+            sbyte or byte or short or ushort or int or uint or long => SameBits(argument, Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture), type),
+            ulong unsigned => SameBits(argument, unchecked((long)unsigned), type),
+            _ => false,
+        };
+    }
+
+    private static bool SameBits(Expr argument, long expected, CsType type)
+    {
+        if (argument is not Const constant || !type.IsInteger) return false;
+        ulong mask = Simplify.MaskOf(type.Bits > 0 ? type.Bits : 64);
+        return ((ulong)constant.Value & mask) == ((ulong)expected & mask);
+    }
 }

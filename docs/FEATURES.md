@@ -49,6 +49,7 @@ A function opens in a tab with a row of view buttons: **C#**, **C++**, **Pseudo 
 - A type view shows one type as **C#** or **C++**. Two toggles control **Method bodies** and **Offsets & addresses**.
 - A script view shows the recovered C# and the C++ for a script side by side, with the same stack button and an export button.
 - Recovered C# is tidied for reading: obfuscator attributes such as `[RequiredByNativeCode]` are hidden, `Object.op_Implicit(x)` reads as `x`, bool toggles read as `b = !b`, the implicit `base()` call and needless `return;` lines are left out, and `this.` is left out when no local or parameter has the same name, adding a handler to a delegate field reads `x.F += Handler;`, enum locals compare with enum members, a struct rebuilt from one value is that value, and auto-property backing fields read as the property.
+- Recovered C# also rebuilds common source shapes from IL2CPP output: inlined `List<T>.Add` and `Clear` become method calls and `_size` reads become `Count`, cached lambdas appear inline or as method groups, field-by-field setup after `new` becomes an object initializer, temporaries used once are folded into the statement that uses them, and trailing arguments equal to their default are left out. The C++ view is not changed by these rewrites.
 
 ## Disassembly
 

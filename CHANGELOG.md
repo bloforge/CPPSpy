@@ -8,6 +8,7 @@
 - Empty class-initialization checks (`if (*(uint*)(typeof(X) + 228) == 0) { }`) are left out of recovered C#.
 - A temporary used once in the next statement is folded into it (`if (list.Contains(name))`) when that does not change the order in which calls and reads run.
 - An object created and then filled field by field is shown as an object initializer, nested ones too, and `new bool?(true)` assigned to a nullable member is shown as `true`.
+- Trailing arguments equal to the parameter's declared default value are left out of calls, so PlayFab calls no longer end in `, null, null`.
 
 ## 1.4.0 - 2026-12-18
 
