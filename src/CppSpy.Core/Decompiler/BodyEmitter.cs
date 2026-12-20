@@ -1594,7 +1594,7 @@ public sealed partial class BodyEmitter
         {
             WriteTypeRef(_m.ClassType(signature.DeclaringType).Ref!); _sb.Write("."); _sb.Ref(Identifier(name[4..]), RefKind.Method, methodIndex); return;
         }
-        if (!signature.IsStatic && args.Count == 2 && name == "get_Item") { WriteExpr(StripAddress(args[0]), PrecPrimary); _sb.Write("["); WriteExpr(args[1], 0); _sb.Write("]"); return; }
+        if (!signature.IsStatic && IndexerAccessors.IsGetter(name, _m.IsSystemType(signature.DeclaringType, "String"), args.Count)) { WriteExpr(StripAddress(args[0]), PrecPrimary); _sb.Write("["); WriteExpr(args[1], 0); _sb.Write("]"); return; }
         if (signature.IsStatic && args.Count == 2 && signature.Params.Length == 2 && BinaryOperator(name) is { } operatorText)
         {
             WriteCoerced(args[0], _m.ToCs(signature.Params[0].Type)); _sb.Write($" {operatorText} "); WriteCoerced(args[1], _m.ToCs(signature.Params[1].Type)); return;
