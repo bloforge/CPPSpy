@@ -555,7 +555,7 @@ public static partial class Il2CppLowering
                 {
                     var terms = Decompose(virtualAddress);
 
-                    if (terms.Terms.Count == 1 && terms.Terms[0].Coeff == 1 && terms.Terms[0].Expr is Load { Addr: var objectAddress, Bytes: 8 }
+                    if (terms.Terms.Count == 1 && terms.Terms[0].Coeff == 1 && VtableObject(context, terms.Terms[0].Expr) is { } objectAddress
                         && terms.Constant >= context.Env.Class.VtableStart && (terms.Constant - context.Env.Class.VtableStart) % 16 == 0)
                     {
                         var recvType = TypeOf(context, objectAddress);
@@ -578,6 +578,24 @@ public static partial class Il2CppLowering
     }
 
     private static Expr DefValue(Expr expression) => expression is VarRef { Var.Def: Assign assign } ? assign.Value : expression;
+
+    internal static Expr? VtableObject(LoweringContext context, Expr expression)
+    {
+        if (expression is Load { Bytes: 8, Addr: var direct }) return direct;
+        if (expression is not VarRef { Var.PhiDef: { } classPhi } || classPhi.Inputs.Count == 0) return null;
+
+        var receivers = new Dictionary<Block, Expr>();
+        foreach (var (predecessor, input) in classPhi.Inputs)
+        {
+            if (input is not VarRef { Var.Def: Assign { Value: Load { Bytes: 8, Addr: var receiver } } }) return null;
+            receivers[predecessor] = receiver;
+        }
+        if (receivers.Values.Distinct().Count() == 1) return receivers.Values.First();
+
+        var block = context.Fn.Blocks.FirstOrDefault(b => b.Phis.Contains(classPhi));
+        var receiverPhi = block?.Phis.FirstOrDefault(phi => receivers.All(r => phi.Inputs.TryGetValue(r.Key, out var value) && value.Equals(r.Value)));
+        return receiverPhi is null ? null : new VarRef(receiverPhi.Dst);
+    }
 
     private static bool TryResolveDelegateInvoke(LoweringContext context, Block block, int index, CallStmt callStatement, IndirectTarget indirectTarget)
     {
