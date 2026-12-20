@@ -1374,7 +1374,7 @@ public sealed partial class BodyEmitter
         }
     }
 
-    private void WriteArgsTyped(IReadOnlyList<Expr> args, MethodSig signature, int firstParam)
+    private void WriteArgsTyped(IReadOnlyList<Expr> args, MethodSig signature, int firstParam, bool groups = false)
     {
         for (int i = 0; i < args.Count; i++)
         {
@@ -1384,6 +1384,7 @@ public sealed partial class BodyEmitter
             {
                 var parameter = signature.Params[parameterIndex];
                 if (parameter.ByRef) { _sb.Write(parameter.IsOut ? "out " : "ref "); WriteExpr(StripAddress(args[i]), 2); continue; }
+                if (groups && TryWriteDelegateArgument(args[i])) continue;
                 WriteCoerced(args[i], _m.ToCs(parameter.Type));
             }
             else WriteExpr(args[i], 2);
@@ -1574,7 +1575,7 @@ public sealed partial class BodyEmitter
             _sb.Write(">");
         }
         _sb.Write("(");
-        WriteArgsTyped(args.Skip(first).ToList(), signature, 0);
+        WriteArgsTyped(args.Skip(first).ToList(), signature, 0, groups: !_cpp && !HasOverloads(methodIndex));
         _sb.Write(")");
     }
 

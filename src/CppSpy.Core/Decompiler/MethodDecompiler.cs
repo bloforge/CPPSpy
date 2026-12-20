@@ -142,6 +142,8 @@ public sealed class MethodDecompiler
         try
         {
             var emitter = new BodyEmitter(cached.Ctx, writer, builder, renames: Renames.ForMethod(method.Index), renameParameters: writer.ParameterRenames is not null);
+            int self = method.Index;
+            emitter.Lambdas = index => index != self && Get(index) is { Ctx: { } lambdaContext, Nodes: { } lambdaNodes } ? (lambdaContext, lambdaNodes) : null;
             WithLimit(() => { emitter.WriteBody(cached.Nodes); return true; });
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException or NullReferenceException or InvalidCastException)
