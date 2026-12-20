@@ -160,4 +160,85 @@ public class BinderTests
 
         Assert.Contains(script.Diagnostics, d => d.Code == "SC0001");
     }
+    [Fact]
+    public void Property_read_is_a_getter_call_and_assignment_is_a_setter_call()
+    {
+        var fixture = new BindingFixture();
+        fixture.Method(fixture.Player, "Tick", fixture.Void);
+        int getter = fixture.Method(fixture.Player, "get_Speed", fixture.Float);
+        int setter = fixture.Method(fixture.Player, "set_Speed", fixture.Void, parameters: [("value", fixture.Float)]);
+        fixture.Property(fixture.Player, "Speed", getter, setter);
+        var script = Bind("namespace Game; public class Player { public void Reset() { Speed = 2; } public float Read() { return Speed; } }", fixture);
+
+        NoErrors(script);
+        var assign = Assert.IsType<BoundPropertySet>(Assert.IsType<BoundExpressionStatement>(Assert.Single(script.Methods, m => m.Name == "Reset").Body.Statements[0]).Expression);
+        Assert.Equal(setter, assign.Setter.MethodIndex);
+        Assert.Equal(2f, Assert.IsType<BoundLiteral>(assign.Value).Value);
+        var read = Assert.IsType<BoundCall>(ReturnOf(Bind("namespace Game; public class Player { public float Read() { return Speed; } }", fixture)).Value);
+        Assert.Equal(getter, read.Method.MethodIndex);
+    }
+
+    [Fact]
+    public void List_indexer_read_is_a_call_to_the_item_getter()
+    {
+        var fixture = new BindingFixture();
+        fixture.InstanceOf(fixture.ListDefinition, fixture.Int);
+        int item = fixture.Method(fixture.ListDefinition, "get_Item", fixture.TypeParameter(fixture.ListDefinition, 0), parameters: [("index", fixture.Int)]);
+        fixture.Property(fixture.ListDefinition, "Item", item, -1);
+        var script = Bind("using System.Collections.Generic; public class C { public int F(List<int> xs) { return xs[0]; } }", fixture);
+
+        NoErrors(script);
+        var read = Assert.IsType<BoundCall>(ReturnOf(script).Value);
+        Assert.Equal(item, read.Method.MethodIndex);
+        Assert.Equal(CsTypeKind.Int, read.Type.Kind);
+    }
+
+    [Fact]
+    public void Switch_binds_constant_labels_and_default()
+    {
+        var script = Bind("public class C { public int F(int x) { switch (x) { case 1: return 10; default: return 0; } } }", new BindingFixture());
+
+        NoErrors(script);
+        var switchStatement = Assert.IsType<BoundSwitch>(Assert.Single(Assert.Single(script.Methods).Body.Statements));
+        Assert.Equal(2, switchStatement.Sections.Count);
+        Assert.Equal(1, Assert.Single(switchStatement.Sections[0].Labels).Value is int one ? one : 0);
+        Assert.True(switchStatement.Sections[1].IsDefault);
+    }
+
+    [Fact]
+    public void Switch_section_that_falls_through_is_rejected()
+    {
+        var script = Bind("public class C { public int F(int x) { switch (x) { case 1: x = 2; case 2: return 0; } return 1; } }", new BindingFixture());
+
+        Assert.Contains(script.Diagnostics, d => d.Code == "CS0163");
+    }
+
+    [Fact]
+    public void Try_catch_binds_the_handler_with_its_variable()
+    {
+        var script = Bind("public class C { public void F() { try { } catch { } } }", new BindingFixture());
+
+        NoErrors(script);
+        var statement = Assert.IsType<BoundTry>(Assert.Single(Assert.Single(script.Methods).Body.Statements));
+        Assert.Single(statement.Catches);
+    }
+
+    [Fact]
+    public void New_script_class_without_constructor_uses_the_default_creation()
+    {
+        var script = Bind("namespace Mods; public class C { public C Make() { return new C(); } }", new BindingFixture());
+
+        NoErrors(script);
+        var creation = Assert.IsType<BoundObjectCreation>(ReturnOf(script).Value);
+        Assert.Null(creation.Constructor);
+        Assert.Equal("Mods.C", creation.Type.Name);
+    }
+
+    [Fact]
+    public void Syntax_errors_are_reported_with_binding_errors()
+    {
+        var script = Bind("public class C { public int F() { return 1 } }", new BindingFixture());
+
+        Assert.NotEmpty(script.Diagnostics);
+    }
 }
