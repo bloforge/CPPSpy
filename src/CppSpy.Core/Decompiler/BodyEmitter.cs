@@ -1604,6 +1604,10 @@ public sealed partial class BodyEmitter
         {
             WriteExpr(StripAddress(args[0]), PrecPrimary); return;
         }
+        if (ConversionCalls.IsStaticConversion(name, signature.IsStatic, args.Count))
+        {
+            _sb.Write("("); WriteType(_m.ToCs(signature.Return)); _sb.Write(")"); WriteExpr(StripAddress(args[0]), PrecUnary); return;
+        }
 
         if (signature.IsStatic || args.Count == 0)
         {
