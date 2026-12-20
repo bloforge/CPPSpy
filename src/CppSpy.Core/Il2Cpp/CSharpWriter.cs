@@ -255,7 +255,7 @@ public sealed class CSharpWriter
         bool first = true;
         void Gap() { if (!first) _sb.Line(); first = false; }
 
-        var fields = OrderedFields(typeDef);
+        var fields = OrderedFields(typeDef).Where(field => !IsClosureCache(typeDef, field.FieldIndex)).ToList();
         if (fields.Count > 0 && Labels) { Gap(); _sb.Line("// Fields"); }
         else if (fields.Count > 0) Gap();
         foreach (var (fieldIndex, indexInType) in fields)
@@ -295,9 +295,12 @@ public sealed class CSharpWriter
         }
     }
 
+    private bool IsClosureCache(int typeDef, int fieldIndex) =>
+        !CompileSafe && ImplicitMembers.IsClosureCache(_p.Types[typeDef].RawName, _p.Meta.GetString(_p.Meta.Fields[fieldIndex].NameIndex), (_p.FieldAttributes(fieldIndex) & 0x10) != 0);
+
     private bool IsImplicitConstructor(int typeDef, MethodInfo method)
     {
-        if (method.Name == ".cctor") return IsEmptyBody(method);
+        if (method.Name == ".cctor") return (!CompileSafe && _p.Types[typeDef].RawName == "<>c") || IsEmptyBody(method);
         if (method.Name != ".ctor" || method.IsStatic) return false;
         int constructors = _p.TypeMethods(typeDef).Count(i => i >= 0 && i < _p.Methods.Length && _p.Methods[i].Name == ".ctor" && !_p.Methods[i].IsStatic);
         return ImplicitMembers.IsDefaultConstructorShape(method.Def.ParameterCount, method.Def.Flags & 7, _p.Types[typeDef].IsAbstract, constructors) && IsEmptyBody(method);

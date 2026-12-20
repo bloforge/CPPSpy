@@ -15,6 +15,7 @@
 - Attribute arguments no longer end in an empty `new[] { }` for an array parameter, so `[Interface(typeof(IHand), new[] { })]` reads `[Interface(typeof(IHand))]`.
 - Script and type views hide an empty default constructor when it is the type's only instance constructor, and hide empty static constructors.
 - Recovered C# writes a type's own static fields, its own static calls and calls on `this` without the type name or `this.`, unless a local has the same name. Before, `BOVRLOGIN.instance = this;` and `this.InvokeRepeating(...)` kept the prefix.
+- The shared lambda class `<>c` no longer shows its cache fields or its static constructor, so only the lambda bodies remain.
 
 ## 1.4.0 - 2026-12-18
 
