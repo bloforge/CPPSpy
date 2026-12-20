@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Functions inside `libil2cpp.so` that are called through a PLT stub, such as `__cxa_begin_catch`, `__cxa_throw` and the `SystemNative_*` functions, are shown by name. Before, those calls showed as `unnamed_function_XXXXXXXX(...)`.
+
 ## 1.5.0 - 2026-12-20
 
 - Recovered C# turns inlined `List<T>.Add` and `List<T>.Clear` code back into `list.Add(x)` and `list.Clear()`, and shows `list.Count` instead of `list._size`. Before, the list's internal fields and `AddWithResize` were shown.
