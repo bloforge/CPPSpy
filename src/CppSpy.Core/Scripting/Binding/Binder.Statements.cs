@@ -1,0 +1,322 @@
+using CppSpy.Core.Scripting.Syntax;
+
+namespace CppSpy.Core.Scripting.Binding;
+
+public sealed partial class Binder
+{
+    private BoundBlock BindBlock(Block block)
+    {
+        PushScope();
+        var statements = new List<BoundStatement>();
+        foreach (var statement in block.Statements) BindStatementInto(statement, statements);
+        PopScope();
+        return new BoundBlock(statements);
+    }
+
+    private BoundStatement BindEmbedded(Statement statement)
+    {
+        var statements = new List<BoundStatement>();
+        PushScope();
+        BindStatementInto(statement, statements);
+        PopScope();
+        return statements.Count == 1 ? statements[0] : new BoundBlock(statements);
+    }
+
+    private void BindStatementInto(Statement statement, List<BoundStatement> output)
+    {
+        switch (statement)
+        {
+            case Block block:
+                output.Add(BindBlock(block));
+                break;
+            case LocalDeclaration local:
+                BindLocal(local, output);
+                break;
+            case ExpressionStatement expression:
+                BindExpressionStatement(expression, output);
+                break;
+            case IfStatement branch:
+                output.Add(new BoundIf(BindCondition(branch.Condition), BindEmbedded(branch.ThenStatement), branch.ElseStatement is null ? null : BindEmbedded(branch.ElseStatement)));
+                break;
+            case WhileStatement loop:
+                output.Add(BindLoop(id => new BoundWhile(id, BindCondition(loop.Condition), BindEmbedded(loop.Body))));
+                break;
+            case DoWhileStatement loop:
+                output.Add(BindLoop(id => new BoundDoWhile(id, BindEmbedded(loop.Body), BindCondition(loop.Condition))));
+                break;
+            case ForStatement loop:
+                output.Add(BindFor(loop));
+                break;
+            case ForEachStatement loop:
+                BindForEach(loop, output);
+                break;
+            case SwitchStatement switchStatement:
+                if (BindSwitch(switchStatement) is { } bound) output.Add(bound);
+                break;
+            case BreakStatement breakStatement:
+                BindJump(breakStatement.Span, output, isBreak: true);
+                break;
+            case ContinueStatement continueStatement:
+                BindJump(continueStatement.Span, output, isBreak: false);
+                break;
+            case ReturnStatement returnStatement:
+                BindReturn(returnStatement, output);
+                break;
+            case ThrowStatement throwStatement:
+                BindThrow(throwStatement, output);
+                break;
+            case TryStatement tryStatement:
+                output.Add(BindTry(tryStatement));
+                break;
+            case EmptyStatement:
+                break;
+            default:
+                Unsupported(statement.Span, "this statement is not supported in scripts yet");
+                break;
+        }
+    }
+
+    private BoundStatement BindLoop(Func<int, BoundStatement> build)
+    {
+        int id = NextId();
+        _body!.Loops.Add(new LoopFrame(id, false));
+        var result = build(id);
+        _body.Loops.RemoveAt(_body.Loops.Count - 1);
+        return result;
+    }
+
+    private BoundExpression BindCondition(Expression condition)
+    {
+        var value = BindValue(condition);
+        if (value is null) return new BoundLiteral(CsTypes.Bool, false);
+        return ConvertTo(value, CsTypes.Bool, condition.Span) ?? new BoundLiteral(CsTypes.Bool, false);
+    }
+
+    private BoundStatement BindFor(ForStatement loop)
+    {
+        PushScope();
+        var initializers = new List<BoundStatement>();
+        foreach (var initializer in loop.Initializers) BindStatementInto(initializer, initializers);
+        var result = BindLoop(id =>
+        {
+            var condition = loop.Condition is null ? null : BindCondition(loop.Condition);
+            var iterators = new List<BoundExpression>();
+            foreach (var iterator in loop.Iterators)
+                if (BindValue(iterator) is { } bound) iterators.Add(bound);
+            return new BoundFor(id, initializers, condition, iterators, BindEmbedded(loop.Body));
+        });
+        PopScope();
+        return result;
+    }
+
+    private void BindExpressionStatement(ExpressionStatement statement, List<BoundStatement> output)
+    {
+        var expression = statement.Expression;
+        if (expression is not (AssignmentExpression or InvocationExpression or PrefixExpression { Operator: "++" or "--" } or PostfixExpression or ObjectCreationExpression))
+        {
+            Error("CS0201", statement.Span, "only assignments, calls, increments, decrements and object creation can be used as a statement");
+            return;
+        }
+        if (BindValue(expression) is { } bound) output.Add(new BoundExpressionStatement(bound));
+    }
+
+    private void BindLocal(LocalDeclaration local, List<BoundStatement> output)
+    {
+        if (local.IsConst)
+        {
+            Unsupported(local.Span, "const locals are not supported in scripts yet");
+            return;
+        }
+        CsType? declared = local.Type is null ? null : ResolveType(local.Type);
+        if (local.Type is not null && declared is null) return;
+        foreach (var declarator in local.Variables)
+        {
+            var (initializer, type) = BindInitializer(declarator, declared);
+            if (type is null) continue;
+            var variable = new BoundVariable(NextId(), declarator.Name, type, VariableKind.Local, -1);
+            DeclareLocal(variable, declarator.Span);
+            _body!.Locals.Add(variable);
+            output.Add(new BoundLocalDeclaration(variable, initializer));
+        }
+    }
+
+    private (BoundExpression? Initializer, CsType? Type) BindInitializer(VariableDeclarator declarator, CsType? declared)
+    {
+        if (declarator.Initializer is null)
+        {
+            if (declared is not null) return (null, declared);
+            Error("CS0818", declarator.Span, "an implicitly typed local needs an initializer");
+            return (null, null);
+        }
+        if (declared is null)
+        {
+            var value = BindValue(declarator.Initializer);
+            if (value is null) return (null, null);
+            if (value.Type.Kind == CsTypeKind.Null)
+            {
+                Error("CS0815", declarator.Span, "cannot infer the type of a local from null");
+                return (null, null);
+            }
+            return (value, value.Type);
+        }
+        var bound = BindValue(declarator.Initializer, declared);
+        if (bound is null) return (null, null);
+        return (ConvertTo(bound, declared, declarator.Initializer.Span), declared);
+    }
+
+    private void BindJump(TextSpan span, List<BoundStatement> output, bool isBreak)
+    {
+        var loops = _body!.Loops;
+        LoopFrame? frame = null;
+        foreach (var loop in loops)
+            if (isBreak || !loop.IsSwitch) frame = loop;
+        if (frame is null)
+        {
+            Error("CS0139", span, isBreak ? "no enclosing loop or switch for break" : "no enclosing loop for continue");
+            return;
+        }
+        output.Add(isBreak ? new BoundBreak(frame.Value.Id) : new BoundContinue(frame.Value.Id));
+    }
+
+    private void BindReturn(ReturnStatement statement, List<BoundStatement> output)
+    {
+        var returnType = _body!.ReturnType;
+        if (statement.Value is null)
+        {
+            if (returnType.Kind != CsTypeKind.Void) Error("CS0126", statement.Span, $"an object of type {returnType.Name} is required");
+            else output.Add(new BoundReturn(null));
+            return;
+        }
+        if (returnType.Kind == CsTypeKind.Void)
+        {
+            Error("CS0127", statement.Span, "cannot return a value from a void method");
+            return;
+        }
+        var value = BindValue(statement.Value, returnType);
+        if (value is null) return;
+        if (ConvertTo(value, returnType, statement.Value.Span) is { } converted) output.Add(new BoundReturn(converted));
+    }
+
+    private void BindThrow(ThrowStatement statement, List<BoundStatement> output)
+    {
+        if (statement.Value is null)
+        {
+            output.Add(new BoundThrow(null));
+            return;
+        }
+        var value = BindValue(statement.Value);
+        if (value is null) return;
+        if (!value.Type.IsReference)
+        {
+            Error("CS0155", statement.Value.Span, "only a reference type can be thrown");
+            return;
+        }
+        output.Add(new BoundThrow(value));
+    }
+
+    private BoundTry BindTry(TryStatement statement)
+    {
+        var body = BindBlock(statement.Body);
+        var catches = new List<BoundCatch>();
+        foreach (var clause in statement.Catches)
+        {
+            CsType? exceptionType = clause.Type is null ? null : ResolveType(clause.Type);
+            PushScope();
+            BoundVariable? variable = null;
+            if (clause.Name is not null && exceptionType is not null)
+            {
+                variable = new BoundVariable(NextId(), clause.Name, exceptionType, VariableKind.Local, -1);
+                DeclareLocal(variable, clause.Span);
+                _body!.Locals.Add(variable);
+            }
+            var catchBody = BindBlock(clause.Body);
+            PopScope();
+            catches.Add(new BoundCatch(exceptionType, variable, catchBody));
+        }
+        var finallyBlock = statement.FinallyBlock is null ? null : BindBlock(statement.FinallyBlock);
+        return new BoundTry(body, catches, finallyBlock);
+    }
+
+    private BoundSwitch? BindSwitch(SwitchStatement statement)
+    {
+        var value = BindValue(statement.Governing);
+        if (value is null) return null;
+        int id = NextId();
+        _body!.Loops.Add(new LoopFrame(id, true));
+        PushScope();
+        var sections = new List<BoundSwitchSection>();
+        foreach (var section in statement.Sections)
+        {
+            var labels = new List<BoundLiteral>();
+            bool isDefault = false;
+            foreach (var label in section.Labels)
+            {
+                if (label is DefaultLabel) isDefault = true;
+                else if (label is CaseLabel caseLabel && BindConstantLabel(caseLabel.Value, value.Type) is { } literal) labels.Add(literal);
+            }
+            var statements = new List<BoundStatement>();
+            foreach (var inner in section.Statements) BindStatementInto(inner, statements);
+            if (statements.Count > 0 && !EndsAbruptly(statements[^1]))
+                Error("CS0163", section.Span, "control cannot fall through from one case label to another");
+            sections.Add(new BoundSwitchSection(labels, isDefault, statements));
+        }
+        PopScope();
+        _body.Loops.RemoveAt(_body.Loops.Count - 1);
+        return new BoundSwitch(id, value, sections);
+    }
+
+    private BoundLiteral? BindConstantLabel(Expression expression, CsType switchType)
+    {
+        var value = BindValue(expression);
+        if (value is null) return null;
+        if (ConvertTo(value, switchType, expression.Span) is not BoundLiteral literal)
+        {
+            Error("CS0150", expression.Span, "a constant value is required for a case label");
+            return null;
+        }
+        return literal;
+    }
+
+
+    private void BindForEach(ForEachStatement loop, List<BoundStatement> output)
+    {
+        var collection = BindValue(loop.Collection);
+        if (collection is null) return;
+        if (collection.Type.Kind == CsTypeKind.Array && collection.Type.Element is { } element)
+            BindArrayForEach(loop, collection, element, output);
+        else BindEnumerableForEach(loop, collection, output);
+    }
+
+    private static bool EndsAbruptly(BoundStatement statement) => statement switch
+    {
+        BoundReturn or BoundThrow or BoundBreak or BoundContinue => true,
+        BoundBlock block => block.Statements.Count > 0 && EndsAbruptly(block.Statements[^1]),
+        BoundIf branch => branch.Else is not null && EndsAbruptly(branch.Then) && EndsAbruptly(branch.Else),
+        BoundWhile { Condition: BoundLiteral { Value: true } } => true,
+        BoundFor { Condition: null } => true,
+        BoundTry tryStatement => (EndsAbruptly(tryStatement.Body) && tryStatement.Catches.All(c => EndsAbruptly(c.Body))) || (tryStatement.Finally is not null && EndsAbruptly(tryStatement.Finally)),
+        _ => false,
+    };
+
+    private void PushScope() => _body!.Scopes.Add(new Dictionary<string, BoundVariable>(StringComparer.Ordinal));
+
+    private void PopScope() => _body!.Scopes.RemoveAt(_body.Scopes.Count - 1);
+
+    private BoundVariable? FindLocal(string name)
+    {
+        if (_body is null) return null;
+        for (int i = _body.Scopes.Count - 1; i >= 0; i--)
+            if (_body.Scopes[i].TryGetValue(name, out var variable)) return variable;
+        return null;
+    }
+
+    private void DeclareLocal(BoundVariable variable, TextSpan span)
+    {
+        if (FindLocal(variable.Name) is not null)
+        {
+            Error("CS0128", span, $"a local named {variable.Name} is already defined in this scope");
+            return;
+        }
+        _body!.Scopes[^1][variable.Name] = variable;
+    }
+}

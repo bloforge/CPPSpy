@@ -1,0 +1,246 @@
+using CppSpy.Core.Scripting.Syntax;
+
+namespace CppSpy.Core.Scripting.Binding;
+
+public sealed partial class Binder
+{
+    private BoundExpression? BindInvocation(InvocationExpression invocation)
+    {
+        switch (invocation.Callee)
+        {
+            case NameExpression { Name: "Original" } when FindLocal("Original") is null && _body?.Original is { } hook:
+                return BindOriginal(hook, invocation);
+            case NameExpression { Name: "Original" } when FindLocal("Original") is null:
+                Error("SC0002", invocation.Span, "Original can only be called from a replace hook");
+                return null;
+            case NameExpression name:
+                return BindNamedCall(name, invocation);
+            case MemberAccessExpression member:
+                return BindMemberCall(member, invocation);
+            default:
+                Unsupported(invocation.Span, "this kind of call is not supported in scripts yet");
+                return null;
+        }
+    }
+
+    private BoundExpression? BindOriginal(MethodSymbol hook, InvocationExpression invocation)
+    {
+        if (BindArguments(invocation.Arguments) is not { } args) return null;
+        var method = Resolve(new[] { hook }, args, invocation.Span, "Original", out var converted);
+        return method is null ? null : new BoundOriginalCall(hook, converted);
+    }
+
+    private BoundExpression? BindNamedCall(NameExpression name, InvocationExpression invocation)
+    {
+        if (BindArguments(invocation.Arguments) is not { } args) return null;
+        var candidates = ImplicitMethods(name.Name);
+        if (candidates.Count == 0)
+        {
+            Error("CS0103", name.Span, $"the name {name.Name} does not exist in the current context");
+            return null;
+        }
+        var method = Resolve(candidates, args, name.Span, name.Name, out var converted);
+        if (method is null) return null;
+        BoundExpression? receiver = null;
+        if (!method.IsStatic && ThisReceiver(name.Span) is { } implicitThis) receiver = implicitThis;
+        else if (!method.IsStatic) return null;
+        return new BoundCall(receiver, method, converted, CallKindFor(method, false));
+    }
+
+    private BoundExpression? BindMemberCall(MemberAccessExpression member, InvocationExpression invocation)
+    {
+        if (BindArguments(invocation.Arguments) is not { } args) return null;
+        bool viaBase = member.Target is BaseExpression;
+        IReadOnlyList<MethodSymbol> candidates;
+        BoundExpression? receiver = null;
+        bool typed = false;
+        if (viaBase)
+        {
+            if (_class?.ThisRef is not { } owner || _symbols.BaseOf(owner) is not { } baseRef)
+            {
+                Error("CS1511", member.Span, "base is not available here");
+                return null;
+            }
+            candidates = _symbols.MethodsNamed(baseRef, member.Name);
+            if (ThisReceiver(member.Span) is not { } implicitThis) return null;
+            receiver = implicitThis;
+        }
+        else
+        {
+            var target = BindTarget(member.Target);
+            if (target is null) return null;
+            if (target.Namespace is not null)
+            {
+                Error("CS0103", member.Span, $"the name {target.Namespace} does not exist in the current context");
+                return null;
+            }
+            if (target.Type is { } type)
+            {
+                candidates = MethodCandidates(type, member.Name);
+                typed = true;
+            }
+            else
+            {
+                var value = target.Value!;
+                candidates = MethodCandidates(value.Type.Kind == CsTypeKind.Array && _symbols.ObjectType is { } objectType ? objectType : value.Type, member.Name);
+                receiver = value;
+            }
+        }
+        if (candidates.Count == 0)
+        {
+            Error("CS1061", member.Span, $"the type does not contain a definition for {member.Name}");
+            return null;
+        }
+        var method = Resolve(candidates, args, member.Span, member.Name, out var converted);
+        if (method is null) return null;
+        if (method.IsStatic)
+        {
+            if (!typed && receiver is not null)
+            {
+                Error("CS0176", member.Span, $"{member.Name} is a static member and cannot be called through an instance");
+                return null;
+            }
+            receiver = null;
+        }
+        else if (typed)
+        {
+            Error("CS0120", member.Span, $"an object reference is required to call {member.Name}");
+            return null;
+        }
+        return new BoundCall(receiver, method, converted, CallKindFor(method, viaBase));
+    }
+
+    private IReadOnlyList<MethodSymbol> ImplicitMethods(string name)
+    {
+        if (_class is null) return Array.Empty<MethodSymbol>();
+        var result = new List<MethodSymbol>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var symbol in DeclaredMethods(_class, name))
+            if (seen.Add(_symbols.SignatureKey(symbol))) result.Add(symbol);
+        if (!_class.IsNew)
+            foreach (var symbol in _symbols.MethodsNamed(_class.ThisRef!, name))
+                if (seen.Add(_symbols.SignatureKey(symbol))) result.Add(symbol);
+        return result;
+    }
+
+    private IReadOnlyList<MethodSymbol> MethodCandidates(CsType type, string name)
+    {
+        if (ScriptClassOf(type) is { } script) return DeclaredMethods(script, name);
+        if (_symbols.ClassRefOf(type) is { } reference) return _symbols.MethodsNamed(reference, name);
+        return Array.Empty<MethodSymbol>();
+    }
+
+    private List<MethodSymbol> DeclaredMethods(ClassScope owner, string name) =>
+        _declared.Where(method => method.Owner == owner && method.Name == name).Select(method => method.Symbol).ToList();
+
+    private ClassScope? ScriptClassOf(CsType type)
+    {
+        if (type.TypeDef >= 0 || type.Kind is not (CsTypeKind.Class or CsTypeKind.Struct)) return null;
+        return _classes.FirstOrDefault(scope => scope.IsNew && scope.FullName == type.Name);
+    }
+
+    private CallKind CallKindFor(MethodSymbol method, bool viaBase)
+    {
+        if (method.IsStatic) return CallKind.Static;
+        if (viaBase) return CallKind.Instance;
+        if (method.DeclaringType >= 0 && _symbols.IsInterface(method.DeclaringType)) return CallKind.Interface;
+        return method.IsVirtual || method.IsAbstract ? CallKind.Virtual : CallKind.Instance;
+    }
+
+    private List<BoundExpression>? BindArguments(IReadOnlyList<Argument> arguments)
+    {
+        var result = new List<BoundExpression>();
+        foreach (var argument in arguments)
+        {
+            if (argument.RefKind != RefKind.None)
+            {
+                Unsupported(argument.Span, "ref and out arguments are not supported in scripts yet");
+                return null;
+            }
+            if (argument.Name is not null)
+            {
+                Unsupported(argument.Span, "named arguments are not supported in scripts yet");
+                return null;
+            }
+            if (BindValue(argument.Value) is not { } value) return null;
+            result.Add(value);
+        }
+        return result;
+    }
+
+    private MethodSymbol? Resolve(IReadOnlyList<MethodSymbol> candidates, IReadOnlyList<BoundExpression> args, TextSpan span, string name, out BoundExpression[] converted)
+    {
+        converted = Array.Empty<BoundExpression>();
+        var viable = new List<(MethodSymbol Method, int[] Ranks)>();
+        foreach (var candidate in candidates)
+        {
+            if (candidate.ParameterTypes.Count != args.Count || candidate.ParameterByRef.Any(b => b)) continue;
+            var ranks = new int[args.Count];
+            bool applicable = true;
+            for (int i = 0; i < args.Count && applicable; i++)
+            {
+                if (ImplicitRank(args[i], candidate.ParameterTypes[i]) is { } rank) ranks[i] = rank;
+                else applicable = false;
+            }
+            if (applicable) viable.Add((candidate, ranks));
+        }
+        if (viable.Count == 0)
+        {
+            ReportNoOverload(candidates, args, span, name);
+            return null;
+        }
+        var best = viable.Where(v => !viable.Any(other => !ReferenceEquals(other.Method, v.Method) && Better(other, v))).ToList();
+        if (best.Count > 1 && !best.All(b => _symbols.SignatureKey(b.Method) == _symbols.SignatureKey(best[0].Method)))
+        {
+            Error("CS0121", span, $"the call to {name} is ambiguous");
+            return null;
+        }
+        var chosen = best[0].Method;
+        var values = new BoundExpression[args.Count];
+        for (int i = 0; i < args.Count; i++)
+        {
+            if (ConvertTo(args[i], chosen.ParameterTypes[i], span) is not { } value) return null;
+            values[i] = value;
+        }
+        converted = values;
+        return chosen;
+    }
+
+    private bool Better((MethodSymbol Method, int[] Ranks) a, (MethodSymbol Method, int[] Ranks) b)
+    {
+        bool strictly = false;
+        for (int i = 0; i < a.Ranks.Length; i++)
+        {
+            if (a.Ranks[i] > b.Ranks[i]) return false;
+            if (a.Ranks[i] < b.Ranks[i])
+            {
+                strictly = true;
+                continue;
+            }
+            var pa = a.Method.ParameterTypes[i];
+            var pb = b.Method.ParameterTypes[i];
+            if (SameType(pa, pb)) continue;
+            bool aToB = ImplicitRank(pa, pb) is not null, bToA = ImplicitRank(pb, pa) is not null;
+            if (aToB && !bToA) strictly = true;
+            else if (bToA && !aToB) return false;
+        }
+        return strictly;
+    }
+
+    private void ReportNoOverload(IReadOnlyList<MethodSymbol> candidates, IReadOnlyList<BoundExpression> args, TextSpan span, string name)
+    {
+        var sameArity = candidates.Where(c => c.ParameterTypes.Count == args.Count).ToList();
+        if (sameArity.Count == 0)
+        {
+            Error("CS1501", span, $"no overload of {name} takes {args.Count} arguments");
+            return;
+        }
+        var method = sameArity[0];
+        for (int i = 0; i < args.Count; i++)
+        {
+            if (ImplicitRank(args[i], method.ParameterTypes[i]) is not null) continue;
+            Error("CS1503", span, $"argument {i + 1}: cannot convert from {args[i].Type.Name} to {method.ParameterTypes[i].Name}");
+            return;
+        }
+    }
+}
