@@ -180,6 +180,7 @@ public sealed class Constants
             string? member = EnumMember(type.TypeDef, number);
             string typeName = _p.TypeTable.Name(type);
             if (member is not null) return typeName + "." + member;
+            if (FlagNames(number, EnumFlagMembers(type.TypeDef)) is { } flags) return string.Join(" | ", flags.Select(flag => typeName + "." + flag));
             return number == 0 ? "default" : $"({typeName}){Convert.ToString(value, CultureInfo.InvariantCulture)}";
         }
         return value switch
@@ -212,6 +213,35 @@ public sealed class Constants
 
     internal static long EnumBits(object value) =>
         value is ulong unsigned ? unchecked((long)unsigned) : Convert.ToInt64(value, CultureInfo.InvariantCulture);
+
+    internal static IReadOnlyList<string>? FlagNames(long value, IEnumerable<(string Name, long Bits)> members)
+    {
+        if (value <= 0) return null;
+        var names = new List<string>();
+        long rest = value;
+        foreach (var (name, bits) in members)
+        {
+            if (bits <= 0 || (bits & (bits - 1)) != 0 || (bits & ~value) != 0 || (rest & bits) == 0) continue;
+            names.Add(name);
+            rest &= ~bits;
+        }
+        return rest == 0 && names.Count > 1 ? names : null;
+    }
+
+    private List<(string Name, long Bits)> EnumFlagMembers(int enumTypeDef)
+    {
+        var definition = _p.Meta.Types[enumTypeDef];
+        var under = new TypeRef { Code = UnderlyingCode(enumTypeDef) };
+        var members = new List<(string Name, long Bits)>();
+        for (int i = 0; i < definition.FieldCount; i++)
+        {
+            int fieldIndex = definition.FieldStart + i;
+            if ((_p.FieldAttributes(fieldIndex) & 0x40) == 0) continue;
+            if (TryFieldDefault(fieldIndex, out var defaultValue) && Read(under, defaultValue.DataIndex) is { } fieldValue)
+                members.Add((_p.FieldDisplayName(fieldIndex), EnumBits(fieldValue)));
+        }
+        return members;
+    }
 
     private string? EnumMember(int enumTypeDef, long value)
     {
