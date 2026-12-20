@@ -107,6 +107,7 @@ public sealed class Structurer
             result.AddRange(Seq(pendingBlock, null, new Ctx()));
         }
         Cleanup(result);
+        LoopGuards.Run(result);
         RemoveUnusedLabels(result);
         return result;
     }
