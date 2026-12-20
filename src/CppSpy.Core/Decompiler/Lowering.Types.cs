@@ -62,9 +62,9 @@ public static partial class Il2CppLowering
                 {
                     var ta = TypeOf(context, b.A);
                     var tb = TypeOf(context, b.B);
-                    if (ta.IsInteger && ta.Bits == b.Width && (b.B is Const || !tb.IsKnown)) return ta;
+                    if (ta.IsInteger && ta.Bits == b.Width && (b.B is Const || !tb.IsKnown)) return LogicalShiftType(b, ta);
                     if (tb.IsInteger && tb.Bits == b.Width && (b.A is Const || !ta.IsKnown)) return tb;
-                    if (ta.IsInteger && tb.IsInteger && ta.Bits == b.Width && tb.Bits == b.Width && ta.Signed == tb.Signed) return ta;
+                    if (ta.IsInteger && tb.IsInteger && ta.Bits == b.Width && tb.Bits == b.Width && ta.Signed == tb.Signed) return LogicalShiftType(b, ta);
                     bool signed = b.Op is not (BinOp.UDiv or BinOp.LShr);
                     return b.Width is 8 or 16 or 32 or 64 ? IntOfSize(b.Width / 8, signed) : CsType.Unknown;
                 }
@@ -72,6 +72,9 @@ public static partial class Il2CppLowering
         }
         return CsType.Unknown;
     }
+
+    internal static CsType LogicalShiftType(Bin shift, CsType operand) =>
+        shift.Op == BinOp.LShr && operand.Signed && operand.Ref is null ? IntOfSize(shift.Width / 8, false) : operand;
 
     private static CsType IntOfSize(int bytes, bool signed) => bytes switch
     {
