@@ -31,6 +31,7 @@
 - New C# script classes can derive from any game class such as MonoBehaviour and declare instance fields and methods. Each method is compiled and registered with its code address, several classes can be added in one build, and Save to APK writes the library, metadata and ScriptingAssemblies.json for all of them in one pass. Static fields and `ref`/`out` parameters in new classes are not supported yet.
 - Saving hooks only rewrites the library's relocation table when new script classes need it. Libraries with RELR or Android packed relocations can still be saved with hooks and C# hooks; only new classes are refused for them.
 - New C# script classes can declare static fields, and `ref` and `out` parameters when the game already has the by-reference type. Before, both were refused.
+- New C# script classes can be added to libraries that use RELR or Android packed relocations when the library also has a plain relocation table. Before, those libraries were refused.
 
 ## 1.6.0 - 2026-12-20
 
