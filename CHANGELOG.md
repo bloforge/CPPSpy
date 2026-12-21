@@ -49,6 +49,7 @@
 - C# scripts match `ref` and `out` arguments, and `ref`/`out` parameters of game methods, against the by-reference parameter type. Before, calls such as `GetPositionAndRotation(out v, out q)` failed with "cannot convert to ref".
 - C# scripts refuse a method group used as a value with a clear message instead of "the name does not exist".
 - C# scripts call a game type's `op_` methods for operators such as `==`, `+` and `*` on `Vector3` and `UnityEngine.Object`. Before, those operators were refused or compared references.
+- C# scripts use `op_Implicit` and `op_Explicit` conversions, so a `UnityEngine.Object` can be used as a `bool`. Before, that was a conversion error.
 
 ## 1.6.0 - 2026-12-20
 
