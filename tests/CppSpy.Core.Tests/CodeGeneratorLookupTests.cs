@@ -7,6 +7,39 @@ using static CppSpy.Core.Tests.ScriptEmitFixtures;
 
 namespace CppSpy.Core.Tests;
 
+internal sealed class NoStaticOffsetRuntime(IScriptRuntime inner) : IScriptRuntime
+{
+    public Il2CppProgram Program => inner.Program;
+
+    public Result<ulong> MethodAddress(int methodIndex) => inner.MethodAddress(methodIndex);
+
+    public Result<ulong> MethodInfoSlot(int methodIndex) => inner.MethodInfoSlot(methodIndex);
+
+    public Result<ulong> GenericMethodAddress(int specIndex) => inner.GenericMethodAddress(specIndex);
+
+    public Result<ulong> GenericMethodInfoSlot(int specIndex) => inner.GenericMethodInfoSlot(specIndex);
+
+    public Result<ulong> TypeInfoSlot(TypeRef type) => inner.TypeInfoSlot(type);
+
+    public Result<ulong> StringLiteralSlot(int literalIndex) => inner.StringLiteralSlot(literalIndex);
+
+    public Result<int> StringLiteralIndex(string text) => inner.StringLiteralIndex(text);
+
+    public Result<ulong> StringLiteralSlot(string text) => inner.StringLiteralSlot(text);
+
+    public Result<int> FieldOffset(int fieldIndex) => inner.FieldOffset(fieldIndex);
+
+    public Result<int> StaticFieldsOffset() => Result<int>.Fail("static field table offset is not known for this build");
+
+    public Result<int> VirtualEntryOffset(int methodIndex) => inner.VirtualEntryOffset(methodIndex);
+
+    public Result<int> InterfaceEntryOffset(int implementingTypeIndex, int methodIndex) => inner.InterfaceEntryOffset(implementingTypeIndex, methodIndex);
+
+    public Result<ScriptValueLayout> ValueTypeLayout(TypeRef type) => inner.ValueTypeLayout(type);
+
+    public Result<ulong> RuntimeHelper(ScriptRuntimeHelper helper) => inner.RuntimeHelper(helper);
+}
+
 internal sealed class UnreferencedMethodRuntime(IScriptRuntime inner, RuntimeLookup? lookup = null) : IScriptRuntime
 {
     public Il2CppProgram Program => inner.Program;
@@ -123,6 +156,19 @@ public class CodeGeneratorLookupTests
         int copy = lines.IndexOf("mov x1, x0");
         Assert.True(copy >= 0);
         Assert.True(Array.FindIndex(lines, line => line.StartsWith("adrp x0,", StringComparison.Ordinal)) > copy);
+    }
+
+    [Fact]
+    public void StaticFieldWithoutAnOffsetUsesTheRuntimeStaticData()
+    {
+        var stat = new FieldSymbol(3, 5, "count", CsTypes.Int, true, 0);
+        var method = Method("StaticRead", CsTypes.Int, [], [], new BoundReturn(new BoundFieldAccess(null, stat)));
+        var result = CodeGenerator.Emit(method, new NoStaticOffsetRuntime(new FakeScriptRuntime()), new EmitOptions());
+        Assert.True(result.IsOk, result.Error);
+        var compiled = result.Value!;
+        Assert.Contains(compiled.Fixups, fixup => fixup.Kind == FixupKind.Call && fixup.Value == (long)Helper(ScriptRuntimeHelper.ClassGetStaticFieldData));
+        Assert.Contains(compiled.Fixups, fixup => fixup.Kind == FixupKind.Call && fixup.Value == (long)Helper(ScriptRuntimeHelper.RuntimeClassInit));
+        Assert.DoesNotContain("ldr x0, [x0, #0xb8]", Listing(compiled));
     }
 
     private static void AssertFixupsFitTheCode(CompiledMethod compiled)

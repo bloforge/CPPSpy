@@ -227,9 +227,14 @@ internal sealed partial class MethodEmitter
         CallHelper(ScriptRuntimeHelper.RuntimeClassInit);
         LoadSlot(klass.Slot, Pointer, 0);
         _frame.Release(klass.Slot);
-        int offset = Require(_runtime.StaticFieldsOffset());
-        if (offset < 0 || offset % 8 != 0 || offset > 32760) throw new EmitException("static field table offset is not supported");
-        _code.Emit($"ldr x0, [x0, #{offset}]");
+        var offset = _runtime.StaticFieldsOffset();
+        if (!offset.IsOk)
+        {
+            CallHelper(ScriptRuntimeHelper.ClassGetStaticFieldData);
+            return;
+        }
+        if (offset.Value < 0 || offset.Value % 8 != 0 || offset.Value > 32760) throw new EmitException("static field table offset is not supported");
+        _code.Emit($"ldr x0, [x0, #{offset.Value}]");
     }
 
     private static void RequireExistingField(FieldSymbol field)
