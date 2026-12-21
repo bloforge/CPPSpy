@@ -82,4 +82,17 @@ public class BinderPropertyTests
 
         Assert.Contains(script.Diagnostics, d => d.Code == "CS0200");
     }
+
+    [Fact]
+    public void Property_whose_setter_takes_no_arguments_is_not_a_setter()
+    {
+        var fixture = new BindingFixture();
+        int bogus = fixture.Method(fixture.Player, "ToString", fixture.String, isVirtual: true);
+        fixture.Property(fixture.Player, "Speed", -1, bogus);
+
+        var script = Binder.Bind(SyntaxTree.Parse("namespace Game; public class User { public void F(Player p) { p.Speed = 1; } }"), fixture.Symbols(), new BindOptions());
+
+        Assert.NotEmpty(script.Diagnostics);
+        Assert.All(script.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Error, d.Severity));
+    }
 }

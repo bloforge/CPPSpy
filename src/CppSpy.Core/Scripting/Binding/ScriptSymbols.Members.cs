@@ -231,6 +231,7 @@ public sealed partial class ScriptSymbols
                 if (Program.Meta.GetString(property.NameIndex) != name) continue;
                 var getter = property.Get >= 0 ? MethodOf(definition.MethodStart + property.Get, owner, Array.Empty<TypeRef>()) : null;
                 var setter = property.Set >= 0 ? MethodOf(definition.MethodStart + property.Set, owner, Array.Empty<TypeRef>()) : null;
+                if (setter is { ParameterTypes.Count: 0 }) setter = null;
                 if (getter is null && setter is null) continue;
                 var type = getter?.ReturnType ?? setter!.ParameterTypes[^1];
                 result.Add(new PropertySymbol(index, owner.TypeDef, name, type, getter, setter));
