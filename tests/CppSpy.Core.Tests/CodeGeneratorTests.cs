@@ -139,14 +139,17 @@ public class CodeGeneratorTests
     }
 
     [Fact]
-    public void InterfaceCallUsesTheInterfaceEntry()
+    public void InterfaceCallResolvesTheImplementationThroughTheRuntime()
     {
         var self = Instance("Iface", CsTypes.Int, [], [],
             new BoundReturn(new BoundCall(new BoundThis(ClassType("Foo", 5)), Symbol(12, "Run", CsTypes.Int, [], isStatic: false, isVirtual: true), [], CallKind.Interface)));
-        var lines = Listing(Compile(self));
-        int load = lines.IndexOf("ldr x9, [x0]");
-        Assert.Equal("ldr x10, [x9, #0x3c0]", lines[load + 1]);
-        Assert.Equal("ldr x11, [x9, #0x3c8]", lines[load + 2]);
+        var compiled = Compile(self);
+        var lines = Listing(compiled);
+        Assert.Contains(compiled.Fixups, fixup => fixup.Kind == FixupKind.Call && fixup.Value == (long)Helper(ScriptRuntimeHelper.ObjectGetVirtualMethod));
+        int load = lines.IndexOf("ldr x10, [x11]");
+        Assert.True(load >= 0);
+        Assert.Equal("blr x10", lines[load + 2]);
+        Assert.DoesNotContain("ldr x9, [x0]", lines);
     }
 
     [Fact]

@@ -46,8 +46,9 @@ internal sealed partial class MethodEmitter
     private void EmitCallSequence(MethodSymbol method, CallKind kind, List<Value> values, bool original, int indirectResult = -1)
     {
         bool dispatch = !original && !method.IsStatic && kind is CallKind.Virtual or CallKind.Interface;
+        bool helper = dispatch && method.MethodIndex >= 0 && (kind == CallKind.Interface || !_runtime.VirtualEntryOffset(method.MethodIndex).IsOk);
         bool lookup = !dispatch && method.GenericInstance is null && method.ScriptMethod < 0 && method.MethodIndex >= 0;
-        int info = lookup ? StashLookedUpInfo(method) : -1;
+        int info = helper ? StashDispatchInfo(method, values[0]) : lookup ? StashLookedUpInfo(method) : -1;
         EmitCallSequenceAt(method, kind, values, original, indirectResult, info);
         if (info >= 0) _frame.Release(info);
     }
@@ -80,12 +81,18 @@ internal sealed partial class MethodEmitter
 
         var hidden = locations[^1];
         bool dispatch = !original && kind is CallKind.Virtual or CallKind.Interface && !method.IsStatic;
+        if (dispatch && info >= 0)
+        {
+            LoadSlot(info, Pointer, 11);
+            _code.Emit("ldr x10, [x11, #0]");
+            PassHidden(hidden, "x11");
+            _code.Emit("blr x10");
+            return;
+        }
         if (dispatch)
         {
             NonNull(0);
-            int entry = kind == CallKind.Interface
-                ? EntryOffset(Require(_runtime.InterfaceEntryOffset(method.DeclaringType, method.MethodIndex)))
-                : EntryOffset(Require(_runtime.VirtualEntryOffset(method.MethodIndex)));
+            int entry = EntryOffset(Require(_runtime.VirtualEntryOffset(method.MethodIndex)));
             _code.Emit("ldr x9, [x0, #0]");
             _code.Emit($"ldr x10, [x9, #{entry}]");
             _code.Emit($"ldr x11, [x9, #{entry + 8}]");

@@ -49,12 +49,37 @@ internal sealed partial class MethodEmitter
         _code.Bind(done);
     }
 
+    private Value StashMethodInfo(MethodSymbol method)
+    {
+        var slot = _runtime.MethodInfoSlot(method.MethodIndex);
+        if (slot.IsOk)
+        {
+            _code.PageAddress("x9", slot.Value);
+            _code.PageLoad("x0", "x9", slot.Value);
+            return Stash(Pointer);
+        }
+        if (_options.Data is null) throw new EmitException(slot.Error!);
+        EmitLookup(Require(_runtime.PlanMethodLookup(method.MethodIndex)));
+        return Stash(Pointer);
+    }
+
     private int StashLookedUpInfo(MethodSymbol method)
     {
         if (_options.Data is null || _runtime.MethodInfoSlot(method.MethodIndex).IsOk) return -1;
         var plan = _runtime.PlanMethodLookup(method.MethodIndex);
         if (!plan.IsOk) throw new EmitException($"method info slot not found for {method.Name}: {plan.Error}");
         EmitLookup(plan.Value!);
+        return Stash(Pointer).Slot;
+    }
+
+    private int StashDispatchInfo(MethodSymbol method, Value receiver)
+    {
+        var info = StashMethodInfo(method);
+        LoadSlot(receiver.Slot, Pointer, 0);
+        NonNull(0);
+        LoadSlot(info.Slot, Pointer, 1);
+        _frame.Release(info.Slot);
+        CallHelper(ScriptRuntimeHelper.ObjectGetVirtualMethod);
         return Stash(Pointer).Slot;
     }
 }
