@@ -111,6 +111,8 @@ public partial class App : Application
                 return Task.Run(() => FindRunner.RunAsync(request.Find!, stdout, stderr)).GetAwaiter().GetResult();
             case CliMode.RunScript:
                 return Task.Run(() => RunScriptRunner.RunAsync(request.RunScript!, stdout, stderr)).GetAwaiter().GetResult();
+            case CliMode.CompileScript:
+                return Task.Run(() => CompileScriptRunner.RunAsync(request.CompileScript!, stdout, stderr)).GetAwaiter().GetResult();
             case CliMode.SaveApk:
                 return SaveApkRunner.Run(request.SaveApk!, stdout, stderr);
             default:
