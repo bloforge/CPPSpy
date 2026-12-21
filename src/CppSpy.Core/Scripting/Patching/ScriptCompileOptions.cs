@@ -8,4 +8,6 @@ public sealed record ScriptCompileOptions
     public BindOptions Bind { get; init; } = new();
 
     public EmitOptions Emit { get; init; } = new();
+
+    public ulong DataBase { get; init; }
 }

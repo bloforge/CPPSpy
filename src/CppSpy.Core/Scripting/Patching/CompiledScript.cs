@@ -6,5 +6,7 @@ namespace CppSpy.Core.Scripting.Patching;
 
 public sealed record CompiledScript(IReadOnlyList<CompiledMethod> Methods, IReadOnlyList<Diagnostic> Diagnostics, string Source, IReadOnlyList<HookMode?> Modes)
 {
+    public byte[] Data { get; init; } = [];
+
     public bool HasErrors => Diagnostics.Any(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
 }

@@ -11,6 +11,8 @@ internal static class ScriptBlock
     public const int Slots = 16;
     public const ulong Size = Slots * HookCave.SlotSize;
     public const int CodeOffset = 0x100;
+    public const int DataSlotBytes = 0x100;
+    public const int DataRegion = Slots * DataSlotBytes;
     private const int Align = 16;
     private const int VeneerBytes = 16;
 

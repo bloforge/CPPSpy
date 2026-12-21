@@ -24,11 +24,13 @@ public static class ScriptCompiler
             return Result<CompiledScript>.Ok(new CompiledScript([], diagnostics, source, []));
 
         var runtime = new Il2CppScriptRuntime(program, image);
+        var data = new ScriptDataArea(options.DataBase, ScriptBlock.DataRegion);
+        var emit = options.Emit with { Data = data };
         var methods = new List<CompiledMethod>();
         var modes = new List<HookMode?>();
         foreach (var method in bound.Methods)
         {
-            var emitted = CodeGenerator.Emit(method, runtime, options.Emit);
+            var emitted = CodeGenerator.Emit(method, runtime, emit);
             if (!emitted.IsOk)
             {
                 diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "emit", emitted.Error!, new TextSpan(0, 0)));
@@ -37,6 +39,7 @@ public static class ScriptCompiler
             methods.Add(emitted.Value!);
             modes.Add(method.Target is ExistingMethodTarget ? method.Mode : null);
         }
-        return Result<CompiledScript>.Ok(new CompiledScript(methods, diagnostics, source, modes));
+        if (data.Overflow) diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "data", "script data is too large", new TextSpan(0, 0)));
+        return Result<CompiledScript>.Ok(new CompiledScript(methods, diagnostics, source, modes) { Data = data.ToArray() });
     }
 }
