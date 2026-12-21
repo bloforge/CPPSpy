@@ -28,6 +28,7 @@
 - New C# classes get their methods registered too: code pointers in a new codegen module, invoker stubs for common argument and return shapes (including Vector3), and the invoker table, all through one relocation pass per save.
 - The C# writer no longer prints stray type names between members. Compile-safe output writes non-call expression statements as `_ = ...;`, prints `new int[n][]` for jagged arrays, and uses `global::CppSpy.Unsupported("...")` for expressions it cannot recover. Before, BreakoutVR had 212 of 376 recovered scripts that did not parse as C#; now all parse in the three sample games.
 - The C# script parser accepts `global::` names, `lock`, `using`, `out var`, `is T name`, event accessor blocks, parameter attributes, pointer types, and explicit interface member names with type arguments.
+- New C# script classes can derive from any game class such as MonoBehaviour and declare instance fields and methods. Each method is compiled and registered with its code address, several classes can be added in one build, and Save to APK writes the library, metadata and ScriptingAssemblies.json for all of them in one pass. Static fields and `ref`/`out` parameters in new classes are not supported yet.
 
 ## 1.6.0 - 2026-12-20
 
