@@ -388,6 +388,15 @@ public class CodeGeneratorTests
     }
 
     [Fact]
+    public void FloatRemainderIsRefusedWithoutFmod()
+    {
+        var a = Var(1, "a", CsTypes.Double, VariableKind.Parameter, 0);
+        var b = Var(2, "b", CsTypes.Double, VariableKind.Parameter, 1);
+        var method = Method("FRem", CsTypes.Double, [a, b], [], new BoundReturn(new BoundBinary(BinaryOp.Remainder, Read(a), Read(b), CsTypes.Double)));
+        Assert.Equal("operator Remainder is not supported on floating point values", Failure(method));
+    }
+
+    [Fact]
     public void FloatDivisionIsNotChecked()
     {
         var a = Var(1, "a", CsTypes.Double, VariableKind.Parameter, 0);

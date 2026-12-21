@@ -1,3 +1,5 @@
+using CppSpy.Core.Scripting.Runtime;
+
 namespace CppSpy.Core.Scripting.Emit;
 
 internal readonly record struct ValueShape(int Size, int Count, int ElementSize)
@@ -8,6 +10,6 @@ internal readonly record struct ValueShape(int Size, int Count, int ElementSize)
 
     public int Units => (Size + 7) / 8;
 
-    public static ValueShape From(CppSpy.Core.Scripting.Runtime.ScriptValueLayout layout) =>
+    public static ValueShape From(ScriptValueLayout layout) =>
         new(layout.Size, layout.HomogeneousCount, layout.HomogeneousSize);
 }
