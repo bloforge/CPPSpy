@@ -56,7 +56,7 @@ public class ScriptCompilerTests
         Assert.True(compiled.IsOk, compiled.Error);
         Assert.False(compiled.Value!.HasErrors, string.Join("; ", compiled.Value.Diagnostics.Select(d => d.Message)));
         Assert.Single(compiled.Value.Methods);
-        Assert.Equal(HookMode.Replace, Assert.Single(compiled.Value.Modes.Where(mode => mode is not null)));
+        Assert.Equal(HookMode.Replace, Assert.Single(compiled.Value.Modes, mode => mode is not null));
     }
 
     [Fact]
