@@ -166,7 +166,28 @@ public sealed class CustomAttributeAnalyzer
         if (length > reader.BaseStream.Length - reader.BaseStream.Position) throw new InvalidDataException("attribute string runs past the blob");
 
         string text = Encoding.UTF8.GetString(reader.ReadBytes(length));
-        return "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r") + "\"";
+        return QuoteString(text);
+    }
+
+    internal static string QuoteString(string text)
+    {
+        var builder = new StringBuilder(text.Length + 2).Append('"');
+        foreach (char c in text)
+        {
+            switch (c)
+            {
+                case '\\': builder.Append("\\\\"); break;
+                case '"': builder.Append("\\\""); break;
+                case '\n': builder.Append("\\n"); break;
+                case '\r': builder.Append("\\r"); break;
+                case '\t': builder.Append("\\t"); break;
+                default:
+                    if (char.IsControl(c) || c is '\u2028' or '\u2029') builder.Append($"\\u{(int)c:X4}");
+                    else builder.Append(c);
+                    break;
+            }
+        }
+        return builder.Append('"').ToString();
     }
 
     private string ReadEnum(BinaryReader reader)
