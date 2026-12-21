@@ -1,10 +1,10 @@
 # Announcements
 
-## 2026-12-20
+## 2026-12-21
 
-CPPSpy 1.6.0 is out: https://github.com/bloforge/CPPSpy/releases/tag/v1.6.0
-Real catch blocks: catch (Exception e) and catch { } instead of __cxa runtime code.
-Async methods read like the original try/catch.
-if/else if chains on one value become switch statements, including strings.
-Far fewer unresolved CallIndirect calls, and fewer gotos in coroutines.
-Static fields show by name in more games, and more runtime functions are named.
+CPPSpy 1.7.0 is out: https://github.com/bloforge/CPPSpy/releases/tag/v1.7.0
+New: write hooks and scripts in C#, compiled straight to ARM64.
+Hook with C# on any method: replace it, or run code before or after the original.
+Edit script changes a class from its recovered C#, and New script adds whole new classes.
+Save to APK writes one signed APK with every hook and edit, no .so export needed.
+Nothing here has been tested on a device yet, so keep a backup of your APK.
