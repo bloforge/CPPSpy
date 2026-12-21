@@ -31,7 +31,7 @@ public partial class MainWindow
         string name = TypeTable.StripArity(program.Names.Type(typeDef));
         string key = new HookKeys(program).Type(typeDef);
         var edit = new ScriptEdit($"edit:{typeDef}", $"{name}.cs", "change method bodies, then apply", () => RecoverScriptAsync(workspace, program, typeDef, key),
-            text => ApplyScriptText(workspace, name, key, (ulong)typeDef, text));
+            text => ApplyScriptText(workspace, name, key, 0, text));
         OpenScriptEditor(edit, $"edit:{typeDef}");
     }
 
