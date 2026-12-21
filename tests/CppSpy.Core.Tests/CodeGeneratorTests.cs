@@ -399,12 +399,38 @@ public class CodeGeneratorTests
     }
 
     [Fact]
-    public void RefParametersAreRefused()
+    public void RefArgumentPassesTheAddressOfTheVariable()
     {
-        var a = Var(1, "a", CsTypes.Int, VariableKind.Parameter, 0);
+        var x = Var(1, "x", CsTypes.Int);
         var byRef = new MethodSymbol(9, 3, "Out", true, false, false, CsTypes.Void, [CsTypes.Int], [true], null);
-        var method = Method("Caller", CsTypes.Void, [a], [], new BoundExpressionStatement(new BoundCall(null, byRef, [Read(a)], CallKind.Static)));
-        Assert.StartsWith("ref and out parameters are not supported", Failure(method));
+        var method = Method("Caller", CsTypes.Void, [], [x],
+            new BoundLocalDeclaration(x, null),
+            new BoundExpressionStatement(new BoundCall(null, byRef, [new BoundVariableAccess(x)], CallKind.Static)));
+        var compiled = Compile(method);
+        Assert.Contains(Listing(compiled), line => line is "mov x0, sp" or "add x0, sp, #0");
+        Assert.Contains(compiled.Fixups, fixup => fixup.Kind == FixupKind.Call && fixup.Value == 0x100000 + 9 * 0x100);
+        AssertBranchTargetsInside(compiled);
+    }
+
+    [Fact]
+    public void RefArgumentToArrayElementUsesTheElementAddress()
+    {
+        var array = Var(1, "items", ArrayOf(CsTypes.Int), VariableKind.Parameter, 0);
+        var byRef = new MethodSymbol(9, 3, "Out", true, false, false, CsTypes.Void, [CsTypes.Int], [true], null);
+        var method = Method("Caller", CsTypes.Void, [array], [],
+            new BoundExpressionStatement(new BoundCall(null, byRef, [new BoundArrayElement(Read(array), Int(2))], CallKind.Static)));
+        var compiled = Compile(method);
+        Assert.Contains(Listing(compiled), line => line == "mov x0, x9");
+        Assert.Contains(Listing(compiled), line => line.StartsWith("b.hs"));
+        Assert.Contains(compiled.Fixups, fixup => fixup.Kind == FixupKind.Call && fixup.Value == 0x100000 + 9 * 0x100);
+    }
+
+    [Fact]
+    public void RefArgumentMustBeAVariableFieldOrElement()
+    {
+        var byRef = new MethodSymbol(9, 3, "Out", true, false, false, CsTypes.Void, [CsTypes.Int], [true], null);
+        var method = Method("Caller", CsTypes.Void, [], [], new BoundExpressionStatement(new BoundCall(null, byRef, [Int(1)], CallKind.Static)));
+        Assert.Equal("ref and out arguments must be a variable, a field or an array element", Failure(method));
     }
 
     [Fact]

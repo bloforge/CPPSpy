@@ -35,18 +35,13 @@ internal sealed partial class MethodEmitter
                 values.Add(Stash(Scalar.Of(receiver.Type)));
             }
         }
-        foreach (var argument in arguments)
-        {
-            EmitExpression(argument);
-            values.Add(Stash(Scalar.Of(argument.Type)));
-        }
+        for (int i = 0; i < arguments.Count; i++) values.Add(StashArgument(method, i, arguments[i]));
         EmitCallSequence(method, kind, values, original);
         ReleaseValues(values);
     }
 
     private void EmitCallSequence(MethodSymbol method, CallKind kind, List<Value> values, bool original)
     {
-        if (method.ParameterByRef.Any(byRef => byRef)) throw new EmitException($"ref and out parameters are not supported yet ({method.Name})");
         bool scriptMethod = method.GenericInstance is null && method.MethodIndex < 0;
         if (scriptMethod) throw new EmitException($"calls to methods of this script are not supported yet ({method.Name})");
 
@@ -153,11 +148,7 @@ internal sealed partial class MethodEmitter
         var values = new List<Value> { instance };
         if (creation.Constructor is not null)
         {
-            foreach (var argument in creation.Arguments)
-            {
-                EmitExpression(argument);
-                values.Add(Stash(Scalar.Of(argument.Type)));
-            }
+            for (int i = 0; i < creation.Arguments.Count; i++) values.Add(StashArgument(creation.Constructor, i, creation.Arguments[i]));
             EmitCallSequence(creation.Constructor, CallKind.Instance, values, original: false);
         }
         LoadSlot(instance.Slot, Pointer, 0);
