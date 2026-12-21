@@ -66,12 +66,29 @@ internal sealed partial class Parser
     private string ParseMemberName()
     {
         string name = ExpectIdentifier();
-        while (Is(".") && PeekIsIdentifier())
+        while (true)
         {
-            Advance();
-            name = $"{name}.{Advance().Text}";
+            if (Is(".") && PeekIsIdentifier())
+            {
+                Advance();
+                name = $"{name}.{Advance().Text}";
+            }
+            else if (Is("<") && TryParseExplicitTypeArguments() is { } arguments)
+            {
+                name += arguments;
+            }
+            else return name;
         }
-        return name;
+    }
+
+    private string? TryParseExplicitTypeArguments()
+    {
+        Snapshot snapshot = Save();
+        int start = _current.Start;
+        ParseTypeArguments();
+        if (_diagnostics.Count == snapshot.Diagnostics && Is(".")) return _text[start.._previous.End];
+        Restore(snapshot);
+        return null;
     }
 
     private FieldDeclaration ParseField(int start, IReadOnlyList<string> modifiers, TypeSyntax type, int nameStart, string firstName)
@@ -151,7 +168,7 @@ internal sealed partial class Parser
     private Accessor ParseAccessorBody(int start)
     {
         List<string> modifiers = ParseModifiers();
-        if (!IsContextual("get") && !IsContextual("set") && !IsContextual("init"))
+        if (!IsContextual("get") && !IsContextual("set") && !IsContextual("init") && !IsContextual("add") && !IsContextual("remove"))
         {
             Error(DiagnosticCodes.ExpectedToken, "expected 'get' or 'set'", CurrentSpan());
             return new Accessor(SpanFrom(start), "", modifiers, null);
@@ -180,13 +197,13 @@ internal sealed partial class Parser
     private Parameter ParseParameter()
     {
         int start = _current.Start;
-        SkipAttributeLists();
+        IReadOnlyList<string> attributes = ParseAttributeNames();
         bool isParams = Accept("params");
         RefKind kind = ParseRefKind();
         TypeSyntax type = ParseType();
         string name = ExpectIdentifier();
         Expression? defaultValue = Accept("=") ? ParseExpression() : null;
-        return new Parameter(SpanFrom(start), kind, isParams, type, name, defaultValue);
+        return new Parameter(SpanFrom(start), kind, isParams, type, name, defaultValue) { Attributes = attributes };
     }
 
     private RefKind ParseRefKind()
@@ -237,13 +254,20 @@ internal sealed partial class Parser
         string name = ExpectIdentifier();
         if (Is("{"))
         {
-            NotSupported("event accessors");
-            SkipMember();
+            var accessors = new List<Accessor>();
+            if (Expect("{"))
+            {
+                while (!AtEnd && !Is("}"))
+                {
+                    int before = _current.Start;
+                    accessors.Add(ParseAccessor());
+                    if (_current.Start == before) Advance();
+                }
+                Expect("}");
+            }
+            return new EventDeclaration(SpanFrom(start), modifiers, type, name) { Accessors = accessors };
         }
-        else
-        {
-            Expect(";");
-        }
+        Expect(";");
         return new EventDeclaration(SpanFrom(start), modifiers, type, name);
     }
 

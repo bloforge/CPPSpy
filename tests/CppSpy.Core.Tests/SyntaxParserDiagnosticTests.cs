@@ -59,11 +59,9 @@ public class SyntaxParserDiagnosticTests
     }
 
     [Fact]
-    public void UnsupportedOperatorsEventAccessorsAndLockStatementsAreNamed()
+    public void UnsupportedOperatorsAndCheckedExpressionsAreNamed()
     {
         Assert.Contains(Diagnose("class C { public static int operator +(C a, C b) => 0; }"), d => d.Message == "not supported: operators and finalizers");
-        Assert.Contains(Diagnose("class C { event System.EventHandler E { add { } remove { } } }"), d => d.Message == "not supported: event accessors");
-        Assert.Contains(Diagnose("class C { void M() { lock (this) { } } }"), d => d.Message == "not supported: lock statements");
         Assert.Contains(Diagnose("class C { void M() { checked(1); } }"), d => d.Code == "SYN016");
     }
 

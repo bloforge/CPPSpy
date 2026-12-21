@@ -23,6 +23,11 @@ internal sealed partial class Parser
                 Advance();
                 type = new NullableType(SpanFrom(start), type);
             }
+            else if (Is("*"))
+            {
+                Advance();
+                type = new PointerType(SpanFrom(start), type);
+            }
             else
             {
                 return type;
@@ -32,6 +37,7 @@ internal sealed partial class Parser
 
     private TypeSyntax ParseNonArrayType()
     {
+        SkipGlobalAlias();
         int start = _current.Start;
         if (IsPredefinedKeyword())
         {
@@ -50,6 +56,15 @@ internal sealed partial class Parser
             IReadOnlyList<TypeSyntax> arguments = Is("<") ? ParseTypeArguments() : [];
             type = new NamedType(SpanFrom(start), type, name, arguments);
             if (!Is(".") || !PeekIsIdentifier()) return type;
+            Advance();
+        }
+    }
+
+    private void SkipGlobalAlias()
+    {
+        if (IsContextual("global") && PeekIs("::"))
+        {
+            Advance();
             Advance();
         }
     }

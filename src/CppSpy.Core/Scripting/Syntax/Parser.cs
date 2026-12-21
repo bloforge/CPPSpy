@@ -137,11 +137,6 @@ internal sealed partial class Parser
         while (depth > 0 && !AtEnd);
     }
 
-    private void SkipAttributeLists()
-    {
-        while (Is("[")) SkipBalanced("[", "]");
-    }
-
     private void SkipMember()
     {
         int depth = 0;

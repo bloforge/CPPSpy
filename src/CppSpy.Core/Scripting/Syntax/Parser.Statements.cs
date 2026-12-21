@@ -68,7 +68,11 @@ internal sealed partial class Parser
                 Error(DiagnosticCodes.ExpectedStatementAfterElse, "unexpected 'else' without 'if'", CurrentSpan());
                 Advance();
                 return new EmptyStatement(SpanFrom(start));
-            case "lock" or "using" or "fixed" or "unsafe" or "checked" or "unchecked":
+            case "lock":
+                return ParseLock(start);
+            case "using":
+                return ParseUsing(start);
+            case "fixed" or "unsafe" or "checked" or "unchecked":
                 return ParseUnsupportedStatement(start);
             default:
                 return null;
@@ -83,6 +87,29 @@ internal sealed partial class Parser
         if (Is("{")) ParseBlock();
         else if (!AtEnd && !Is("}")) ParseStatement();
         return new EmptyStatement(SpanFrom(start));
+    }
+
+    private LockStatement ParseLock(int start)
+    {
+        Advance();
+        Expect("(");
+        Expression target = ParseExpression();
+        Expect(")");
+        Statement body = ParseStatement();
+        return new LockStatement(SpanFrom(start), target, body);
+    }
+
+    private UsingStatement ParseUsing(int start)
+    {
+        Advance();
+        Expect("(");
+        LocalDeclaration? declaration = null;
+        Expression? resource = null;
+        if (Is("const") || IsLocalDeclarationStart()) declaration = ParseLocalDeclaration(_current.Start);
+        else resource = ParseExpression();
+        Expect(")");
+        Statement body = ParseStatement();
+        return new UsingStatement(SpanFrom(start), declaration, resource, body);
     }
 
     private IfStatement ParseIf(int start)

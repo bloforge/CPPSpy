@@ -87,8 +87,8 @@ internal sealed partial class Parser
             return new BinaryExpression(SpanFrom(start), negated ? "!=" : "==", operand, nullLiteral);
         }
         TypeSyntax type = ParseType(allowNullable: false);
-        if (IsIdentifier) NotSupported("pattern variables in is expressions");
-        Expression test = new IsExpression(SpanFrom(start), operand, type);
+        string? designation = IsIdentifier ? Advance().Text : null;
+        Expression test = new IsExpression(SpanFrom(start), operand, type, designation);
         return negated ? new PrefixExpression(SpanFrom(start), "!", test) : test;
     }
 
@@ -214,8 +214,27 @@ internal sealed partial class Parser
             Advance();
         }
         RefKind kind = ParseRefKind();
-        Expression value = ParseExpression();
+        Expression value = kind == RefKind.Out && TryParseOutDeclaration(start) is { } declaration ? declaration : ParseExpression();
         return new Argument(SpanFrom(start), kind, name, value);
+    }
+
+    private Expression? TryParseOutDeclaration(int start)
+    {
+        Snapshot snapshot = Save();
+        TypeSyntax? type = null;
+        if (IsContextual("var")) Advance();
+        else if (!TryParseTypeQuietly(out type))
+        {
+            Restore(snapshot);
+            return null;
+        }
+        if (IsIdentifier && (PeekIs(",") || PeekIs(")")))
+        {
+            string name = Advance().Text;
+            return new DeclarationExpression(SpanFrom(start), type, name);
+        }
+        Restore(snapshot);
+        return null;
     }
 
     private Expression ParsePrimary()
@@ -255,6 +274,7 @@ internal sealed partial class Parser
 
     private Expression ParseName()
     {
+        SkipGlobalAlias();
         int start = _current.Start;
         string name = Advance().Text;
         IReadOnlyList<TypeSyntax>? typeArguments = Is("<") ? TryParseTypeArguments() : null;
@@ -329,6 +349,11 @@ internal sealed partial class Parser
             return new ObjectCreationExpression(SpanFrom(start), null, arguments, initializer);
         }
         TypeSyntax type = ParseNonArrayType();
+        if (Is("?") && (PeekIs("(") || PeekIs("[")))
+        {
+            Advance();
+            type = new NullableType(SpanFrom(start), type);
+        }
         if (Is("[")) return ParseArrayCreation(start, type);
         IReadOnlyList<Argument> constructorArguments = Is("(") ? ParseArguments(")") : [];
         InitializerExpression? objectInitializer = Is("{") ? ParseInitializer() : null;
