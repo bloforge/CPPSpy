@@ -199,6 +199,12 @@ public sealed partial class Binder
                 Unsupported(argument.Span, "named arguments are not supported in scripts yet");
                 return null;
             }
+            if (argument.RefKind == RefKind.Out && argument.Value is DeclarationExpression or NameExpression { Name: "_" })
+            {
+                if (PendingOut(argument.Value) is not { } pending) return null;
+                result.Add(pending);
+                continue;
+            }
             if (argument.RefKind is RefKind.Ref or RefKind.Out)
             {
                 if (BindValue(argument.Value) is not { } read) return null;
@@ -236,6 +242,10 @@ public sealed partial class Binder
                 {
                     applicable = candidate.ParameterByRef[i] && SameType(reference.Type, candidate.ParameterTypes[i]);
                 }
+                else if (args[i] is OutDeclaration pending)
+                {
+                    applicable = candidate.ParameterByRef[i] && (pending.Declared is null || SameType(pending.Declared, candidate.ParameterTypes[i]));
+                }
                 else if (candidate.ParameterByRef[i]) applicable = false;
                 else if (ImplicitRank(args[i], candidate.ParameterTypes[i]) is { } rank) ranks[i] = rank;
                 else applicable = false;
@@ -260,6 +270,11 @@ public sealed partial class Binder
             if (args[i] is RefArgument reference)
             {
                 values[i] = reference.Place;
+                continue;
+            }
+            if (args[i] is OutDeclaration pending)
+            {
+                values[i] = DeclareOutVariable(pending, chosen.ParameterTypes[i]);
                 continue;
             }
             if (ConvertTo(args[i], chosen.ParameterTypes[i], span) is not { } value) return null;
@@ -291,6 +306,25 @@ public sealed partial class Binder
     }
 
     private sealed record RefArgument(BoundExpression Place) : BoundExpression(Place.Type);
+
+    private sealed record OutDeclaration(CsType? Declared, string Name, TextSpan Span) : BoundExpression(CsTypes.Null);
+
+    private OutDeclaration? PendingOut(Expression value)
+    {
+        if (value is NameExpression discard) return new OutDeclaration(null, "_", discard.Span);
+        var declaration = (DeclarationExpression)value;
+        CsType? declared = null;
+        if (declaration.Type is not null && (declared = ResolveType(declaration.Type)) is null) return null;
+        return new OutDeclaration(declared, declaration.Name, declaration.Span);
+    }
+
+    private BoundExpression DeclareOutVariable(OutDeclaration pending, CsType parameterType)
+    {
+        var variable = new BoundVariable(NextId(), pending.Name, pending.Declared ?? parameterType, VariableKind.Local, -1);
+        if (pending.Name != "_") DeclareLocal(variable, pending.Span);
+        _body!.Locals.Add(variable);
+        return new BoundVariableAccess(variable);
+    }
 
     private void ReportNoOverload(IReadOnlyList<MethodSymbol> candidates, IReadOnlyList<BoundExpression> args, TextSpan span, string name)
     {

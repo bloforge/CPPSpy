@@ -12,6 +12,40 @@ public class BinderSyntaxSupportTests
         Assert.Single(script.Methods, m => m.Name == methodName).Body.Statements.ToArray();
 
     [Fact]
+    public void Out_var_declares_a_local_of_the_parameter_type()
+    {
+        var script = Bind("public class C { public void F() { G(out var y); int z = y; } public void G(out int v) { v = 1; } }");
+
+        Assert.Empty(script.Diagnostics);
+        Assert.Contains(Assert.Single(script.Methods, m => m.Name == "F").Locals, v => v.Name == "y" && v.Type.Kind == CsTypeKind.Int);
+    }
+
+    [Fact]
+    public void Out_with_explicit_type_declares_the_local()
+    {
+        var script = Bind("public class C { public void F() { G(out int y); int z = y; } public void G(out int v) { v = 1; } }");
+
+        Assert.Empty(script.Diagnostics);
+    }
+
+    [Fact]
+    public void Out_with_a_type_that_does_not_match_is_rejected()
+    {
+        var script = Bind("public class C { public void F() { G(out string y); } public void G(out int v) { v = 1; } }");
+
+        Assert.NotEmpty(script.Diagnostics);
+    }
+
+    [Fact]
+    public void Out_discard_binds_without_a_name()
+    {
+        var script = Bind("public class C { public void F() { G(out _); } public void G(out int v) { v = 1; } }");
+
+        Assert.Empty(script.Diagnostics);
+        Assert.Single(Statements(script, "F"));
+    }
+
+    [Fact]
     public void Unsupported_placeholder_is_reported_with_its_message()
     {
         var script = Bind("public class C { public void F() { global::CppSpy.Unsupported(\"CPPSpy could not reconstruct the call\"); } }");
