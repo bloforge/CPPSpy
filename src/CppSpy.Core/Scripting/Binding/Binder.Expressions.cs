@@ -199,7 +199,11 @@ public sealed partial class Binder
             return null;
         }
         var target = BindTarget(member.Target);
-        if (target is null) return null;
+        return target is null ? null : MemberOf(target, member);
+    }
+
+    private NameResult? MemberOf(NameResult target, MemberAccessExpression member)
+    {
         if (target.Namespace is { } ns)
         {
             string full = ScriptSymbols.Qualify(ns, member.Name);
