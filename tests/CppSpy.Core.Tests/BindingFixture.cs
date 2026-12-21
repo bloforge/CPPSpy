@@ -36,12 +36,20 @@ internal sealed class BindingFixture
         Float = Primitive(Et.R4);
         Bool = Primitive(Et.Boolean);
         Void = Primitive(Et.Void);
+        Byte = Primitive(Et.U1);
+        Short = Primitive(Et.I2);
+        Char = Primitive(Et.Char);
         SystemObject = Class("System", "Object", -1);
         SystemString = Class("System", "String", -1);
         SystemInt32 = Class("System", "Int32", -1, valueType: true);
         Player = Class("Game", "Player", SystemObject);
         Helper = Class("Game", "Helper", SystemObject);
         ListDefinition = Class("System.Collections.Generic", "List`1", SystemObject, arity: 1);
+        Exception = Class("System", "Exception", SystemObject);
+        Vector3 = Class("UnityEngine", "Vector3", -1, valueType: true);
+        Field(Vector3, "x", Float);
+        Field(Vector3, "y", Float);
+        Field(Vector3, "z", Float);
     }
 
     public int Object { get; }
@@ -57,6 +65,11 @@ internal sealed class BindingFixture
     public int Player { get; }
     public int Helper { get; }
     public int ListDefinition { get; }
+    public int Byte { get; }
+    public int Short { get; }
+    public int Char { get; }
+    public int Exception { get; }
+    public int Vector3 { get; }
 
     public int ClassOf(int typeDef) => _types[typeDef].ByvalTypeIndex;
 
