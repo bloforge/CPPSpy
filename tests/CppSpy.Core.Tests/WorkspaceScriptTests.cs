@@ -33,7 +33,7 @@ public sealed class WorkspaceScriptTests : IDisposable
 
     private static ulong Address(Il2CppProgram program, string name) => program.Methods.Single(method => method.Name == name).Address;
 
-    private static byte[] Bytes(Workspace workspace, ulong address) => workspace.Image.ReadAt(address, HookCave.EntrySize)!.Value.ToArray();
+    private static byte[] Bytes(BinaryImage image, ulong address) => image.ReadAt(address, HookCave.EntrySize)!.Value.ToArray();
 
     private static uint Word(byte[] bytes, int index) => BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(index * 4));
 
@@ -43,7 +43,7 @@ public sealed class WorkspaceScriptTests : IDisposable
         var program = Program();
         using var workspace = Open(program);
         ulong target = Address(program, "Tick");
-        byte[] before = Bytes(workspace, target);
+        byte[] before = Bytes(workspace.Image, target);
 
         var applied = workspace.ApplyScript("Tick", "Player::Tick()", target, ScriptTick);
 
@@ -52,7 +52,7 @@ public sealed class WorkspaceScriptTests : IDisposable
         Assert.Equal(target, applied.Value.Target);
         Assert.Single(workspace.Hooks());
         Assert.Single(workspace.Scripts());
-        var after = Bytes(workspace, target);
+        var after = Bytes(workspace.Image, target);
         Assert.NotEqual(before, after);
         Assert.Equal(new[] { LdrX17, BrX17 }, new[] { Word(after, 0), Word(after, 1) });
     }
@@ -63,7 +63,7 @@ public sealed class WorkspaceScriptTests : IDisposable
         var program = Program();
         using var workspace = Open(program);
         ulong target = Address(program, "Tick");
-        byte[] before = Bytes(workspace, target);
+        byte[] before = Bytes(workspace.Image, target);
         var applied = workspace.ApplyScript("Tick", "Player::Tick()", target, ScriptTick);
         Assert.True(applied.IsOk, applied.Error);
 
@@ -72,7 +72,7 @@ public sealed class WorkspaceScriptTests : IDisposable
         Assert.True(removed.IsOk, removed.Error);
         Assert.Empty(workspace.Hooks());
         Assert.Empty(workspace.Scripts());
-        Assert.Equal(before, Bytes(workspace, target));
+        Assert.Equal(before, Bytes(workspace.Image, target));
     }
 
     [Fact]
@@ -109,13 +109,13 @@ public sealed class WorkspaceScriptTests : IDisposable
         var program = Program();
         using var workspace = Open(program);
         ulong target = Address(program, "Tick");
-        byte[] before = Bytes(workspace, target);
+        byte[] before = Bytes(workspace.Image, target);
 
         var checkedScript = workspace.CheckScript(target, ScriptTick);
 
         Assert.True(checkedScript.IsOk, checkedScript.Error);
         Assert.Equal("ready to hook", checkedScript.Value);
-        Assert.Equal(before, Bytes(workspace, target));
+        Assert.Equal(before, Bytes(workspace.Image, target));
         Assert.Empty(workspace.Hooks());
     }
 
@@ -154,7 +154,7 @@ public sealed class WorkspaceScriptTests : IDisposable
         var program = Program();
         using var workspace = Open(program);
         ulong target = Address(program, "Other");
-        byte[] before = Bytes(workspace, target);
+        byte[] before = Bytes(workspace.Image, target);
         Assert.True(workspace.ApplyClassScript("Player", Edited, Recovered).IsOk);
 
         var reverted = workspace.ApplyClassScript("Player", Recovered, Recovered);
@@ -163,7 +163,7 @@ public sealed class WorkspaceScriptTests : IDisposable
         Assert.Empty(reverted.Value!);
         Assert.Empty(workspace.Hooks());
         Assert.Empty(workspace.Scripts());
-        Assert.Equal(before, Bytes(workspace, target));
+        Assert.Equal(before, Bytes(workspace.Image, target));
     }
 
     [Fact]
@@ -192,7 +192,7 @@ public sealed class WorkspaceScriptTests : IDisposable
         var program = Program();
         using var workspace = Open(program);
         ulong target = Address(program, "Tick");
-        byte[] before = Bytes(workspace, target);
+        byte[] before = Bytes(workspace.Image, target);
         Assert.True(workspace.ApplyScript("Tick", "Player::Tick()", target, ScriptTick).IsOk);
 
         workspace.RevertAllPatches();
@@ -200,7 +200,7 @@ public sealed class WorkspaceScriptTests : IDisposable
         Assert.Empty(workspace.Hooks());
         Assert.Empty(workspace.Scripts());
         Assert.Empty(workspace.Image.Patches);
-        Assert.Equal(before, Bytes(workspace, target));
+        Assert.Equal(before, Bytes(workspace.Image, target));
     }
 
     [Fact]
@@ -209,16 +209,16 @@ public sealed class WorkspaceScriptTests : IDisposable
         var program = Program();
         using var workspace = Open(program);
         ulong target = Address(program, "Tick");
-        byte[] before = Bytes(workspace, target);
+        byte[] before = Bytes(workspace.Image, target);
         var applied = workspace.ApplyScript("Tick", "Player::Tick()", target, ScriptTick);
         Assert.True(applied.IsOk, applied.Error);
-        byte[] hooked = Bytes(workspace, target);
+        byte[] hooked = Bytes(workspace.Image, target);
 
         Assert.True(workspace.SetHookEnabled(applied.Value!.Id, false).IsOk);
-        Assert.Equal(before, Bytes(workspace, target));
+        Assert.Equal(before, Bytes(workspace.Image, target));
         Assert.True(workspace.SetHookEnabled(applied.Value.Id, true).IsOk);
 
-        Assert.Equal(hooked, Bytes(workspace, target));
+        Assert.Equal(hooked, Bytes(workspace.Image, target));
         Assert.Single(workspace.Scripts());
     }
 
@@ -244,14 +244,14 @@ public sealed class WorkspaceScriptTests : IDisposable
         var program = Program();
         using var workspace = Open(program);
         ulong target = Address(program, "Tick");
-        byte[] before = Bytes(workspace, target);
+        byte[] before = Bytes(workspace.Image, target);
 
         var applied = workspace.ApplyScript("Tick", "Player::Tick()", target, "namespace Game; public partial class Player { void Tick() { Missing.Call(); } }");
 
         Assert.False(applied.IsOk);
         Assert.Empty(workspace.Hooks());
         Assert.Empty(workspace.Scripts());
-        Assert.Equal(before, Bytes(workspace, target));
+        Assert.Equal(before, Bytes(workspace.Image, target));
     }
 
     [Fact]
@@ -264,5 +264,37 @@ public sealed class WorkspaceScriptTests : IDisposable
 
         Assert.False(applied.IsOk);
         Assert.Empty(workspace.Hooks());
+    }
+
+    [Fact]
+    public void ExportPatchedWritesTheHookAndItsCodeIntoANewLibrary()
+    {
+        using var workspace = OpenElf();
+        Assert.True(workspace.ApplyScript("Tick", "Player::Tick()", ElfMethod, ScriptTick).IsOk);
+        string path = Path.Combine(_folder, "libil2cpp.so");
+
+        var exported = workspace.ExportPatched(path);
+
+        Assert.True(exported.IsOk, exported.Error);
+        var reloaded = ElfLoader.Load(File.ReadAllBytes(path), path);
+        Assert.True(reloaded.IsOk, reloaded.Error);
+        var entry = Bytes(reloaded.Value!, ElfMethod);
+        Assert.Equal(new[] { LdrX17, BrX17 }, new[] { Word(entry, 0), Word(entry, 1) });
+        ulong cave = ((ulong)Word(entry, 3) << 32) | Word(entry, 2);
+        Assert.Contains(reloaded.Value!.Segments, segment => segment.Type == "LOAD" && segment.IsExec && cave >= segment.Addr && cave < segment.Addr + segment.MemSize);
+    }
+
+    private const ulong ElfMethod = 0x280;
+
+    private static Workspace OpenElf()
+    {
+        var fixture = new BindingFixture();
+        fixture.Method(fixture.Player, "Tick", fixture.Void, isVirtual: true);
+        var program = fixture.Build();
+        var image = ElfLoader.Load(ElfTransactionTests.MakeLibrary(), "libil2cpp.so").Unwrap();
+        image.Il2Cpp = program;
+        program.Methods[0].Address = ElfMethod;
+        program.MethodByAddress[ElfMethod] = 0;
+        return Workspace.Attach(image, Project.Create(image).Unwrap());
     }
 }
