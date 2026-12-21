@@ -202,7 +202,8 @@ internal sealed class BindingFixture
     {
         if (_typePropertyStart[typeDef] < 0) _typePropertyStart[typeDef] = _properties.Count;
         int index = _properties.Count;
-        _properties.Add(new PropertyDef(Str(name), getter, setter, 0, 0x17000000u + (uint)index + 1));
+        int start = _typeMethodStart[typeDef];
+        _properties.Add(new PropertyDef(Str(name), getter < 0 ? -1 : getter - start, setter < 0 ? -1 : setter - start, 0, 0x17000000u + (uint)index + 1));
         var definition = _types[typeDef];
         _types[typeDef] = definition with { PropertyCount = (ushort)(definition.PropertyCount + 1), PropertyStart = _typePropertyStart[typeDef] };
         return index;
