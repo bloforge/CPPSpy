@@ -25,4 +25,12 @@ public class BodyEmitterMathTests
     {
         Assert.Equal(expected, BodyEmitter.MathCall(op, isDouble));
     }
+
+    [Theory]
+    [InlineData(FOp.Max, true, "System.Math.Max")]
+    [InlineData(FOp.Sqrt, false, "System.MathF.Sqrt")]
+    public void CompileSafeOutputNamesSystemMath(FOp op, bool isDouble, string expected)
+    {
+        Assert.Equal(expected, BodyEmitter.MathCall(op, isDouble, compileSafe: true));
+    }
 }

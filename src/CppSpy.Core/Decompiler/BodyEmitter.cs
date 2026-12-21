@@ -1346,7 +1346,7 @@ public sealed partial class BodyEmitter
     {
         if (floatBinary.Op is FOp.Max or FOp.Min)
         {
-            _sb.Write(MathCall(floatBinary.Op, floatBinary.IsDouble) + "(");
+            _sb.Write(MathCall(floatBinary.Op, floatBinary.IsDouble, _compileSafe) + "(");
             WriteExpr(floatBinary.A, 0); _sb.Write(", "); WriteExpr(floatBinary.B, 0); _sb.Write(")");
             return;
         }
@@ -1362,13 +1362,13 @@ public sealed partial class BodyEmitter
         switch (floatUnary.Op)
         {
             case FOp.Neg: _sb.Write("-"); WriteExpr(floatUnary.A, PrecUnary); break;
-            default: _sb.Write(MathCall(floatUnary.Op, floatUnary.IsDouble) + "("); WriteExpr(floatUnary.A, 0); _sb.Write(")"); break;
+            default: _sb.Write(MathCall(floatUnary.Op, floatUnary.IsDouble, _compileSafe) + "("); WriteExpr(floatUnary.A, 0); _sb.Write(")"); break;
         }
     }
 
-    internal static string MathCall(FOp op, bool isDouble)
+    internal static string MathCall(FOp op, bool isDouble, bool compileSafe = false)
     {
-        string type = isDouble ? "Math" : "MathF";
+        string type = (compileSafe ? "System." : "") + (isDouble ? "Math" : "MathF");
         return op switch
         {
             FOp.Abs => type + ".Abs",
