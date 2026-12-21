@@ -16,6 +16,9 @@ public sealed partial class Binder
                 return null;
             case NameExpression name:
                 return BindNamedCall(name, invocation);
+            case MemberAccessExpression { Target: NameExpression { Name: "CppSpy" }, Name: "Unsupported" } when invocation.Arguments is [{ Value: LiteralExpression { Value: string message } }]:
+                Error("SC0007", invocation.Span, message);
+                return null;
             case MemberAccessExpression member:
                 return BindMemberCall(member, invocation);
             default:
