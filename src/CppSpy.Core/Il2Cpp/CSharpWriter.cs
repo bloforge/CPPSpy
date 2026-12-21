@@ -69,6 +69,7 @@ public sealed class CSharpWriter
 
         foreach (var (name, spaces) in _simpleNames)
             if (spaces.Count > 1) _qualify.Add(name);
+        QualifyClashes();
         var needed = new SortedSet<string>(_usings.Where(u => u.Length > 0 && u != _p.Types[typeDef].Namespace), UsingComparer.Instance);
 
         _collect = false;
@@ -89,12 +90,30 @@ public sealed class CSharpWriter
         EmitMethodFile(method);
         foreach (var (name, spaces) in _simpleNames)
             if (spaces.Count > 1) _qualify.Add(name);
+        QualifyClashes();
 
         _collect = false;
         _sb = new SourceBuilder();
         EmitMethodFile(method);
         return _sb.Build();
     }
+
+    private void QualifyClashes()
+    {
+        foreach (var (name, spaces) in _simpleNames)
+            if (ClashesWithSystemUsing(name, spaces, SystemTypeKeys(), _usings.Contains("System"))) _qualify.Add(name);
+    }
+
+    internal static bool ClashesWithSystemUsing(string key, IReadOnlySet<string> namespaces, IReadOnlySet<string> systemKeys, bool systemUsed) =>
+        systemUsed && systemKeys.Contains(key) && namespaces.Any(ns => ns != "System");
+
+    private HashSet<string> SystemTypeKeys() => _systemTypeKeys ??= _p.Types
+        .Where(type => type.Namespace == "System" && type.DeclaringIndex < 0)
+        .Select(type => _p.TypeTable.Chain(type.Index)[0])
+        .Select(level => level.Name + "`" + level.OwnCount)
+        .ToHashSet(StringComparer.Ordinal);
+
+    private HashSet<string>? _systemTypeKeys;
 
     private void EmitMethodFile(MethodInfo method)
     {
