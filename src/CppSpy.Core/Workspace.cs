@@ -892,7 +892,8 @@ public sealed class Workspace : IDisposable
     private Result<byte[]> PatchedLibrary()
     {
         var built = BuildLibrary(null, null);
-        return built.IsOk ? Result<byte[]>.Ok(built.Value!.Library) : Result<byte[]>.Fail(built.Error!);
+        if (!built.IsOk) return Result<byte[]>.Fail(built.Error!);
+        return built.Value!.NewClasses ? Result<byte[]>.Fail("new classes are saved with Save to APK, which also writes their metadata") : Result<byte[]>.Ok(built.Value.Library);
     }
 
     public Result<ApkChanges> BuildApkChanges()
