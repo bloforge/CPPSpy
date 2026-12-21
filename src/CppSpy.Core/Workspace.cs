@@ -757,7 +757,7 @@ public sealed class Workspace : IDisposable
         if (!compiled.IsOk) return Result<HookRecord>.Fail(compiled.Error!);
         if (compiled.Value!.Diagnostics.FirstOrDefault(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error) is { } error) return Result<HookRecord>.Fail(error.Message);
         if (MetadataBytes is not { } metadata) return Result<HookRecord>.Fail("no global-metadata.dat to register the class in");
-        var registered = ScriptClassRegistration.Register(Image, program, metadata, described.Value!);
+        var registered = ScriptClassRegistration.Register(new ElfTransaction(Image.Raw), Image, program, metadata, [described.Value!]);
         if (!registered.IsOk) return Result<HookRecord>.Fail(registered.Error!);
         using var batch = BeginHookBatch();
         foreach (var existing in Hooks().Where(hook => hook.Kind == HookKind.CSharp && hook.Key == key).ToList()) RemoveHook(existing.Id);
@@ -899,8 +899,11 @@ public sealed class Workspace : IDisposable
         if (!described.IsOk) return Result<ApkChanges>.Fail(described.Error!);
         var loaded = ElfLoader.Load(changes.Library ?? Image.Raw, Image.Path);
         if (!loaded.IsOk) return Result<ApkChanges>.Fail(loaded.Error!);
-        var registered = ScriptClassRegistration.Register(loaded.Value!, program, changes.Metadata ?? MetadataBytes!, described.Value!);
+        var transaction = new ElfTransaction(changes.Library ?? Image.Raw);
+        var registered = ScriptClassRegistration.Register(transaction, loaded.Value!, program, changes.Metadata ?? MetadataBytes!, [described.Value!]);
         if (!registered.IsOk) return Result<ApkChanges>.Fail(registered.Error!);
+        var library = transaction.Commit();
+        if (!library.IsOk) return Result<ApkChanges>.Fail(library.Error!);
         var archive = ApkArchive.Open(ArchivePath!);
         if (!archive.IsOk) return Result<ApkChanges>.Fail(archive.Error!);
         using var open = archive.Value!;
@@ -908,7 +911,7 @@ public sealed class Workspace : IDisposable
         if (!json.IsOk) return Result<ApkChanges>.Fail("the apk has no assets/bin/Data/ScriptingAssemblies.json");
         var listed = ScriptingAssemblies.AddAssembly(json.Value!, ScriptNewClass.ImageName);
         if (!listed.IsOk) return Result<ApkChanges>.Fail(listed.Error!);
-        var registeredChanges = new ApkChanges(registered.Value!.Library, registered.Value.Metadata);
+        var registeredChanges = new ApkChanges(library.Value!, registered.Value!.Metadata);
         return Result<ApkChanges>.Ok(changes.Merge(registeredChanges).Merge(ApkChanges.ScriptingAssemblies(listed.Value!)));
     }
 

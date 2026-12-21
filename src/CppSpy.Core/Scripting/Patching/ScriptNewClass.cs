@@ -22,7 +22,7 @@ internal static class ScriptNewClass
         if (declaration.BaseTypes.Count > 0) return Result<NewScriptClass>.Fail("a new script class must derive from object for now");
         if (declaration.Members.Any(member => member is FieldDeclaration)) return Result<NewScriptClass>.Fail("fields in new script classes are not supported yet");
         if (declaration.Members.Any(member => member is ClassDeclaration)) return Result<NewScriptClass>.Fail("nested classes are not supported in new scripts");
-        return Result<NewScriptClass>.Ok(new NewScriptClass(ImageName, ns, declaration.Name, objectType, ObjectInstanceSize, []));
+        return Result<NewScriptClass>.Ok(new NewScriptClass(ImageName, ns, declaration.Name, objectType, ObjectInstanceSize, [], []));
     }
 
     public static string Key(NewScriptClass script) => KeyPrefix + (script.Namespace.Length > 0 ? script.Namespace + "." : "") + script.Name;

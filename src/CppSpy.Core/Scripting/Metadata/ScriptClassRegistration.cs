@@ -5,42 +5,65 @@ namespace CppSpy.Core.Scripting.Metadata;
 public static class ScriptClassRegistration
 {
     private const uint PublicClassFlags = 0x00000001;
+    private const ushort StaticMethodFlag = 0x0010;
 
-    public static Result<ScriptClassRegistrationResult> Register(BinaryImage image, Il2CppProgram program, byte[] metadata, NewScriptClass script)
+    public static Result<ScriptRegistrationResult> Register(ElfTransaction transaction, BinaryImage image, Il2CppProgram program, byte[] metadata, IReadOnlyList<NewScriptClass> classes)
     {
-        if (string.IsNullOrEmpty(script.Name)) return Result<ScriptClassRegistrationResult>.Fail("class name is empty");
-        if (script.ParentTypeIndex < 0 || script.ParentTypeIndex >= program.Meta.Types.Length)
-            return Result<ScriptClassRegistrationResult>.Fail("parent type is outside the type table");
-        if (script.Fields.Any(field => field.Offset < 0)) return Result<ScriptClassRegistrationResult>.Fail("field offset is negative");
-
+        if (classes.Count == 0) return Result<ScriptRegistrationResult>.Fail("no classes to register");
         var writer = MetadataWriter.Open(metadata);
-        if (!writer.IsOk) return Result<ScriptClassRegistrationResult>.Fail(writer.Error!);
-        var imageIndex = writer.Value!.AddImage(script.ImageName);
-        if (!imageIndex.IsOk) return Result<ScriptClassRegistrationResult>.Fail(imageIndex.Error!);
-        int typeDefIndex = writer.Value.TypeCount;
-        var spec = new ScriptTypeSpec(
-            script.Name,
-            script.Namespace,
-            (int)program.Reg.TypesCount,
-            script.ParentTypeIndex,
-            PublicClassFlags,
-            script.Fields.Select(field => new ScriptFieldSpec(field.Name, field.TypeIndex)).ToList(),
-            []);
-        var added = writer.Value.AddType(imageIndex.Value, spec);
-        if (!added.IsOk) return Result<ScriptClassRegistrationResult>.Fail(added.Error!);
+        if (!writer.IsOk) return Result<ScriptRegistrationResult>.Fail(writer.Error!);
 
-        var registration = new ScriptTypeRegistration(
-            typeDefIndex,
-            IsValueType: false,
-            Attributes: 0,
-            FieldOffsets: script.Fields.Select(field => field.Offset).ToList(),
-            InstanceSize: script.InstanceSize);
-        var transaction = new ElfTransaction(image.Raw);
-        var growth = RegistrationGrowth.AddTypes(transaction, image, program.Reg, program.Meta.GenericMethodTable is not null, [registration]);
-        if (!growth.IsOk) return Result<ScriptClassRegistrationResult>.Fail(growth.Error!);
-        var library = transaction.Commit();
-        if (!library.IsOk) return Result<ScriptClassRegistrationResult>.Fail(library.Error!);
+        var registrations = new List<ScriptTypeRegistration>();
+        var modules = new List<ScriptModule>();
+        var typeIndexes = new List<int>();
+        int byvalTypeIndex = (int)program.Reg.TypesCount;
+        foreach (var script in classes)
+        {
+            var check = Validate(program, script);
+            if (!check.IsOk) return Result<ScriptRegistrationResult>.Fail(check.Error!);
+            var imageIndex = writer.Value!.AddImage(script.ImageName);
+            if (!imageIndex.IsOk) return Result<ScriptRegistrationResult>.Fail(imageIndex.Error!);
+            int typeDefIndex = writer.Value.TypeCount;
+            var added = writer.Value.AddType(imageIndex.Value, Spec(script, byvalTypeIndex++));
+            if (!added.IsOk) return Result<ScriptRegistrationResult>.Fail(added.Error!);
 
-        return Result<ScriptClassRegistrationResult>.Ok(new ScriptClassRegistrationResult(library.Value!, writer.Value.Build(), typeDefIndex, script.ImageName));
+            typeIndexes.Add(typeDefIndex);
+            registrations.Add(new ScriptTypeRegistration(typeDefIndex, IsValueType: false, Attributes: 0, FieldOffsets: script.Fields.Select(field => field.Offset).ToList(), InstanceSize: script.InstanceSize));
+            modules.Add(new ScriptModule(script.ImageName, script.Methods.Select(ModuleMethod).ToList()));
+        }
+
+        var types = RegistrationGrowth.AddTypes(transaction, image, program.Reg, program.Meta.GenericMethodTable is not null, registrations);
+        if (!types.IsOk) return Result<ScriptRegistrationResult>.Fail(types.Error!);
+        var code = CodeRegistrationGrowth.AddModules(transaction, image, program.Reg, modules);
+        if (!code.IsOk) return Result<ScriptRegistrationResult>.Fail(code.Error!);
+        return Result<ScriptRegistrationResult>.Ok(new ScriptRegistrationResult(writer.Value!.Build(), typeIndexes));
     }
+
+    private static Result<bool> Validate(Il2CppProgram program, NewScriptClass script)
+    {
+        if (string.IsNullOrEmpty(script.Name)) return Result<bool>.Fail("class name is empty");
+        if (script.ParentTypeIndex < 0 || script.ParentTypeIndex >= program.Meta.Types.Length)
+            return Result<bool>.Fail("parent type is outside the type table");
+        if (script.Fields.Any(field => field.Offset < 0)) return Result<bool>.Fail("field offset is negative");
+        if (script.Methods.Count == 0) return Result<bool>.Fail($"{script.Name} has no methods");
+        return Result<bool>.Ok(true);
+    }
+
+    private static ScriptTypeSpec Spec(NewScriptClass script, int byvalTypeIndex) => new(
+        script.Name,
+        script.Namespace,
+        byvalTypeIndex,
+        script.ParentTypeIndex,
+        PublicClassFlags,
+        script.Fields.Select(field => new ScriptFieldSpec(field.Name, field.TypeIndex)).ToList(),
+        script.Methods.Select(method => new ScriptMethodSpec(
+            method.Name,
+            method.ReturnTypeIndex,
+            method.Flags,
+            method.Parameters.Select(parameter => new ScriptParameterSpec(parameter.Name, parameter.TypeIndex)).ToList())).ToList());
+
+    private static ScriptModuleMethod ModuleMethod(NewScriptMethod method) => new(
+        method.Code,
+        (method.Flags & StaticMethodFlag) == 0,
+        method.Parameters.Select(parameter => parameter.Argument).ToList());
 }
