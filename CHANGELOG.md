@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The release exe no longer carries the .NET runtime, so it is about 36 MB instead of about 94 MB. It needs the .NET 10 Desktop Runtime (x64) or a newer major version; Windows offers the download the first time if it is missing. Before, the exe ran without .NET installed.
+
 ## 1.7.0 - 2026-12-21
 
 - The decompiler reads where the vtable starts inside a class from each build's `il2cpp_object_get_virtual_method` code. Before, it always used 0x138, so in builds such as Monkey Rot (0x130) virtual calls were matched to the wrong slot.
