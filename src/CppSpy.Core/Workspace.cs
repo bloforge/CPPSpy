@@ -627,45 +627,89 @@ public sealed class Workspace : IDisposable
 
     public Result<string> CheckScript(ulong target, string source)
     {
-        var plan = PlanScript(target, source);
+        var plan = PlanScript(target, source, HookMode.Replace);
         if (!plan.IsOk) return Result<string>.Fail(plan.Error!);
         if (Image.ReadAt(target, HookCave.EntrySize) is not { Length: HookCave.EntrySize } original) return Result<string>.Fail($"0x{target:X} is not mapped in the file");
         var built = BuildScriptBlock(0, plan.Value!, original.ToArray());
         return built.IsOk ? Result<string>.Ok("ready to hook") : Result<string>.Fail(built.Error!);
     }
 
-    public Result<HookRecord> ApplyScript(string name, string key, ulong target, string source)
+    public Result<HookRecord> ApplyScript(string name, string key, ulong target, string source, HookMode mode = HookMode.Replace)
     {
-        var plan = PlanScript(target, source);
+        var plan = PlanScript(target, source, mode);
         if (!plan.IsOk) return Result<HookRecord>.Fail(plan.Error!);
-        foreach (var existing in Hooks().Where(hook => hook.Kind == HookKind.CSharp && hook.Target == target)) RemoveHook(existing.Id);
-        if (Image.ReadAt(target, HookCave.EntrySize) is not { Length: HookCave.EntrySize } original) return Result<HookRecord>.Fail($"0x{target:X} is not mapped in the file");
-        int slot = HookCave.FreeSlot(CustomHooks().Select(h => (h.Slot, 1)).Concat(Scripts().Select(script => (script.Slot, ScriptBlock.Slots))), 1);
-        var built = BuildScriptBlock(slot, plan.Value!, original.ToArray());
-        if (!built.IsOk) return Result<HookRecord>.Fail(built.Error!);
-        string detail = $"{plan.Value!.Mode.ToString().ToLowerInvariant()}, {plan.Value.Script.Methods.Count} method(s)";
-        var applied = ApplyHook(HookKind.CSharp, name, detail, target, new[] { (target, built.Value!.Entry) }, key, source);
-        if (!applied.IsOk) return applied;
-        var scripts = Scripts();
-        scripts.Add(new ScriptRecord(applied.Value!.Id, slot, target, name, source, plan.Value.Mode, original.ToArray()));
-        SaveScripts(scripts);
-        return applied;
+        var applied = ApplyScriptPlans([(name, key, plan.Value!)]);
+        return applied.IsOk ? Result<HookRecord>.Ok(applied.Value![0]) : Result<HookRecord>.Fail(applied.Error!);
     }
 
-    private Result<ScriptPlan> PlanScript(ulong target, string source)
+    public Result<List<HookRecord>> ApplyClassScript(string name, string source, string recovered)
+    {
+        if (Il2Cpp is not { } program) return Result<List<HookRecord>>.Fail("no il2cpp metadata loaded");
+        var compiled = ScriptCompiler.Compile(program, Image, source);
+        if (!compiled.IsOk) return Result<List<HookRecord>>.Fail(compiled.Error!);
+        if (compiled.Value!.Diagnostics.FirstOrDefault(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error) is { } error) return Result<List<HookRecord>>.Fail(error.Message);
+        var changed = ScriptChanges.Changed(source, recovered);
+        var keys = new HookKeys(program);
+        var plans = new List<(string Name, string Key, ScriptPlan Plan)>();
+        foreach (int index in compiled.Value.Methods.Select(method => method.Target).OfType<ExistingMethodTarget>().Select(target => target.MethodIndex).Distinct())
+        {
+            var method = program.Methods[index];
+            string owner = program.Types[method.TypeIndex].Name;
+            if (!changed.Contains(ScriptChanges.Key(owner, method.Name, method.Def.ParameterCount))) continue;
+            var plan = PlanScript(method.Address, source, HookMode.Replace);
+            if (!plan.IsOk) return Result<List<HookRecord>>.Fail($"{owner}.{method.Name}: {plan.Error}");
+            plans.Add(($"{owner}.{method.Name}", keys.Method(method), plan.Value!));
+        }
+        if (plans.Count == 0) return Result<List<HookRecord>>.Fail("no method changed from the recovered source");
+        return ApplyScriptPlans(plans);
+    }
+
+    private Result<List<HookRecord>> ApplyScriptPlans(IReadOnlyList<(string Name, string Key, ScriptPlan Plan)> plans)
+    {
+        using var batch = BeginHookBatch();
+        var keys = plans.Select(plan => plan.Key).ToHashSet(StringComparer.Ordinal);
+        var replaced = Hooks().Where(hook => hook.Kind == HookKind.CSharp && keys.Contains(hook.Key)).ToList();
+        var replacedIds = replaced.Select(hook => hook.Id).ToHashSet();
+        var slots = new List<(int Slot, int Count)>(CustomHooks().Select(custom => (custom.Slot, 1)).Concat(Scripts().Where(script => !replacedIds.Contains(script.HookId)).Select(script => (script.Slot, ScriptBlock.Slots))));
+        var slotOf = new int[plans.Count];
+        for (int i = 0; i < plans.Count; i++)
+        {
+            slotOf[i] = HookCave.FreeSlot(slots, ScriptBlock.Slots);
+            slots.Add((slotOf[i], ScriptBlock.Slots));
+        }
+        foreach (var hook in replaced) RemoveHook(hook.Id);
+        var records = new List<HookRecord>();
+        for (int i = 0; i < plans.Count; i++)
+        {
+            var (name, key, plan) = plans[i];
+            if (Image.ReadAt(plan.Method, HookCave.EntrySize) is not { Length: HookCave.EntrySize } original) return Result<List<HookRecord>>.Fail($"0x{plan.Method:X} is not mapped in the file");
+            var built = BuildScriptBlock(slotOf[i], plan, original.ToArray());
+            if (!built.IsOk) return Result<List<HookRecord>>.Fail(built.Error!);
+            string detail = $"{plan.Mode.ToString().ToLowerInvariant()}, {plan.Script.Methods.Count} method(s)";
+            var applied = ApplyHook(HookKind.CSharp, name, detail, plan.Method, new[] { (plan.Method, built.Value!.Entry) }, key, plan.Script.Source);
+            if (!applied.IsOk) return Result<List<HookRecord>>.Fail(applied.Error!);
+            var scripts = Scripts();
+            scripts.Add(new ScriptRecord(applied.Value!.Id, slotOf[i], plan.Method, name, plan.Script.Source, plan.Mode, original.ToArray()));
+            SaveScripts(scripts);
+            records.Add(applied.Value);
+        }
+        return Result<List<HookRecord>>.Ok(records);
+    }
+
+    private Result<ScriptPlan> PlanScript(ulong target, string source, HookMode mode)
     {
         if (Il2Cpp is not { } program) return Result<ScriptPlan>.Fail("no il2cpp metadata loaded");
-        var compiled = ScriptCompiler.Compile(program, Image, source);
+        if (!program.MethodByAddress.TryGetValue(target, out int methodIndex)) return Result<ScriptPlan>.Fail($"0x{target:X} is not a method of this build");
+        var compiled = ScriptCompiler.Compile(program, Image, source, new ScriptCompileOptions { Bind = new BindOptions(methodIndex, mode) });
         if (!compiled.IsOk) return Result<ScriptPlan>.Fail(compiled.Error!);
         var script = compiled.Value!;
         if (script.Diagnostics.FirstOrDefault(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error) is { } error) return Result<ScriptPlan>.Fail(error.Message);
-        var choice = ScriptHookTarget.Find(script);
-        if (!choice.IsOk) return Result<ScriptPlan>.Fail(choice.Error!);
-        var method = program.Methods[choice.Value!.MethodIndex];
-        if (method.Address != target) return Result<ScriptPlan>.Fail($"the script changes {method.Name}, not the method chosen");
+        var modes = script.Methods.Select(method => method.Target is ExistingMethodTarget { MethodIndex: var index } && index == methodIndex ? (HookMode?)mode : null).ToList();
+        if (modes.All(hookMode => hookMode is null)) return Result<ScriptPlan>.Fail($"the script does not change the method at 0x{target:X}");
+        var method = program.Methods[methodIndex];
         if (Image.FunctionAt(target) is { } function && function.Addr == target && function.Size > 0 && function.Size < (ulong)HookCave.EntrySize)
             return Result<ScriptPlan>.Fail($"{method.Name} is too short for a hook ({HookCave.EntrySize} bytes needed)");
-        return Result<ScriptPlan>.Ok(new ScriptPlan(script, target, choice.Value!.Mode));
+        return Result<ScriptPlan>.Ok(new ScriptPlan(new CompiledScript(script.Methods, script.Diagnostics, source, modes), target, mode));
     }
 
     private Result<ScriptBuild> BuildScriptBlock(int slot, ScriptPlan plan, byte[] original)
@@ -680,7 +724,7 @@ public sealed class Workspace : IDisposable
         foreach (var script in Scripts())
         {
             if (off.Contains(script.Method)) continue;
-            var plan = PlanScript(script.Method, script.Source);
+            var plan = PlanScript(script.Method, script.Source, script.Mode);
             if (!plan.IsOk) return Result<List<(int Slot, byte[] Code)>>.Fail($"{script.Name}: {plan.Error}");
             var built = BuildScriptBlock(script.Slot, plan.Value!, script.Original);
             if (!built.IsOk) return Result<List<(int Slot, byte[] Code)>>.Fail($"{script.Name}: {built.Error}");
