@@ -36,6 +36,7 @@
 - C# scripts bind `out var`, `out _`, `is T name` patterns, `_ =` discards, `lock` (with a warning) and `using`. `using` still fails at compile time because `try`/`finally` is refused. A `CppSpy.Unsupported("...")` placeholder in recovered code shows its message as the error.
 - New `compile-script` command line: compiles a C# file against a library and metadata and prints its diagnostics with line and column.
 - Double-clicking a C# method hook in the Hooks tab opens its script editor. Before, it went to the method.
+- Script editor diagnostics label warnings.
 
 ## 1.6.0 - 2026-12-20
 
