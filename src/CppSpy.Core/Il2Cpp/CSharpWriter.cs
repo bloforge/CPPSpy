@@ -309,8 +309,17 @@ public sealed class CSharpWriter
     private bool IsEmptyBody(MethodInfo method)
     {
         if (_o.BodyWriter is not { } bodyWriter || method.Address == 0) return false;
+        var saved = _sb;
         var scratch = new SourceBuilder();
-        return bodyWriter(method, scratch, this) && ImplicitMembers.IsEmptyBody(scratch.Build().Text);
+        _sb = scratch;
+        try
+        {
+            return bodyWriter(method, scratch, this) && ImplicitMembers.IsEmptyBody(scratch.Build().Text);
+        }
+        finally
+        {
+            _sb = saved;
+        }
     }
 
     private List<(int FieldIndex, int IndexInType)> OrderedFields(int typeDef)
@@ -451,8 +460,8 @@ public sealed class CSharpWriter
         string mods = MethodModifiers(method, typeDef, forProperty: false);
         bool isCtor = method.Name == ".ctor", isCctor = method.Name == ".cctor";
         bool isFinalizer = method.Name == "Finalize" && definition.ParameterCount == 0 && !isInterface;
-        _sb.Write(mods);
         if (isCctor) _sb.Write("static ");
+        else _sb.Write(mods);
 
         if (isCtor || isCctor) _sb.Ref(Identifier(_p.Names.OverrideType(typeDef) ?? _p.Types[typeDef].Name), RefKind.Method, method.Index);
         else if (isFinalizer) _sb.Ref("~" + Identifier(_p.Names.OverrideType(typeDef) ?? _p.Types[typeDef].Name), RefKind.Method, method.Index);
