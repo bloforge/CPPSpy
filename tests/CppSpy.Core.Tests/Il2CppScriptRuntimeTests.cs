@@ -262,4 +262,28 @@ public class Il2CppScriptRuntimeTests
         fixture.RemoveExport("il2cpp_class_from_name");
         Assert.Equal("runtime export il2cpp_class_from_name not found", fixture.Runtime().RuntimeHelper(ScriptRuntimeHelper.ClassFromName).Error);
     }
+
+    [Fact]
+    public void FmodResolvesToTheImportedPltStub()
+    {
+        var fixture = Fixture();
+        fixture.Import("fmod", 0x1500);
+        Assert.Equal(0x1500UL, fixture.Runtime().RuntimeHelper(ScriptRuntimeHelper.Fmod).Value);
+    }
+
+    [Fact]
+    public void FmodfResolvesToTheImportedPltStub()
+    {
+        var fixture = Fixture();
+        fixture.Import("fmodf", 0x1510);
+        Assert.Equal(0x1510UL, fixture.Runtime().RuntimeHelper(ScriptRuntimeHelper.Fmodf).Value);
+    }
+
+    [Fact]
+    public void FmodFailsWhenTheBinaryDoesNotImportIt()
+    {
+        var fixture = Fixture();
+        fixture.Import("fmodf", 0x1510);
+        Assert.Equal("runtime import fmod not found", fixture.Runtime().RuntimeHelper(ScriptRuntimeHelper.Fmod).Error);
+    }
 }

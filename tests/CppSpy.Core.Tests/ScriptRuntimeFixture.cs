@@ -24,6 +24,7 @@ internal sealed class ScriptRuntimeFixture
 
     private readonly byte[] _raw = new byte[Size];
     private readonly List<Symbol> _exports = new();
+    private readonly List<Symbol> _imports = new();
     private readonly List<(ulong Block, uint Code, ushort Attrs, ulong Data)> _blocks = new();
 
     public ScriptRuntimeFixture()
@@ -38,7 +39,7 @@ internal sealed class ScriptRuntimeFixture
                 new Section(".data", Slots, Slots, 0x1000, "PROGBITS", "WA"),
             ],
             Segments = [new Segment("LOAD", 0, 0, Size, Size, "RWX")],
-            Imports = [],
+            Imports = _imports,
             Exports = _exports,
             Raw = _raw,
         };
@@ -192,6 +193,8 @@ internal sealed class ScriptRuntimeFixture
         Put64(Slots + (ulong)slot * 8, ((ulong)kind << 29) | ((ulong)index << 1) | 1);
 
     public void RemoveExport(string name) => _exports.RemoveAll(symbol => symbol.Name == name);
+
+    public void Import(string name, ulong pltAddress) => _imports.Add(new Symbol(name, 0, 0, SymbolKind.Function) { PltAddr = pltAddress });
 
     public void Export(string name, ulong address, ulong size) =>
         _exports.Add(new Symbol(name, address, size, SymbolKind.Function));

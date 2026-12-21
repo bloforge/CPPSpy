@@ -39,6 +39,12 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
         [ScriptRuntimeHelper.ClassFromType] = "il2cpp_class_from_type",
     };
 
+    private static readonly Dictionary<ScriptRuntimeHelper, string> ImportedHelpers = new()
+    {
+        [ScriptRuntimeHelper.Fmod] = "fmod",
+        [ScriptRuntimeHelper.Fmodf] = "fmodf",
+    };
+
     private readonly BinaryImage _image;
     private readonly Il2CppModel _model;
     private readonly Lazy<Dictionary<(Il2CppProgram.UsageKind Kind, int Index), ulong>> _usages;
@@ -186,12 +192,18 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
 
     public Result<ulong> RuntimeHelper(ScriptRuntimeHelper helper)
     {
+        if (ImportedHelpers.TryGetValue(helper, out string? importName)) return ImportAddress(importName);
         if (!HelperExports.TryGetValue(helper, out string? name)) return Result<ulong>.Fail("unknown runtime helper");
         if (!_exports.Value.TryGetValue(name, out var export)) return Result<ulong>.Fail($"runtime export {name} not found");
         return _image.SectionAt(export.Addr) is { IsExec: true }
             ? Result<ulong>.Ok(export.Addr)
             : Result<ulong>.Fail($"runtime export {name} is not code");
     }
+
+    private Result<ulong> ImportAddress(string name) =>
+        _image.Imports.FirstOrDefault(import => import.PltAddr != 0 && import.Name == name) is { } import
+            ? Result<ulong>.Ok(import.PltAddr)
+            : Result<ulong>.Fail($"runtime import {name} not found");
 
     public Result<RuntimeLookup> PlanClassLookup(int typeIndex)
     {

@@ -24,4 +24,6 @@ public enum ScriptRuntimeHelper
     ObjectGetVirtualMethod,
     ClassGetStaticFieldData,
     ClassFromType,
+    Fmod,
+    Fmodf,
 }
