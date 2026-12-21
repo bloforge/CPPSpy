@@ -15,6 +15,7 @@
 - "Hook with C#..." on a method opens a Replace, Prefix or Postfix template; applying it compiles the C# and hooks the method.
 - "New script..." in the Hooks menu opens a MonoBehaviour template, and "Delete script" on a type stubs its methods and Unity callbacks.
 - "Save to APK..." in the File menu writes a new signed APK with all hooks and edits applied, without exporting the .so and metadata by hand. The zip and signing run in the background.
+- C# scripts can use game classes and methods that the game itself never references, through the runtime's lookup exports, and read fields of generic class instances.
 
 ## 1.6.0 - 2026-12-20
 
