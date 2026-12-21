@@ -5,6 +5,7 @@ public enum RuntimeLookupArgumentKind
     Previous,
     Text,
     Integer,
+    Pointer,
 }
 
 public sealed record RuntimeLookupArgument(RuntimeLookupArgumentKind Kind, int Value)
@@ -14,4 +15,8 @@ public sealed record RuntimeLookupArgument(RuntimeLookupArgumentKind Kind, int V
     public static RuntimeLookupArgument Text(int textIndex) => new(RuntimeLookupArgumentKind.Text, textIndex);
 
     public static RuntimeLookupArgument Integer(int value) => new(RuntimeLookupArgumentKind.Integer, value);
+
+    public static RuntimeLookupArgument Pointer(ulong address) => new(RuntimeLookupArgumentKind.Pointer, 0) { Address = address };
+
+    public ulong Address { get; init; }
 }
