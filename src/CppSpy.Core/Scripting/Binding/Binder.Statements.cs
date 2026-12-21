@@ -112,6 +112,11 @@ public sealed partial class Binder
     private void BindExpressionStatement(ExpressionStatement statement, List<BoundStatement> output)
     {
         var expression = statement.Expression;
+        if (expression is AssignmentExpression { Operator: "=", Target: NameExpression { Name: "_" } } discard && FindLocal("_") is null)
+        {
+            if (BindValue(discard.Value) is { } discarded) output.Add(new BoundExpressionStatement(discarded));
+            return;
+        }
         if (expression is not (AssignmentExpression or InvocationExpression or PrefixExpression { Operator: "++" or "--" } or PostfixExpression or ObjectCreationExpression))
         {
             Error("CS0201", statement.Span, "only assignments, calls, increments, decrements and object creation can be used as a statement");

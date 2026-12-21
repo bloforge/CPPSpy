@@ -46,6 +46,16 @@ public class BinderSyntaxSupportTests
     }
 
     [Fact]
+    public void Discard_assignment_evaluates_the_value_and_binds_no_local()
+    {
+        var script = Bind("public class C { public int f; public void F() { _ = f == 1; } }");
+
+        Assert.Empty(script.Diagnostics);
+        var statement = Assert.IsType<BoundExpressionStatement>(Assert.Single(Statements(script, "F")));
+        Assert.Equal(CsTypeKind.Bool, statement.Expression.Type.Kind);
+    }
+
+    [Fact]
     public void Pattern_variable_declares_a_local_of_the_tested_type()
     {
         var script = Bind("public class C { public bool F(object o) { if (o is string s) return s != null; return false; } }");
