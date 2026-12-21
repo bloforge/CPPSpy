@@ -1362,13 +1362,22 @@ public sealed partial class BodyEmitter
         switch (floatUnary.Op)
         {
             case FOp.Neg: _sb.Write("-"); WriteExpr(floatUnary.A, PrecUnary); break;
-            case FOp.Abs: _sb.Write("Math.Abs("); WriteExpr(floatUnary.A, 0); _sb.Write(")"); break;
-            case FOp.Sqrt: _sb.Write("Math.Sqrt("); WriteExpr(floatUnary.A, 0); _sb.Write(")"); break;
-            case FOp.Floor: _sb.Write("Math.Floor("); WriteExpr(floatUnary.A, 0); _sb.Write(")"); break;
-            case FOp.Ceil: _sb.Write("Math.Ceiling("); WriteExpr(floatUnary.A, 0); _sb.Write(")"); break;
-            case FOp.Trunc: _sb.Write("Math.Truncate("); WriteExpr(floatUnary.A, 0); _sb.Write(")"); break;
-            default: _sb.Write("Math.Round("); WriteExpr(floatUnary.A, 0); _sb.Write(")"); break;
+            default: _sb.Write(MathCall(floatUnary.Op, floatUnary.IsDouble) + "("); WriteExpr(floatUnary.A, 0); _sb.Write(")"); break;
         }
+    }
+
+    internal static string MathCall(FOp op, bool isDouble)
+    {
+        string type = isDouble ? "Math" : "MathF";
+        return op switch
+        {
+            FOp.Abs => type + ".Abs",
+            FOp.Sqrt => type + ".Sqrt",
+            FOp.Floor => type + ".Floor",
+            FOp.Ceil => type + ".Ceiling",
+            FOp.Trunc => type + ".Truncate",
+            _ => type + ".Round",
+        };
     }
 
     private void WriteCvt(Cvt conversion)
