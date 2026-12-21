@@ -8,6 +8,8 @@ using CppSpy.Core.Analysis;
 using CppSpy.Core.Arch;
 using CppSpy.Core.Explorer;
 using CppSpy.Core.Il2Cpp;
+using CppSpy.Core.Scripting.Patching;
+using CppSpy.Core.Scripting.Syntax;
 using Microsoft.Win32;
 
 namespace CppSpy.App;
@@ -684,6 +686,9 @@ public partial class MainWindow
                 if (keys.FindLiteral(entry.Key) is not { } literal) return Result<bool>.Fail("string not found in this build");
                 var replaced = _ws.ReplaceLiteral(literal, entry.Input);
                 return replaced.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(replaced.Error!);
+            case HookKind.CSharp when !entry.Key.Contains('('):
+                var scriptType = _ws.ApplyScript(entry.Name.Length > 0 ? entry.Name : entry.Key, entry.Key, 0, entry.Input);
+                return scriptType.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(scriptType.Error!);
             case HookKind.CSharp:
                 if (keys.FindMethod(entry.Key) is not { } scriptMethod) return Result<bool>.Fail("method not found in this build");
                 var scripted = _ws.ApplyScript(program.Methods[scriptMethod].Name, entry.Key, program.Methods[scriptMethod].Address, entry.Input);
@@ -739,10 +744,21 @@ public partial class MainWindow
                 return checkPlan.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(checkPlan.Error!);
             case HookKind.Literal:
                 return keys.FindLiteral(entry.Key) is null ? Result<bool>.Fail("string not found in this build") : Result<bool>.Ok(true);
+            case HookKind.CSharp when !entry.Key.Contains('('):
+                return CheckCSharpSource(program, entry.Input);
             default:
                 var plan = PlanPackEntry(program, keys, entry);
                 return plan.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(plan.Error!);
         }
+    }
+
+    private Result<bool> CheckCSharpSource(Il2CppProgram program, string source)
+    {
+        if (_ws is null) return Result<bool>.Fail("nothing is open");
+        var compiled = ScriptCompiler.Compile(program, _ws.Image, source);
+        if (!compiled.IsOk) return Result<bool>.Fail(compiled.Error!);
+        var error = compiled.Value!.Diagnostics.FirstOrDefault(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        return error is null ? Result<bool>.Ok(true) : Result<bool>.Fail(error.Message);
     }
 
     private void CheckHookFile()
