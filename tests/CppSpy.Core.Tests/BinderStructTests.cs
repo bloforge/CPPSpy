@@ -78,4 +78,15 @@ public class BinderStructTests
 
         Assert.Empty(script.Diagnostics);
     }
+
+    [Fact]
+    public void Struct_method_call_on_a_field_is_accepted()
+    {
+        var fixture = new BindingFixture();
+        fixture.Field(fixture.Player, "velocity", fixture.ClassOf(fixture.Vector3));
+        fixture.Method(fixture.Vector3, "Normalize", fixture.Void);
+        var script = Bind("using UnityEngine; namespace Game; public class User { public void F(Player p) { p.velocity.Normalize(); } }", fixture);
+
+        Assert.Empty(script.Diagnostics);
+    }
 }
