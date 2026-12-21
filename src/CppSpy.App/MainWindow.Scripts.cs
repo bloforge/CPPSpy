@@ -9,6 +9,7 @@ using CppSpy.Core.Analysis;
 using CppSpy.Core.Explorer;
 using CppSpy.Core.Il2Cpp;
 using CppSpy.Core.Scripting.Apk;
+using CppSpy.Core.Scripting.Binding;
 using CppSpy.Core.Scripting.Metadata;
 using Microsoft.Win32;
 
@@ -131,14 +132,15 @@ public partial class MainWindow
         if (program.MethodGenericParams(method).Count > 0) { StatusState.Text = $"{method.Name} is generic and cannot be hooked with C# yet"; return; }
         if (method.Address == 0) { StatusState.Text = $"{method.Name} has no code in this build"; return; }
         var choice = new ListChoiceDialog("Hook with C#", $"Mode for {method.Name}:", HookModes) { Owner = this };
-        if (choice.ShowDialog() != true || choice.Selected is not { } mode) return;
+        if (choice.ShowDialog() != true || choice.Selected is not { } modeName) return;
+        var mode = Enum.Parse<HookMode>(modeName);
 
         string key = new HookKeys(program).Method(method);
-        string template = HookTemplate(program, method, mode);
+        string template = HookTemplate(program, method, modeName);
         string className = TypeTable.StripArity(program.Types[method.TypeIndex].Name);
         var edit = new ScriptEdit($"hook:{method.Index}", $"hook {className}.{method.Name}",
-            $"{mode} hook for {method.Name}. The method body is the hook.", () => SavedOrTemplate(workspace, key, template),
-            (text, _) => ApplyScriptText(workspace, method.Name, key, method.Address, text));
+            $"{modeName} hook for {method.Name}. The method body is the hook.", () => SavedOrTemplate(workspace, key, template),
+            (text, _) => ApplyScriptText(workspace, method.Name, key, method.Address, text, mode));
         OpenScriptEditor(edit, $"hook:{method.Index}");
     }
 
@@ -203,7 +205,7 @@ public partial class MainWindow
         if (_ws is null) return;
         var workspace = _ws;
         var edit = new ScriptEdit($"new:{name}", $"{name}.cs", "a new class. Applying creates it in the game.",
-            () => SavedOrTemplate(workspace, name, NewScriptTemplate(name)), (text, _) => ApplyScriptText(workspace, name, name, 0, text));
+            () => SavedOrTemplate(workspace, name, NewScriptTemplate(name)), (text, _) => ApplyScriptText(workspace, name, name, 0, text, HookMode.Replace));
         OpenScriptEditor(edit, $"new:{name}");
     }
 
@@ -229,11 +231,11 @@ public partial class MainWindow
         else OpenNewScript(hook.Key);
     }
 
-    private Result<string> ApplyScriptText(Workspace workspace, string name, string key, ulong target, string text)
+    private Result<string> ApplyScriptText(Workspace workspace, string name, string key, ulong target, string text, HookMode mode)
     {
         if (workspace != _ws) return Result<string>.Fail("the open file changed");
         if (!workspace.Image.IsArm64) return Result<string>.Fail("scripts need an arm64-v8a library");
-        var result = workspace.ApplyScript(name, key, target, text);
+        var result = workspace.ApplyScript(name, key, target, text, mode);
         if (!result.IsOk) return Result<string>.Fail(result.Error!);
         Sidebar.RefreshHooks();
         AfterPatch($"applied {name}");
