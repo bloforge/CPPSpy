@@ -46,6 +46,23 @@ public class BinderSyntaxSupportTests
     }
 
     [Fact]
+    public void Pattern_variable_declares_a_local_of_the_tested_type()
+    {
+        var script = Bind("public class C { public bool F(object o) { if (o is string s) return s != null; return false; } }");
+
+        Assert.Empty(script.Diagnostics);
+        Assert.Contains(Assert.Single(script.Methods, m => m.Name == "F").Locals, v => v.Name == "s" && v.Type.Kind == CsTypeKind.String);
+    }
+
+    [Fact]
+    public void Pattern_variable_on_a_value_type_is_reported()
+    {
+        var script = Bind("public class C { public bool F(object o) { return o is int i; } }");
+
+        Assert.Contains(script.Diagnostics, d => d.Code == "SC0001");
+    }
+
+    [Fact]
     public void Unsupported_placeholder_is_reported_with_its_message()
     {
         var script = Bind("public class C { public void F() { global::CppSpy.Unsupported(\"CPPSpy could not reconstruct the call\"); } }");

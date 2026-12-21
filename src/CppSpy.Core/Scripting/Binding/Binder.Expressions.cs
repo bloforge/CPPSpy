@@ -459,7 +459,17 @@ public sealed partial class Binder
     {
         if (ResolveType(expression.Type) is not { } type) return null;
         if (BindValue(expression.Operand) is not { } operand) return null;
-        return new BoundTypeTest(operand, type);
+        if (expression.Designation is null) return new BoundTypeTest(operand, type);
+        if (!operand.Type.IsReference || !type.IsReference)
+        {
+            Unsupported(expression.Span, "a pattern variable needs reference types in scripts yet");
+            return null;
+        }
+        var variable = new BoundVariable(NextId(), expression.Designation, type, VariableKind.Local, -1);
+        DeclareLocal(variable, expression.Span);
+        _body!.Locals.Add(variable);
+        var assigned = new BoundAssignment(new BoundVariableAccess(variable), new BoundConversion(operand, ConversionKind.As, type));
+        return new BoundBinary(BinaryOp.ReferenceNotEqual, assigned, new BoundLiteral(CsTypes.Null, null), CsTypes.Bool);
     }
 
     private BoundExpression? BindTypeOf(TypeOfExpression expression)
