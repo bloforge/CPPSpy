@@ -15,4 +15,6 @@ public sealed record MethodSymbol(
     GenericMethodInfo? GenericInstance)
 {
     public string? ScriptType { get; init; }
+
+    public int ScriptMethod { get; init; } = -1;
 }

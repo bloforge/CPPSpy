@@ -152,14 +152,25 @@ public sealed partial class Binder
         var result = new List<BoundExpression>();
         foreach (var argument in arguments)
         {
-            if (argument.RefKind != RefKind.None)
-            {
-                Unsupported(argument.Span, "ref and out arguments are not supported in scripts yet");
-                return null;
-            }
             if (argument.Name is not null)
             {
                 Unsupported(argument.Span, "named arguments are not supported in scripts yet");
+                return null;
+            }
+            if (argument.RefKind is RefKind.Ref or RefKind.Out)
+            {
+                if (BindValue(argument.Value) is not { } read) return null;
+                if (ToLValue(read, argument.Span) is not { Storage: { } place })
+                {
+                    Unsupported(argument.Span, "ref and out need a variable or a field in scripts yet");
+                    return null;
+                }
+                result.Add(new RefArgument(place));
+                continue;
+            }
+            if (argument.RefKind != RefKind.None)
+            {
+                Unsupported(argument.Span, "in arguments are not supported in scripts yet");
                 return null;
             }
             if (BindValue(argument.Value) is not { } value) return null;
@@ -174,12 +185,17 @@ public sealed partial class Binder
         var viable = new List<(MethodSymbol Method, int[] Ranks)>();
         foreach (var candidate in candidates)
         {
-            if (candidate.ParameterTypes.Count != args.Count || candidate.ParameterByRef.Any(b => b)) continue;
+            if (candidate.ParameterTypes.Count != args.Count) continue;
             var ranks = new int[args.Count];
             bool applicable = true;
             for (int i = 0; i < args.Count && applicable; i++)
             {
-                if (ImplicitRank(args[i], candidate.ParameterTypes[i]) is { } rank) ranks[i] = rank;
+                if (args[i] is RefArgument reference)
+                {
+                    applicable = candidate.ParameterByRef[i] && SameType(reference.Type, candidate.ParameterTypes[i]);
+                }
+                else if (candidate.ParameterByRef[i]) applicable = false;
+                else if (ImplicitRank(args[i], candidate.ParameterTypes[i]) is { } rank) ranks[i] = rank;
                 else applicable = false;
             }
             if (applicable) viable.Add((candidate, ranks));
@@ -199,6 +215,11 @@ public sealed partial class Binder
         var values = new BoundExpression[args.Count];
         for (int i = 0; i < args.Count; i++)
         {
+            if (args[i] is RefArgument reference)
+            {
+                values[i] = reference.Place;
+                continue;
+            }
             if (ConvertTo(args[i], chosen.ParameterTypes[i], span) is not { } value) return null;
             values[i] = value;
         }
@@ -227,6 +248,8 @@ public sealed partial class Binder
         return strictly;
     }
 
+    private sealed record RefArgument(BoundExpression Place) : BoundExpression(Place.Type);
+
     private void ReportNoOverload(IReadOnlyList<MethodSymbol> candidates, IReadOnlyList<BoundExpression> args, TextSpan span, string name)
     {
         var sameArity = candidates.Where(c => c.ParameterTypes.Count == args.Count).ToList();
@@ -238,9 +261,20 @@ public sealed partial class Binder
         var method = sameArity[0];
         for (int i = 0; i < args.Count; i++)
         {
-            if (ImplicitRank(args[i], method.ParameterTypes[i]) is not null) continue;
+            if (args[i] is RefArgument && !method.ParameterByRef[i])
+            {
+                Error("CS1615", span, $"argument {i + 1} may not be passed with the ref keyword");
+                return;
+            }
+            if (args[i] is not RefArgument && method.ParameterByRef[i])
+            {
+                Error("CS1620", span, $"argument {i + 1} must be passed with the ref or out keyword");
+                return;
+            }
+            if (args[i] is RefArgument ? SameType(args[i].Type, method.ParameterTypes[i]) : ImplicitRank(args[i], method.ParameterTypes[i]) is not null) continue;
             Error("CS1503", span, $"argument {i + 1}: cannot convert from {args[i].Type.Name} to {method.ParameterTypes[i].Name}");
             return;
         }
+        Error("CS1503", span, $"no overload of {name} matches these arguments");
     }
 }

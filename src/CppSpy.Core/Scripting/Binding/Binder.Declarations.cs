@@ -208,13 +208,13 @@ public sealed partial class Binder
         var result = new List<DeclaredParameter>();
         foreach (var parameter in parameters)
         {
-            if (parameter.RefKind != RefKind.None || parameter.IsParams)
+            if (parameter.RefKind is RefKind.In || parameter.IsParams)
             {
-                Unsupported(parameter.Span, "ref, out and params parameters are not supported in scripts yet");
+                Unsupported(parameter.Span, "in and params parameters are not supported in scripts yet");
                 return null;
             }
             if (parameter.Type is null || ResolveType(parameter.Type) is not { } type) return null;
-            result.Add(new DeclaredParameter(parameter.Name, type, false));
+            result.Add(new DeclaredParameter(parameter.Name, type, parameter.RefKind != RefKind.None));
         }
         return result;
     }
@@ -255,6 +255,7 @@ public sealed partial class Binder
         var symbol = new MethodSymbol(-1, owner.Definition, name, isStatic, false, false, returnType, types, byRef, null)
         {
             ScriptType = owner.FullName,
+            ScriptMethod = _declared.Count,
         };
         _declared.Add(new DeclaredMethod
         {
@@ -321,7 +322,7 @@ public sealed partial class Binder
         for (int i = 0; i < method.Parameters.Count; i++)
         {
             var parameter = method.Parameters[i];
-            var variable = new BoundVariable(NextId(), parameter.Name, parameter.Type, VariableKind.Parameter, i);
+            var variable = new BoundVariable(NextId(), parameter.Name, parameter.Type, VariableKind.Parameter, i) { ByRef = parameter.ByRef };
             parameters.Add(variable);
             DeclareLocal(variable, method.Span);
         }
