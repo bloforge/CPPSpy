@@ -32,15 +32,17 @@ internal static class ApkSigner
         using var file = File.OpenRead(signablePath);
         var end = ZipEnd.Read(file);
         if (!end.IsOk) return Result<ApkSigningPlan>.Fail(end.Error!);
-        var (cdOffset, _, endOffset, _) = end.Value!;
+        var zip = end.Value!;
         var digest = new ChunkedDigest();
         digest.StartSection();
-        digest.WriteRange(file, 0, cdOffset);
+        digest.WriteRange(file, 0, zip.CdOffset);
         digest.StartSection();
-        digest.WriteRange(file, cdOffset, endOffset - cdOffset);
+        digest.WriteRange(file, zip.CdOffset, zip.EndOffset - zip.CdOffset);
         digest.StartSection();
-        digest.WriteRange(file, endOffset, file.Length - endOffset);
-        return Result<ApkSigningPlan>.Ok(new ApkSigningPlan(cdOffset, endOffset, ApkSigningBlock.Build(digest.Finish(), key)));
+        digest.WriteRange(file, zip.EndOffset, file.Length - zip.EndOffset);
+        byte[] block = ApkSigningBlock.Build(digest.Finish(), key);
+        if (zip.OffsetWidth == 4 && zip.CdOffset + block.Length > uint.MaxValue) return Result<ApkSigningPlan>.Fail("the package is too large for the zip format");
+        return Result<ApkSigningPlan>.Ok(new ApkSigningPlan(zip.CdOffset, zip.OffsetField, zip.OffsetWidth, block));
     }
 
     internal static byte[] Sha256(ZipArchiveEntry entry)

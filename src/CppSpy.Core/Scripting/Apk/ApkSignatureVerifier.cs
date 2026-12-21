@@ -75,12 +75,23 @@ public static class ApkSignatureVerifier
         digest.StartSection();
         digest.WriteRange(file, 0, blockStart);
         digest.StartSection();
-        digest.WriteRange(file, end.CdOffset, end.EndOffset - end.CdOffset);
+        WriteRangePatched(digest, file, end.CdOffset, end.EndOffset, end, blockStart);
         digest.StartSection();
-        byte[] endRecord = ReadAt(file, end.EndOffset, (int)(file.Length - end.EndOffset));
-        BinaryPrimitives.WriteUInt32LittleEndian(endRecord.AsSpan(16), (uint)blockStart);
-        digest.Write(endRecord);
+        WriteRangePatched(digest, file, end.EndOffset, file.Length, end, blockStart);
         return digest.Finish();
+    }
+
+    private static void WriteRangePatched(ChunkedDigest digest, Stream file, long start, long stop, ZipEnd end, long blockStart)
+    {
+        long field = end.OffsetField;
+        if (field < start || field + end.OffsetWidth > stop)
+        {
+            digest.WriteRange(file, start, stop - start);
+            return;
+        }
+        digest.WriteRange(file, start, field - start);
+        digest.Write(end.OffsetWidth == 8 ? U64((ulong)blockStart) : U32((uint)blockStart));
+        digest.WriteRange(file, field + end.OffsetWidth, stop - field - end.OffsetWidth);
     }
 
     private static string? Signers(Dictionary<uint, byte[]> values, uint id, byte[] digest, bool v3)

@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 
 namespace CppSpy.Core.Scripting.Apk;
 
-internal sealed class ApkSigningPlan(long contentEnd, long endOffset, byte[] block)
+internal sealed class ApkSigningPlan(long contentEnd, long offsetField, int offsetWidth, byte[] block)
 {
     public void WriteTo(string signablePath, Stream output)
     {
@@ -19,7 +19,9 @@ internal sealed class ApkSigningPlan(long contentEnd, long endOffset, byte[] blo
         var rest = new byte[file.Length - contentEnd];
         file.Position = contentEnd;
         file.ReadExactly(rest);
-        BinaryPrimitives.WriteUInt32LittleEndian(rest.AsSpan((int)(endOffset - contentEnd + 16)), (uint)(contentEnd + block.Length));
+        var field = rest.AsSpan((int)(offsetField - contentEnd), offsetWidth);
+        if (offsetWidth == 8) BinaryPrimitives.WriteUInt64LittleEndian(field, (ulong)(contentEnd + block.Length));
+        else BinaryPrimitives.WriteUInt32LittleEndian(field, (uint)(contentEnd + block.Length));
         output.Write(rest);
     }
 }
