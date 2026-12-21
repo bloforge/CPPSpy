@@ -226,6 +226,7 @@ public sealed partial class ScriptSymbols
             for (int k = 0; k < definition.PropertyCount; k++)
             {
                 int index = definition.PropertyStart + k;
+                if (index < 0 || index >= Program.Meta.Properties.Length) break;
                 var property = Program.Meta.Properties[index];
                 if (Program.Meta.GetString(property.NameIndex) != name) continue;
                 var getter = property.Get >= 0 ? MethodOf(property.Get, owner, Array.Empty<TypeRef>()) : null;
