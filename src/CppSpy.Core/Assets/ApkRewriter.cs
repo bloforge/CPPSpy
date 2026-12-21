@@ -31,7 +31,7 @@ public static class ApkRewriter
 
     private static readonly uint[] CrcTable = BuildCrcTable();
 
-    public static Result<long> Write(string sourcePath, string outputPath, IReadOnlyDictionary<string, string> replacements, CancellationToken token = default, bool keepCompression = false, IReadOnlyList<(string Name, byte[] Data, ushort Time, ushort Date)>? leading = null)
+    public static Result<long> Write(string sourcePath, string outputPath, IReadOnlyDictionary<string, string> replacements, CancellationToken token = default, bool keepCompression = false, IReadOnlyList<(string Name, byte[] Data, ushort Time, ushort Date)>? leading = null, bool forceZip64 = false)
     {
         if (Path.GetFullPath(sourcePath) == Path.GetFullPath(outputPath)) return Result<long>.Fail("the new package must be a different file");
         var packed = new List<string>();
@@ -53,7 +53,7 @@ public static class ApkRewriter
             }
             Result<long> written;
             using (var output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                written = WriteArchive(source, output, entries, prepared, leading ?? [], token);
+                written = WriteArchive(source, output, entries, prepared, leading ?? [], token, forceZip64);
             if (!written.IsOk) DeleteQuietly(outputPath);
             return written;
         }
@@ -87,11 +87,11 @@ public static class ApkRewriter
         return Result<Replacement>.Ok(new Replacement(temp, size, crc, Deflated, new FileInfo(temp).Length));
     }
 
-    private static Result<long> WriteArchive(SafeFileHandle source, FileStream output, List<Entry> entries, IReadOnlyDictionary<string, Replacement> replacements, IReadOnlyList<(string Name, byte[] Data, ushort Time, ushort Date)> leading, CancellationToken token)
+    private static Result<long> WriteArchive(SafeFileHandle source, FileStream output, List<Entry> entries, IReadOnlyDictionary<string, Replacement> replacements, IReadOnlyList<(string Name, byte[] Data, ushort Time, ushort Date)> leading, CancellationToken token, bool forceZip64)
     {
         var directory = new MemoryStream();
         long written = 0;
-        int count = 0;
+        long count = 0;
         var buffer = new byte[CopyBuffer];
         foreach (var (name, data, time, date) in leading)
         {
@@ -99,24 +99,14 @@ public static class ApkRewriter
             byte[] nameBytes = Encoding.UTF8.GetBytes(name);
             uint crc = Crc(data);
             long localOffset = written;
-            byte[] extra = AlignmentExtra(written + LocalHeaderSize + nameBytes.Length, name.EndsWith(".so", StringComparison.OrdinalIgnoreCase));
-            var header = new byte[LocalHeaderSize];
-            BinaryPrimitives.WriteUInt32LittleEndian(header, LocalSignature);
-            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), VersionNeeded);
-            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(10), time);
-            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(12), date);
-            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(14), crc);
-            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(18), (uint)data.Length);
-            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(22), (uint)data.Length);
-            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(26), (ushort)nameBytes.Length);
-            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(28), (ushort)extra.Length);
-            output.Write(header);
+            var local = LocalHeader(written, nameBytes, 0, Stored, time, date, crc, data.Length, data.Length, stored: true, name.EndsWith(".so", StringComparison.OrdinalIgnoreCase), forceZip64);
+            output.Write(local.Header);
             output.Write(nameBytes);
-            output.Write(extra);
+            output.Write(local.Extra);
             output.Write(data);
-            written += LocalHeaderSize + nameBytes.Length + extra.Length + data.Length;
-            var leadingEntry = new Entry(name, nameBytes, VersionNeeded, 0, Stored, time, date, crc, data.Length, data.Length, 0, 0, localOffset + LocalHeaderSize + nameBytes.Length + extra.Length);
-            WriteCentral(directory, leadingEntry, 0, Stored, crc, data.Length, data.Length, localOffset, extra);
+            written += LocalHeaderSize + nameBytes.Length + local.Extra.Length + data.Length;
+            var leadingEntry = new Entry(name, nameBytes, VersionNeeded, 0, Stored, time, date, crc, data.Length, data.Length, 0, 0, localOffset + LocalHeaderSize + nameBytes.Length + local.Extra.Length);
+            WriteCentral(directory, leadingEntry, 0, Stored, crc, data.Length, data.Length, localOffset, forceZip64);
             count++;
         }
         foreach (var entry in entries)
@@ -129,27 +119,14 @@ public static class ApkRewriter
             long size = replaced ? replacement!.Size : entry.Size;
             uint crc = replaced ? replacement!.Crc : entry.Crc;
             long compressed = replaced ? replacement!.Compressed : entry.Compressed;
-            if (compressed > uint.MaxValue || size > uint.MaxValue || written > uint.MaxValue) return Result<long>.Fail("the package is too large for the zip format");
             ushort flags = (ushort)(entry.Flags & ~DataDescriptorFlag);
-            byte[] extra = method == Stored ? AlignmentExtra(written + LocalHeaderSize + entry.NameBytes.Length, entry.Name.EndsWith(".so", StringComparison.OrdinalIgnoreCase)) : [];
+            var local = LocalHeader(written, entry.NameBytes, flags, method, entry.Time, entry.Date, crc, compressed, size, method == Stored, entry.Name.EndsWith(".so", StringComparison.OrdinalIgnoreCase), forceZip64);
 
-            var header = new byte[LocalHeaderSize];
-            BinaryPrimitives.WriteUInt32LittleEndian(header, LocalSignature);
-            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), VersionNeeded);
-            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(6), flags);
-            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(8), method);
-            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(10), entry.Time);
-            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(12), entry.Date);
-            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(14), crc);
-            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(18), (uint)compressed);
-            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(22), (uint)size);
-            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(26), (ushort)entry.NameBytes.Length);
-            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(28), (ushort)extra.Length);
-            output.Write(header);
-            output.Write(entry.NameBytes);
-            output.Write(extra);
             long localOffset = written;
-            written += LocalHeaderSize + entry.NameBytes.Length + extra.Length;
+            output.Write(local.Header);
+            output.Write(entry.NameBytes);
+            output.Write(local.Extra);
+            written += LocalHeaderSize + entry.NameBytes.Length + local.Extra.Length;
 
             if (replaced)
             {
@@ -167,50 +144,81 @@ public static class ApkRewriter
                 written += compressed;
             }
 
-            WriteCentral(directory, entry, flags, method, crc, compressed, size, localOffset, extra);
+            WriteCentral(directory, entry, flags, method, crc, compressed, size, localOffset, forceZip64);
             count++;
         }
-        if (written + directory.Length > uint.MaxValue || count > ushort.MaxValue) return Result<long>.Fail("the package is too large for the zip format");
-        uint directoryOffset = (uint)written;
+        long directoryOffset = written;
         directory.Position = 0;
         directory.CopyTo(output);
+        long directoryLength = directory.Length;
+        bool zip64End = forceZip64 || count >= Zip64Layout.Sentinel16 || directoryOffset >= Zip64Layout.Sentinel32 || directoryLength >= Zip64Layout.Sentinel32;
+        if (zip64End)
+        {
+            long recordOffset = directoryOffset + directoryLength;
+            output.Write(Zip64Layout.Record(count, directoryLength, directoryOffset));
+            output.Write(Zip64Layout.Locator(recordOffset));
+        }
         var end = new byte[EndHeaderSize];
         BinaryPrimitives.WriteUInt32LittleEndian(end, EndSignature);
-        BinaryPrimitives.WriteUInt16LittleEndian(end.AsSpan(8), (ushort)count);
-        BinaryPrimitives.WriteUInt16LittleEndian(end.AsSpan(10), (ushort)count);
-        BinaryPrimitives.WriteUInt32LittleEndian(end.AsSpan(12), (uint)directory.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(end.AsSpan(16), directoryOffset);
+        BinaryPrimitives.WriteUInt16LittleEndian(end.AsSpan(8), zip64End ? Zip64Layout.Sentinel16 : (ushort)count);
+        BinaryPrimitives.WriteUInt16LittleEndian(end.AsSpan(10), zip64End ? Zip64Layout.Sentinel16 : (ushort)count);
+        BinaryPrimitives.WriteUInt32LittleEndian(end.AsSpan(12), zip64End ? Zip64Layout.Sentinel32 : (uint)directoryLength);
+        BinaryPrimitives.WriteUInt32LittleEndian(end.AsSpan(16), zip64End ? Zip64Layout.Sentinel32 : (uint)directoryOffset);
         output.Write(end);
         return Result<long>.Ok(output.Length);
     }
 
-    private static uint Crc(ReadOnlySpan<byte> data)
+    private sealed record LocalParts(byte[] Header, byte[] Extra);
+
+    private static LocalParts LocalHeader(long localOffset, byte[] nameBytes, ushort flags, ushort method, ushort time, ushort date, uint crc, long compressed, long size, bool stored, bool library, bool forceZip64)
     {
-        uint crc = 0xFFFFFFFF;
-        foreach (byte item in data) crc = CrcTable[(crc ^ item) & 0xFF] ^ (crc >> 8);
-        return ~crc;
+        bool big = forceZip64 || compressed >= Zip64Layout.Sentinel32 || size >= Zip64Layout.Sentinel32;
+        byte[] zip64 = big ? Zip64Layout.Extra(size, compressed) : [];
+        byte[] align = stored ? AlignmentExtra(localOffset + LocalHeaderSize + nameBytes.Length + zip64.Length, library) : [];
+        byte[] extra = [.. zip64, .. align];
+        var header = new byte[LocalHeaderSize];
+        BinaryPrimitives.WriteUInt32LittleEndian(header, LocalSignature);
+        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), big ? Zip64Layout.VersionNeeded : VersionNeeded);
+        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(6), flags);
+        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(8), method);
+        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(10), time);
+        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(12), date);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(14), crc);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(18), big ? Zip64Layout.Sentinel32 : (uint)compressed);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(22), big ? Zip64Layout.Sentinel32 : (uint)size);
+        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(26), (ushort)nameBytes.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(28), (ushort)extra.Length);
+        return new LocalParts(header, extra);
     }
 
-    private static void WriteCentral(MemoryStream directory, Entry entry, ushort flags, ushort method, uint crc, long compressed, long size, long localOffset, byte[] extra)
+    private static void WriteCentral(MemoryStream directory, Entry entry, ushort flags, ushort method, uint crc, long compressed, long size, long localOffset, bool forceZip64)
     {
+        bool sizeBig = forceZip64 || size >= Zip64Layout.Sentinel32;
+        bool compressedBig = forceZip64 || compressed >= Zip64Layout.Sentinel32;
+        bool offsetBig = forceZip64 || localOffset >= Zip64Layout.Sentinel32;
+        var values = new List<long>();
+        if (sizeBig) values.Add(size);
+        if (compressedBig) values.Add(compressed);
+        if (offsetBig) values.Add(localOffset);
+        byte[] extra = values.Count > 0 ? Zip64Layout.Extra([.. values]) : [];
         var header = new byte[CentralHeaderSize];
         BinaryPrimitives.WriteUInt32LittleEndian(header, CentralSignature);
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), entry.VersionMade);
-        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(6), VersionNeeded);
+        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(6), values.Count > 0 ? Zip64Layout.VersionNeeded : VersionNeeded);
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(8), flags);
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(10), method);
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(12), entry.Time);
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(14), entry.Date);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(16), crc);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(20), (uint)compressed);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(24), (uint)size);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(20), compressedBig ? Zip64Layout.Sentinel32 : (uint)compressed);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(24), sizeBig ? Zip64Layout.Sentinel32 : (uint)size);
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(28), (ushort)entry.NameBytes.Length);
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(30), (ushort)extra.Length);
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(32), 0);
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(34), 0);
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(36), entry.InternalAttributes);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(38), entry.ExternalAttributes);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(42), (uint)localOffset);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(42), offsetBig ? Zip64Layout.Sentinel32 : (uint)localOffset);
         directory.Write(header);
         directory.Write(entry.NameBytes);
         directory.Write(extra);
@@ -270,7 +278,6 @@ public static class ApkRewriter
         try
         {
             using var file = File.OpenRead(path);
-            if (file.Length > uint.MaxValue) return Result<(long, uint)>.Fail($"{Path.GetFileName(path)} is too large for the zip format");
             uint crc = 0xFFFFFFFF;
             var buffer = new byte[CopyBuffer];
             for (int read; (read = file.Read(buffer)) > 0;)
@@ -291,19 +298,30 @@ public static class ApkRewriter
         if (tail is null) return Result<List<Entry>>.Fail("cannot read the end of the package");
         int end = LastIndexOfSignature(tail);
         if (end < 0) return Result<List<Entry>>.Fail("file has no zip directory");
-        int count = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(end + 10));
-        uint directorySize = BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(end + 12));
-        uint directoryOffset = BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(end + 16));
-        if (count == ushort.MaxValue || directorySize == uint.MaxValue || directoryOffset == uint.MaxValue)
-            return Result<List<Entry>>.Fail("zip64 packages are not supported");
-        if (directorySize > MaxDirectoryBytes || directoryOffset + (long)directorySize > length)
+        ulong count = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(end + 10));
+        ulong directorySize = BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(end + 12));
+        ulong directoryOffset = BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(end + 16));
+        if (end >= Zip64Layout.LocatorSize && BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(end - Zip64Layout.LocatorSize)) == Zip64Layout.LocatorSignature)
+        {
+            ulong recordOffset = BinaryPrimitives.ReadUInt64LittleEndian(tail.AsSpan(end - Zip64Layout.LocatorSize + Zip64Layout.LocatorRecordField));
+            if (recordOffset > (ulong)length) return Result<List<Entry>>.Fail("zip64 directory is out of range");
+            var record = ReadBytes(source, (long)recordOffset, Zip64Layout.RecordSize);
+            if (record is null || !Zip64Layout.IsRecord(record)) return Result<List<Entry>>.Fail("zip64 directory is damaged");
+            count = BinaryPrimitives.ReadUInt64LittleEndian(record.AsSpan(32));
+            directorySize = BinaryPrimitives.ReadUInt64LittleEndian(record.AsSpan(40));
+            directoryOffset = BinaryPrimitives.ReadUInt64LittleEndian(record.AsSpan(Zip64Layout.RecordOffsetField));
+        }
+        else if (count == Zip64Layout.Sentinel16 || directorySize == Zip64Layout.Sentinel32 || directoryOffset == Zip64Layout.Sentinel32)
+            return Result<List<Entry>>.Fail("zip64 directory is missing its locator");
+        if (directorySize > MaxDirectoryBytes || directoryOffset > (ulong)length || directoryOffset + directorySize > (ulong)length)
             return Result<List<Entry>>.Fail("zip directory is out of range");
-        var directory = ReadBytes(source, directoryOffset, (int)directorySize);
+        if (count > directorySize / CentralHeaderSize) return Result<List<Entry>>.Fail("zip directory is damaged");
+        var directory = ReadBytes(source, (long)directoryOffset, (int)directorySize);
         if (directory is null) return Result<List<Entry>>.Fail("cannot read the zip directory");
 
-        var entries = new List<Entry>(count);
+        var entries = new List<Entry>((int)count);
         int at = 0;
-        for (int index = 0; index < count; index++)
+        for (int index = 0; index < (int)count; index++)
         {
             if (at + CentralHeaderSize > directory.Length || BinaryPrimitives.ReadUInt32LittleEndian(directory.AsSpan(at)) != CentralSignature)
                 return Result<List<Entry>>.Fail("zip directory is damaged");
@@ -314,13 +332,25 @@ public static class ApkRewriter
             if (at + CentralHeaderSize + nameLength + extraLength + commentLength > directory.Length)
                 return Result<List<Entry>>.Fail("zip directory is damaged");
             byte[] nameBytes = directory.AsSpan(at + CentralHeaderSize, nameLength).ToArray();
+            long compressed = BinaryPrimitives.ReadUInt32LittleEndian(span[20..]);
+            long size = BinaryPrimitives.ReadUInt32LittleEndian(span[24..]);
             long localOffset = BinaryPrimitives.ReadUInt32LittleEndian(span[42..]);
+            bool sizeBig = size == Zip64Layout.Sentinel32, compressedBig = compressed == Zip64Layout.Sentinel32, offsetBig = localOffset == Zip64Layout.Sentinel32;
+            if (sizeBig || compressedBig || offsetBig)
+            {
+                int wanted = (sizeBig ? 1 : 0) + (compressedBig ? 1 : 0) + (offsetBig ? 1 : 0);
+                if (!Zip64Layout.TryExtraValues(directory.AsSpan(at + CentralHeaderSize + nameLength, extraLength), wanted, out var values))
+                    return Result<List<Entry>>.Fail("zip directory is damaged");
+                int next = 0;
+                if (sizeBig) size = values[next++];
+                if (compressedBig) compressed = values[next++];
+                if (offsetBig) localOffset = values[next];
+            }
             var local = ReadBytes(source, localOffset, LocalHeaderSize);
             if (local is null || BinaryPrimitives.ReadUInt32LittleEndian(local) != LocalSignature)
                 return Result<List<Entry>>.Fail("a file header in the package is damaged");
             long dataOffset = localOffset + LocalHeaderSize + BinaryPrimitives.ReadUInt16LittleEndian(local.AsSpan(26)) + BinaryPrimitives.ReadUInt16LittleEndian(local.AsSpan(28));
-            long compressed = BinaryPrimitives.ReadUInt32LittleEndian(span[20..]);
-            if (dataOffset > length || compressed > length - dataOffset) return Result<List<Entry>>.Fail("a file in the package runs past the end");
+            if (localOffset < 0 || size < 0 || compressed < 0 || dataOffset > length || compressed > length - dataOffset) return Result<List<Entry>>.Fail("a file in the package runs past the end");
             entries.Add(new Entry(
                 Encoding.UTF8.GetString(nameBytes),
                 nameBytes,
@@ -331,7 +361,7 @@ public static class ApkRewriter
                 BinaryPrimitives.ReadUInt16LittleEndian(span[14..]),
                 BinaryPrimitives.ReadUInt32LittleEndian(span[16..]),
                 compressed,
-                BinaryPrimitives.ReadUInt32LittleEndian(span[24..]),
+                size,
                 BinaryPrimitives.ReadUInt16LittleEndian(span[36..]),
                 BinaryPrimitives.ReadUInt32LittleEndian(span[38..]),
                 dataOffset));
@@ -369,5 +399,12 @@ public static class ApkRewriter
             table[n] = c;
         }
         return table;
+    }
+
+    private static uint Crc(ReadOnlySpan<byte> data)
+    {
+        uint crc = 0xFFFFFFFF;
+        foreach (byte item in data) crc = CrcTable[(crc ^ item) & 0xFF] ^ (crc >> 8);
+        return ~crc;
     }
 }
