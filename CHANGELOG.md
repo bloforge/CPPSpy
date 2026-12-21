@@ -25,6 +25,7 @@
 - Hook templates use the `[Prefix]`, `[Postfix]` and `[Replace]` attributes. A prefix or postfix on a method that returns a value returns `default`.
 - Edit script hooks only the methods you changed, and reopening a class shows its saved C#. The Hooks tab opens the editor for each C# hook row.
 - New script refuses a class name that already exists in the game.
+- New C# classes get their methods registered too: code pointers in a new codegen module, invoker stubs for common argument and return shapes (including Vector3), and the invoker table, all through one relocation pass per save.
 
 ## 1.6.0 - 2026-12-20
 
