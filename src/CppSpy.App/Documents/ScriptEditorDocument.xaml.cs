@@ -180,6 +180,6 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
 
     private sealed record DiagnosticItem(int Line, DiagnosticSeverity Severity, string Message)
     {
-        public override string ToString() => $"line {Line}: {Message}";
+        public override string ToString() => Severity == DiagnosticSeverity.Warning ? $"line {Line}: warning: {Message}" : $"line {Line}: {Message}";
     }
 }
