@@ -174,18 +174,31 @@ public partial class MainWindow
 
     private void NewScript()
     {
-        if (_ws?.Il2Cpp is null) return;
-        var workspace = _ws;
+        if (_ws?.Il2Cpp is not { } program) return;
         string? typed = InputDialog.Ask(this, "New script", "Class name:", "NewScript",
             "A new class. Unity calls its Start and Update methods like any MonoBehaviour.",
             validate: input => Identifier.IsMatch(input.Trim()) ? null : "use letters, digits and underscores, starting with a letter");
         if (typed is null) return;
         string name = typed.Trim();
-        string template = $"using UnityEngine;\n\npublic class {name} : MonoBehaviour\n{{\n    public void Start()\n    {{\n    }}\n}}\n";
+        if (new HookKeys(program).FindType(name) is not null)
+        {
+            StatusState.Text = $"{name} already exists in the game, use edit script instead";
+            return;
+        }
+        OpenNewScript(name);
+    }
+
+    private void OpenNewScript(string name)
+    {
+        if (_ws is null) return;
+        var workspace = _ws;
         var edit = new ScriptEdit($"new:{name}", $"{name}.cs", "a new class. Applying creates it in the game.",
-            () => Task.FromResult(Result<string>.Ok(template)), text => ApplyScriptText(workspace, name, name, 0, text));
+            () => SavedOrTemplate(workspace, name, NewScriptTemplate(name)), text => ApplyScriptText(workspace, name, name, 0, text));
         OpenScriptEditor(edit, $"new:{name}");
     }
+
+    private static string NewScriptTemplate(string name) =>
+        $"using UnityEngine;\n\npublic class {name} : MonoBehaviour\n{{\n    public void Start()\n    {{\n    }}\n}}\n";
 
     private void OpenScriptEditor(ScriptEdit edit, string key)
     {
