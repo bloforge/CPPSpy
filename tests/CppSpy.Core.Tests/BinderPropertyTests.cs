@@ -95,4 +95,18 @@ public class BinderPropertyTests
         Assert.NotEmpty(script.Diagnostics);
         Assert.All(script.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Error, d.Severity));
     }
+
+    [Fact]
+    public void Assignment_to_a_setter_only_property_binds_to_its_setter()
+    {
+        var fixture = new BindingFixture();
+        int setter = fixture.Method(fixture.Player, "set_Speed", fixture.Void, false, false, ("value", fixture.Float));
+        fixture.Property(fixture.Player, "Speed", -1, setter);
+
+        var script = Binder.Bind(SyntaxTree.Parse("namespace Game; public class User { public void F(Player p) { p.Speed = 1; } }"), fixture.Symbols(), new BindOptions());
+
+        Assert.Empty(script.Diagnostics);
+        var statement = Assert.IsType<BoundExpressionStatement>(script.Methods.Single(m => m.Name == "F").Body.Statements[^1]);
+        Assert.IsType<BoundPropertySet>(statement.Expression);
+    }
 }

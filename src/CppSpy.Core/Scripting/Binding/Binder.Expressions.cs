@@ -310,8 +310,22 @@ public sealed partial class Binder
 
     private LValue? BindAssignedTarget(Expression target)
     {
-        if (BindValue(target) is not { } read) return null;
+        if (target is not MemberAccessExpression { Target: not BaseExpression } member)
+        {
+            if (BindValue(target) is not { } plain) return null;
+            return ToLValue(plain, target.Span);
+        }
+        if (BindTarget(member.Target) is not { } receiver) return null;
+        if (receiver.Value is { } value && SetOnlyProperty(value, member.Name) is { } setOnly)
+            return new LValue(setOnly.Type, null, setOnly.Setter, null, value, Array.Empty<BoundExpression>());
+        if (ValueOf(MemberOf(receiver, member), member.Span, member.Name) is not { } read) return null;
         return ToLValue(read, target.Span);
+    }
+
+    private PropertySymbol? SetOnlyProperty(BoundExpression value, string name)
+    {
+        if (ScriptClassOf(value.Type) is not null || _symbols.ClassRefOf(value.Type) is not { } reference) return null;
+        return _symbols.PropertiesNamed(reference, name).FirstOrDefault(p => p.Getter is null && p.Setter is { IsStatic: false });
     }
 
     private BoundExpression? BindNullCoalesceAssignment(AssignmentExpression assignment, BoundExpression read, LValue target)
