@@ -130,6 +130,33 @@ public class RegistrationGrowthTests
     }
 
     [Fact]
+    public void StaticFieldGetsItsOwnTypeWithTheStaticAttribute()
+    {
+        var raw = MakeLibrary();
+        var image = ElfLoader.Load(raw, "lib.so").Value!;
+        var transaction = new ElfTransaction(raw);
+        var result = RegistrationGrowth.AddTypes(transaction, image, Registration(), false, [new ScriptTypeRegistration(2, false, 0, [0], 16, StaticFieldsSize: 8)], [1]);
+        Assert.True(result.IsOk, result.Error);
+        var reader = new PtrReader(ElfLoader.Load(transaction.Commit().Value!, "lib.so").Value!);
+
+        Assert.Equal(4UL, reader.U32(Meta + 48));
+        ulong staticType = reader.Ptr(reader.Ptr(Meta + 56) + 24);
+        Assert.Equal(0x120016UL, reader.U32(staticType + 8));
+        Assert.Equal(8UL, reader.U32(reader.Ptr(reader.Ptr(Meta + 104) + 16) + 8));
+    }
+
+    [Fact]
+    public void StaticFieldTypeOutsideTheTableIsRefused()
+    {
+        var raw = MakeLibrary();
+        var image = ElfLoader.Load(raw, "lib.so").Value!;
+        var result = RegistrationGrowth.AddTypes(new ElfTransaction(raw), image, Registration(), false, [new ScriptTypeRegistration(2, false, 0, [], 16)], [9]);
+
+        Assert.False(result.IsOk);
+        Assert.Equal("static field type is outside the type table", result.Error);
+    }
+
+    [Fact]
     public void NoTypesIsRefused()
     {
         var raw = MakeLibrary();

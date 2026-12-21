@@ -17,6 +17,8 @@ public static class ScriptClassRegistration
         var modules = new List<ScriptModule>();
         var typeIndexes = new List<int>();
         int byvalTypeIndex = (int)program.Reg.TypesCount;
+        int staticTypeIndex = byvalTypeIndex + classes.Count;
+        var staticSources = new List<int>();
         var imageIndexes = new Dictionary<string, int>(StringComparer.Ordinal);
         var moduleMethods = new Dictionary<string, List<ScriptModuleMethod>>(StringComparer.Ordinal);
         foreach (var script in classes)
@@ -29,18 +31,28 @@ public static class ScriptClassRegistration
                 if (!added.IsOk) return Result<ScriptRegistrationResult>.Fail(added.Error!);
                 imageIndexes[script.ImageName] = imageIndex = added.Value;
             }
+            var fields = new List<ScriptFieldSpec>();
+            foreach (var field in script.Fields)
+            {
+                if (!field.IsStatic) fields.Add(new ScriptFieldSpec(field.Name, field.TypeIndex));
+                else
+                {
+                    fields.Add(new ScriptFieldSpec(field.Name, staticTypeIndex++));
+                    staticSources.Add(field.TypeIndex);
+                }
+            }
             int typeDefIndex = writer.Value!.TypeCount;
-            var addedType = writer.Value.AddType(imageIndex, Spec(script, byvalTypeIndex++));
+            var addedType = writer.Value.AddType(imageIndex, Spec(script, byvalTypeIndex++, fields));
             if (!addedType.IsOk) return Result<ScriptRegistrationResult>.Fail(addedType.Error!);
 
             typeIndexes.Add(typeDefIndex);
-            registrations.Add(new ScriptTypeRegistration(typeDefIndex, IsValueType: false, Attributes: 0, FieldOffsets: script.Fields.Select(field => field.Offset).ToList(), InstanceSize: script.InstanceSize));
+            registrations.Add(new ScriptTypeRegistration(typeDefIndex, IsValueType: false, Attributes: 0, FieldOffsets: script.Fields.Select(field => field.Offset).ToList(), InstanceSize: script.InstanceSize, StaticFieldsSize: script.StaticFieldsSize));
             if (!moduleMethods.TryGetValue(script.ImageName, out var methods)) moduleMethods[script.ImageName] = methods = new List<ScriptModuleMethod>();
             methods.AddRange(script.Methods.Select(ModuleMethod));
         }
         foreach (var (name, methods) in moduleMethods) modules.Add(new ScriptModule(name, methods));
 
-        var types = RegistrationGrowth.AddTypes(transaction, image, program.Reg, program.Meta.GenericMethodTable is not null, registrations);
+        var types = RegistrationGrowth.AddTypes(transaction, image, program.Reg, program.Meta.GenericMethodTable is not null, registrations, staticSources);
         if (!types.IsOk) return Result<ScriptRegistrationResult>.Fail(types.Error!);
         var code = CodeRegistrationGrowth.AddModules(transaction, image, program.Reg, modules);
         if (!code.IsOk) return Result<ScriptRegistrationResult>.Fail(code.Error!);
@@ -53,17 +65,21 @@ public static class ScriptClassRegistration
         if (script.ParentTypeIndex < 0 || script.ParentTypeIndex >= program.Meta.Types.Length)
             return Result<bool>.Fail("parent type is outside the type table");
         if (script.Fields.Any(field => field.Offset < 0)) return Result<bool>.Fail("field offset is negative");
+        if (script.Fields.Any(field => field.IsStatic && (ulong)field.Offset >= script.StaticFieldsSize))
+            return Result<bool>.Fail($"static field of {script.Name} is outside its static block");
+        if (script.Fields.Any(field => field.IsStatic && (field.TypeIndex < 0 || field.TypeIndex >= program.Reg.TypesCount)))
+            return Result<bool>.Fail($"static field of {script.Name} has a type that is not in the build");
         if (script.Methods.Count == 0) return Result<bool>.Fail($"{script.Name} has no methods");
         return Result<bool>.Ok(true);
     }
 
-    private static ScriptTypeSpec Spec(NewScriptClass script, int byvalTypeIndex) => new(
+    private static ScriptTypeSpec Spec(NewScriptClass script, int byvalTypeIndex, IReadOnlyList<ScriptFieldSpec> fields) => new(
         script.Name,
         script.Namespace,
         byvalTypeIndex,
         script.ParentTypeIndex,
         PublicClassFlags,
-        script.Fields.Select(field => new ScriptFieldSpec(field.Name, field.TypeIndex)).ToList(),
+        fields,
         script.Methods.Select(method => new ScriptMethodSpec(
             method.Name,
             method.ReturnTypeIndex,

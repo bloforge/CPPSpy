@@ -6,8 +6,9 @@ namespace CppSpy.Core.Scripting.Metadata;
 public static class RegistrationGrowth
 {
     private const int PointerSize = 8, TypeSize = 16, TypeDefinitionSizesSize = 16;
+    private const uint StaticFieldAttributes = 0x0016;
 
-    public static Result<int> AddTypes(ElfTransaction transaction, BinaryImage image, Il2CppRegistration registration, bool tablesInMetadata, IReadOnlyList<ScriptTypeRegistration> types)
+    public static Result<int> AddTypes(ElfTransaction transaction, BinaryImage image, Il2CppRegistration registration, bool tablesInMetadata, IReadOnlyList<ScriptTypeRegistration> types, IReadOnlyList<int>? staticFieldTypes = null)
     {
         if (types.Count == 0) return Result<int>.Fail("no types to register");
         if (registration.MetadataRegistration == 0) return Result<int>.Fail("metadata registration is unknown");
@@ -53,6 +54,13 @@ public static class RegistrationGrowth
             sizeAddresses.Add(size.Value);
         }
 
+        foreach (var source in staticFieldTypes ?? [])
+        {
+            var staticType = StaticFieldType(transaction, reader, registration, source);
+            if (!staticType.IsOk) return Result<int>.Fail(staticType.Error!);
+            typeAddresses.Add(staticType.Value);
+        }
+
         int typeBase = (int)registration.TypesCount;
         var typesArray = Grow(transaction, oldTypes.Value!, typeAddresses);
         if (!typesArray.IsOk) return Result<int>.Fail(typesArray.Error!);
@@ -61,7 +69,7 @@ public static class RegistrationGrowth
         var sizesArray = Grow(transaction, oldSizes.Value!, sizeAddresses);
         if (!sizesArray.IsOk) return Result<int>.Fail(sizesArray.Error!);
 
-        transaction.Write(meta + typesAt, CountBytes(typeBase + types.Count));
+        transaction.Write(meta + typesAt, CountBytes(typeBase + typeAddresses.Count));
         transaction.Pointer(meta + typesAt + PointerSize, typesArray.Value);
         transaction.Write(meta + fieldOffsetsAt, CountBytes((int)typeDefCount + types.Count));
         transaction.Pointer(meta + fieldOffsetsAt + PointerSize, offsetsArray.Value);
@@ -71,6 +79,23 @@ public static class RegistrationGrowth
     }
 
     private static Result<ulong> Reserve(ElfTransaction transaction, int size) => transaction.AddData(size, 8);
+
+    private static Result<ulong> StaticFieldType(ElfTransaction transaction, PtrReader reader, Il2CppRegistration registration, int source)
+    {
+        if (source < 0 || source >= registration.TypesCount) return Result<ulong>.Fail("static field type is outside the type table");
+        ulong original = reader.Ptr(registration.Types + (ulong)source * PointerSize);
+        if (!reader.IsMapped(original, TypeSize)) return Result<ulong>.Fail("static field type lies outside the file");
+        ulong data = reader.Ptr(original);
+        var bytes = new byte[TypeSize];
+        BinaryPrimitives.WriteUInt64LittleEndian(bytes, data);
+        uint bits = reader.U32(original + 8);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), (bits & 0xFFFF0000u) | StaticFieldAttributes);
+        var address = Reserve(transaction, TypeSize);
+        if (!address.IsOk) return address;
+        transaction.Write(address.Value, bytes);
+        if (reader.Image.Relocations.TryGet(original, out _)) transaction.Pointer(address.Value, data);
+        return address;
+    }
 
     private static Result<ulong> Grow(ElfTransaction transaction, IReadOnlyList<ulong> old, IReadOnlyList<ulong> added)
     {
