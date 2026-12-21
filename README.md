@@ -21,7 +21,7 @@ Everything stays on your machine. CPPSpy has no account and no telemetry. Its on
 
 ## Get started
 
-1. Download `CppSpy.exe` from the [latest release](https://github.com/bloforge/cppspy/releases/latest) and run it. There is no installer. Check the download against `SHA256SUMS.txt` if you want to (see [PRIVACY](docs/PRIVACY.md) and `scripts\verify_release.ps1`).
+1. Download `CppSpy.exe` from the [latest release](https://github.com/bloforge/cppspy/releases/latest) and run it. It needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64); Windows offers the download the first time if it is missing. There is no installer. Check the download against `SHA256SUMS.txt` if you want to (see [PRIVACY](docs/PRIVACY.md) and `scripts\verify_release.ps1`).
 2. Open a library with **Ctrl+O**, drag one onto the window, or open an `.apk` or `.aab` and CPPSpy picks out the `arm64-v8a` libraries.
 3. For IL2CPP, attach `global-metadata.dat`. If it sits next to the library, CPPSpy finds it on its own.
 
