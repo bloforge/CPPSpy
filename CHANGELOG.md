@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The release exe no longer carries the .NET runtime, so it is about 36 MB instead of about 94 MB. It needs the .NET 10 Desktop Runtime (x64) or a newer major version; Windows offers the download the first time if it is missing. Before, the exe ran without .NET installed.
+- The sunset video wallpaper is re-encoded at the same size and frame rate, 1.0 MB instead of 2.8 MB, with almost no visible change.
 
 ## 1.7.0 - 2026-12-21
 
