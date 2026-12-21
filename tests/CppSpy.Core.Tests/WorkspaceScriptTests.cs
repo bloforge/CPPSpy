@@ -1,0 +1,205 @@
+using System.Buffers.Binary;
+using CppSpy.Core.Analysis;
+using CppSpy.Core.Il2Cpp;
+using CppSpy.Core.Scripting.Binding;
+
+namespace CppSpy.Core.Tests;
+
+public sealed class WorkspaceScriptTests : IDisposable
+{
+    private const string Recovered = "namespace Game; public partial class Player { void Tick() { } void Other() { } }";
+    private const string Edited = "namespace Game; public partial class Player { void Tick() { } void Other() { int x = 1; } }";
+    private const string ScriptTick = "namespace Game; public partial class Player { void Tick() { } }";
+    private const uint LdrX17 = 0x58000051, BrX17 = 0xD61F0220;
+
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "cppspy-workspace-" + Guid.NewGuid().ToString("N"));
+
+    public WorkspaceScriptTests() => Directory.CreateDirectory(_folder);
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    private static Il2CppProgram Program()
+    {
+        var fixture = new BindingFixture();
+        fixture.Method(fixture.Player, "Tick", fixture.Void, isVirtual: true);
+        fixture.Method(fixture.Player, "Other", fixture.Void, isVirtual: true);
+        var program = fixture.Build();
+        for (int i = 0; i < program.Methods.Length; i++) program.MethodByAddress[program.Methods[i].Address] = i;
+        program.Image.Il2Cpp = program;
+        return program;
+    }
+
+    private static Workspace Open(Il2CppProgram program) => Workspace.Attach(program.Image, Project.Create(program.Image).Unwrap());
+
+    private static ulong Address(Il2CppProgram program, string name) => program.Methods.Single(method => method.Name == name).Address;
+
+    private static byte[] Bytes(Workspace workspace, ulong address) => workspace.Image.ReadAt(address, HookCave.EntrySize)!.Value.ToArray();
+
+    private static uint Word(byte[] bytes, int index) => BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(index * 4));
+
+    [Fact]
+    public void ApplyScriptReplacesTheMethodWithAJumpIntoTheCave()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+        ulong target = Address(program, "Tick");
+        byte[] before = Bytes(workspace, target);
+
+        var applied = workspace.ApplyScript("Tick", "Player::Tick()", target, ScriptTick);
+
+        Assert.True(applied.IsOk, applied.Error);
+        Assert.Equal(HookKind.CSharp, applied.Value!.Kind);
+        Assert.Equal(target, applied.Value.Target);
+        Assert.Single(workspace.Hooks());
+        Assert.Single(workspace.Scripts());
+        var after = Bytes(workspace, target);
+        Assert.NotEqual(before, after);
+        Assert.Equal(new[] { LdrX17, BrX17 }, new[] { Word(after, 0), Word(after, 1) });
+    }
+
+    [Fact]
+    public void RemovingTheHookRestoresTheOriginalBytesAndForgetsTheScript()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+        ulong target = Address(program, "Tick");
+        byte[] before = Bytes(workspace, target);
+        var applied = workspace.ApplyScript("Tick", "Player::Tick()", target, ScriptTick);
+        Assert.True(applied.IsOk, applied.Error);
+
+        var removed = workspace.RemoveHook(applied.Value!.Id);
+
+        Assert.True(removed.IsOk, removed.Error);
+        Assert.Empty(workspace.Hooks());
+        Assert.Empty(workspace.Scripts());
+        Assert.Equal(before, Bytes(workspace, target));
+    }
+
+    [Fact]
+    public void ApplyingTheSameKeyAgainReplacesTheOldHook()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+        ulong target = Address(program, "Tick");
+
+        Assert.True(workspace.ApplyScript("Tick", "Player::Tick()", target, ScriptTick).IsOk);
+        var second = workspace.ApplyScript("Tick", "Player::Tick()", target, ScriptTick);
+
+        Assert.True(second.IsOk, second.Error);
+        Assert.Equal(second.Value!.Id, Assert.Single(workspace.Hooks()).Id);
+        Assert.Single(workspace.Scripts());
+    }
+
+    [Fact]
+    public void ApplyScriptRefusesAnAddressThatIsNotAMethod()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+
+        var applied = workspace.ApplyScript("Tick", "Player::Tick()", 0x1234, ScriptTick);
+
+        Assert.False(applied.IsOk);
+        Assert.Contains("is not a method of this build", applied.Error);
+        Assert.Empty(workspace.Hooks());
+    }
+
+    [Fact]
+    public void CheckScriptReportsAReadyHookWithoutChangingTheImage()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+        ulong target = Address(program, "Tick");
+        byte[] before = Bytes(workspace, target);
+
+        var checkedScript = workspace.CheckScript(target, ScriptTick);
+
+        Assert.True(checkedScript.IsOk, checkedScript.Error);
+        Assert.Equal("ready to hook", checkedScript.Value);
+        Assert.Equal(before, Bytes(workspace, target));
+        Assert.Empty(workspace.Hooks());
+    }
+
+    [Fact]
+    public void ApplyClassScriptHooksOnlyTheMethodThatChanged()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+
+        var applied = workspace.ApplyClassScript("Player", Edited, Recovered);
+
+        Assert.True(applied.IsOk, applied.Error);
+        var record = Assert.Single(applied.Value!);
+        Assert.Equal("Player.Other", record.Name);
+        Assert.True(Workspace.IsClassScript(record));
+        Assert.Equal(record.Id, Assert.Single(workspace.Hooks()).Id);
+        Assert.Equal(Address(program, "Other"), record.Target);
+    }
+
+    [Fact]
+    public void ApplyClassScriptWithTheRecoveredTextHooksNothing()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+
+        var applied = workspace.ApplyClassScript("Player", Recovered, Recovered);
+
+        Assert.True(applied.IsOk, applied.Error);
+        Assert.Empty(applied.Value!);
+        Assert.Empty(workspace.Hooks());
+    }
+
+    [Fact]
+    public void ApplyClassScriptBackToTheRecoveredTextRemovesTheHook()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+        ulong target = Address(program, "Other");
+        byte[] before = Bytes(workspace, target);
+        Assert.True(workspace.ApplyClassScript("Player", Edited, Recovered).IsOk);
+
+        var reverted = workspace.ApplyClassScript("Player", Recovered, Recovered);
+
+        Assert.True(reverted.IsOk, reverted.Error);
+        Assert.Empty(reverted.Value!);
+        Assert.Empty(workspace.Hooks());
+        Assert.Empty(workspace.Scripts());
+        Assert.Equal(before, Bytes(workspace, target));
+    }
+
+    [Fact]
+    public void HookFileRoundTripsAClassScriptEntry()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+        Assert.True(workspace.ApplyClassScript("Player", Edited, Recovered).IsOk);
+        string path = Path.Combine(_folder, "player.hooks.json");
+
+        var saved = workspace.SaveHookPack(path);
+        var loaded = Workspace.LoadHookPack(path);
+
+        Assert.True(saved.IsOk, saved.Error);
+        Assert.Equal(1, saved.Value);
+        Assert.True(loaded.IsOk, loaded.Error);
+        var entry = Assert.Single(loaded.Value!);
+        Assert.Equal(HookKind.CSharp, entry.Kind);
+        Assert.True(entry.ClassScript);
+        Assert.Equal(new HookKeys(program).Method(program.Methods[1]), entry.Key);
+    }
+
+    [Fact]
+    public void RevertAllPatchesClearsScriptHooksAndTheImage()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+        ulong target = Address(program, "Tick");
+        byte[] before = Bytes(workspace, target);
+        Assert.True(workspace.ApplyScript("Tick", "Player::Tick()", target, ScriptTick).IsOk);
+
+        workspace.RevertAllPatches();
+
+        Assert.Empty(workspace.Hooks());
+        Assert.Empty(workspace.Scripts());
+        Assert.Empty(workspace.Image.Patches);
+        Assert.Equal(before, Bytes(workspace, target));
+    }
+}
