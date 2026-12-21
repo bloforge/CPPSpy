@@ -39,6 +39,15 @@ public class Il2CppScriptLookupTests
     }
 
     [Fact]
+    public void ClassLookupFindsANestedTypeFromItsByvalTypePointer()
+    {
+        var lookup = Fixture().Runtime().PlanClassLookup(ScriptRuntimeFixture.ClassNested).Value!;
+        Assert.Equal(new[] { ScriptRuntimeHelper.ClassFromType }, lookup.Steps.Select(step => step.Helper).ToArray());
+        Assert.Equal(new[] { RuntimeLookupArgument.Pointer(ScriptRuntimeFixture.TypeBlocks + ScriptRuntimeFixture.BlockClassNested * 16) }, lookup.Steps[0].Arguments);
+        Assert.Empty(lookup.Texts);
+    }
+
+    [Fact]
     public void ClassLookupFailsForAnIndexOutsideTheTypeTable()
     {
         Assert.Equal("type index out of range", Fixture().Runtime().PlanClassLookup(99).Error);

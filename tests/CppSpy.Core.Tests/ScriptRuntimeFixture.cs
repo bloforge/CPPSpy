@@ -16,11 +16,11 @@ internal sealed class ScriptRuntimeFixture
     public const ulong OffsetArrays = 0x7000;
     public const int Size = 0x8000;
 
-    public const int ClassEnumerator = 0, ClassInterface = 1, ClassBox = 2, ClassImplementer = 3;
+    public const int ClassEnumerator = 0, ClassInterface = 1, ClassBox = 2, ClassImplementer = 3, ClassNested = 4;
     public const int MethodRun = 0, MethodVirt = 1, MethodAct = 2, MethodRunOverload = 3, MethodBoxRun = 4;
     public const int FieldX = 0, FieldConst = 1, FieldV = 2, FieldStatic = 3;
 
-    public const int BlockClassEnumerator = 0, BlockClassInterface = 1, BlockInt = 2, BlockConstInt = 3, BlockDouble = 4, BlockClassImplementer = 5, BlockStaticInt = 6;
+    public const int BlockClassEnumerator = 0, BlockClassInterface = 1, BlockInt = 2, BlockConstInt = 3, BlockDouble = 4, BlockClassImplementer = 5, BlockStaticInt = 6, BlockClassNested = 7;
 
     private readonly byte[] _raw = new byte[Size];
     private readonly List<Symbol> _exports = new();
@@ -60,6 +60,7 @@ internal sealed class ScriptRuntimeFixture
         AddBlock(Et.R8, 0);
         AddBlock(Et.Class, 3);
         AddBlock(Et.I4, 0, 0x10);
+        AddBlock(Et.Class, 4);
     }
 
     public BinaryImage Image { get; }
@@ -80,6 +81,7 @@ internal sealed class ScriptRuntimeFixture
         int imageName = Add("Assembly-CSharp.dll");
         int enumerator = Add("Enumerator"), ns = Add("Game"), thing = Add("IThing"), box = Add("Box`1"), implementer = Add("Implementer");
         int run = Add("Run"), virt = Add("Virt"), act = Add("Act"), x = Add("x"), constant = Add("K"), v = Add("v");
+        int inner = Add("Inner");
         int literalStart = (int)strings.Length;
         strings.Write(Encoding.UTF8.GetBytes("hello"));
         var data = strings.ToArray();
@@ -98,6 +100,7 @@ internal sealed class ScriptRuntimeFixture
             Def(thing, ns, flags: 0x20, methodStart: 2, methodCount: 1, token: 0x02000002u),
             Def(box, ns, genericContainer: 0, fieldStart: 2, fieldCount: 1, methodStart: 4, methodCount: 1, token: 0x02000003u),
             Def(implementer, ns, fieldStart: 3, fieldCount: 1, interfaceOffsetsStart: 0, interfaceOffsetsCount: 1, token: 0x02000004u),
+            Def(inner, ns, token: 0x02000005u) with { DeclaringTypeIndex = ClassEnumerator, ByvalTypeIndex = BlockClassNested },
         };
         var fields = new[]
         {
@@ -155,6 +158,7 @@ internal sealed class ScriptRuntimeFixture
             Index = i,
             RawName = Meta.GetString(definition.NameIndex),
             Namespace = Meta.GetString(definition.NamespaceIndex),
+            DeclaringIndex = definition.DeclaringTypeIndex,
             ImageIndex = 0,
             Def = definition,
         }).ToArray();
