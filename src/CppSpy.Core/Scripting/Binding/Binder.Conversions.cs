@@ -81,10 +81,35 @@ public sealed partial class Binder
         if (SameType(expression.Type, to)) return expression;
         if (ImplicitRank(expression, to) is null)
         {
+            var implicitOperators = UserConversionCandidates("op_Implicit", expression, to);
+            if (implicitOperators.Count > 0) return UserConversionCall(implicitOperators, expression, span);
             Error("CS0029", span, $"cannot convert from {expression.Type.Name} to {to.Name}");
             return null;
         }
         return ImplicitApply(expression, to);
+    }
+
+    private List<MethodSymbol> UserConversionCandidates(string name, BoundExpression expression, CsType to)
+    {
+        var candidates = new List<MethodSymbol>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var type in new[] { expression.Type, to })
+        {
+            if (type.Kind is not (CsTypeKind.Class or CsTypeKind.Struct) || type.TypeDef < 0 || _symbols.ClassRefOf(type) is not { } reference) continue;
+            foreach (var method in _symbols.MethodsNamed(reference, name))
+            {
+                if (!method.IsStatic || method.ParameterTypes.Count != 1 || !SameType(method.ReturnType, to)) continue;
+                if (ImplicitRank(expression, method.ParameterTypes[0]) is null || !seen.Add(_symbols.SignatureKey(method))) continue;
+                candidates.Add(method);
+            }
+        }
+        return candidates;
+    }
+
+    private BoundExpression? UserConversionCall(IReadOnlyList<MethodSymbol> candidates, BoundExpression expression, TextSpan span)
+    {
+        var chosen = Resolve(candidates, new[] { expression }, span, candidates[0].Name, out var converted);
+        return chosen is null ? null : new BoundCall(null, chosen, converted, CallKind.Static);
     }
 
     private static BoundExpression ImplicitApply(BoundExpression expression, CsType to)
@@ -108,6 +133,8 @@ public sealed partial class Binder
         }
         if (operand.Type.IsReference && !to.IsReference && IsValueTypeTarget(to))
             return new BoundConversion(operand, ConversionKind.Unbox, to);
+        var explicitOperators = UserConversionCandidates("op_Explicit", operand, to);
+        if (explicitOperators.Count > 0) return UserConversionCall(explicitOperators, operand, span);
         Error("CS0030", span, $"cannot convert from {operand.Type.Name} to {to.Name}");
         return null;
     }

@@ -92,6 +92,19 @@ public class BinderOperatorTests
     }
 
     [Fact]
+    public void Object_in_a_negated_condition_converts_with_op_Implicit()
+    {
+        var (fixture, _, _) = UnityFixture();
+        var script = Bind("using UnityEngine; public class C { public bool F(GameObject go) { return !go; } }", fixture);
+
+        Assert.Empty(script.Diagnostics);
+        var negated = Assert.IsType<BoundUnary>(ReturnValue(script));
+        var conversion = Assert.IsType<BoundCall>(negated.Operand);
+        Assert.Equal("op_Implicit", conversion.Method.Name);
+        Assert.Equal(CsTypeKind.Bool, conversion.Type.Kind);
+    }
+
+    [Fact]
     public void Object_compared_with_null_calls_op_Equality()
     {
         var (fixture, _, _) = UnityFixture();
@@ -104,6 +117,17 @@ public class BinderOperatorTests
     }
 
     [Fact]
+    public void Object_to_bool_without_op_Implicit_is_still_reported()
+    {
+        var fixture = new BindingFixture();
+        fixture.Class("UnityEngine", "Object", fixture.SystemObject);
+        fixture.Class("UnityEngine", "GameObject", fixture.SystemObject);
+        var script = Bind("using UnityEngine; public class C { public bool F(GameObject go) { return go; } }", fixture);
+
+        Assert.Contains(script.Diagnostics, d => d.Code == "CS0029");
+    }
+
+    [Fact]
     public void Class_without_an_operator_keeps_reference_equality()
     {
         var fixture = new BindingFixture();
@@ -111,5 +135,17 @@ public class BinderOperatorTests
 
         Assert.Empty(script.Diagnostics);
         Assert.Equal(BinaryOp.ReferenceEqual, Assert.IsType<BoundBinary>(ReturnValue(script)).Op);
+    }
+
+    [Fact]
+    public void Vector3_to_float_cast_calls_op_Explicit()
+    {
+        var fixture = VectorFixture();
+        var script = Bind("using UnityEngine; public class C { public float F(Vector3 a) { return (float)a; } }", fixture);
+
+        Assert.Empty(script.Diagnostics);
+        var call = Assert.IsType<BoundCall>(ReturnValue(script));
+        Assert.Equal("op_Explicit", call.Method.Name);
+        Assert.Equal(CsTypeKind.Float, call.Type.Kind);
     }
 }
