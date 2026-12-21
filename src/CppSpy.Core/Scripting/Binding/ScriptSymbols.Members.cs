@@ -205,7 +205,7 @@ public sealed partial class ScriptSymbols
             for (int k = 0; k < definition.FieldCount; k++)
             {
                 int field = definition.FieldStart + k;
-                if (Program.Meta.GetString(Program.Meta.Fields[field].NameIndex) != name) continue;
+                if (!IsNamedField(Program.Meta.GetString(Program.Meta.Fields[field].NameIndex), name)) continue;
                 var type = TypeAt(Program.Meta.Fields[field].TypeIndex);
                 if (type is null || Describe(Substitute(type, owner.Args, Array.Empty<TypeRef>())) is not { } described) continue;
                 bool isStatic = (Program.FieldAttributes(field) & 0x10) != 0;
@@ -215,6 +215,9 @@ public sealed partial class ScriptSymbols
         }
         return result;
     }
+
+    private static bool IsNamedField(string raw, string name) =>
+        raw == name || (raw.StartsWith('<') && raw.EndsWith(">k__BackingField", StringComparison.Ordinal) && CSharpIdentifier.Legal(raw) == name);
 
     public IReadOnlyList<PropertySymbol> PropertiesNamed(TypeRef receiver, string name)
     {
