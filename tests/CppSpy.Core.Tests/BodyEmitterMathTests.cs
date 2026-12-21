@@ -17,6 +17,10 @@ public class BodyEmitterMathTests
     [InlineData(FOp.Trunc, false, "MathF.Truncate")]
     [InlineData(FOp.Round, true, "Math.Round")]
     [InlineData(FOp.Round, false, "MathF.Round")]
+    [InlineData(FOp.Max, true, "Math.Max")]
+    [InlineData(FOp.Max, false, "MathF.Max")]
+    [InlineData(FOp.Min, true, "Math.Min")]
+    [InlineData(FOp.Min, false, "MathF.Min")]
     public void SingleUnaryMathCallMatchesTheInstructionWidth(FOp op, bool isDouble, string expected)
     {
         Assert.Equal(expected, BodyEmitter.MathCall(op, isDouble));

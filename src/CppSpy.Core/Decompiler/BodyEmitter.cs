@@ -1346,7 +1346,7 @@ public sealed partial class BodyEmitter
     {
         if (floatBinary.Op is FOp.Max or FOp.Min)
         {
-            _sb.Write(floatBinary.Op == FOp.Max ? "Math.Max(" : "Math.Min(");
+            _sb.Write(MathCall(floatBinary.Op, floatBinary.IsDouble) + "(");
             WriteExpr(floatBinary.A, 0); _sb.Write(", "); WriteExpr(floatBinary.B, 0); _sb.Write(")");
             return;
         }
@@ -1376,6 +1376,8 @@ public sealed partial class BodyEmitter
             FOp.Floor => type + ".Floor",
             FOp.Ceil => type + ".Ceiling",
             FOp.Trunc => type + ".Truncate",
+            FOp.Max => type + ".Max",
+            FOp.Min => type + ".Min",
             _ => type + ".Round",
         };
     }
