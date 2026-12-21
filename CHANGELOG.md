@@ -44,6 +44,7 @@
 - C# scripts find the implementation of an interface call at runtime through `il2cpp_object_get_virtual_method`, and do the same for virtual calls whose slot is not known. Before, interface calls used a fixed slot offset, which is not the same in every class.
 - C# scripts read static fields through `il2cpp_class_get_static_field_data` when a build's static-fields offset is not known. Before, those fields were refused.
 - C# runtime lookups address pointer arguments relative to the code. Before, they were emitted as 0.
+- C# runtime lookups copy the previous result into later argument registers before x0 is overwritten. Before, a lookup step that passed the previous result after another argument read the wrong value.
 
 ## 1.6.0 - 2026-12-20
 
