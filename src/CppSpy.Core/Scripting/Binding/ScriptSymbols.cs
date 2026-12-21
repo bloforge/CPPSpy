@@ -74,28 +74,29 @@ public sealed partial class ScriptSymbols
     public TypeRef? ClassRefOf(CsType type)
     {
         if (type.Ref is { } known && type.Kind is not (CsTypeKind.Array or CsTypeKind.Null)) return known;
-        string? systemName = type.Kind switch
-        {
-            CsTypeKind.Bool => "System.Boolean",
-            CsTypeKind.Char => "System.Char",
-            CsTypeKind.SByte => "System.SByte",
-            CsTypeKind.Byte => "System.Byte",
-            CsTypeKind.Short => "System.Int16",
-            CsTypeKind.UShort => "System.UInt16",
-            CsTypeKind.Int => "System.Int32",
-            CsTypeKind.UInt => "System.UInt32",
-            CsTypeKind.Long => "System.Int64",
-            CsTypeKind.ULong => "System.UInt64",
-            CsTypeKind.Float => "System.Single",
-            CsTypeKind.Double => "System.Double",
-            CsTypeKind.String => "System.String",
-            CsTypeKind.Object => "System.Object",
-            CsTypeKind.Array => "System.Array",
-            _ => null,
-        };
-        if (systemName is null) return type.Ref;
+        if (SystemClassName(type.Kind) is not { } systemName) return type.Ref;
         return TypeDefinition(systemName) is { } def ? ByvalType(def) : null;
     }
+
+    private static string? SystemClassName(CsTypeKind kind) => kind switch
+    {
+        CsTypeKind.Bool => "System.Boolean",
+        CsTypeKind.Char => "System.Char",
+        CsTypeKind.SByte => "System.SByte",
+        CsTypeKind.Byte => "System.Byte",
+        CsTypeKind.Short => "System.Int16",
+        CsTypeKind.UShort => "System.UInt16",
+        CsTypeKind.Int => "System.Int32",
+        CsTypeKind.UInt => "System.UInt32",
+        CsTypeKind.Long => "System.Int64",
+        CsTypeKind.ULong => "System.UInt64",
+        CsTypeKind.Float => "System.Single",
+        CsTypeKind.Double => "System.Double",
+        CsTypeKind.String => "System.String",
+        CsTypeKind.Object => "System.Object",
+        CsTypeKind.Array => "System.Array",
+        _ => null,
+    };
 
     public bool IsGenericDefinition(int typeDef) =>
         typeDef >= 0 && typeDef < Program.Meta.Types.Length && Program.Meta.Types[typeDef].GenericContainerIndex >= 0;
