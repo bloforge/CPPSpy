@@ -33,6 +33,7 @@
 - New C# script classes can declare static fields, and `ref` and `out` parameters when the game already has the by-reference type. Before, both were refused.
 - New C# script classes can be added to libraries that use RELR or Android packed relocations when the library also has a plain relocation table. Before, those libraries were refused.
 - C# scripts: float and double `%` call the game's `fmod`/`fmodf`. Before, they were refused.
+- C# scripts bind `out var`, `out _`, `is T name` patterns, `_ =` discards, `lock` (with a warning) and `using`. `using` still fails at compile time because `try`/`finally` is refused. A `CppSpy.Unsupported("...")` placeholder in recovered code shows its message as the error.
 
 ## 1.6.0 - 2026-12-20
 
