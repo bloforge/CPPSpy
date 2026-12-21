@@ -46,6 +46,7 @@
 - C# runtime lookups address pointer arguments relative to the code. Before, they were emitted as 0.
 - C# runtime lookups copy the previous result into later argument registers before x0 is overwritten. Before, a lookup step that passed the previous result after another argument read the wrong value.
 - C# scripts report why a method lookup failed instead of only "method info slot not found".
+- C# scripts match `ref` and `out` arguments, and `ref`/`out` parameters of game methods, against the by-reference parameter type. Before, calls such as `GetPositionAndRotation(out v, out q)` failed with "cannot convert to ref".
 
 ## 1.6.0 - 2026-12-20
 
