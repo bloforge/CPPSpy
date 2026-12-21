@@ -240,11 +240,11 @@ public sealed partial class Binder
             {
                 if (args[i] is RefArgument reference)
                 {
-                    applicable = candidate.ParameterByRef[i] && SameType(reference.Type, candidate.ParameterTypes[i]);
+                    applicable = candidate.ParameterByRef[i] && SameType(reference.Type, ByValue(candidate.ParameterTypes[i]));
                 }
                 else if (args[i] is OutDeclaration pending)
                 {
-                    applicable = candidate.ParameterByRef[i] && (pending.Declared is null || SameType(pending.Declared, candidate.ParameterTypes[i]));
+                    applicable = candidate.ParameterByRef[i] && (pending.Declared is null || SameType(pending.Declared, ByValue(candidate.ParameterTypes[i])));
                 }
                 else if (candidate.ParameterByRef[i]) applicable = false;
                 else if (ImplicitRank(args[i], candidate.ParameterTypes[i]) is { } rank) ranks[i] = rank;
@@ -305,6 +305,23 @@ public sealed partial class Binder
         return strictly;
     }
 
+    private static CsType ByValue(CsType type)
+    {
+        if (type.Ref is not { ByRef: true } known) return type;
+        var value = new TypeRef
+        {
+            Code = known.Code,
+            Pinned = known.Pinned,
+            TypeDef = known.TypeDef,
+            Element = known.Element,
+            Args = known.Args,
+            GenericParam = known.GenericParam,
+            Rank = known.Rank,
+        };
+        value.GenericDefIsValueType = known.GenericDefIsValueType;
+        return type with { Ref = value };
+    }
+
     private sealed record RefArgument(BoundExpression Place) : BoundExpression(Place.Type);
 
     private sealed record OutDeclaration(CsType? Declared, string Name, TextSpan Span) : BoundExpression(CsTypes.Null);
@@ -347,7 +364,7 @@ public sealed partial class Binder
                 Error("CS1620", span, $"argument {i + 1} must be passed with the ref or out keyword");
                 return;
             }
-            if (args[i] is RefArgument ? SameType(args[i].Type, method.ParameterTypes[i]) : ImplicitRank(args[i], method.ParameterTypes[i]) is not null) continue;
+            if (args[i] is RefArgument ? SameType(args[i].Type, ByValue(method.ParameterTypes[i])) : ImplicitRank(args[i], method.ParameterTypes[i]) is not null) continue;
             Error("CS1503", span, $"argument {i + 1}: cannot convert from {args[i].Type.Name} to {method.ParameterTypes[i].Name}");
             return;
         }

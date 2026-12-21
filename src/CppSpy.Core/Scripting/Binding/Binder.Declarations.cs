@@ -312,7 +312,7 @@ public sealed partial class Binder
         {
             if (candidate.DeclaringType != owner.Definition) continue;
             if (candidate.ParameterTypes.Count != types.Count) continue;
-            if (candidate.ParameterTypes.Select((p, i) => SameType(p, types[i])).All(same => same)) return candidate;
+            if (candidate.ParameterTypes.Select((p, i) => SameType(ByValue(p), types[i])).All(same => same)) return candidate;
         }
         return null;
     }
