@@ -265,6 +265,7 @@ public sealed partial class Binder
             if (BindValue(assignment.Value, target.Type) is not { } assigned) return null;
             return ConvertTo(assigned, target.Type, assignment.Value.Span) is { } converted ? Store(target, converted) : null;
         }
+        if (assignment.Operator == "??=") return BindNullCoalesceAssignment(assignment, read, target);
         if (CompoundOperator(assignment.Operator) is not { } op)
         {
             Unsupported(assignment.Span, $"the operator {assignment.Operator} is not supported in scripts yet");
@@ -276,15 +277,36 @@ public sealed partial class Binder
             var concat = ConcatenateParts(read, right, assignment.Span);
             return concat is null ? null : Store(target, concat);
         }
-        if (target.Storage is not null)
+        if (target.Storage is not null && !IsSmallIntegral(target.Type) && ImplicitRank(right, target.Type) is not null)
         {
             if (ConvertTo(right, target.Type, assignment.Value.Span) is not { } storedValue) return null;
             return new BoundCompoundAssignment(op, target.Storage, storedValue);
         }
         var combined = BinaryOf(op, read, right, assignment.Span);
         if (combined is null) return null;
-        return ConvertTo(combined, target.Type, assignment.Span) is { } result ? Store(target, result) : null;
+        var narrowed = Numeric(target.Type) is not null ? NumericConvert(combined, target.Type, assignment.Span) : ConvertTo(combined, target.Type, assignment.Span);
+        return narrowed is { } result ? Store(target, result) : null;
     }
+
+    private BoundExpression? BindNullCoalesceAssignment(AssignmentExpression assignment, BoundExpression read, LValue target)
+    {
+        if (!target.Type.IsReference)
+        {
+            Error("CS0019", assignment.Span, $"operator ??= cannot be applied to a value of type {target.Type.Name}");
+            return null;
+        }
+        if (target.Storage is null)
+        {
+            Unsupported(assignment.Span, "??= is only supported on variables and fields in scripts yet");
+            return null;
+        }
+        if (BindValue(assignment.Value, target.Type) is not { } fallback) return null;
+        if (ConvertTo(fallback, target.Type, assignment.Value.Span) is not { } converted) return null;
+        return new BoundAssignment(target.Storage, new BoundNullCoalesce(read, converted, target.Type));
+    }
+
+    private static bool IsSmallIntegral(CsType type) =>
+        type.Kind is CsTypeKind.Byte or CsTypeKind.SByte or CsTypeKind.Short or CsTypeKind.UShort or CsTypeKind.Char;
 
     private BoundExpression? Store(LValue target, BoundExpression value)
     {
