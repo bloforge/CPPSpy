@@ -34,8 +34,10 @@ public sealed partial class Binder
         if (scope.IsNew && declaration.BaseTypes.Count > 0) DeclareBase(scope, declaration);
         foreach (var member in declaration.Members) DeclareMember(member);
         if (scope.IsNew)
-            if (scope.IsNew) LayoutFields(scope, declaration.Span);
+        {
+            LayoutFields(scope, declaration.Span);
             _boundClasses.Add(new BoundClass(ns, declaration.Name, scope.BaseType, scope.Fields));
+        }
         _class = null;
     }
 
