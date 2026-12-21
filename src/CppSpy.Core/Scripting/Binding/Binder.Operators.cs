@@ -19,6 +19,11 @@ public sealed partial class Binder
 
     private BoundExpression? BinaryOf(BinaryOp op, BoundExpression left, BoundExpression right, TextSpan span)
     {
+        if (UserOperatorName(op) is { } userName && left.Type.Kind != CsTypeKind.String && right.Type.Kind != CsTypeKind.String && UserOperatorCandidates(userName, left.Type, right.Type) is { Count: > 0 } candidates)
+        {
+            var user = Resolve(candidates, new[] { left, right }, span, userName, out var userArguments);
+            return user is null ? null : new BoundCall(null, user, userArguments, CallKind.Static);
+        }
         switch (op)
         {
             case BinaryOp.AndAlso or BinaryOp.OrElse:
@@ -59,6 +64,42 @@ public sealed partial class Binder
         if (l is null || ConvertTo(right, CsTypes.Int, span) is not { } r) return null;
         return new BoundBinary(op, l, r, promoted);
     }
+
+    private List<MethodSymbol> UserOperatorCandidates(string name, CsType left, CsType right)
+    {
+        var result = new List<MethodSymbol>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var type in new[] { left, right })
+        {
+            if (type.Kind is not (CsTypeKind.Class or CsTypeKind.Struct) || type.TypeDef < 0 || _symbols.ClassRefOf(type) is not { } reference) continue;
+            foreach (var method in _symbols.MethodsNamed(reference, name))
+            {
+                if (method.IsStatic && method.ParameterTypes.Count == 2 && seen.Add(_symbols.SignatureKey(method))) result.Add(method);
+            }
+        }
+        return result;
+    }
+
+    private static string? UserOperatorName(BinaryOp op) => op switch
+    {
+        BinaryOp.Add => "op_Addition",
+        BinaryOp.Subtract => "op_Subtraction",
+        BinaryOp.Multiply => "op_Multiply",
+        BinaryOp.Divide => "op_Division",
+        BinaryOp.Remainder => "op_Modulus",
+        BinaryOp.And => "op_BitwiseAnd",
+        BinaryOp.Or => "op_BitwiseOr",
+        BinaryOp.Xor => "op_ExclusiveOr",
+        BinaryOp.ShiftLeft => "op_LeftShift",
+        BinaryOp.ShiftRight => "op_RightShift",
+        BinaryOp.Equal => "op_Equality",
+        BinaryOp.NotEqual => "op_Inequality",
+        BinaryOp.Less => "op_LessThan",
+        BinaryOp.LessOrEqual => "op_LessThanOrEqual",
+        BinaryOp.Greater => "op_GreaterThan",
+        BinaryOp.GreaterOrEqual => "op_GreaterThanOrEqual",
+        _ => null,
+    };
 
     private CsType? AdjustedPromotion(ref BoundExpression left, ref BoundExpression right)
     {
