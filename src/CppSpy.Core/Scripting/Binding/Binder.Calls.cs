@@ -82,6 +82,11 @@ public sealed partial class Binder
             {
                 candidates = CallCandidates(type, member.Name, member.TypeArguments, args);
                 typed = true;
+                if (candidates.Count == 0 && member.TypeArguments.Count > 0)
+                {
+                    var overloaded = BindTypeOverloadCall(_symbols.ClassRefOf(type), member.Name, member.TypeArguments, args, null, true, member.Span, out bool handled);
+                    if (handled) return overloaded;
+                }
             }
             else
             {
@@ -89,6 +94,11 @@ public sealed partial class Binder
                 var receiverType = value.Type.Kind == CsTypeKind.Array && _symbols.ObjectType is { } objectType ? objectType : value.Type;
                 candidates = CallCandidates(receiverType, member.Name, member.TypeArguments, args);
                 receiver = value;
+                if (candidates.Count == 0 && member.TypeArguments.Count > 0)
+                {
+                    var overloaded = BindTypeOverloadCall(_symbols.ClassRefOf(receiverType), member.Name, member.TypeArguments, args, value, false, member.Span, out bool handled);
+                    if (handled) return overloaded;
+                }
             }
         }
         if (candidates.Count == 0)
