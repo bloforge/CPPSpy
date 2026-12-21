@@ -11,6 +11,7 @@ public sealed class MetadataWriter
     private readonly List<byte>[] _tables;
     private readonly int[] _counts;
     private int _emptyString = -1;
+    private int _typeBase = -1, _fieldBase, _methodBase, _parameterBase;
 
     private MetadataWriter(int version, List<byte>[] tables, int[] counts)
     {
@@ -63,6 +64,10 @@ public sealed class MetadataWriter
         if (ImageNames().Contains(name, StringComparer.Ordinal)) return Result<int>.Fail($"an image named {name} already exists");
 
         int imageIndex = ImageCount, assemblyIndex = Entries(MetadataLayout.AssembliesSlot);
+        _typeBase = TypeCount;
+        _fieldBase = FieldCount;
+        _methodBase = MethodCount;
+        _parameterBase = ParameterCount;
         string assemblyName = name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name;
         int nameIndex = AddString(name), assemblyNameIndex = AddString(assemblyName), empty = EmptyString();
         var widths = Widths();
@@ -113,6 +118,7 @@ public sealed class MetadataWriter
         var (imageTypeStart, imageTypeCount) = ReadImageRange(imageIndex);
         if (imageIndex != ImageCount - 1 || imageTypeStart + imageTypeCount != TypeCount)
             return Result<ScriptTypeWrite>.Fail("types can only be added to the newest image");
+        if (_typeBase < 0) return Result<ScriptTypeWrite>.Fail("the image was not added by this writer");
         if (FirstInvalidMember(spec) is { } problem) return Result<ScriptTypeWrite>.Fail(problem);
         int parameterTotal = spec.Methods.Sum(method => method.Parameters.Count);
         var widths = Widths();
@@ -128,7 +134,7 @@ public sealed class MetadataWriter
             {
                 w.Write(nameIndex);
                 WriteIndex(w, field.TypeIndex, widths.Type);
-                w.Write(MetadataLayout.FieldToken | (uint)(fieldIndex + 1));
+                w.Write(MetadataLayout.FieldToken | (uint)(fieldIndex - _fieldBase + 1));
             }));
             fieldIndexes.Add(fieldIndex);
         }
@@ -143,7 +149,7 @@ public sealed class MetadataWriter
                 AppendEntry(MetadataLayout.ParametersSlot, Record(w =>
                 {
                     w.Write(paramName);
-                    w.Write(MetadataLayout.ParameterToken | (uint)(paramIndex + 1));
+                    w.Write(MetadataLayout.ParameterToken | (uint)(paramIndex - _parameterBase + 1));
                     WriteIndex(w, parameter.TypeIndex, widths.Type);
                 }));
             }
@@ -157,7 +163,7 @@ public sealed class MetadataWriter
                 if (_version >= 31) w.Write(0u);
                 WriteIndex(w, paramStart, widths.Parameter);
                 WriteIndex(w, -1, widths.GenericContainer);
-                w.Write(MetadataLayout.MethodToken | (uint)(methodIndex + 1));
+                w.Write(MetadataLayout.MethodToken | (uint)(methodIndex - _methodBase + 1));
                 w.Write(method.Flags);
                 w.Write((ushort)0);
                 w.Write(MetadataLayout.NoSlot);
@@ -194,7 +200,7 @@ public sealed class MetadataWriter
             w.Write((ushort)0);
             w.Write((ushort)0);
             w.Write(0u);
-            w.Write(MetadataLayout.TypeToken | (uint)(typeIndex + 1));
+            w.Write(MetadataLayout.TypeToken | (uint)(typeIndex - _typeBase + 1));
         }));
 
         WriteImageTypeCount(imageIndex, imageTypeCount + 1);

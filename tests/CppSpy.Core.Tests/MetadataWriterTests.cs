@@ -109,7 +109,7 @@ public class MetadataWriterTests
         Assert.Equal((0, 1), (parsed.Images[0].TypeStart, (int)parsed.Images[0].TypeCount));
         Assert.Equal((1, 1), (parsed.Images[1].TypeStart, (int)parsed.Images[1].TypeCount));
         Assert.Equal(new[] { "Awake", "Update" }, parsed.Methods.Select(m => parsed.GetString(m.NameIndex)));
-        Assert.Equal(0x06000002u, parsed.Methods[1].Token);
+        Assert.Equal(0x06000001u, parsed.Methods[1].Token);
         Assert.Equal(1, parsed.Methods[1].DeclaringType);
         Assert.Equal(1, parsed.Types[1].MethodStart);
         Assert.Equal(1, parsed.Types[1].MethodCount);
