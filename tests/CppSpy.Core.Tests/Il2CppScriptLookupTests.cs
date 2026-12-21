@@ -73,9 +73,11 @@ public class Il2CppScriptLookupTests
     }
 
     [Fact]
-    public void MethodLookupFailsWhenTheNameIsOverloadedWithTheSameArgumentCount()
+    public void MethodLookupSearchesTheClassForAnOverloadByItsToken()
     {
-        Assert.Equal("method name is overloaded with the same argument count", Fixture().Runtime().PlanMethodLookup(ScriptRuntimeFixture.MethodRun).Error);
+        var lookup = Fixture().Runtime().PlanMethodLookup(ScriptRuntimeFixture.MethodRun).Value!;
+        Assert.Equal(0x06000001u, lookup.MethodToken);
+        Assert.Equal(ClassHelpers, lookup.Steps.Select(step => step.Helper).ToArray());
     }
 
     [Fact]

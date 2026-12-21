@@ -26,4 +26,6 @@ public enum ScriptRuntimeHelper
     ClassFromType,
     Fmod,
     Fmodf,
+    ClassGetMethods,
+    MethodGetToken,
 }

@@ -37,6 +37,8 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
         [ScriptRuntimeHelper.ObjectGetVirtualMethod] = "il2cpp_object_get_virtual_method",
         [ScriptRuntimeHelper.ClassGetStaticFieldData] = "il2cpp_class_get_static_field_data",
         [ScriptRuntimeHelper.ClassFromType] = "il2cpp_class_from_type",
+        [ScriptRuntimeHelper.ClassGetMethods] = "il2cpp_class_get_methods",
+        [ScriptRuntimeHelper.MethodGetToken] = "il2cpp_method_get_token",
     };
 
     private static readonly Dictionary<ScriptRuntimeHelper, string> ImportedHelpers = new()
@@ -241,10 +243,9 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
         if (!IsMethod(methodIndex)) return Result<RuntimeLookup>.Fail("method index out of range");
         var method = Program.Methods[methodIndex];
         if (method.Def.GenericContainerIndex >= 0) return Result<RuntimeLookup>.Fail("generic method lookup is not supported");
-        if (Program.Methods.Count(other => other.TypeIndex == method.TypeIndex && other.Name == method.Name && other.Def.ParameterCount == method.Def.ParameterCount) > 1)
-            return Result<RuntimeLookup>.Fail("method name is overloaded with the same argument count");
         var owner = PlanClassLookup(method.TypeIndex);
         if (!owner.IsOk) return owner;
+        if (IsOverloaded(method)) return PlanMethodSearch(owner.Value!, method);
         var texts = new List<string>(owner.Value!.Texts) { method.Name };
         var steps = new List<RuntimeLookupStep>(owner.Value.Steps)
         {
@@ -260,12 +261,23 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
         return ValidateLookup(new RuntimeLookup([new(ScriptRuntimeHelper.ResolveIcall, [RuntimeLookupArgument.Text(0)])], [name]));
     }
 
+    private bool IsOverloaded(MethodInfo method) =>
+        Program.Methods.Count(other => other.TypeIndex == method.TypeIndex && other.Name == method.Name && other.Def.ParameterCount == method.Def.ParameterCount) > 1;
+
+    private Result<RuntimeLookup> PlanMethodSearch(RuntimeLookup owner, MethodInfo method)
+    {
+        if (method.Def.Token == 0) return Result<RuntimeLookup>.Fail("overloaded method has no token");
+        return ValidateLookup(new RuntimeLookup(owner.Steps, owner.Texts, method.Def.Token));
+    }
+
     private Result<RuntimeLookup> ValidateLookup(RuntimeLookup lookup)
     {
-        foreach (var step in lookup.Steps)
+        var helpers = lookup.Steps.Select(step => step.Helper).ToList();
+        if (lookup.MethodToken != 0) helpers.AddRange([ScriptRuntimeHelper.ClassGetMethods, ScriptRuntimeHelper.MethodGetToken]);
+        foreach (var helper in helpers)
         {
-            var helper = RuntimeHelper(step.Helper);
-            if (!helper.IsOk) return Result<RuntimeLookup>.Fail(helper.Error!);
+            var address = RuntimeHelper(helper);
+            if (!address.IsOk) return Result<RuntimeLookup>.Fail(address.Error!);
         }
         return Result<RuntimeLookup>.Ok(lookup);
     }
@@ -287,10 +299,9 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
         var method = Program.Methods[methodIndex];
         if (instance.TypeDef != method.TypeIndex) return Result<RuntimeLookup>.Fail("method is not a member of the generic instance");
         if (method.Def.GenericContainerIndex >= 0) return Result<RuntimeLookup>.Fail("generic method lookup is not supported");
-        if (Program.Methods.Count(other => other.TypeIndex == method.TypeIndex && other.Name == method.Name && other.Def.ParameterCount == method.Def.ParameterCount) > 1)
-            return Result<RuntimeLookup>.Fail("method name is overloaded with the same argument count");
         var owner = PlanInstanceClassLookup(instance);
         if (!owner.IsOk) return owner;
+        if (IsOverloaded(method)) return PlanMethodSearch(owner.Value!, method);
         var texts = new List<string>(owner.Value!.Texts) { method.Name };
         var steps = new List<RuntimeLookupStep>(owner.Value.Steps)
         {
