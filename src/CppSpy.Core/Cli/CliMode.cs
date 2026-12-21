@@ -10,4 +10,5 @@ public enum CliMode
     Find,
     RunScript,
     SaveApk,
+    CompileScript,
 }
