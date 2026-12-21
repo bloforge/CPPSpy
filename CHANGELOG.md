@@ -20,7 +20,7 @@
 - C# hooks are replaced by kind and key, so a C# hook on one method no longer removes another hook at the same address. A class script hooks only the methods whose body changed from the recovered source.
 - C# scripts: `[Prefix]`, `[Postfix]` and `[Replace]` attributes choose the hook mode. Before, every hook was a replace.
 - C# scripts accept `ref` and `out` parameters and arguments, explicit and inferred generic method calls, `??=`, and properties in new script classes.
-- Compiled C# scripts support string concatenation, `ToString`, `ref` and `out`, struct values such as Vector3 (passed and returned by the ARM64 calling convention), `typeof`, and calls between methods of one script. Integer division by zero throws `DivideByZeroException`. `try`/`catch`/`finally` and float `%` are refused with a message saying why.
+- Compiled C# scripts support string concatenation, `ToString`, `ref` and `out`, struct values such as Vector3 (passed and returned by the ARM64 calling convention), `typeof`, and calls between methods of one script. Integer division by zero throws `DivideByZeroException`. `try`/`catch`/`finally` is refused with a message saying why.
 - New C# classes are registered in global-metadata.dat, in the type tables of libil2cpp.so (through new relocation entries) and in ScriptingAssemblies.json. Their methods are not registered yet.
 - Hook templates use the `[Prefix]`, `[Postfix]` and `[Replace]` attributes. A prefix or postfix on a method that returns a value returns `default`.
 - Edit script hooks only the methods you changed, and reopening a class shows its saved C#. The Hooks tab opens the editor for each C# hook row.
