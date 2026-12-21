@@ -16,7 +16,7 @@ The app is a WPF program built for `net10.0-windows`. It runs on the Windows ver
 
 | Build | What you need |
 |---|---|
-| Release exe | Nothing. It is one self-contained `win-x64` file, built with `PublishSingleFile`, that carries the .NET 10 runtime. It does not need .NET installed. There is no installer. |
+| Release exe | The .NET 10 Desktop Runtime (x64), or a newer major version. The exe is one framework-dependent `win-x64` file, built with `PublishSingleFile`; Windows offers the runtime download the first time if it is missing. There is no installer. |
 | Build from source | The .NET SDK 10. `global.json` asks for `10.0.100` and allows a later major version (`rollForward: latestMajor`). `CppSpy.Core` targets `net8.0`. `CppSpy.App` targets `net10.0-windows`. |
 
 The release exe is x64 only. The exe is large because it carries the runtime and the WPF libraries. It unpacks its native libraries to a temp folder when it starts.
