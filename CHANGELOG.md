@@ -38,7 +38,6 @@
 - Double-clicking a C# method hook in the Hooks tab opens its script editor. Before, it went to the method.
 - Script editor diagnostics label warnings.
 - Attribute string arguments escape every control character and line separator, so decompiled attributes stay valid C#.
-- Runtime lookups for scripts: interface dispatch, static data of any class and methods of generic class instances the game never referenced. The compiler does not emit them yet.
 - C# scripts read properties of game and Unity classes from the right getter and setter. Before, accessor indexes were taken from the start of the whole method table, so `Transform.position` bound to an unrelated method (read as `bool`), and some properties such as `Animator.speed` crashed the compiler.
 - C# scripts ignore a property setter that takes no arguments, so malformed metadata is reported as an error instead of crashing the compiler.
 - C# scripts resolve nested types of generic instances such as `List<T>.Enumerator`; an instance the game does not contain is reported by name. Before, the name was not found at all.
