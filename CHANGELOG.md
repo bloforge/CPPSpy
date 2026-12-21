@@ -51,6 +51,7 @@
 - C# scripts call a game type's `op_` methods for operators such as `==`, `+` and `*` on `Vector3` and `UnityEngine.Object`. Before, those operators were refused or compared references.
 - C# scripts use `op_Implicit` and `op_Explicit` conversions, so a `UnityEngine.Object` can be used as a `bool`. Before, that was a conversion error.
 - Decompiled C# uses `MathF` for single-precision square root, absolute value, floor, ceiling, truncate and round. Before, it printed `Math`, which works on doubles.
+- C# scripts bind `GetComponent<T>()`, `GetComponentInChildren<T>()`, `GetComponentInParent<T>()`, `AddComponent<T>()`, `FindObjectOfType<T>()`, `CreateInstance<T>()` and `Resources.Load<T>()` to Unity's `Type` overload with `typeof(T)` and a cast when the game has no instance of the generic method. Calls that return arrays, such as `GetComponents<T>()` and `FindObjectsByType<T>()`, are still refused. Before, all of these failed when the game had no instance for `T`.
 
 ## 1.6.0 - 2026-12-20
 
