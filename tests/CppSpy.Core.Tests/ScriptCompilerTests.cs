@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using CppSpy.Core.Analysis;
 using CppSpy.Core.Il2Cpp;
 using CppSpy.Core.Scripting.Binding;
+using CppSpy.Core.Scripting.Emit;
 using CppSpy.Core.Scripting.Patching;
 
 namespace CppSpy.Core.Tests;
@@ -114,5 +115,24 @@ public class ScriptCompilerTests
         Assert.True(compiled.IsOk, compiled.Error);
         Assert.True(compiled.Value!.HasErrors);
         Assert.Empty(compiled.Value.Methods);
+    }
+
+    [Fact]
+    public void ACallToAnotherMethodOfTheScriptIsPlacedAtThatMethodsAddress()
+    {
+        var (program, tick) = Program();
+        string source = "namespace Game; public partial class Player { void Tick() { Helper(); } static void Helper() { } }";
+        var compiled = ScriptCompiler.Compile(program, program.Image, source, Mode(tick, HookMode.Replace)).Value!;
+        Assert.False(compiled.HasErrors, string.Join("; ", compiled.Diagnostics.Select(d => d.Message)));
+        Assert.Equal(2, compiled.Methods.Count);
+        var call = Assert.Single(compiled.Methods[0].Fixups, fixup => fixup.Kind == FixupKind.CallScript);
+        Assert.Equal(1, call.Value);
+
+        var placed = Place(compiled, program, program.Methods[tick].Address);
+
+        ulong code = HookCave.SlotAddress(program.Image, 0) + ScriptBlock.CodeOffset;
+        ulong helper = code + (ulong)((compiled.Methods[0].Words.Length * 4 + 15) / 16 * 16);
+        Assert.Equal(helper, BranchTarget(Words(placed.Block)[ScriptBlock.CodeOffset / 4 + call.WordIndex], code + (ulong)call.WordIndex * 4));
+        Assert.Equal(compiled.Methods[1].Words, Words(placed.Block)[(int)((helper - HookCave.SlotAddress(program.Image, 0)) / 4)..][..compiled.Methods[1].Words.Length]);
     }
 }
