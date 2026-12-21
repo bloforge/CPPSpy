@@ -66,4 +66,16 @@ public class BinderStructTests
 
         Assert.Contains(script.Diagnostics, d => d.Code == "CS1612");
     }
+
+    [Fact]
+    public void Struct_method_call_on_a_property_result_is_accepted()
+    {
+        var fixture = new BindingFixture();
+        int getter = fixture.Method(fixture.Player, "get_position", fixture.ClassOf(fixture.Vector3));
+        fixture.Property(fixture.Player, "position", getter, -1);
+        fixture.Method(fixture.Vector3, "Normalize", fixture.Void);
+        var script = Bind("using UnityEngine; namespace Game; public class User { public void F(Player p) { p.position.Normalize(); } }", fixture);
+
+        Assert.Empty(script.Diagnostics);
+    }
 }
