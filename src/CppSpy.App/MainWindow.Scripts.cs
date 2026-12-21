@@ -229,10 +229,22 @@ public partial class MainWindow
     private void OpenCSharpHook(HookRecord hook)
     {
         if (_ws?.Il2Cpp is not { } program) return;
-        if (hook.Key.Contains('(')) NavigateTo(hook.Target);
+        if (hook.Key.Contains('(')) OpenMethodScript(hook);
         else if (new HookKeys(program).FindType(hook.Key) is { } typeDef) EditScript(typeDef);
         else OpenNewScript(hook.Key);
     }
+
+    private void OpenMethodScript(HookRecord hook)
+    {
+        if (_ws is not { } workspace) return;
+        var mode = HookModeOf(hook.Detail);
+        var edit = new ScriptEdit($"hook:{hook.Key}", $"hook {hook.Name}", $"{mode} hook for {hook.Name}. The method body is the hook.",
+            () => Task.FromResult(Result<string>.Ok(hook.Input)), (text, _) => ApplyScriptText(workspace, hook.Name, hook.Key, hook.Target, text, mode));
+        OpenScriptEditor(edit, $"hook:{hook.Key}");
+    }
+
+    private static HookMode HookModeOf(string detail) =>
+        detail.Split(',', StringSplitOptions.TrimEntries).Select(part => Enum.TryParse(part, true, out HookMode mode) ? (HookMode?)mode : null).FirstOrDefault(mode => mode is not null) ?? HookMode.Replace;
 
     private Result<string> ApplyScriptText(Workspace workspace, string name, string key, ulong target, string text, HookMode mode)
     {
