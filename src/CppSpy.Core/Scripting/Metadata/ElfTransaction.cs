@@ -87,15 +87,14 @@ public sealed class ElfTransaction
         if (dynamic.Type != ElfProgramHeader.TypeDynamic) return Result<byte[]>.Fail("library has no dynamic segment");
         var tags = ReadTags(dynamic);
         if (!tags.IsOk) return Result<byte[]>.Fail(tags.Error!);
-        if (Unsupported(tags.Value!) is { } unsupported) return Result<byte[]>.Fail(unsupported);
-        if (tags.Value!.FirstOrDefault(t => t.Type == DtRela) is not { Type: DtRela } relaTag) return Result<byte[]>.Fail("library has no DT_RELA table");
-        if (tags.Value!.FirstOrDefault(t => t.Type == DtRelaSize) is not { Type: DtRelaSize } relaSizeTag) return Result<byte[]>.Fail("library has no DT_RELASZ");
-        ulong relaSize = (ulong)relaSizeTag.Value;
-        if (relaSize % RelaEntrySize != 0) return Result<byte[]>.Fail("relocation table size is not a multiple of 24");
-        var oldTable = ReadOldBytes(oldHeaders, (ulong)relaTag.Value, relaSize);
-        if (!oldTable.IsOk) return Result<byte[]>.Fail(oldTable.Error!);
-
-        var table = PointerTable(oldTable.Value!);
+        bool relocate = _pointers.Count > 0;
+        var table = Array.Empty<byte>();
+        if (relocate)
+        {
+            var relocations = RelocationTable(tags.Value!, oldHeaders);
+            if (!relocations.IsOk) return Result<byte[]>.Fail(relocations.Error!);
+            table = relocations.Value!;
+        }
 
         bool hasCode = _code.Count > 0;
         ulong codeFile = AlignUp((ulong)_raw.Length, SegmentAlign), codeUsed = (ulong)_code.Count;
@@ -131,8 +130,11 @@ public sealed class ElfTransaction
         if (hasCode) segments.Add(new Mapped(_codeBase, codeFile, codeUsed));
         segments.Add(new Mapped(_dataBase, dataFile, dataSize));
 
-        PatchDynamic(output, dynamic, relaVAddr, (ulong)table.Length);
-        PatchRelaSection(output, relaVAddr, dataFile + (relaVAddr - _dataBase), (ulong)table.Length);
+        if (relocate)
+        {
+            PatchDynamic(output, dynamic, relaVAddr, (ulong)table.Length);
+            PatchRelaSection(output, relaVAddr, dataFile + (relaVAddr - _dataBase), (ulong)table.Length);
+        }
 
         foreach (var (address, bytes) in _writes)
         {
@@ -141,6 +143,18 @@ public sealed class ElfTransaction
             bytes.CopyTo(output, (int)offset);
         }
         return Result<byte[]>.Ok(output);
+    }
+
+    private Result<byte[]> RelocationTable(List<DynamicTag> tags, List<ElfProgramHeader> oldHeaders)
+    {
+        if (Unsupported(tags) is { } unsupported) return Result<byte[]>.Fail(unsupported);
+        if (tags.FirstOrDefault(t => t.Type == DtRela) is not { Type: DtRela } relaTag) return Result<byte[]>.Fail("library has no DT_RELA table");
+        if (tags.FirstOrDefault(t => t.Type == DtRelaSize) is not { Type: DtRelaSize } relaSizeTag) return Result<byte[]>.Fail("library has no DT_RELASZ");
+        ulong relaSize = (ulong)relaSizeTag.Value;
+        if (relaSize % RelaEntrySize != 0) return Result<byte[]>.Fail("relocation table size is not a multiple of 24");
+        var oldTable = ReadOldBytes(oldHeaders, (ulong)relaTag.Value, relaSize);
+        if (!oldTable.IsOk) return Result<byte[]>.Fail(oldTable.Error!);
+        return Result<byte[]>.Ok(PointerTable(oldTable.Value!));
     }
 
     private byte[] PointerTable(byte[] oldTable)

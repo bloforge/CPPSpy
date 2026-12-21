@@ -180,7 +180,7 @@ public class ElfTransactionTests
     [Fact]
     public void RelrRelocationsAreRefused()
     {
-        var result = new ElfTransaction(MakeLibrary((36, 0x600), (35, 16))).Commit();
+        var result = WithPointer(MakeLibrary((36, 0x600), (35, 16))).Commit();
         Assert.False(result.IsOk);
         Assert.Contains("relr", result.Error);
     }
@@ -188,7 +188,7 @@ public class ElfTransactionTests
     [Fact]
     public void AndroidPackedRelocationsAreRefused()
     {
-        var result = new ElfTransaction(MakeLibrary((0x60000012, 24))).Commit();
+        var result = WithPointer(MakeLibrary((0x60000012, 24))).Commit();
         Assert.False(result.IsOk);
         Assert.Contains("android packed", result.Error);
     }
@@ -196,8 +196,27 @@ public class ElfTransactionTests
     [Fact]
     public void RelocationEntriesOfAnotherSizeAreRefused()
     {
-        var result = new ElfTransaction(MakeLibrary((9, 16))).Commit();
+        var result = WithPointer(MakeLibrary((9, 16))).Commit();
         Assert.False(result.IsOk);
+    }
+
+    [Fact]
+    public void RelrLibraryWithoutPointersStillCommits()
+    {
+        var transaction = new ElfTransaction(MakeLibrary((36, 0x600), (35, 16)));
+        var code = transaction.AddCode([0x1F, 0x20, 0x03, 0xD5]);
+
+        Assert.True(code.IsOk);
+        Assert.True(transaction.Commit().IsOk);
+    }
+
+    private static ElfTransaction WithPointer(byte[] library)
+    {
+        var transaction = new ElfTransaction(library);
+        var slot = transaction.AddData(8);
+        Assert.True(slot.IsOk);
+        transaction.Pointer(slot.Value, 0x1000);
+        return transaction;
     }
 
     [Fact]
