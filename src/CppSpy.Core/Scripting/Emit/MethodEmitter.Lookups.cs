@@ -43,10 +43,39 @@ internal sealed partial class MethodEmitter
             }
             CallHelper(step.Helper);
         }
+        if (lookup.MethodToken != 0) EmitMethodSearch(lookup.MethodToken, data);
         _code.PageAddress("x9", cache);
         _code.PageOffset("x9", cache);
         _code.Emit("str x0, [x9, #0]");
         _code.Bind(done);
+    }
+
+    private void EmitMethodSearch(uint token, IScriptDataArea data)
+    {
+        ulong cell = data.Add(new byte[24], 8);
+        int loop = _code.NewLabel();
+        int end = _code.NewLabel();
+        _code.PageAddress("x9", cell);
+        _code.PageOffset("x9", cell);
+        _code.Emit("str x0, [x9, #8]");
+        _code.Bind(loop);
+        _code.PageAddress("x9", cell);
+        _code.PageOffset("x9", cell);
+        _code.Emit("ldr x0, [x9, #8]");
+        _code.Emit("mov x1, x9");
+        CallHelper(ScriptRuntimeHelper.ClassGetMethods);
+        _code.PageAddress("x9", cell);
+        _code.PageOffset("x9", cell);
+        _code.Emit("str x0, [x9, #16]");
+        _code.Branch("cbz x0, ", end);
+        CallHelper(ScriptRuntimeHelper.MethodGetToken);
+        MoveConstant(1, false, token);
+        _code.Emit("cmp w0, w1");
+        _code.Branch("b.ne ", loop);
+        _code.PageAddress("x9", cell);
+        _code.PageOffset("x9", cell);
+        _code.Emit("ldr x0, [x9, #16]");
+        _code.Bind(end);
     }
 
     private Value StashMethodInfo(MethodSymbol method)
