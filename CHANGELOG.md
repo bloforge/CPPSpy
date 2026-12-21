@@ -37,6 +37,7 @@
 - New `compile-script` command line: compiles a C# file against a library and metadata and prints its diagnostics with line and column.
 - Double-clicking a C# method hook in the Hooks tab opens its script editor. Before, it went to the method.
 - Script editor diagnostics label warnings.
+- Attribute string arguments escape every control character and line separator, so decompiled attributes stay valid C#.
 
 ## 1.6.0 - 2026-12-20
 
