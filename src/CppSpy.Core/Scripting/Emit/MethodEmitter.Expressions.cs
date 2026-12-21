@@ -403,9 +403,11 @@ internal sealed partial class MethodEmitter
         if (IsStruct(operand.Type))
         {
             EmitExpression(operand);
-            _code.Emit("mov x1, x0");
+            var data = Stash(Pointer);
             LoadTypeInfo(RuntimeTypeOf(operand.Type), 0);
+            LoadSlot(data.Slot, Pointer, 1);
             CallHelper(ScriptRuntimeHelper.ValueBox);
+            ReleaseValues([data]);
             return;
         }
         var type = Scalar.Of(operand.Type);

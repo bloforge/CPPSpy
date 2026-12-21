@@ -1,0 +1,53 @@
+using System.Text;
+using CppSpy.Core.Scripting.Binding;
+using CppSpy.Core.Scripting.Runtime;
+
+namespace CppSpy.Core.Scripting.Emit;
+
+internal sealed partial class MethodEmitter
+{
+    private void EmitLookup(RuntimeLookup lookup)
+    {
+        var data = _options.Data ?? throw new EmitException("runtime lookups need a data area");
+        ulong cache = data.Add(new byte[8], 8);
+        var texts = lookup.Texts.Select(text => data.Add(Encoding.UTF8.GetBytes(text + "\0"), 1)).ToList();
+        int done = _code.NewLabel();
+        _code.PageAddress("x9", cache);
+        _code.PageLoad("x0", "x9", cache);
+        _code.Branch("cbnz x0, ", done);
+        foreach (var step in lookup.Steps)
+        {
+            for (int j = 0; j < step.Arguments.Count; j++)
+            {
+                var argument = step.Arguments[j];
+                switch (argument.Kind)
+                {
+                    case RuntimeLookupArgumentKind.Previous:
+                        if (j != 0) _code.Emit($"mov x{j}, x0");
+                        break;
+                    case RuntimeLookupArgumentKind.Text:
+                        _code.PageAddress($"x{j}", texts[argument.Value]);
+                        _code.PageOffset($"x{j}", texts[argument.Value]);
+                        break;
+                    default:
+                        MoveConstant(j, true, unchecked((ulong)(long)argument.Value));
+                        break;
+                }
+            }
+            CallHelper(step.Helper);
+        }
+        _code.PageAddress("x9", cache);
+        _code.PageOffset("x9", cache);
+        _code.Emit("str x0, [x9, #0]");
+        _code.Bind(done);
+    }
+
+    private int StashLookedUpInfo(MethodSymbol method)
+    {
+        if (_options.Data is null || _runtime.MethodInfoSlot(method.MethodIndex).IsOk) return -1;
+        var plan = _runtime.PlanMethodLookup(method.MethodIndex);
+        if (!plan.IsOk) return -1;
+        EmitLookup(plan.Value!);
+        return Stash(Pointer).Slot;
+    }
+}

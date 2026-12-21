@@ -45,6 +45,15 @@ internal sealed partial class MethodEmitter
 
     private void EmitCallSequence(MethodSymbol method, CallKind kind, List<Value> values, bool original, int indirectResult = -1)
     {
+        bool dispatch = !original && !method.IsStatic && kind is CallKind.Virtual or CallKind.Interface;
+        bool lookup = !dispatch && method.GenericInstance is null && method.ScriptMethod < 0 && method.MethodIndex >= 0;
+        int info = lookup ? StashLookedUpInfo(method) : -1;
+        EmitCallSequenceAt(method, kind, values, original, indirectResult, info);
+        if (info >= 0) _frame.Release(info);
+    }
+
+    private void EmitCallSequenceAt(MethodSymbol method, CallKind kind, List<Value> values, bool original, int indirectResult, int info)
+    {
         bool scriptMethod = method.GenericInstance is null && method.MethodIndex < 0 && method.ScriptMethod < 0;
         if (scriptMethod) throw new EmitException($"calls to methods of this script are not supported yet ({method.Name})");
 
@@ -102,9 +111,13 @@ internal sealed partial class MethodEmitter
             _code.Call(FixupKind.Call, Require(_runtime.GenericMethodAddress(generic.SpecIndex)));
             return;
         }
-        slot = Require(_runtime.MethodInfoSlot(method.MethodIndex));
-        _code.PageAddress("x9", slot);
-        _code.PageLoad("x11", "x9", slot);
+        if (info >= 0) LoadSlot(info, Pointer, 11);
+        else
+        {
+            slot = Require(_runtime.MethodInfoSlot(method.MethodIndex));
+            _code.PageAddress("x9", slot);
+            _code.PageLoad("x11", "x9", slot);
+        }
         PassHidden(hidden, "x11");
         if (original)
         {
@@ -128,6 +141,13 @@ internal sealed partial class MethodEmitter
 
     private void LoadTypeInfo(TypeRef type, int register)
     {
+        if (!_runtime.TypeInfoSlot(type).IsOk && type.TypeDef >= 0 && _options.Data is not null
+            && _runtime.PlanClassLookup(type.TypeDef) is { IsOk: true, Value: { } plan })
+        {
+            EmitLookup(plan);
+            if (register != 0) _code.Emit($"mov x{register}, x0");
+            return;
+        }
         ulong slot = Require(_runtime.TypeInfoSlot(type));
         string reg = Asm.Reg(register, true);
         _code.PageAddress(reg, slot);

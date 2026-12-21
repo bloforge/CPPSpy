@@ -52,6 +52,9 @@ internal sealed class CodeBuffer
     public void PageAddress(string register, ulong address) =>
         EmitFixed($"adrp {register}, {Asm.Hex(Position * 4L)}", FixupKind.PageAddress, address);
 
+    public void PageOffset(string register, ulong address) =>
+        EmitFixed($"add {register}, {register}, #0", FixupKind.PageOffset, address);
+
     public void PageLoad(string destination, string page, ulong address) =>
         EmitFixed($"ldr {destination}, [{page}, #0]", FixupKind.LoadPageOffset, address);
 
