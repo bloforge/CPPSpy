@@ -17,6 +17,7 @@
 - "Save to APK..." in the File menu writes a new signed APK with all hooks and edits applied, without exporting the .so and metadata by hand. The zip and signing run in the background.
 - C# scripts can use game classes and methods that the game itself never references, through the runtime's lookup exports, and read fields of generic class instances.
 - Save to APK reads and writes zip64 packages, such as those over 4 GB. Before, they were refused.
+- C# hooks are replaced by kind and key, so a C# hook on one method no longer removes another hook at the same address. A class script hooks only the methods whose body changed from the recovered source.
 
 ## 1.6.0 - 2026-12-20
 
