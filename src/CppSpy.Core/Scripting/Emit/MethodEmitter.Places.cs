@@ -138,7 +138,7 @@ internal sealed partial class MethodEmitter
                     int slot = _frame.Temp();
                     StoreSlot(slot, Pointer, 0);
                     var type = PlaceScalar(field.Field.Type);
-                    int offset = FieldOffset(field.Field.FieldIndex, type);
+                    int offset = field.Field.FieldIndex < 0 ? ScriptFieldOffset(field.Field, type) : FieldOffset(field.Field.FieldIndex, type);
                     if (field.Receiver is { Type.Kind: CsTypeKind.Struct }) offset -= ObjectHeaderSize;
                     return new Place(PlaceKind.Instance, slot, 0, offset, type, true);
                 }
@@ -234,10 +234,18 @@ internal sealed partial class MethodEmitter
 
     private static void RequireExistingField(FieldSymbol field)
     {
+        if (field.ScriptType is not null && !field.IsStatic && field.Offset >= 0) return;
         if (field.FieldIndex < 0 || field.DeclaringType < 0) throw new EmitException($"field {field.Name} of a new script class is not supported yet");
     }
 
     private static Scalar PlaceScalar(CsType type) => IsStruct(type) ? new Scalar(4, false, false) : Scalar.Of(type);
+
+    private static int ScriptFieldOffset(FieldSymbol field, Scalar type)
+    {
+        if (field.Offset < 0 || field.Offset % type.Size != 0 || field.Offset / type.Size > 4095)
+            throw new EmitException($"field offset {field.Offset} is not supported");
+        return field.Offset;
+    }
 
     private int FieldOffset(int fieldIndex, Scalar type)
     {

@@ -81,7 +81,7 @@ public sealed partial class Binder
         {
             var scriptField = script.Fields.FirstOrDefault(f => f.Name == name && !f.IsStatic);
             if (scriptField is null) return NotAMember(type, name, span);
-            var symbol = new FieldSymbol(-1, -1, name, scriptField.Type, false, -1) { ScriptType = script.FullName };
+            var symbol = new FieldSymbol(-1, -1, name, scriptField.Type, false, scriptField.Offset) { ScriptType = script.FullName };
             return new LValue(scriptField.Type, new BoundFieldAccess(receiver, symbol), null, null, null, Array.Empty<BoundExpression>());
         }
         if (reference is null) return NotAMember(type, name, span);

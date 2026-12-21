@@ -1,4 +1,4 @@
-using CppSpy.Core.Scripting.Patching;
+using CppSpy.Core.Scripting.Binding;
 
 namespace CppSpy.Core.Tests;
 

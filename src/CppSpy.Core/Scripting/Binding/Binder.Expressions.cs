@@ -130,7 +130,7 @@ public sealed partial class Binder
         {
             if (_class.Fields.FirstOrDefault(field => field.Name == name) is { } scriptField)
             {
-                var symbol = new FieldSymbol(-1, -1, name, scriptField.Type, scriptField.IsStatic, -1) { ScriptType = _class.FullName };
+                var symbol = new FieldSymbol(-1, -1, name, scriptField.Type, scriptField.IsStatic, scriptField.Offset) { ScriptType = _class.FullName };
                 return new NameResult(FieldAccess(symbol, null, span), null, null);
             }
             if ((ScriptGetter(_class, name, false) ?? ScriptGetter(_class, name, true)) is not { } scriptGetter) return null;
@@ -251,7 +251,7 @@ public sealed partial class Binder
                 Error("CS1061", member.Span, $"{type.Name} does not contain a definition for {member.Name}");
                 return null;
             }
-            return new NameResult(new BoundFieldAccess(value, new FieldSymbol(-1, -1, member.Name, field.Type, false, -1) { ScriptType = script.FullName }), null, null);
+            return new NameResult(new BoundFieldAccess(value, new FieldSymbol(-1, -1, member.Name, field.Type, false, field.Offset) { ScriptType = script.FullName }), null, null);
         }
         if (_symbols.ClassRefOf(type) is not { } reference)
         {

@@ -1,4 +1,4 @@
-namespace CppSpy.Core.Scripting.Patching;
+namespace CppSpy.Core.Scripting.Binding;
 
 internal static class ScriptFieldLayout
 {
