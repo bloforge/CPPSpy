@@ -313,10 +313,39 @@ public class CodeGeneratorTests
     }
 
     [Fact]
-    public void StringConcatenationIsRefusedForNow()
+    public void IntegerDivisionChecksTheDivisorForZero()
     {
-        var method = Method("Concat", StringType, [], [], new BoundReturn(new BoundStringConcat([new BoundLiteral(StringType, "a"), new BoundLiteral(StringType, "b")], StringType)));
-        Assert.StartsWith("string concatenation is not supported", Failure(method));
+        var a = Var(1, "a", CsTypes.Int, VariableKind.Parameter, 0);
+        var b = Var(2, "b", CsTypes.Int, VariableKind.Parameter, 1);
+        var method = Method("Div", CsTypes.Int, [a, b], [], new BoundReturn(new BoundBinary(BinaryOp.Divide, Read(a), Read(b), CsTypes.Int)));
+        var compiled = Compile(method);
+        Assert.Contains(Listing(compiled), line => line.StartsWith("cbz w0,"));
+        Assert.Contains(Listing(compiled), line => line.StartsWith("sdiv w0, w1, w0"));
+        Assert.Contains(compiled.Fixups, fixup => fixup.Kind == FixupKind.Call && fixup.Value == (long)Helper(ScriptRuntimeHelper.ExceptionFromNameMessage));
+        AssertBranchTargetsInside(compiled);
+    }
+
+    [Fact]
+    public void IntegerRemainderChecksTheDivisorForZero()
+    {
+        var a = Var(1, "a", CsTypes.Long, VariableKind.Parameter, 0);
+        var b = Var(2, "b", CsTypes.Long, VariableKind.Parameter, 1);
+        var method = Method("Rem", CsTypes.Long, [a, b], [], new BoundReturn(new BoundBinary(BinaryOp.Remainder, Read(a), Read(b), CsTypes.Long)));
+        var compiled = Compile(method);
+        Assert.Contains(Listing(compiled), line => line.StartsWith("cbz x0,"));
+        Assert.Contains(Listing(compiled), line => line.StartsWith("sdiv x2, x1, x0"));
+        AssertBranchTargetsInside(compiled);
+    }
+
+    [Fact]
+    public void FloatDivisionIsNotChecked()
+    {
+        var a = Var(1, "a", CsTypes.Double, VariableKind.Parameter, 0);
+        var b = Var(2, "b", CsTypes.Double, VariableKind.Parameter, 1);
+        var method = Method("FDiv", CsTypes.Double, [a, b], [], new BoundReturn(new BoundBinary(BinaryOp.Divide, Read(a), Read(b), CsTypes.Double)));
+        var compiled = Compile(method);
+        Assert.DoesNotContain(Listing(compiled), line => line.StartsWith("cbz"));
+        Assert.Contains(Listing(compiled), line => line.StartsWith("fdiv d0, d1, d0"));
     }
 
     [Fact]

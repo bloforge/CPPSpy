@@ -270,6 +270,7 @@ internal sealed partial class MethodEmitter
         {
             "NullReferenceException" => "object reference not set to an instance of an object",
             "IndexOutOfRangeException" => "index was outside the bounds of the array",
+            "DivideByZeroException" => "attempted to divide by zero",
             _ => "unable to cast object",
         };
         int exceptionName = _code.NewLabel(), exceptionMessage = _code.NewLabel(), text = _code.NewLabel();

@@ -201,6 +201,7 @@ internal sealed partial class MethodEmitter
         int bits = type.Size * 8;
         string divide = type.Signed ? "sdiv" : "udiv";
         string shiftRight = type.Signed ? "asr" : "lsr";
+        if (op is BinaryOp.Divide or BinaryOp.Remainder) _code.Branch($"cbz {r0}, ", ThrowLabel("DivideByZeroException"));
         switch (op)
         {
             case BinaryOp.Add: _code.Emit($"add {r0}, {r1}, {r0}"); break;
