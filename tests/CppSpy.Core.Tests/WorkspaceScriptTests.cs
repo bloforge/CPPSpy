@@ -202,4 +202,67 @@ public sealed class WorkspaceScriptTests : IDisposable
         Assert.Empty(workspace.Image.Patches);
         Assert.Equal(before, Bytes(workspace, target));
     }
+
+    [Fact]
+    public void TurningAScriptHookOffRestoresTheBytesAndOnAgainPatchesThem()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+        ulong target = Address(program, "Tick");
+        byte[] before = Bytes(workspace, target);
+        var applied = workspace.ApplyScript("Tick", "Player::Tick()", target, ScriptTick);
+        Assert.True(applied.IsOk, applied.Error);
+        byte[] hooked = Bytes(workspace, target);
+
+        Assert.True(workspace.SetHookEnabled(applied.Value!.Id, false).IsOk);
+        Assert.Equal(before, Bytes(workspace, target));
+        Assert.True(workspace.SetHookEnabled(applied.Value.Id, true).IsOk);
+
+        Assert.Equal(hooked, Bytes(workspace, target));
+        Assert.Single(workspace.Scripts());
+    }
+
+    [Fact]
+    public void RevertingAPatchOwnedByAScriptHookIsRefused()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+        var applied = workspace.ApplyScript("Tick", "Player::Tick()", Address(program, "Tick"), ScriptTick);
+        Assert.True(applied.IsOk, applied.Error);
+        long offset = applied.Value!.Offsets[0];
+
+        var reverted = workspace.RevertPatch(offset);
+
+        Assert.False(reverted.IsOk);
+        Assert.Contains("turn the hook off", reverted.Error);
+        Assert.Single(workspace.Hooks());
+    }
+
+    [Fact]
+    public void ApplyScriptWithABrokenBodyIsRefusedAndLeavesTheImageAlone()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+        ulong target = Address(program, "Tick");
+        byte[] before = Bytes(workspace, target);
+
+        var applied = workspace.ApplyScript("Tick", "Player::Tick()", target, "namespace Game; public partial class Player { void Tick() { Missing.Call(); } }");
+
+        Assert.False(applied.IsOk);
+        Assert.Empty(workspace.Hooks());
+        Assert.Empty(workspace.Scripts());
+        Assert.Equal(before, Bytes(workspace, target));
+    }
+
+    [Fact]
+    public void ApplyClassScriptThatDoesNotParseIsRefused()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+
+        var applied = workspace.ApplyClassScript("Player", "namespace {", Recovered);
+
+        Assert.False(applied.IsOk);
+        Assert.Empty(workspace.Hooks());
+    }
 }
