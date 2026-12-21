@@ -59,6 +59,7 @@
 - C# scripts bind the recovered name `_X_k__BackingField` to the game's `<X>k__BackingField` field. Before, every use of an auto-property backing field failed to bind.
 - C# scripts refuse writing a field of a struct returned by a property or method (CS1612), as C# does.
 - C# scripts resolve a nested type named through a type in scope, such as `ShiftAuth.Outcome`. Before, that name was not found.
+- C# scripts bind static calls on number and bool types, such as `char.IsLetterOrDigit(c)`, and refuse instance methods on numbers and bool with a clear message. Before, both were reported as missing members.
 
 ## 1.6.0 - 2026-12-20
 
