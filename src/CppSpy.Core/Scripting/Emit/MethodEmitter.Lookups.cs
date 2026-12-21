@@ -53,7 +53,7 @@ internal sealed partial class MethodEmitter
     {
         if (_options.Data is null || _runtime.MethodInfoSlot(method.MethodIndex).IsOk) return -1;
         var plan = _runtime.PlanMethodLookup(method.MethodIndex);
-        if (!plan.IsOk) return -1;
+        if (!plan.IsOk) throw new EmitException($"method info slot not found for {method.Name}: {plan.Error}");
         EmitLookup(plan.Value!);
         return Stash(Pointer).Slot;
     }
