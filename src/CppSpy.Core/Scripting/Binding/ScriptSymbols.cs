@@ -78,6 +78,11 @@ public sealed partial class ScriptSymbols
         return TypeDefinition(systemName) is { } def ? ByvalType(def) : null;
     }
 
+    public TypeRef? ReceiverOf(CsType type) =>
+        type.Kind is >= CsTypeKind.Bool and <= CsTypeKind.Double && SystemClassName(type.Kind) is { } name && TypeDefinition(name) is { } def
+            ? new TypeRef { Code = Et.ValueType, TypeDef = def }
+            : ClassRefOf(type);
+
     private static string? SystemClassName(CsTypeKind kind) => kind switch
     {
         CsTypeKind.Bool => "System.Boolean",
