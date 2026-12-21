@@ -576,7 +576,7 @@ public sealed partial class BodyEmitter
                 else { _sb.Write("throw "); WriteExpr(throwNode.Value, 0); _sb.Line(";"); }
                 break;
             case GotoNode gotoNode: _sb.Line($"goto {LabelName(gotoNode.Target)};"); break;
-            case LabelNode labelNode: _sb.Unindent(); _sb.Line($"{LabelName(labelNode.Target)}:"); _sb.Indent(); break;
+            case LabelNode labelNode: _sb.Unindent(); _sb.Line($"{LabelName(labelNode.Target)}:" + (_compileSafe ? " ;" : "")); _sb.Indent(); break;
             case CommentNode commentNode: _sb.Line("// " + commentNode.Text); break;
         }
     }
@@ -669,6 +669,13 @@ public sealed partial class BodyEmitter
             case ExprStmt exprStmt:
                 if (IsImplicitBaseCall(exprStmt.Value)) break;
                 if (TryWriteAccessorStatement(exprStmt.Value)) break;
+                if (_compileSafe && !IsCallStatement(exprStmt.Value))
+                {
+                    _sb.Write("_ = ");
+                    WriteExpr(exprStmt.Value, 0);
+                    _sb.Line(";");
+                    break;
+                }
                 WriteExpr(exprStmt.Value, 0);
                 _sb.Line(";");
                 break;
@@ -1078,8 +1085,22 @@ public sealed partial class BodyEmitter
 
     private void WriteUnsupportedExpression(string reason)
     {
+        if (_compileSafe)
+        {
+            _sb.Write("global::CppSpy.Unsupported(\"" + Constants.EscapeString("CPPSpy could not reconstruct " + reason) + "\")");
+            return;
+        }
         _sb.Write("throw new global::System.NotSupportedException(\"" + Constants.EscapeString("CPPSpy could not reconstruct " + reason) + "\")");
     }
+
+    private bool IsCallStatement(Expr value) => value switch
+    {
+        NewValue or NewWithCtor => true,
+        CallExpr call => CalleeOf(call) is not { } index || !IsRenderedAsSugar(_p.Methods[index].Name),
+        _ => false,
+    };
+
+    private static bool IsRenderedAsSugar(string name) => name.StartsWith("get_", StringComparison.Ordinal) || name.StartsWith("op_", StringComparison.Ordinal);
 
     private void WriteUnsupportedStatement(string reason)
     {
@@ -1472,10 +1493,18 @@ public sealed partial class BodyEmitter
     {
         var arrayTypeRef = _p.TypeTable.Get(newArray.ElementTypeIndex);
         _sb.Write("new ");
-        if (arrayTypeRef.Element is { } elementTypeRef) WriteTypeRef(elementTypeRef); else _sb.Write("object");
+        TypeRef inner = arrayTypeRef.Element ?? new TypeRef { Code = Et.Object };
+        int jagged = 0;
+        while (inner.Code == Et.SzArray && inner.Element is { } nested)
+        {
+            inner = nested;
+            jagged++;
+        }
+        WriteTypeRef(inner);
         _sb.Write("[");
         WriteExpr(Simplify.Fold(newArray.Length), 0);
         _sb.Write("]");
+        for (int i = 0; i < jagged; i++) _sb.Write("[]");
     }
 
     private void WriteArgs(IReadOnlyList<Expr> args)
@@ -1538,7 +1567,7 @@ public sealed partial class BodyEmitter
             FlattenMembers(typeRef.TypeDef, "", names, 0);
             if (structPart.Index < names.Count) name = names[structPart.Index].Item1;
         }
-        _sb.Write(name);
+        _sb.Write(_cpp ? name : CSharpIdentifier.Qualified(name, _compileSafe));
     }
 
     private void FlattenMembers(int typeDef, string prefix, List<(string, int)> names, int depth)
