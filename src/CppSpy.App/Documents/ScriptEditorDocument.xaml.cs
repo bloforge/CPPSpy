@@ -108,7 +108,14 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         if (generation != _checkGeneration) return;
         ShowReport(text, report);
         if (_errors || !report.IsOk) return;
-        var result = _edit.Apply(text);
+        string recovered = "";
+        if (_edit.Recover is { } recover)
+        {
+            var baseline = await recover();
+            if (!baseline.IsOk) { SetStatus(baseline.Error!, failed: true); return; }
+            recovered = baseline.Value!;
+        }
+        var result = _edit.Apply(text, recovered);
         if (!result.IsOk) { SetStatus(result.Error!, failed: true); return; }
         SetStatus(result.Value!, failed: false);
     }

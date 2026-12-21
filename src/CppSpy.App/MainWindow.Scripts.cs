@@ -31,7 +31,7 @@ public partial class MainWindow
         string name = TypeTable.StripArity(program.Names.Type(typeDef));
         string key = new HookKeys(program).Type(typeDef);
         var edit = new ScriptEdit($"edit:{typeDef}", $"{name}.cs", "change method bodies, then apply", () => RecoverScriptAsync(workspace, program, typeDef, key),
-            text => ApplyScriptText(workspace, name, key, 0, text));
+            (text, _) => ApplyScriptText(workspace, name, key, 0, text));
         OpenScriptEditor(edit, $"edit:{typeDef}");
     }
 
@@ -128,7 +128,7 @@ public partial class MainWindow
         string className = TypeTable.StripArity(program.Types[method.TypeIndex].Name);
         var edit = new ScriptEdit($"hook:{method.Index}", $"hook {className}.{method.Name}",
             $"{mode} hook for {method.Name}. The method body is the hook.", () => SavedOrTemplate(workspace, key, template),
-            text => ApplyScriptText(workspace, method.Name, key, method.Address, text));
+            (text, _) => ApplyScriptText(workspace, method.Name, key, method.Address, text));
         OpenScriptEditor(edit, $"hook:{method.Index}");
     }
 
@@ -193,7 +193,7 @@ public partial class MainWindow
         if (_ws is null) return;
         var workspace = _ws;
         var edit = new ScriptEdit($"new:{name}", $"{name}.cs", "a new class. Applying creates it in the game.",
-            () => SavedOrTemplate(workspace, name, NewScriptTemplate(name)), text => ApplyScriptText(workspace, name, name, 0, text));
+            () => SavedOrTemplate(workspace, name, NewScriptTemplate(name)), (text, _) => ApplyScriptText(workspace, name, name, 0, text));
         OpenScriptEditor(edit, $"new:{name}");
     }
 
