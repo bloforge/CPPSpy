@@ -59,7 +59,7 @@ public sealed partial class Binder
         int arity = named.TypeArguments.Count;
         if (named.Qualifier is NamedType { TypeArguments.Count: > 0 } generic) return ResolveNestedOfInstance(generic, named);
         string? qualifier = QualifierText(named.Qualifier);
-        int? definition = qualifier is null ? FindType(named.Name, arity) : _symbols.TypeDefinition(QualifiedKey(qualifier, named.Name, arity));
+        int? definition = qualifier is null ? FindType(named.Name, arity) : QualifiedDefinition(named.Qualifier, qualifier, named.Name, arity);
         if (definition is null && qualifier is null && arity == 0 && ScriptTypeName(named.Name) is { } scriptName)
             return new CsType(CsTypeKind.Class, scriptName, -1, null, null);
         if (definition is null)
@@ -103,6 +103,13 @@ public sealed partial class Binder
             return null;
         }
         return _symbols.Describe(instance);
+    }
+
+    private int? QualifiedDefinition(TypeSyntax? qualifier, string text, string name, int arity)
+    {
+        if (qualifier is NamedType { Qualifier: null, TypeArguments.Count: 0 } owner && FindType(owner.Name, 0) is { } outer && _symbols.NestedType(outer, QualifiedKey(null, name, arity)) is { } nested)
+            return nested;
+        return _symbols.TypeDefinition(QualifiedKey(text, name, arity));
     }
 
     private static string? QualifierText(TypeSyntax? qualifier) => qualifier switch
