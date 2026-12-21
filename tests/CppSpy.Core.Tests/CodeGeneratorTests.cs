@@ -309,7 +309,14 @@ public class CodeGeneratorTests
     public void TryIsRefused()
     {
         var method = Method("Guarded", CsTypes.Void, [], [], new BoundTry(new BoundBlock([]), [], null));
-        Assert.Equal("try and catch are not supported in compiled code yet", Failure(method));
+        Assert.Equal("try, catch and finally are not supported: an exception cannot unwind through compiled code yet", Failure(method));
+    }
+
+    [Fact]
+    public void TryWithFinallyIsRefusedToo()
+    {
+        var method = Method("Guarded", CsTypes.Void, [], [], new BoundTry(new BoundBlock([]), [], new BoundBlock([])));
+        Assert.StartsWith("try, catch and finally are not supported", Failure(method));
     }
 
     [Fact]

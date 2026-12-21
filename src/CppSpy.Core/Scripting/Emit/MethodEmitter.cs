@@ -127,7 +127,7 @@ internal sealed partial class MethodEmitter
                 EmitSwitch(switcher);
                 break;
             case BoundTry:
-                throw new EmitException("try and catch are not supported in compiled code yet");
+                throw new EmitException("try, catch and finally are not supported: an exception cannot unwind through compiled code yet");
             default:
                 throw new EmitException($"statement {statement.GetType().Name} is not supported yet");
         }
