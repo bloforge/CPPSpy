@@ -59,6 +59,16 @@ public class BinderCallResolutionTests
     }
 
     [Fact]
+    public void Method_group_used_as_a_value_is_refused_precisely()
+    {
+        var script = Bind("namespace Game; public class C { public void F() { var g = G; } public void G() { } }", new BindingFixture());
+
+        var diagnostic = Assert.Single(script.Diagnostics);
+        Assert.Equal("SC0001", diagnostic.Code);
+        Assert.Equal("method groups are not supported in scripts yet", diagnostic.Message);
+    }
+
+    [Fact]
     public void Value_argument_to_a_by_ref_value_type_parameter_is_still_rejected()
     {
         var script = Bind("using UnityEngine; namespace Game; public class C { public void F(Player p, Vector3 v) { p.Read(v); } }", FixtureWithByRefVector3("Read"));

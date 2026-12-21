@@ -66,6 +66,11 @@ public sealed partial class Binder
             Error("CS0119", span, $"{name} is a type, not a value");
             return null;
         }
+        if (ImplicitMethods(name).Count > 0)
+        {
+            Unsupported(span, "method groups are not supported in scripts yet");
+            return null;
+        }
         Error("CS0103", span, $"the name {name} does not exist in the current context");
         return null;
     }
