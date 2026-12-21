@@ -73,6 +73,22 @@ public class ElfTransactionTests
     }
 
     [Fact]
+    public void PointerToASlotWithARelocationReplacesItsAddend()
+    {
+        var transaction = new ElfTransaction(MakeLibrary());
+        transaction.Pointer(SlotA, 0x4444);
+        transaction.Pointer(SlotA, 0x5555);
+        var output = transaction.Commit();
+
+        Assert.True(output.IsOk, output.Error);
+        Assert.Equal(48UL, ReadDynamic(output.Value!, 8));
+        var loaded = ElfLoader.Load(output.Value!, "lib.so").Value!;
+        Assert.True(loaded.Relocations.TryGet(SlotA, out ulong value));
+        Assert.Equal(0x5555UL, value);
+        Assert.Equal(0x5555UL, BinaryPrimitives.ReadUInt64LittleEndian(output.Value!.AsSpan((int)SlotA)));
+    }
+
+    [Fact]
     public void CommitPointsTheDynamicTableAndSectionAtTheNewRelocations()
     {
         var transaction = new ElfTransaction(MakeLibrary());

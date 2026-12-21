@@ -84,15 +84,7 @@ public sealed class ElfTransaction
         var oldTable = ReadOldBytes(oldHeaders, (ulong)relaTag.Value, relaSize);
         if (!oldTable.IsOk) return Result<byte[]>.Fail(oldTable.Error!);
 
-        var table = new byte[oldTable.Value!.Length + _pointers.Count * (int)RelaEntrySize];
-        oldTable.Value.CopyTo(table, 0);
-        for (int i = 0; i < _pointers.Count; i++)
-        {
-            int at = oldTable.Value.Length + i * (int)RelaEntrySize;
-            BinaryPrimitives.WriteUInt64LittleEndian(table.AsSpan(at), _pointers[i].Slot);
-            BinaryPrimitives.WriteUInt64LittleEndian(table.AsSpan(at + 8), RelativeType);
-            BinaryPrimitives.WriteUInt64LittleEndian(table.AsSpan(at + 16), _pointers[i].Target);
-        }
+        var table = PointerTable(oldTable.Value!);
 
         bool hasCode = _code.Count > 0;
         ulong codeFile = AlignUp((ulong)_raw.Length, SegmentAlign), codeUsed = (ulong)_code.Count;
@@ -138,6 +130,42 @@ public sealed class ElfTransaction
             bytes.CopyTo(output, (int)offset);
         }
         return Result<byte[]>.Ok(output);
+    }
+
+    private byte[] PointerTable(byte[] oldTable)
+    {
+        var table = (byte[])oldTable.Clone();
+        var existing = new Dictionary<ulong, int>();
+        for (int at = 0; at + (int)RelaEntrySize <= table.Length; at += (int)RelaEntrySize)
+            if (BinaryPrimitives.ReadUInt64LittleEndian(table.AsSpan(at + 8)) == RelativeType)
+                existing.TryAdd(BinaryPrimitives.ReadUInt64LittleEndian(table.AsSpan(at)), at + 16);
+
+        var appended = new List<(ulong Slot, ulong Target)>();
+        var appendedAt = new Dictionary<ulong, int>();
+        foreach (var (slot, target) in _pointers)
+        {
+            if (existing.TryGetValue(slot, out int addendAt))
+            {
+                BinaryPrimitives.WriteUInt64LittleEndian(table.AsSpan(addendAt), target);
+                continue;
+            }
+            if (appendedAt.TryGetValue(slot, out int index)) appended[index] = (slot, target);
+            else
+            {
+                appendedAt[slot] = appended.Count;
+                appended.Add((slot, target));
+            }
+        }
+
+        Array.Resize(ref table, table.Length + appended.Count * (int)RelaEntrySize);
+        for (int i = 0; i < appended.Count; i++)
+        {
+            int at = oldTable.Length + i * (int)RelaEntrySize;
+            BinaryPrimitives.WriteUInt64LittleEndian(table.AsSpan(at), appended[i].Slot);
+            BinaryPrimitives.WriteUInt64LittleEndian(table.AsSpan(at + 8), RelativeType);
+            BinaryPrimitives.WriteUInt64LittleEndian(table.AsSpan(at + 16), appended[i].Target);
+        }
+        return table;
     }
 
     private readonly record struct Mapped(ulong VAddr, ulong Offset, ulong Size);
