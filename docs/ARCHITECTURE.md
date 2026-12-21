@@ -7,7 +7,7 @@ CPPSpy is one solution with two projects. `CppSpy.Core` holds all the analysis l
 | `src/CppSpy.Core` | `net8.0` class library | ELF and APK loading, IL2CPP metadata, the decompiler, the anti-cheat and secret scanners, the Roslyn C# console, and the export writers. |
 | `src/CppSpy.App` | `net10.0-windows` WPF app | The window, the views, the dialogs, and the settings file. |
 
-The release build of the app is one self-contained `win-x64` exe, built with `PublishSingleFile`. See [PLATFORM.md](PLATFORM.md).
+The release build of the app is one framework-dependent `win-x64` exe, built with `PublishSingleFile`. See [PLATFORM.md](PLATFORM.md).
 
 Core depends on three packages: Capstone (`Gee.External.Capstone`), Roslyn scripting (`Microsoft.CodeAnalysis.CSharp.Scripting`), and `Microsoft.Data.Sqlite`. The app adds AvalonEdit for the code views.
 
