@@ -29,9 +29,8 @@ public partial class MainWindow
         if (_ws?.Il2Cpp is not { } program || typeDef < 0 || typeDef >= program.Types.Length) return;
         var workspace = _ws;
         string name = TypeTable.StripArity(program.Names.Type(typeDef));
-        string key = new HookKeys(program).Type(typeDef);
-        var edit = new ScriptEdit($"edit:{typeDef}", $"{name}.cs", "change method bodies, then apply", () => RecoverScriptAsync(workspace, program, typeDef, key),
-            (text, _) => ApplyScriptText(workspace, name, key, 0, text));
+        var edit = new ScriptEdit($"edit:{typeDef}", $"{name}.cs", "change method bodies, then apply", () => RecoverScriptAsync(workspace, program, typeDef),
+            (text, recovered) => ApplyClassText(workspace, name, text, recovered), () => DecompileScriptAsync(workspace, program, typeDef));
         OpenScriptEditor(edit, $"edit:{typeDef}");
     }
 
@@ -42,10 +41,21 @@ public partial class MainWindow
         _ => null,
     };
 
-    private static Task<Result<string>> RecoverScriptAsync(Workspace workspace, Il2CppProgram program, int typeDef, string key)
+    private static Task<Result<string>> RecoverScriptAsync(Workspace workspace, Il2CppProgram program, int typeDef)
     {
-        if (workspace.Hooks().FirstOrDefault(hook => hook.Kind == HookKind.CSharp && hook.Key == key) is { } saved)
-            return Task.FromResult(Result<string>.Ok(saved.Input));
+        if (SavedClassSource(workspace, program, typeDef) is { } saved) return Task.FromResult(Result<string>.Ok(saved));
+        return DecompileScriptAsync(workspace, program, typeDef);
+    }
+
+    private static string? SavedClassSource(Workspace workspace, Il2CppProgram program, int typeDef)
+    {
+        string prefix = new HookKeys(program).Type(typeDef) + "::";
+        string owner = program.Types[typeDef].Name + ".";
+        return workspace.Hooks().FirstOrDefault(hook => hook.Kind == HookKind.CSharp && hook.Key.StartsWith(prefix, StringComparison.Ordinal) && hook.Name.StartsWith(owner, StringComparison.Ordinal))?.Input;
+    }
+
+    private static Task<Result<string>> DecompileScriptAsync(Workspace workspace, Il2CppProgram program, int typeDef)
+    {
         if (workspace.Decompiler is not { } decompiler) return Task.FromResult(Result<string>.Fail("the decompiler is not ready"));
         var renames = workspace.VariableRenamesFor;
         return Task.Run(() =>
@@ -228,5 +238,16 @@ public partial class MainWindow
         Sidebar.RefreshHooks();
         AfterPatch($"applied {name}");
         return Result<string>.Ok($"applied {name} ({result.Value!.Detail})");
+    }
+
+    private Result<string> ApplyClassText(Workspace workspace, string name, string text, string recovered)
+    {
+        if (workspace != _ws) return Result<string>.Fail("the open file changed");
+        if (!workspace.Image.IsArm64) return Result<string>.Fail("scripts need an arm64-v8a library");
+        var result = workspace.ApplyClassScript(name, text, recovered);
+        if (!result.IsOk) return Result<string>.Fail(result.Error!);
+        Sidebar.RefreshHooks();
+        AfterPatch($"applied {name}");
+        return Result<string>.Ok($"applied {name} ({result.Value!.Count} method(s) changed)");
     }
 }
