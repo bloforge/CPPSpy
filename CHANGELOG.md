@@ -10,7 +10,7 @@
 - New `CSharp` hook kind: compiled C# replaces a method, or runs before or after it with `Original(...)` calling the original. The C# source is saved in hook files and compiled again when they are loaded, so C# hooks carry over to game updates.
 - The metadata writer can append new classes, fields, methods and parameters to global-metadata.dat for versions 27 to 39 and 104 to 108.
 - A planner for deleting scripts makes the chosen methods and Unity callbacks of a class return at once.
-- Saving to an APK writes a new APK with the patched libil2cpp.so, metadata and edited assets, signed with v1, v2 and v3 using a key kept in %APPDATA%/CPPSpy, and checks the signatures by reading them back. It is available as the `save-apk` command; the menu item is not added yet.
+- Saving to an APK writes a new APK with the patched libil2cpp.so, metadata and edited assets, signed with v1, v2 and v3 using a key kept in %APPDATA%/CPPSpy, and checks the signatures by reading them back. It is also available as the `save-apk` command.
 - Script editor: "Edit script..." on a type opens its recovered C# in an editor tab that checks the code as you type, lists errors with click-to-line, and applies it with Apply or Ctrl+S.
 - "Hook with C#..." on a method opens a Replace, Prefix or Postfix template; applying it compiles the C# and hooks the method.
 - "New script..." in the Hooks menu opens a MonoBehaviour template, and "Delete script" on a type stubs its methods and Unity callbacks.
