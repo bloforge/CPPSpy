@@ -31,6 +31,8 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
         [ScriptRuntimeHelper.ClassFromName] = "il2cpp_class_from_name",
         [ScriptRuntimeHelper.ClassGetMethodFromName] = "il2cpp_class_get_method_from_name",
         [ScriptRuntimeHelper.ResolveIcall] = "il2cpp_resolve_icall",
+        [ScriptRuntimeHelper.ClassGetType] = "il2cpp_class_get_type",
+        [ScriptRuntimeHelper.TypeGetObject] = "il2cpp_type_get_object",
     };
 
     private readonly BinaryImage _image;

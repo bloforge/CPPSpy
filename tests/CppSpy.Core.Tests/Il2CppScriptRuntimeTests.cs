@@ -247,6 +247,8 @@ public class Il2CppScriptRuntimeTests
     [InlineData(ScriptRuntimeHelper.ClassFromName)]
     [InlineData(ScriptRuntimeHelper.ClassGetMethodFromName)]
     [InlineData(ScriptRuntimeHelper.ResolveIcall)]
+    [InlineData(ScriptRuntimeHelper.ClassGetType)]
+    [InlineData(ScriptRuntimeHelper.TypeGetObject)]
     public void LookupHelpersResolveToTheirExports(ScriptRuntimeHelper helper)
     {
         var runtime = Fixture().Runtime();

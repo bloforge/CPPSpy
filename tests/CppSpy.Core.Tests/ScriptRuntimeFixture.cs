@@ -256,5 +256,7 @@ internal sealed class ScriptRuntimeFixture
         Export("il2cpp_class_from_name", HelperCode, 4);
         Export("il2cpp_class_get_method_from_name", HelperCode, 4);
         Export("il2cpp_resolve_icall", HelperCode, 4);
+        Export("il2cpp_class_get_type", HelperCode, 4);
+        Export("il2cpp_type_get_object", HelperCode, 4);
     }
 }

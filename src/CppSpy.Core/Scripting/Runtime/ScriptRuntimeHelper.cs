@@ -19,4 +19,6 @@ public enum ScriptRuntimeHelper
     ClassFromName,
     ClassGetMethodFromName,
     ResolveIcall,
+    ClassGetType,
+    TypeGetObject,
 }
