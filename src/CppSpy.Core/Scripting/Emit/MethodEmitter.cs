@@ -31,15 +31,21 @@ internal sealed partial class MethodEmitter
 
     public EmitPass Generate()
     {
-        var types = new List<Scalar>();
-        if (!_method.IsStatic) types.Add(Pointer);
-        types.AddRange(_method.Parameters.Select(parameter => parameter.ByRef ? Pointer : Scalar.Of(parameter.Type)));
-        types.Add(Pointer);
+        var types = new List<ArgumentType>();
+        if (!_method.IsStatic) types.Add(new ArgumentType(Pointer));
+        types.AddRange(_method.Parameters.Select(ParameterType));
+        types.Add(new ArgumentType(Pointer));
         var locations = ArgumentLayout.Assign(types);
 
+        if (ReturnsIndirect) _code.Emit($"str x8, [sp, #{_frame.Offset(_frame.Variable(ReturnPointerKey))}]");
         int next = 0;
         if (!_method.IsStatic) StoreArgument(locations[next++], _frame.Variable(ThisKey));
-        foreach (var parameter in _method.Parameters) StoreArgument(locations[next++], _frame.Variable(parameter.Id));
+        foreach (var parameter in _method.Parameters)
+        {
+            var location = locations[next++];
+            if (IsStruct(parameter.Type) && !parameter.ByRef) StoreStructArgument(location, parameter);
+            else StoreArgument(location, _frame.Variable(parameter.Id));
+        }
 
         EmitBlock(_method.Body);
         if (_method.Body.Statements.LastOrDefault() is not BoundReturn) _code.Branch("b ", _epilogue);
@@ -135,6 +141,11 @@ internal sealed partial class MethodEmitter
 
     private void EmitLocalDeclaration(BoundLocalDeclaration declaration)
     {
+        if (IsStruct(declaration.Variable.Type))
+        {
+            EmitStructLocal(declaration);
+            return;
+        }
         int slot = _frame.Variable(declaration.Variable.Id);
         if (declaration.Initializer is null)
         {
@@ -210,7 +221,8 @@ internal sealed partial class MethodEmitter
 
     private void EmitReturn(BoundReturn returned)
     {
-        if (returned.Value is not null) EmitExpression(returned.Value);
+        if (returned.Value is not null && IsStruct(returned.Value.Type)) EmitStructReturn(returned.Value);
+        else if (returned.Value is not null) EmitExpression(returned.Value);
         _code.Branch("b ", _epilogue);
     }
 

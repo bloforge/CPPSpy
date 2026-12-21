@@ -13,17 +13,26 @@ internal sealed partial class MethodEmitter
             case BoundLiteral literal:
                 EmitLiteral(literal);
                 break;
+            case BoundDefault defaults when IsStruct(defaults.Type):
+                EmitStructDefault(defaults.Type);
+                break;
             case BoundDefault defaults:
                 EmitZero(Scalar.Of(defaults.Type));
                 break;
             case BoundThis:
                 LoadSlot(_frame.Variable(ThisKey), Pointer, 0);
                 break;
+            case BoundVariableAccess access when IsStruct(access.Variable.Type):
+                AddressOfExpression(access);
+                break;
             case BoundVariableAccess { Variable.ByRef: true } access:
                 EmitPlaceLoad(access);
                 break;
             case BoundVariableAccess access:
                 LoadSlot(_frame.Variable(access.Variable.Id), Scalar.Of(access.Variable.Type), 0);
+                break;
+            case BoundFieldAccess or BoundArrayElement when IsStruct(expression.Type):
+                AddressOfExpression(expression);
                 break;
             case BoundFieldAccess or BoundArrayElement:
                 EmitPlaceLoad(expression);
@@ -330,7 +339,7 @@ internal sealed partial class MethodEmitter
             case ConversionKind.Unbox:
                 EmitExpression(conversion.Operand);
                 CallHelper(ScriptRuntimeHelper.ObjectUnbox);
-                _code.Emit(Scalar.Of(conversion.Type).Memory(true, 0, "x0", 0));
+                if (!IsStruct(conversion.Type)) _code.Emit(Scalar.Of(conversion.Type).Memory(true, 0, "x0", 0));
                 break;
             case ConversionKind.Cast:
                 EmitTypeCheck(conversion.Operand, RuntimeTypeOf(conversion.Type), castOrThrow: true);
@@ -391,6 +400,14 @@ internal sealed partial class MethodEmitter
 
     private void EmitBox(BoundExpression operand)
     {
+        if (IsStruct(operand.Type))
+        {
+            EmitExpression(operand);
+            _code.Emit("mov x1, x0");
+            LoadTypeInfo(RuntimeTypeOf(operand.Type), 0);
+            CallHelper(ScriptRuntimeHelper.ValueBox);
+            return;
+        }
         var type = Scalar.Of(operand.Type);
         EmitExpression(operand);
         int slot = _frame.Temp();

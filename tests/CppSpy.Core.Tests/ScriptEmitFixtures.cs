@@ -36,7 +36,13 @@ internal sealed class FakeScriptRuntime : IScriptRuntime
 
     public Result<int> InterfaceEntryOffset(int implementingTypeIndex, int methodIndex) => Result<int>.Ok(0x300 + methodIndex * 16);
 
-    public Result<ScriptValueLayout> ValueTypeLayout(TypeRef type) => Result<ScriptValueLayout>.Ok(new ScriptValueLayout(8, 8, true));
+    public Result<ScriptValueLayout> ValueTypeLayout(TypeRef type) => type.TypeDef switch
+    {
+        40 => Result<ScriptValueLayout>.Ok(new ScriptValueLayout(12, 4, true) { HomogeneousCount = 3, HomogeneousSize = 4 }),
+        41 => Result<ScriptValueLayout>.Ok(new ScriptValueLayout(12, 4, true)),
+        42 => Result<ScriptValueLayout>.Ok(new ScriptValueLayout(24, 8, true)),
+        _ => Result<ScriptValueLayout>.Ok(new ScriptValueLayout(8, 8, true)),
+    };
 
     public Result<ulong> RuntimeHelper(ScriptRuntimeHelper helper) => Result<ulong>.Ok(0x500000UL + (ulong)helper * 0x10);
 }

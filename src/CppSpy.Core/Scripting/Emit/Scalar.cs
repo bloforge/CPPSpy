@@ -20,7 +20,7 @@ internal readonly record struct Scalar(int Size, bool Signed, bool IsFloat)
         CsTypeKind.Double => new Scalar(8, true, true),
         CsTypeKind.String or CsTypeKind.Object or CsTypeKind.Class or CsTypeKind.Interface or CsTypeKind.Array or CsTypeKind.Null
             => new Scalar(8, false, false),
-        CsTypeKind.Struct => throw new EmitException($"struct values are not supported yet ({type.Name})"),
+        CsTypeKind.Struct => throw new EmitException($"struct {type.Name} is not supported in this position"),
         _ => throw new EmitException($"type {type.Name} is not supported here"),
     };
 

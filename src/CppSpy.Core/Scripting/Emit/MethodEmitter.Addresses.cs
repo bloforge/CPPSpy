@@ -7,25 +7,37 @@ internal sealed partial class MethodEmitter
     private Value StashArgument(MethodSymbol method, int index, BoundExpression argument)
     {
         if (index < method.ParameterByRef.Count && method.ParameterByRef[index]) return StashAddress(argument);
-        EmitExpression(argument);
-        return Stash(Scalar.Of(argument.Type));
+        return StashValue(argument);
+    }
+
+    private Value StashValue(BoundExpression value)
+    {
+        if (IsStruct(value.Type)) return StashStruct(value);
+        EmitExpression(value);
+        return Stash(Scalar.Of(value.Type));
     }
 
     private Value StashAddress(BoundExpression target)
+    {
+        AddressOfExpression(target);
+        return Stash(Pointer);
+    }
+
+    private void AddressOfExpression(BoundExpression target)
     {
         switch (target)
         {
             case BoundVariableAccess { Variable.ByRef: true } access:
                 LoadSlot(_frame.Variable(access.Variable.Id), Pointer, 0);
-                return Stash(Pointer);
+                return;
             case BoundVariableAccess access:
                 _code.Emit($"add x0, sp, #{_frame.Offset(_frame.Variable(access.Variable.Id))}");
-                return Stash(Pointer);
+                return;
             case BoundFieldAccess or BoundArrayElement:
                 var place = PreparePlace(target);
                 AddressOf(place);
                 ReleasePlace(place);
-                return Stash(Pointer);
+                return;
             default:
                 throw new EmitException("ref and out arguments must be a variable, a field or an array element");
         }

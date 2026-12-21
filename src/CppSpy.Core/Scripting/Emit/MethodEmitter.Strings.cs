@@ -32,6 +32,7 @@ internal sealed partial class MethodEmitter
         var method = conversion.ToStringMethod ?? throw new EmitException($"{operand.Type.Name} has no ToString method");
         EmitExpression(operand);
         if (operand.Type.IsReference) EmitReferenceToString(method);
+        else if (IsStruct(operand.Type)) EmitStructToString(method);
         else EmitValueToString(method, Scalar.Of(operand.Type));
     }
 
@@ -47,6 +48,13 @@ internal sealed partial class MethodEmitter
         MoveConstant(0, true, 0);
         _code.Bind(end);
         ReleaseValues([value]);
+    }
+
+    private void EmitStructToString(MethodSymbol method)
+    {
+        var receiver = Stash(Pointer);
+        EmitCallSequence(method, CallKind.Instance, new List<Value> { receiver }, original: false);
+        ReleaseValues([receiver]);
     }
 
     private void EmitValueToString(MethodSymbol method, Scalar type)

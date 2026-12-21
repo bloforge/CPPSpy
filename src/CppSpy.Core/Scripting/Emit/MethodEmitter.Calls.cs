@@ -6,7 +6,7 @@ namespace CppSpy.Core.Scripting.Emit;
 
 internal sealed partial class MethodEmitter
 {
-    private readonly record struct Value(int Slot, Scalar Type, bool Temp);
+    private readonly record struct Value(int Slot, Scalar Type, bool Temp, ValueShape? Shape = null);
 
     private Value Stash(Scalar type)
     {
@@ -32,35 +32,42 @@ internal sealed partial class MethodEmitter
             else
             {
                 EmitExpression(receiver);
-                values.Add(Stash(Scalar.Of(receiver.Type)));
+                values.Add(Stash(IsStruct(receiver.Type) ? Pointer : Scalar.Of(receiver.Type)));
             }
         }
         for (int i = 0; i < arguments.Count; i++) values.Add(StashArgument(method, i, arguments[i]));
-        EmitCallSequence(method, kind, values, original);
+        var returned = IsStruct(method.ReturnType) ? ShapeOf(method.ReturnType) : (ValueShape?)null;
+        int block = returned is { } shape ? _frame.Reserve(shape.Units * 8) : -1;
+        EmitCallSequence(method, kind, values, original, returned is { IsIndirect: true } ? block : -1);
         ReleaseValues(values);
+        if (returned is { } result) StoreStructResult(result, block);
     }
 
-    private void EmitCallSequence(MethodSymbol method, CallKind kind, List<Value> values, bool original)
+    private void EmitCallSequence(MethodSymbol method, CallKind kind, List<Value> values, bool original, int indirectResult = -1)
     {
         bool scriptMethod = method.GenericInstance is null && method.MethodIndex < 0 && method.ScriptMethod < 0;
         if (scriptMethod) throw new EmitException($"calls to methods of this script are not supported yet ({method.Name})");
 
-        var scalars = values.Select(value => value.Type).ToList();
-        scalars.Add(Pointer);
-        var locations = ArgumentLayout.Assign(scalars);
-        int stackBytes = locations.Count(location => location.Stack) * 8;
+        var types = values.Select(value => new ArgumentType(value.Type, value.Shape)).ToList();
+        types.Add(new ArgumentType(Pointer));
+        var locations = ArgumentLayout.Assign(types);
+        int stackBytes = locations.Where(location => location.Stack).Sum(location => (location.Shape?.Units ?? 1) * 8);
         _requiredOutgoing = Math.Max(_requiredOutgoing, stackBytes);
 
         for (int i = 0; i < values.Count; i++)
         {
             if (!locations[i].Stack) continue;
             LoadSlot(values[i].Slot, Pointer, 9);
-            _code.Emit($"str x9, [sp, #{locations[i].Index * 8}]");
+            if (locations[i].Shape is { } stackShape) CopyBlock("x9", 0, "sp", locations[i].Index * 8, stackShape.Size);
+            else _code.Emit($"str x9, [sp, #{locations[i].Index * 8}]");
         }
         for (int i = 0; i < values.Count; i++)
         {
-            if (!locations[i].Stack) LoadSlot(values[i].Slot, values[i].Type, locations[i].Index);
+            if (locations[i].Stack) continue;
+            if (locations[i].Shape is not null) LoadStructRegisters(values[i].Slot, locations[i]);
+            else LoadSlot(values[i].Slot, values[i].Type, locations[i].Index);
         }
+        if (indirectResult >= 0) _code.Emit($"add x8, sp, #{_frame.Offset(indirectResult)}");
 
         var hidden = locations[^1];
         bool dispatch = !original && kind is CallKind.Virtual or CallKind.Interface && !method.IsStatic;
@@ -155,6 +162,11 @@ internal sealed partial class MethodEmitter
 
     private void EmitObjectCreation(BoundObjectCreation creation)
     {
+        if (IsStruct(creation.Type))
+        {
+            EmitStructCreation(creation);
+            return;
+        }
         LoadTypeInfo(RuntimeTypeOf(creation.Type), 0);
         CallHelper(ScriptRuntimeHelper.ObjectNew);
         var instance = Stash(Pointer);
@@ -170,6 +182,7 @@ internal sealed partial class MethodEmitter
 
     private void EmitObjectInitializer(BoundObjectInitializer initializer)
     {
+        if (IsStruct(initializer.Creation.Type)) throw new EmitException("object initializers for struct values are not supported yet");
         EmitExpression(initializer.Creation);
         int temp = _frame.Variable(initializer.Temp.Id);
         StoreSlot(temp, Pointer, 0);

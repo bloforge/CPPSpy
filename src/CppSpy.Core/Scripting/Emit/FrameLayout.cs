@@ -18,6 +18,21 @@ internal sealed class FrameLayout(int outgoingBytes)
         return slot;
     }
 
+    public int Block(int id, int bytes)
+    {
+        if (_variables.TryGetValue(id, out int slot)) return slot;
+        slot = Reserve(bytes);
+        _variables[id] = slot;
+        return slot;
+    }
+
+    public int Reserve(int bytes)
+    {
+        int slot = _count;
+        _count += (bytes + 7) / 8;
+        return slot;
+    }
+
     public int Temp() => _free.Count > 0 ? _free.Pop() : _count++;
 
     public void Release(int slot) => _free.Push(slot);

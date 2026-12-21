@@ -28,6 +28,11 @@ internal sealed partial class MethodEmitter
 
     private void EmitAssignment(BoundAssignment assignment)
     {
+        if (IsStruct(assignment.Target.Type))
+        {
+            EmitStructAssignment(assignment);
+            return;
+        }
         var place = PreparePlace(assignment.Target);
         EmitExpression(assignment.Value);
         StorePlace(place);
@@ -94,8 +99,7 @@ internal sealed partial class MethodEmitter
                 values.Add(Stash(Pointer));
             }
         }
-        EmitExpression(set.Value);
-        var value = Stash(Scalar.Of(set.Value.Type));
+        var value = StashValue(set.Value);
         values.Add(value);
         EmitCallSequence(set.Setter, CallKind.Instance, values, original: false);
         LoadSlot(value.Slot, value.Type, 0);
@@ -123,7 +127,7 @@ internal sealed partial class MethodEmitter
                     EmitStaticBase(staticField.Field.DeclaringType);
                     int slot = _frame.Temp();
                     StoreSlot(slot, Pointer, 0);
-                    var type = Scalar.Of(staticField.Field.Type);
+                    var type = PlaceScalar(staticField.Field.Type);
                     return new Place(PlaceKind.Static, slot, 0, FieldOffset(staticField.Field.FieldIndex, type), type, true);
                 }
             case BoundFieldAccess field:
@@ -133,8 +137,10 @@ internal sealed partial class MethodEmitter
                     else EmitExpression(field.Receiver);
                     int slot = _frame.Temp();
                     StoreSlot(slot, Pointer, 0);
-                    var type = Scalar.Of(field.Field.Type);
-                    return new Place(PlaceKind.Instance, slot, 0, FieldOffset(field.Field.FieldIndex, type), type, true);
+                    var type = PlaceScalar(field.Field.Type);
+                    int offset = FieldOffset(field.Field.FieldIndex, type);
+                    if (field.Receiver is { Type.Kind: CsTypeKind.Struct }) offset -= ObjectHeaderSize;
+                    return new Place(PlaceKind.Instance, slot, 0, offset, type, true);
                 }
             case BoundArrayElement element:
                 {
@@ -230,6 +236,8 @@ internal sealed partial class MethodEmitter
     {
         if (field.FieldIndex < 0 || field.DeclaringType < 0) throw new EmitException($"field {field.Name} of a new script class is not supported yet");
     }
+
+    private static Scalar PlaceScalar(CsType type) => IsStruct(type) ? new Scalar(4, false, false) : Scalar.Of(type);
 
     private int FieldOffset(int fieldIndex, Scalar type)
     {
