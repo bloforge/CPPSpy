@@ -11,7 +11,7 @@ function Invoke-Step($name, [scriptblock]$command) {
     if ($LASTEXITCODE -ne 0) { throw "$name failed" }
 }
 
-Invoke-Step "dotnet: restore" { dotnet restore CppSpy.sln }
+Invoke-Step "dotnet: restore" { dotnet restore CppSpy.sln -p:Configuration=Release }
 
 dotnet format --version *> $null
 if ($LASTEXITCODE -eq 0) {
