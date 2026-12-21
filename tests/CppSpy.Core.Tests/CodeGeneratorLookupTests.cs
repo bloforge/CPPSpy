@@ -141,6 +141,25 @@ public class CodeGeneratorLookupTests
     }
 
     [Fact]
+    public void OverloadLookupSearchesTheClassMethodsForItsToken()
+    {
+        var lookup = new RuntimeLookup([new RuntimeLookupStep(ScriptRuntimeHelper.ClassFromType, [RuntimeLookupArgument.Pointer(0x123400)])], [], 0x06000009u);
+        var runtime = new UnreferencedMethodRuntime(new FakeScriptRuntime(), lookup);
+        var data = new RecordingDataArea();
+        var result = CodeGenerator.Emit(CallUnreferenced(), runtime, new EmitOptions { Data = data });
+        Assert.True(result.IsOk, result.Error);
+        var compiled = result.Value!;
+        Assert.Contains(compiled.Fixups, fixup => fixup.Kind == FixupKind.Call && fixup.Value == (long)Helper(ScriptRuntimeHelper.ClassGetMethods));
+        Assert.Contains(compiled.Fixups, fixup => fixup.Kind == FixupKind.Call && fixup.Value == (long)Helper(ScriptRuntimeHelper.MethodGetToken));
+        var lines = Listing(compiled);
+        Assert.Contains("mov x1, x9", lines);
+        Assert.Contains("cmp w0, w1", lines);
+        Assert.Contains(lines, line => line.StartsWith("b.ne ", StringComparison.Ordinal));
+        Assert.Contains(data.Items, bytes => bytes.Length == 24 && bytes.All(b => b == 0));
+        AssertFixupsFitTheCode(compiled);
+    }
+
+    [Fact]
     public void PreviousResultIsCopiedBeforeAnArgumentOverwritesX0()
     {
         var lookup = new RuntimeLookup(
