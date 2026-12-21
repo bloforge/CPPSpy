@@ -161,14 +161,23 @@ internal sealed class BindingFixture
         return index;
     }
 
-    public int GenericMethod(int typeDef, string name, int returnType, int arity, params (string Name, int Type)[] parameters)
+    public int GenericContainer(int arity)
     {
-        int method = Method(typeDef, name, returnType, false, false, parameters);
         int containerIndex = _containers.Count;
         int start = _genericParams.Count;
-        for (int i = 0; i < arity; i++) _genericParams.Add(new GenericParamDef(method, Str("M" + i), 0, 0, (ushort)i, 0));
-        _containers.Add(new GenericContainerDef(method, arity, 1, start));
-        _methods[method] = _methods[method] with { GenericContainerIndex = containerIndex };
+        for (int i = 0; i < arity; i++) _genericParams.Add(new GenericParamDef(-1, Str("M" + i), 0, 0, (ushort)i, 0));
+        _containers.Add(new GenericContainerDef(-1, arity, 1, start));
+        return containerIndex;
+    }
+
+    public int MethodTypeParameter(int container, int position) =>
+        Add(new Entry(Et.MVar, (ulong)(_containers[container].GenericParameterStart + position), -1, Array.Empty<int>(), 0));
+
+    public int GenericMethod(int typeDef, string name, int returnType, int container, params (string Name, int Type)[] parameters)
+    {
+        int method = Method(typeDef, name, returnType, false, false, parameters);
+        _containers[container] = _containers[container] with { OwnerIndex = method };
+        _methods[method] = _methods[method] with { GenericContainerIndex = container };
         return method;
     }
 

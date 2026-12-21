@@ -67,6 +67,51 @@ public sealed partial class ScriptSymbols
         return result;
     }
 
+    public IReadOnlyList<MethodSymbol> GenericMethodsInferred(TypeRef receiver, string name, IReadOnlyList<CsType> argumentTypes)
+    {
+        var result = new List<MethodSymbol>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var owner in Hierarchy(receiver))
+            foreach (int method in MethodIndicesOf(owner.TypeDef))
+            {
+                if (Program.Methods[method].Name != name || !IsGenericMethodDefinition(Program.Methods[method].Def)) continue;
+                if (InferMethodArguments(method, argumentTypes) is not { } inferred) continue;
+                if (MethodOf(method, owner, inferred) is not { } symbol) continue;
+                if (seen.Add(SignatureKey(symbol))) result.Add(symbol);
+            }
+        return result;
+    }
+
+    private List<TypeRef>? InferMethodArguments(int methodIndex, IReadOnlyList<CsType> argumentTypes)
+    {
+        var definition = Program.Methods[methodIndex].Def;
+        if (definition.ParameterCount != argumentTypes.Count) return null;
+        var inferred = new TypeRef?[Program.Meta.GenericContainers[definition.GenericContainerIndex].TypeArgc];
+        for (int k = 0; k < argumentTypes.Count; k++)
+        {
+            if (TypeAt(Program.Meta.Parameters[definition.ParameterStart + k].TypeIndex) is not { } parameter) return null;
+            if (!Unify(parameter, argumentTypes[k], inferred)) return null;
+        }
+        if (inferred.Any(type => type is null)) return null;
+        return inferred.Select(type => type!).ToList();
+    }
+
+    private bool Unify(TypeRef parameter, CsType argument, TypeRef?[] inferred)
+    {
+        if (parameter.Code == Et.MVar)
+        {
+            int position = GenericPosition(parameter.GenericParam);
+            if (position < 0 || position >= inferred.Length) return false;
+            if (argument.Kind is CsTypeKind.Array or CsTypeKind.Null || ClassRefOf(argument) is not { } reference) return false;
+            if (inferred[position] is { } previous) return KeyOf(previous) == KeyOf(reference);
+            inferred[position] = reference;
+            return true;
+        }
+        if (parameter.Code == Et.SzArray && argument.Kind == CsTypeKind.Array && argument.Element is { } element && parameter.Element is { } elementType)
+            return Unify(elementType, element, inferred);
+        return true;
+    }
+
     public MethodSymbol? MethodOf(int methodIndex, TypeRef declaring, IReadOnlyList<TypeRef> methodArgs)
     {
         if (methodIndex < 0 || methodIndex >= Program.Methods.Length) return null;

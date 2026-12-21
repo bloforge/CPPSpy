@@ -11,7 +11,7 @@ public class BinderGenericTests
     private static BindingFixture FixtureWithMake(bool withInstance)
     {
         var fixture = new BindingFixture();
-        int make = fixture.GenericMethod(fixture.Player, "Make", fixture.ClassOf(fixture.Helper), 1);
+        int make = fixture.GenericMethod(fixture.Player, "Make", fixture.ClassOf(fixture.Helper), fixture.GenericContainer(1));
         if (withInstance) fixture.GenericInstance(make, fixture.Helper);
         return fixture;
     }
@@ -42,6 +42,30 @@ public class BinderGenericTests
     public void Wrong_number_of_type_arguments_is_reported()
     {
         var script = Bind("namespace Game; public class C { public Helper F(Player p) { return p.Make<Helper, Helper>(); } }", FixtureWithMake(true));
+
+        Assert.Contains(script.Diagnostics, d => d.Code == "CS1061");
+    }
+
+    [Fact]
+    public void Type_argument_is_inferred_from_the_call_arguments()
+    {
+        var fixture = new BindingFixture();
+        int container = fixture.GenericContainer(1);
+        int wrap = fixture.GenericMethod(fixture.Player, "Wrap", fixture.ClassOf(fixture.Helper), container, ("value", fixture.MethodTypeParameter(container, 0)));
+        fixture.GenericInstance(wrap, fixture.Helper);
+        var script = Bind("namespace Game; public class C { public Helper F(Player p, Helper h) { return p.Wrap(h); } }", fixture);
+
+        Assert.Empty(script.Diagnostics);
+        Assert.NotNull(ReturnedCall(script).Method.GenericInstance);
+    }
+
+    [Fact]
+    public void Inferred_type_without_a_binary_instance_is_reported()
+    {
+        var fixture = new BindingFixture();
+        int container = fixture.GenericContainer(1);
+        fixture.GenericMethod(fixture.Player, "Wrap", fixture.ClassOf(fixture.Helper), container, ("value", fixture.MethodTypeParameter(container, 0)));
+        var script = Bind("namespace Game; public class C { public Helper F(Player p, Helper h) { return p.Wrap(h); } }", fixture);
 
         Assert.Contains(script.Diagnostics, d => d.Code == "CS1061");
     }

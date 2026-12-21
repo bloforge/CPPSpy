@@ -34,7 +34,7 @@ public sealed partial class Binder
     private BoundExpression? BindNamedCall(NameExpression name, InvocationExpression invocation)
     {
         if (BindArguments(invocation.Arguments) is not { } args) return null;
-        var candidates = name.TypeArguments.Count == 0 ? ImplicitMethods(name.Name) : ImplicitGenericMethods(name.Name, name.TypeArguments);
+        var candidates = ImplicitCandidates(name, args);
         if (candidates.Count == 0)
         {
             Error("CS0103", name.Span, $"the name {name.Name} does not exist in the current context");
@@ -77,14 +77,14 @@ public sealed partial class Binder
             }
             if (target.Type is { } type)
             {
-                candidates = member.TypeArguments.Count == 0 ? MethodCandidates(type, member.Name) : GenericMethodCandidates(type, member.Name, member.TypeArguments);
+                candidates = CallCandidates(type, member.Name, member.TypeArguments, args);
                 typed = true;
             }
             else
             {
                 var value = target.Value!;
                 var receiverType = value.Type.Kind == CsTypeKind.Array && _symbols.ObjectType is { } objectType ? objectType : value.Type;
-                candidates = member.TypeArguments.Count == 0 ? MethodCandidates(receiverType, member.Name) : GenericMethodCandidates(receiverType, member.Name, member.TypeArguments);
+                candidates = CallCandidates(receiverType, member.Name, member.TypeArguments, args);
                 receiver = value;
             }
         }
@@ -131,6 +131,21 @@ public sealed partial class Binder
         if (_symbols.ClassRefOf(type) is { } reference) return _symbols.MethodsNamed(reference, name);
         return Array.Empty<MethodSymbol>();
     }
+
+    private IReadOnlyList<MethodSymbol> ImplicitCandidates(NameExpression name, IReadOnlyList<BoundExpression> args)
+    {
+        if (name.TypeArguments.Count > 0) return ImplicitGenericMethods(name.Name, name.TypeArguments);
+        return ImplicitMethods(name.Name).Concat(InferredCandidates(_class?.ThisRef, name.Name, args)).ToList();
+    }
+
+    private IReadOnlyList<MethodSymbol> CallCandidates(CsType type, string name, IReadOnlyList<TypeSyntax> typeArguments, IReadOnlyList<BoundExpression> args)
+    {
+        if (typeArguments.Count > 0) return GenericMethodCandidates(type, name, typeArguments);
+        return MethodCandidates(type, name).Concat(InferredCandidates(_symbols.ClassRefOf(type), name, args)).ToList();
+    }
+
+    private IReadOnlyList<MethodSymbol> InferredCandidates(TypeRef? receiver, string name, IReadOnlyList<BoundExpression> args) =>
+        receiver is null ? Array.Empty<MethodSymbol>() : _symbols.GenericMethodsInferred(receiver, name, args.Select(arg => arg.Type).ToList());
 
     private IReadOnlyList<MethodSymbol> ImplicitGenericMethods(string name, IReadOnlyList<TypeSyntax> typeArguments) =>
         _class?.ThisRef is { } owner ? GenericCandidates(owner, name, typeArguments) : Array.Empty<MethodSymbol>();
