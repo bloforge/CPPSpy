@@ -4,6 +4,16 @@ namespace CppSpy.Core.Scripting.Binding;
 
 public sealed partial class ScriptSymbols
 {
+    private static readonly HashSet<string> TypeOverloadNames = new(StringComparer.Ordinal)
+    {
+        "GetComponent", "GetComponentInChildren", "GetComponentInParent", "AddComponent", "FindObjectOfType", "CreateInstance", "Load",
+    };
+
+    public bool HasTypeOverload(string name) => TypeOverloadNames.Contains(name);
+
+    public bool IsUnityMethod(MethodSymbol method) =>
+        method.DeclaringType >= 0 && method.DeclaringType < Program.Types.Length && Program.Types[method.DeclaringType].Namespace.StartsWith("UnityEngine", StringComparison.Ordinal);
+
     public TypeRef Substitute(TypeRef type, IReadOnlyList<TypeRef> classArgs, IReadOnlyList<TypeRef> methodArgs)
     {
         switch (type.Code)
