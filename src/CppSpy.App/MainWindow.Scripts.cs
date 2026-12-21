@@ -57,24 +57,27 @@ public partial class MainWindow
 
     private static Task<Result<string>> DecompileScriptAsync(Workspace workspace, Il2CppProgram program, int typeDef)
     {
-        if (workspace.Decompiler is not { } decompiler) return Task.FromResult(Result<string>.Fail("the decompiler is not ready"));
+        if (workspace.Decompiler is null) return Task.FromResult(Result<string>.Fail("the decompiler is not ready"));
+        return Task.Run(() => RecoverScriptText(workspace, program, typeDef));
+    }
+
+    internal static Result<string> RecoverScriptText(Workspace workspace, Il2CppProgram program, int typeDef)
+    {
+        if (workspace.Decompiler is not { } decompiler) return Result<string>.Fail("the decompiler is not ready");
         var renames = workspace.VariableRenamesFor;
-        return Task.Run(() =>
+        var localDecompiler = decompiler.Separate();
+        localDecompiler.Renames = decompiler.Renames;
+        var writer = new CSharpWriter(program, new CSharpOptions
         {
-            var localDecompiler = decompiler.Separate();
-            localDecompiler.Renames = decompiler.Renames;
-            var writer = new CSharpWriter(program, new CSharpOptions
-            {
-                Annotations = false,
-                ShowAccessorMethods = true,
-                CompileSafe = true,
-                BodyWriter = (method, builder, sourceWriter) => localDecompiler.WriteBody(method, builder, sourceWriter),
-                ParameterRenames = renames,
-            });
-            localDecompiler.BeginDocument(TimeSpan.FromSeconds(60), maxBytes: 96 * 1024);
-            try { return Result<string>.Ok(writer.WriteType(typeDef).Text); }
-            finally { localDecompiler.EndDocument(); }
+            Annotations = false,
+            ShowAccessorMethods = true,
+            CompileSafe = true,
+            BodyWriter = (method, builder, sourceWriter) => localDecompiler.WriteBody(method, builder, sourceWriter),
+            ParameterRenames = renames,
         });
+        localDecompiler.BeginDocument(TimeSpan.FromSeconds(60), maxBytes: 96 * 1024);
+        try { return Result<string>.Ok(writer.WriteType(typeDef).Text); }
+        finally { localDecompiler.EndDocument(); }
     }
 
     private void HookCSharpNode(ExplorerNode node)

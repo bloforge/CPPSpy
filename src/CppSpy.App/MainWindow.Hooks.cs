@@ -659,7 +659,7 @@ public partial class MainWindow
         if (previous is not null) _ws.RemoveHook(previous.Id);
         var result = ApplyNewPackEntry(program, keys, entry);
         if (result.IsOk || previous is null) return result;
-        var restored = ApplyNewPackEntry(program, keys, new HookPackEntry(previous.Kind, previous.Key, previous.Name, previous.Input));
+        var restored = ApplyNewPackEntry(program, keys, new HookPackEntry(previous.Kind, previous.Key, previous.Name, previous.Input, Workspace.IsClassScript(previous)));
         if (restored.IsOk && previous.Disabled && _ws.Hooks().FirstOrDefault(hook => hook.Kind == previous.Kind && hook.Key == previous.Key) is { } back) _ws.SetHookEnabled(back.Id, false);
         return Result<bool>.Fail(restored.IsOk ? $"{result.Error}; the earlier hook was put back" : $"{result.Error}; the earlier hook could not be put back: {restored.Error}");
     }
@@ -686,6 +686,12 @@ public partial class MainWindow
                 if (keys.FindLiteral(entry.Key) is not { } literal) return Result<bool>.Fail("string not found in this build");
                 var replaced = _ws.ReplaceLiteral(literal, entry.Input);
                 return replaced.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(replaced.Error!);
+            case HookKind.CSharp when entry.ClassScript:
+                if (keys.FindMethod(entry.Key) is not { } classMethod) return Result<bool>.Fail("method not found in this build");
+                var recovered = RecoverScriptText(_ws, program, program.Methods[classMethod].TypeIndex);
+                if (!recovered.IsOk) return Result<bool>.Fail(recovered.Error!);
+                var classApplied = _ws.ApplyClassScript(entry.Name, entry.Input, recovered.Value!);
+                return classApplied.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(classApplied.Error!);
             case HookKind.CSharp when !entry.Key.Contains('('):
                 var scriptType = _ws.ApplyScript(entry.Name.Length > 0 ? entry.Name : entry.Key, entry.Key, 0, entry.Input);
                 return scriptType.IsOk ? Result<bool>.Ok(true) : Result<bool>.Fail(scriptType.Error!);
