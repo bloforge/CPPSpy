@@ -42,6 +42,7 @@
 - C# scripts read properties of game and Unity classes from the right getter and setter. Before, accessor indexes were taken from the start of the whole method table, so `Transform.position` bound to an unrelated method (read as `bool`), and some properties such as `Animator.speed` crashed the compiler.
 - C# scripts ignore a property setter that takes no arguments, so malformed metadata is reported as an error instead of crashing the compiler.
 - C# scripts resolve nested types of generic instances such as `List<T>.Enumerator`; an instance the game does not contain is reported by name. Before, the name was not found at all.
+- C# scripts find the implementation of an interface call at runtime through `il2cpp_object_get_virtual_method`, and do the same for virtual calls whose slot is not known. Before, interface calls used a fixed slot offset, which is not the same in every class.
 
 ## 1.6.0 - 2026-12-20
 
