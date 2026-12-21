@@ -13,12 +13,6 @@ internal static class ScriptChanges
         return changed;
     }
 
-    public static HashSet<string> Unchanged(string source, string recovered)
-    {
-        var before = Bodies(recovered);
-        return Bodies(source).Where(entry => before.TryGetValue(entry.Key, out string? old) && old == entry.Value).Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
-    }
-
     public static string Key(string typeName, string methodName, int parameterCount) => $"{typeName}.{methodName}/{parameterCount}";
 
     private static Dictionary<string, string> Bodies(string text)
