@@ -57,6 +57,7 @@ public sealed partial class Binder
     private CsType? ResolveNamed(NamedType named)
     {
         int arity = named.TypeArguments.Count;
+        if (named.Qualifier is NamedType { TypeArguments.Count: > 0 } generic) return ResolveNestedOfInstance(generic, named);
         string? qualifier = QualifierText(named.Qualifier);
         int? definition = qualifier is null ? FindType(named.Name, arity) : _symbols.TypeDefinition(QualifiedKey(qualifier, named.Name, arity));
         if (definition is null && qualifier is null && arity == 0 && ScriptTypeName(named.Name) is { } scriptName)
@@ -76,6 +77,29 @@ public sealed partial class Binder
         if (_symbols.GenericInstance(definition.Value, args) is not { } instance)
         {
             Error("CS0246", named.Span, $"{named.Name} with these type arguments is not in the game");
+            return null;
+        }
+        return _symbols.Describe(instance);
+    }
+
+    private CsType? ResolveNestedOfInstance(NamedType outerSyntax, NamedType named)
+    {
+        if (ResolveNamed(outerSyntax) is not { Ref: { } outer }) return null;
+        if (_symbols.NestedType(outer.TypeDef, named.Name) is not { } nested)
+        {
+            Error("CS0246", named.Span, $"the type or namespace name {named.Name} could not be found");
+            return null;
+        }
+        if (!_symbols.IsGenericDefinition(nested)) return TypeResult(nested, named.Span)?.Type;
+        var args = new List<TypeRef>(outer.Args);
+        foreach (var argument in named.TypeArguments)
+        {
+            if (ResolveType(argument) is not { } argType) return null;
+            args.Add(_symbols.RefOf(argType));
+        }
+        if (_symbols.GenericInstance(nested, args) is not { } instance)
+        {
+            Error("CS0246", named.Span, $"{outerSyntax.Name}.{named.Name} with these type arguments is not in the game");
             return null;
         }
         return _symbols.Describe(instance);

@@ -79,6 +79,21 @@ internal sealed class BindingFixture
     public int InstanceOf(int typeDef, params int[] arguments) =>
         Add(new Entry(Et.GenericInst, 0, _types[typeDef].ByvalTypeIndex, arguments, 0));
 
+    public int NestedClass(int outer, string name, bool valueType = false)
+    {
+        int typeDef = Class(string.Empty, name, SystemObject, valueType);
+        int outerContainer = _types[outer].GenericContainerIndex;
+        var definition = _types[typeDef];
+        _types[typeDef] = definition with { DeclaringTypeIndex = outer, GenericContainerIndex = outerContainer < 0 ? -1 : AddNestedContainer(typeDef, outerContainer) };
+        return typeDef;
+    }
+
+    private int AddNestedContainer(int typeDef, int outerContainer)
+    {
+        _containers.Add(new GenericContainerDef(typeDef, _containers[outerContainer].TypeArgc, 0, _containers[outerContainer].GenericParameterStart));
+        return _containers.Count - 1;
+    }
+
     public int TypeParameter(int typeDef, int position)
     {
         int start = _containers[_types[typeDef].GenericContainerIndex].GenericParameterStart;
@@ -276,6 +291,12 @@ internal sealed class BindingFixture
         var types = new TypeInfo[_types.Count];
         for (int t = 0; t < types.Length; t++)
             types[t] = new TypeInfo { Index = t, RawName = _typeNames[t], Namespace = _typeNamespaces[t], ImageIndex = 0, Def = _types[t] };
+        for (int t = 0; t < types.Length; t++)
+        {
+            if (_types[t].DeclaringTypeIndex < 0) continue;
+            types[t].DeclaringIndex = _types[t].DeclaringTypeIndex;
+            types[_types[t].DeclaringTypeIndex].Nested.Add(t);
+        }
         var methods = new MethodInfo[_methods.Count];
         for (int m = 0; m < methods.Length; m++)
             methods[m] = new MethodInfo { Index = m, TypeIndex = _methodTypes[m], Name = _methodNames[m], Def = _methods[m], Address = 0x20000 + (ulong)m * 0x100 };

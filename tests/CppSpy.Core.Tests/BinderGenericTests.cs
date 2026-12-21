@@ -77,4 +77,27 @@ public class BinderGenericTests
 
         Assert.Contains(script.Diagnostics, d => d.Code == "CS1061");
     }
+
+    [Fact]
+    public void Nested_type_of_a_generic_instance_binds_to_its_instance()
+    {
+        var fixture = new BindingFixture();
+        int enumerator = fixture.NestedClass(fixture.ListDefinition, "Enumerator", valueType: true);
+        fixture.InstanceOf(fixture.ListDefinition, fixture.ClassOf(fixture.Helper));
+        fixture.InstanceOf(enumerator, fixture.ClassOf(fixture.Helper));
+        var script = Bind("using System.Collections.Generic; namespace Game; public class C { public void F() { List<Helper>.Enumerator e; } }", fixture);
+
+        Assert.Empty(script.Diagnostics);
+    }
+
+    [Fact]
+    public void Nested_type_of_a_generic_instance_without_a_binary_instance_is_reported()
+    {
+        var fixture = new BindingFixture();
+        fixture.NestedClass(fixture.ListDefinition, "Enumerator", valueType: true);
+        fixture.InstanceOf(fixture.ListDefinition, fixture.ClassOf(fixture.Helper));
+        var script = Bind("using System.Collections.Generic; namespace Game; public class C { public void F() { List<Helper>.Enumerator e; } }", fixture);
+
+        Assert.Contains(script.Diagnostics, d => d.Code == "CS0246");
+    }
 }
