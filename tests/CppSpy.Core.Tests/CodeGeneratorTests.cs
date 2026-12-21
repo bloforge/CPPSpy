@@ -388,12 +388,27 @@ public class CodeGeneratorTests
     }
 
     [Fact]
-    public void FloatRemainderIsRefusedWithoutFmod()
+    public void DoubleRemainderCallsFmodThroughTheRuntime()
     {
         var a = Var(1, "a", CsTypes.Double, VariableKind.Parameter, 0);
         var b = Var(2, "b", CsTypes.Double, VariableKind.Parameter, 1);
-        var method = Method("FRem", CsTypes.Double, [a, b], [], new BoundReturn(new BoundBinary(BinaryOp.Remainder, Read(a), Read(b), CsTypes.Double)));
-        Assert.Equal("operator Remainder is not supported on floating point values", Failure(method));
+        var compiled = Compile(Method("DRem", CsTypes.Double, [a, b], [], new BoundReturn(new BoundBinary(BinaryOp.Remainder, Read(a), Read(b), CsTypes.Double))));
+        Assert.Contains(compiled.Fixups, fixup => fixup.Kind == FixupKind.Call && fixup.Value == (long)Helper(ScriptRuntimeHelper.Fmod));
+        Assert.Contains(Listing(compiled), line => line == "fmov d2, d0");
+        Assert.Contains(Listing(compiled), line => line == "fmov d1, d2");
+        AssertBranchTargetsInside(compiled);
+    }
+
+    [Fact]
+    public void FloatRemainderCallsFmodfThroughTheRuntime()
+    {
+        var a = Var(1, "a", CsTypes.Float, VariableKind.Parameter, 0);
+        var b = Var(2, "b", CsTypes.Float, VariableKind.Parameter, 1);
+        var compiled = Compile(Method("FRem", CsTypes.Float, [a, b], [], new BoundReturn(new BoundBinary(BinaryOp.Remainder, Read(a), Read(b), CsTypes.Float))));
+        Assert.Contains(compiled.Fixups, fixup => fixup.Kind == FixupKind.Call && fixup.Value == (long)Helper(ScriptRuntimeHelper.Fmodf));
+        Assert.Contains(Listing(compiled), line => line == "fmov s2, s0");
+        Assert.Contains(Listing(compiled), line => line == "fmov s1, s2");
+        AssertBranchTargetsInside(compiled);
     }
 
     [Fact]

@@ -265,6 +265,7 @@ internal sealed partial class MethodEmitter
             case BinaryOp.Subtract: _code.Emit($"fsub {s0}, {s1}, {s0}"); break;
             case BinaryOp.Multiply: _code.Emit($"fmul {s0}, {s1}, {s0}"); break;
             case BinaryOp.Divide: _code.Emit($"fdiv {s0}, {s1}, {s0}"); break;
+            case BinaryOp.Remainder: EmitFloatRemainder(single); break;
             case BinaryOp.Equal: EmitFloatCompare(s1, s0, "eq"); break;
             case BinaryOp.NotEqual: EmitFloatCompare(s1, s0, "ne"); break;
             case BinaryOp.Less: EmitFloatCompare(s1, s0, "mi"); break;
@@ -273,6 +274,14 @@ internal sealed partial class MethodEmitter
             case BinaryOp.GreaterOrEqual: EmitFloatCompare(s1, s0, "ge"); break;
             default: throw new EmitException($"operator {op} is not supported on floating point values");
         }
+    }
+
+    private void EmitFloatRemainder(bool single)
+    {
+        _code.Emit($"fmov {Asm.Fp(2, single)}, {Asm.Fp(0, single)}");
+        _code.Emit($"fmov {Asm.Fp(0, single)}, {Asm.Fp(1, single)}");
+        _code.Emit($"fmov {Asm.Fp(1, single)}, {Asm.Fp(2, single)}");
+        CallHelper(single ? ScriptRuntimeHelper.Fmodf : ScriptRuntimeHelper.Fmod);
     }
 
     private void EmitFloatCompare(string left, string right, string condition)
