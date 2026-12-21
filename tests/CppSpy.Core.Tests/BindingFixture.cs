@@ -196,7 +196,7 @@ internal sealed class BindingFixture
     public Il2CppProgram Build()
     {
         int imageName = Str("Assembly-CSharp.dll");
-        var memory = new byte[1 << 16];
+        var memory = new byte[1 << 17];
         int cursor = 0;
         ulong Alloc(int size)
         {
@@ -266,7 +266,7 @@ internal sealed class BindingFixture
             Path = "libil2cpp.so",
             BaseAddr = Base,
             Sections = Array.Empty<Section>(),
-            Segments = [new Segment("LOAD", Base, 0, (ulong)memory.Length, (ulong)memory.Length, "R")],
+            Segments = [new Segment("LOAD", Base, 0, (ulong)memory.Length, (ulong)memory.Length, "RX")],
             Imports = Array.Empty<Symbol>(),
             Exports = Array.Empty<Symbol>(),
             Raw = memory,

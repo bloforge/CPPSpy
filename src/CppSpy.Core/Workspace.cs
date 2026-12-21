@@ -31,6 +31,8 @@ public sealed class Workspace : IDisposable
         project.Changed += () => _edited = true;
     }
 
+    internal static Workspace Attach(BinaryImage image, Project project) => new(image, project);
+
     public BinaryImage Image { get; }
     public Project Project { get; private set; }
 
