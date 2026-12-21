@@ -213,9 +213,10 @@ public partial class MainWindow
 
     private void OpenCSharpHook(HookRecord hook)
     {
-        if (_ws?.Il2Cpp is null) return;
+        if (_ws?.Il2Cpp is not { } program) return;
         if (hook.Key.Contains('(')) NavigateTo(hook.Target);
-        else if (hook.Target < (ulong)_ws.Il2Cpp.Types.Length) EditScript((int)hook.Target);
+        else if (new HookKeys(program).FindType(hook.Key) is { } typeDef) EditScript(typeDef);
+        else OpenNewScript(hook.Key);
     }
 
     private Result<string> ApplyScriptText(Workspace workspace, string name, string key, ulong target, string text)
@@ -226,6 +227,6 @@ public partial class MainWindow
         if (!result.IsOk) return Result<string>.Fail(result.Error!);
         Sidebar.RefreshHooks();
         AfterPatch($"applied {name}");
-        return Result<string>.Ok($"applied {name}");
+        return Result<string>.Ok($"applied {name} ({result.Value!.Detail})");
     }
 }
