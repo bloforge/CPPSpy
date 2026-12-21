@@ -148,7 +148,13 @@ public partial class MainWindow
         }
         string returnType = program.TypeTable.Name(method.Def.ReturnType);
         string call = $"Original({string.Join(", ", arguments)})";
-        string body = mode != "Replace" ? "" : returnType == "void" ? $"{call};" : $"return {call};";
+        string body = (mode, returnType) switch
+        {
+            ("Replace", "void") => $"{call};",
+            ("Replace", _) => $"return {call};",
+            (_, "void") => "",
+            _ => "return default;",
+        };
         string indent = type.Namespace.Length > 0 ? "    " : "";
         var lines = new List<string>();
         if (type.Namespace.Length > 0) lines.AddRange(new[] { $"namespace {type.Namespace}", "{" });
