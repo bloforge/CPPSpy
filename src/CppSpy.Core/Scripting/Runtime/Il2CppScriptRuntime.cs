@@ -210,8 +210,8 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
         if (typeIndex < 0 || typeIndex >= Program.Types.Length) return Result<RuntimeLookup>.Fail("type index out of range");
         var type = Program.Types[typeIndex];
         if (type.ImageIndex < 0 || type.ImageIndex >= Program.Images.Length) return Result<RuntimeLookup>.Fail("type has no image");
-        if (type.DeclaringIndex >= 0) return Result<RuntimeLookup>.Fail("nested type lookup is not supported");
         if (type.Arity > 0) return Result<RuntimeLookup>.Fail("generic type lookup is not supported");
+        if (type.DeclaringIndex >= 0) return PlanNestedClassLookup(typeIndex);
         var steps = new List<RuntimeLookupStep>
         {
             new(ScriptRuntimeHelper.DomainGet, []),
@@ -221,6 +221,19 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
         };
         var texts = new List<string> { Program.Images[type.ImageIndex].ShortName, type.Namespace, type.RawName };
         return ValidateLookup(new RuntimeLookup(steps, texts));
+    }
+
+    private Result<RuntimeLookup> PlanNestedClassLookup(int typeIndex)
+    {
+        for (int outer = Program.Types[typeIndex].DeclaringIndex, depth = 0; outer >= 0 && depth < 16; outer = Program.Types[outer].DeclaringIndex, depth++)
+        {
+            if (Program.Types[outer].Arity > 0) return Result<RuntimeLookup>.Fail("nested type of a generic type lookup is not supported");
+        }
+        int byval = Program.Meta.Types[typeIndex].ByvalTypeIndex;
+        if (byval < 0 || byval >= Program.Reg.TypesCount) return Result<RuntimeLookup>.Fail("nested type has no type index");
+        ulong typePointer = Program.Rd.Ptr(Program.Reg.Types + (ulong)byval * 8);
+        if (typePointer == 0) return Result<RuntimeLookup>.Fail("nested type has no type address");
+        return ValidateLookup(new RuntimeLookup([new(ScriptRuntimeHelper.ClassFromType, [RuntimeLookupArgument.Pointer(typePointer)])], []));
     }
 
     public Result<RuntimeLookup> PlanMethodLookup(int methodIndex)
