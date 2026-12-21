@@ -114,7 +114,37 @@ public sealed partial class Binder
         }
         if (ResolveType(method.ReturnType) is not { } returnType) return;
         if (ResolveParameters(method.Parameters) is not { } parameters) return;
-        DeclareCallable(method.Name, method.Span, method.Modifiers.Contains("static"), returnType, parameters, method.Body, ctor: false);
+        var attributeMode = AttributeMode(method.Attributes, method.Span);
+        DeclareCallable(method.Name, method.Span, method.Modifiers.Contains("static"), returnType, parameters, method.Body, false, attributeMode);
+    }
+
+    private HookMode? AttributeMode(IReadOnlyList<string> attributes, TextSpan span)
+    {
+        HookMode? found = null;
+        foreach (var attribute in attributes)
+        {
+            if (HookModeOf(attribute) is not { } mode) continue;
+            if (found is { } previous && previous != mode)
+            {
+                Error("SC0005", span, "a method can have only one of prefix, postfix and replace");
+                return previous;
+            }
+            found = mode;
+        }
+        return found;
+    }
+
+    private static HookMode? HookModeOf(string attribute)
+    {
+        string name = attribute[(attribute.LastIndexOf('.') + 1)..];
+        if (name.EndsWith("Attribute", StringComparison.Ordinal)) name = name[..^"Attribute".Length];
+        return name switch
+        {
+            "Prefix" => HookMode.Prefix,
+            "Postfix" => HookMode.Postfix,
+            "Replace" => HookMode.Replace,
+            _ => null,
+        };
     }
 
     private void DeclareConstructor(ConstructorDeclaration constructor)
@@ -166,7 +196,7 @@ public sealed partial class Binder
                 ReturnType = symbol.ReturnType,
                 Parameters = parameters,
                 Target = new ExistingMethodTarget(symbol.MethodIndex),
-                Mode = HookMode.Replace,
+                Mode = AttributeMode(accessor.Attributes, accessor.Span) ?? HookMode.Replace,
                 Symbol = symbol,
                 Body = accessor.Body,
             });
@@ -189,7 +219,7 @@ public sealed partial class Binder
         return result;
     }
 
-    private void DeclareCallable(string name, TextSpan span, bool isStatic, CsType returnType, IReadOnlyList<DeclaredParameter> parameters, Block? body, bool ctor)
+    private void DeclareCallable(string name, TextSpan span, bool isStatic, CsType returnType, IReadOnlyList<DeclaredParameter> parameters, Block? body, bool ctor, HookMode? attributeMode = null)
     {
         var owner = _class!;
         var types = parameters.Select(p => p.Type).ToList();
@@ -198,6 +228,11 @@ public sealed partial class Binder
         {
             bool hooked = existing.MethodIndex == _options.HookMethod;
             if (hooked) _hookDeclared = true;
+            if (attributeMode is { } attributed && attributed != HookMode.Replace && _options.HookMethod >= 0 && !hooked)
+            {
+                Error("SC0006", span, $"{name} has a hook attribute but is not the hooked method");
+                return;
+            }
             _declared.Add(new DeclaredMethod
             {
                 Name = name,
@@ -206,7 +241,7 @@ public sealed partial class Binder
                 ReturnType = returnType,
                 Parameters = parameters,
                 Target = new ExistingMethodTarget(existing.MethodIndex),
-                Mode = hooked ? _options.HookMode : HookMode.Replace,
+                Mode = attributeMode ?? (hooked ? _options.HookMode : HookMode.Replace),
                 Symbol = existing,
                 Body = body,
             });
@@ -229,7 +264,7 @@ public sealed partial class Binder
             ReturnType = returnType,
             Parameters = parameters,
             Target = new NewMethodTarget(owner.Definition, owner.FullName, name),
-            Mode = HookMode.Replace,
+            Mode = attributeMode ?? HookMode.Replace,
             Symbol = symbol,
             Body = body,
         });
