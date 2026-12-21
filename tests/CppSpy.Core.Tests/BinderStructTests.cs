@@ -54,4 +54,16 @@ public class BinderStructTests
 
         Assert.Empty(script.Diagnostics);
     }
+
+    [Fact]
+    public void Struct_field_write_on_a_property_result_is_refused()
+    {
+        var fixture = new BindingFixture();
+        int getter = fixture.Method(fixture.Player, "get_position", fixture.ClassOf(fixture.Vector3));
+        int setter = fixture.Method(fixture.Player, "set_position", fixture.Void, false, false, ("value", fixture.ClassOf(fixture.Vector3)));
+        fixture.Property(fixture.Player, "position", getter, setter);
+        var script = Bind("using UnityEngine; namespace Game; public class User { public void F(Player p) { p.position.x = 1f; } }", fixture);
+
+        Assert.Contains(script.Diagnostics, d => d.Code == "CS1612");
+    }
 }

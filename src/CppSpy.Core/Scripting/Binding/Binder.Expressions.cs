@@ -320,6 +320,13 @@ public sealed partial class Binder
         return new BoundAssignment(target.Storage, new BoundNullCoalesce(read, converted, target.Type));
     }
 
+    private static bool IsStorage(BoundExpression expression) => expression switch
+    {
+        BoundFieldAccess { Receiver: { Type.Kind: CsTypeKind.Struct } receiver } => IsStorage(receiver),
+        BoundFieldAccess or BoundVariableAccess or BoundArrayElement or BoundThis => true,
+        _ => false,
+    };
+
     private static bool IsSmallIntegral(CsType type) =>
         type.Kind is CsTypeKind.Byte or CsTypeKind.SByte or CsTypeKind.Short or CsTypeKind.UShort or CsTypeKind.Char;
 
@@ -334,6 +341,9 @@ public sealed partial class Binder
     {
         switch (read)
         {
+            case BoundFieldAccess field when !IsStorage(field):
+                Error("CS1612", span, $"cannot modify {field.Field.Name} because it is not a variable");
+                return null;
             case BoundVariableAccess or BoundFieldAccess or BoundArrayElement:
                 return new LValue(read.Type, read, null, null, null, Array.Empty<BoundExpression>());
             case BoundCall { Method.Name: var name } call when name.StartsWith("get_", StringComparison.Ordinal):
