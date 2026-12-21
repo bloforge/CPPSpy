@@ -53,6 +53,7 @@
 - Decompiled C# uses `MathF` for single-precision square root, absolute value, floor, ceiling, truncate and round. Before, it printed `Math`, which works on doubles.
 - C# scripts bind `GetComponent<T>()`, `GetComponentInChildren<T>()`, `GetComponentInParent<T>()`, `AddComponent<T>()`, `FindObjectOfType<T>()`, `CreateInstance<T>()` and `Resources.Load<T>()` to Unity's `Type` overload with `typeof(T)` and a cast when the game has no instance of the generic method. Calls that return arrays, such as `GetComponents<T>()` and `FindObjectsByType<T>()`, are still refused. Before, all of these failed when the game had no instance for `T`.
 - C# scripts find overloaded methods the game never referenced at runtime by walking `il2cpp_class_get_methods` until `il2cpp_method_get_token` matches. Before, a method that shared its name and argument count with another was refused.
+- C# scripts find nested types the game never referenced at runtime through `il2cpp_class_from_type`. Before, they were refused.
 
 ## 1.6.0 - 2026-12-20
 
