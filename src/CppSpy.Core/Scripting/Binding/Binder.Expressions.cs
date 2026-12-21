@@ -277,13 +277,14 @@ public sealed partial class Binder
 
     private BoundExpression? BindAssignment(AssignmentExpression assignment)
     {
-        if (BindValue(assignment.Target) is not { } read) return null;
-        if (ToLValue(read, assignment.Target.Span) is not { } target) return null;
         if (assignment.Operator == "=")
         {
-            if (BindValue(assignment.Value, target.Type) is not { } assigned) return null;
-            return ConvertTo(assigned, target.Type, assignment.Value.Span) is { } converted ? Store(target, converted) : null;
+            if (BindAssignedTarget(assignment.Target) is not { } written) return null;
+            if (BindValue(assignment.Value, written.Type) is not { } assigned) return null;
+            return ConvertTo(assigned, written.Type, assignment.Value.Span) is { } converted ? Store(written, converted) : null;
         }
+        if (BindValue(assignment.Target) is not { } read) return null;
+        if (ToLValue(read, assignment.Target.Span) is not { } target) return null;
         if (assignment.Operator == "??=") return BindNullCoalesceAssignment(assignment, read, target);
         if (CompoundOperator(assignment.Operator) is not { } op)
         {
@@ -305,6 +306,12 @@ public sealed partial class Binder
         if (combined is null) return null;
         var narrowed = Numeric(target.Type) is not null ? NumericConvert(combined, target.Type, assignment.Span) : ConvertTo(combined, target.Type, assignment.Span);
         return narrowed is { } result ? Store(target, result) : null;
+    }
+
+    private LValue? BindAssignedTarget(Expression target)
+    {
+        if (BindValue(target) is not { } read) return null;
+        return ToLValue(read, target.Span);
     }
 
     private BoundExpression? BindNullCoalesceAssignment(AssignmentExpression assignment, BoundExpression read, LValue target)
