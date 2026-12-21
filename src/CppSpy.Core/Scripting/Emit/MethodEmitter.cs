@@ -33,7 +33,7 @@ internal sealed partial class MethodEmitter
     {
         var types = new List<Scalar>();
         if (!_method.IsStatic) types.Add(Pointer);
-        types.AddRange(_method.Parameters.Select(parameter => Scalar.Of(parameter.Type)));
+        types.AddRange(_method.Parameters.Select(parameter => parameter.ByRef ? Pointer : Scalar.Of(parameter.Type)));
         types.Add(Pointer);
         var locations = ArgumentLayout.Assign(types);
 

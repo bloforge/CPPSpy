@@ -15,6 +15,9 @@ internal sealed partial class MethodEmitter
     {
         switch (target)
         {
+            case BoundVariableAccess { Variable.ByRef: true } access:
+                LoadSlot(_frame.Variable(access.Variable.Id), Pointer, 0);
+                return Stash(Pointer);
             case BoundVariableAccess access:
                 _code.Emit($"add x0, sp, #{_frame.Offset(_frame.Variable(access.Variable.Id))}");
                 return Stash(Pointer);

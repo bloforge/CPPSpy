@@ -113,6 +113,8 @@ internal sealed partial class MethodEmitter
     {
         switch (target)
         {
+            case BoundVariableAccess { Variable.ByRef: true } access:
+                return new Place(PlaceKind.Static, _frame.Variable(access.Variable.Id), 0, 0, Scalar.Of(access.Variable.Type), false);
             case BoundVariableAccess access:
                 return new Place(PlaceKind.Variable, _frame.Variable(access.Variable.Id), 0, 0, Scalar.Of(access.Variable.Type), false);
             case BoundFieldAccess { Field.IsStatic: true } staticField:

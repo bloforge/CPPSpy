@@ -19,6 +19,9 @@ internal sealed partial class MethodEmitter
             case BoundThis:
                 LoadSlot(_frame.Variable(ThisKey), Pointer, 0);
                 break;
+            case BoundVariableAccess { Variable.ByRef: true } access:
+                EmitPlaceLoad(access);
+                break;
             case BoundVariableAccess access:
                 LoadSlot(_frame.Variable(access.Variable.Id), Scalar.Of(access.Variable.Type), 0);
                 break;
@@ -73,8 +76,9 @@ internal sealed partial class MethodEmitter
             case BoundTypeTest test:
                 EmitTypeTest(test);
                 break;
-            case BoundTypeOf:
-                throw new EmitException("typeof is not supported in compiled code yet");
+            case BoundTypeOf typeOf:
+                EmitTypeOf(typeOf);
+                break;
             case BoundStringConcat concat:
                 EmitStringConcat(concat);
                 break;

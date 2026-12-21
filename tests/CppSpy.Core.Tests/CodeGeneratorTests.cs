@@ -434,6 +434,37 @@ public class CodeGeneratorTests
     }
 
     [Fact]
+    public void ByRefParameterReadsThroughItsPointer()
+    {
+        var a = Var(1, "a", CsTypes.Int, VariableKind.Parameter, 0) with { ByRef = true };
+        var method = Method("Read", CsTypes.Int, [a], [], new BoundReturn(Read(a)));
+        var compiled = Compile(method);
+        Assert.Contains(Listing(compiled), line => line.StartsWith("ldr w0, [x9"));
+        AssertBranchTargetsInside(compiled);
+    }
+
+    [Fact]
+    public void ScriptMethodCallUsesTheScriptCallFixup()
+    {
+        var helper = new MethodSymbol(-1, -1, "Helper", true, false, false, CsTypes.Int, [CsTypes.Int], [false], null) { ScriptMethod = 2 };
+        var a = Var(1, "a", CsTypes.Int, VariableKind.Parameter, 0);
+        var method = Method("Caller", CsTypes.Int, [a], [], new BoundReturn(new BoundCall(null, helper, [Read(a)], CallKind.Static)));
+        var compiled = Compile(method);
+        Assert.Contains(compiled.Fixups, fixup => fixup.Kind == FixupKind.CallScript && fixup.Value == 2);
+        Assert.DoesNotContain(compiled.Fixups, fixup => fixup.Kind == FixupKind.Call);
+    }
+
+    [Fact]
+    public void TypeOfLoadsTheClassThenItsSystemTypeObject()
+    {
+        var method = Method("Kind", ObjectType, [], [], new BoundReturn(new BoundTypeOf(CsTypes.Int, ObjectType)));
+        var compiled = Compile(method);
+        var calls = compiled.Fixups.Where(fixup => fixup.Kind == FixupKind.Call).Select(fixup => fixup.Value).ToList();
+        Assert.Equal([(long)Helper(ScriptRuntimeHelper.ClassGetType), (long)Helper(ScriptRuntimeHelper.TypeGetObject)], calls);
+        Assert.Contains(compiled.Fixups, fixup => fixup.Kind == FixupKind.LoadPageOffset);
+    }
+
+    [Fact]
     public void FieldsOfNewScriptClassesAreRefused()
     {
         var field = new FieldSymbol(-1, -1, "hp", CsTypes.Int, false, 0);

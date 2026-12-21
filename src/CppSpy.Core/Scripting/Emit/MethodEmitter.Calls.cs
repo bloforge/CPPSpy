@@ -42,7 +42,7 @@ internal sealed partial class MethodEmitter
 
     private void EmitCallSequence(MethodSymbol method, CallKind kind, List<Value> values, bool original)
     {
-        bool scriptMethod = method.GenericInstance is null && method.MethodIndex < 0;
+        bool scriptMethod = method.GenericInstance is null && method.MethodIndex < 0 && method.ScriptMethod < 0;
         if (scriptMethod) throw new EmitException($"calls to methods of this script are not supported yet ({method.Name})");
 
         var scalars = values.Select(value => value.Type).ToList();
@@ -79,6 +79,12 @@ internal sealed partial class MethodEmitter
         }
 
         if (!original && !method.IsStatic && values.Count > 0) NullCheck(0);
+        if (method.ScriptMethod >= 0)
+        {
+            PassHidden(hidden, "xzr");
+            _code.Call(FixupKind.CallScript, (ulong)method.ScriptMethod);
+            return;
+        }
         ulong slot;
         if (method.GenericInstance is { } generic)
         {
@@ -119,6 +125,13 @@ internal sealed partial class MethodEmitter
         string reg = Asm.Reg(register, true);
         _code.PageAddress(reg, slot);
         _code.PageLoad(reg, reg, slot);
+    }
+
+    private void EmitTypeOf(BoundTypeOf typeOf)
+    {
+        LoadTypeInfo(RuntimeTypeOf(typeOf.Operand), 0);
+        CallHelper(ScriptRuntimeHelper.ClassGetType);
+        CallHelper(ScriptRuntimeHelper.TypeGetObject);
     }
 
     private static TypeRef RuntimeTypeOf(CsType type) => type.Ref ?? type.Kind switch
