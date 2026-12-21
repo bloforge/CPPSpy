@@ -68,12 +68,22 @@ public sealed partial class Binder
             case TryStatement tryStatement:
                 output.Add(BindTry(tryStatement));
                 break;
+            case LockStatement lockStatement:
+                BindLock(lockStatement, output);
+                break;
             case EmptyStatement:
                 break;
             default:
                 Unsupported(statement.Span, "this statement is not supported in scripts yet");
                 break;
         }
+    }
+
+    private void BindLock(LockStatement statement, List<BoundStatement> output)
+    {
+        Warning("SC0008", statement.Span, "lock runs its body without a monitor in scripts yet");
+        if (BindValue(statement.Target) is { } target) output.Add(new BoundExpressionStatement(target));
+        output.Add(BindEmbedded(statement.Body));
     }
 
     private BoundStatement BindLoop(Func<int, BoundStatement> build)

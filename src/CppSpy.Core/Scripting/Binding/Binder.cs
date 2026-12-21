@@ -88,6 +88,9 @@ public sealed partial class Binder
     private void Error(string code, TextSpan span, string message) =>
         _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, code, message, span));
 
+    private void Warning(string code, TextSpan span, string message) =>
+        _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Warning, code, message, span));
+
     private void Unsupported(TextSpan span, string message) => Error("SC0001", span, message);
 
     private int NextId() => _nextId++;

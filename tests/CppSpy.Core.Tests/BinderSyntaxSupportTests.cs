@@ -82,4 +82,14 @@ public class BinderSyntaxSupportTests
         Assert.Equal("SC0007", diagnostic.Code);
         Assert.Equal("CPPSpy could not reconstruct the call", diagnostic.Message);
     }
+
+    [Fact]
+    public void Lock_binds_its_body_with_a_warning()
+    {
+        var script = Bind("public class C { public int f; public void F() { lock (this) { f = 1; } } }");
+
+        Assert.DoesNotContain(script.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Contains(script.Diagnostics, d => d.Code == "SC0008" && d.Severity == DiagnosticSeverity.Warning);
+        Assert.Equal(2, Statements(script, "F").Length);
+    }
 }
