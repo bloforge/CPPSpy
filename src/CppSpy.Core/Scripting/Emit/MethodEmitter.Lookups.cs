@@ -57,6 +57,7 @@ internal sealed partial class MethodEmitter
         int end = _code.NewLabel();
         _code.PageAddress("x9", cell);
         _code.PageOffset("x9", cell);
+        _code.Emit("str xzr, [x9, #0]");
         _code.Emit("str x0, [x9, #8]");
         _code.Bind(loop);
         _code.PageAddress("x9", cell);
