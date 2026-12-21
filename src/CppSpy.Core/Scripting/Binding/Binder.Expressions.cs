@@ -468,28 +468,33 @@ public sealed partial class Binder
                     return null;
                 }
                 if (BindValue(hole.Value) is not { } value) return null;
-                if (ToStringPart(value, stringType) is not { } part2) return null;
+                if (ToStringPart(value, stringType, hole.Span) is not { } part2) return null;
                 parts.Add(part2);
             }
-            else if (BindValue(part) is { } text && ToStringPart(text, stringType) is { } converted) parts.Add(converted);
+            else if (BindValue(part) is { } text && ToStringPart(text, stringType, part.Span) is { } converted) parts.Add(converted);
             else return null;
         }
         return ConcatNode(parts, stringType, interpolated.Span);
     }
 
-    private BoundExpression? ToStringPart(BoundExpression value, CsType stringType)
+    private BoundExpression? ToStringPart(BoundExpression value, CsType stringType, TextSpan span)
     {
         if (value.Type.Kind == CsTypeKind.String) return value;
         if (value.Type.Kind == CsTypeKind.Null) return new BoundLiteral(stringType, null);
         var candidates = MethodCandidates(value.Type, "ToString").Where(m => !m.IsStatic && m.ParameterTypes.Count == 0).ToList();
-        if (candidates.Count == 0) return null;
+        if (candidates.Count == 0)
+        {
+            Error("CS1061", span, $"{value.Type.Name} does not contain a definition for ToString");
+            return null;
+        }
         return new BoundConversion(value, ConversionKind.ToString, stringType) { ToStringMethod = candidates[0] };
     }
 
     private BoundExpression? ConcatNode(List<BoundExpression> parts, CsType stringType, TextSpan span)
     {
-        if (_symbols.ClassRefOf(stringType) is not { } reference) return null;
-        var concat = _symbols.MethodsNamed(reference, "Concat").FirstOrDefault(m => m.IsStatic && m.ParameterTypes.Count == 2 && m.ParameterTypes.All(p => p.Kind == CsTypeKind.String));
+        var concat = _symbols.ClassRefOf(stringType) is { } reference
+            ? _symbols.MethodsNamed(reference, "Concat").FirstOrDefault(m => m.IsStatic && m.ParameterTypes.Count == 2 && m.ParameterTypes.All(p => p.Kind == CsTypeKind.String))
+            : null;
         if (concat is null)
         {
             Error("CS0117", span, "String.Concat is not in the game");

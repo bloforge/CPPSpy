@@ -92,18 +92,18 @@ public sealed partial class Binder
     {
         if (_symbols.StringType is not { } stringType) return null;
         var parts = new List<BoundExpression>();
-        if (!AddStringParts(parts, left, stringType) || !AddStringParts(parts, right, stringType)) return null;
+        if (!AddStringParts(parts, left, stringType, span) || !AddStringParts(parts, right, stringType, span)) return null;
         return ConcatNode(parts, stringType, span);
     }
 
-    private bool AddStringParts(List<BoundExpression> parts, BoundExpression value, CsType stringType)
+    private bool AddStringParts(List<BoundExpression> parts, BoundExpression value, CsType stringType, TextSpan span)
     {
         if (value is BoundStringConcat concat)
         {
             parts.AddRange(concat.Parts);
             return true;
         }
-        if (ToStringPart(value, stringType) is not { } part) return false;
+        if (ToStringPart(value, stringType, span) is not { } part) return false;
         parts.Add(part);
         return true;
     }
