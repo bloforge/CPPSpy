@@ -39,6 +39,7 @@
 - Script editor diagnostics label warnings.
 - Attribute string arguments escape every control character and line separator, so decompiled attributes stay valid C#.
 - Runtime lookups for scripts: interface dispatch, static data of any class and methods of generic class instances the game never referenced. The compiler does not emit them yet.
+- C# scripts read properties of game and Unity classes from the right getter and setter. Before, accessor indexes were taken from the start of the whole method table, so `Transform.position` bound to an unrelated method (read as `bool`), and some properties such as `Animator.speed` crashed the compiler.
 
 ## 1.6.0 - 2026-12-20
 
