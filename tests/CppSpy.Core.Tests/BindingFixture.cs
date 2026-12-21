@@ -24,6 +24,7 @@ internal sealed class BindingFixture
     private readonly List<GenericParamDef> _genericParams = new();
     private readonly Dictionary<string, int> _strings = new(StringComparer.Ordinal);
     private readonly MemoryStream _stringBytes = new();
+    private readonly List<(int Method, int[] TypeDefs)> _instances = new();
 
     private sealed record Entry(byte Code, ulong Data, int Definition, int[] Args, uint Attrs);
 
@@ -160,6 +161,19 @@ internal sealed class BindingFixture
         return index;
     }
 
+    public int GenericMethod(int typeDef, string name, int returnType, int arity, params (string Name, int Type)[] parameters)
+    {
+        int method = Method(typeDef, name, returnType, false, false, parameters);
+        int containerIndex = _containers.Count;
+        int start = _genericParams.Count;
+        for (int i = 0; i < arity; i++) _genericParams.Add(new GenericParamDef(method, Str("M" + i), 0, 0, (ushort)i, 0));
+        _containers.Add(new GenericContainerDef(method, arity, 1, start));
+        _methods[method] = _methods[method] with { GenericContainerIndex = containerIndex };
+        return method;
+    }
+
+    public void GenericInstance(int method, params int[] typeDefs) => _instances.Add((method, typeDefs));
+
     public int Property(int typeDef, string name, int getter, int setter)
     {
         if (_typePropertyStart[typeDef] < 0) _typePropertyStart[typeDef] = _properties.Count;
@@ -256,7 +270,7 @@ internal sealed class BindingFixture
         var methods = new MethodInfo[_methods.Count];
         for (int m = 0; m < methods.Length; m++)
             methods[m] = new MethodInfo { Index = m, TypeIndex = _methodTypes[m], Name = _methodNames[m], Def = _methods[m], Address = 0x20000 + (ulong)m * 0x100 };
-        return new Il2CppProgram
+        var program = new Il2CppProgram
         {
             Image = image,
             Meta = metadata,
@@ -267,6 +281,20 @@ internal sealed class BindingFixture
             Types = types,
             Methods = methods,
         };
+        SetGenericMethods(program);
+        return program;
+    }
+
+    private void SetGenericMethods(Il2CppProgram program)
+    {
+        var instances = _instances.Select((instance, i) => new GenericMethodInfo
+        {
+            SpecIndex = i,
+            MethodDefIndex = instance.Method,
+            ClassArgs = Array.Empty<TypeRef>(),
+            MethodArgs = instance.TypeDefs.Select(typeDef => new TypeRef { Code = Et.Class, TypeDef = typeDef }).ToArray(),
+        }).ToArray();
+        typeof(Il2CppProgram).GetProperty(nameof(Il2CppProgram.GenericMethods))!.GetSetMethod(true)!.Invoke(program, [instances]);
     }
 
     public ScriptSymbols Symbols() => new(Build());

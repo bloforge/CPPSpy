@@ -1,4 +1,5 @@
 using CppSpy.Core.Scripting.Syntax;
+using TypeRef = CppSpy.Core.Il2Cpp.TypeRef;
 
 namespace CppSpy.Core.Scripting.Binding;
 
@@ -33,7 +34,7 @@ public sealed partial class Binder
     private BoundExpression? BindNamedCall(NameExpression name, InvocationExpression invocation)
     {
         if (BindArguments(invocation.Arguments) is not { } args) return null;
-        var candidates = ImplicitMethods(name.Name);
+        var candidates = name.TypeArguments.Count == 0 ? ImplicitMethods(name.Name) : ImplicitGenericMethods(name.Name, name.TypeArguments);
         if (candidates.Count == 0)
         {
             Error("CS0103", name.Span, $"the name {name.Name} does not exist in the current context");
@@ -76,13 +77,14 @@ public sealed partial class Binder
             }
             if (target.Type is { } type)
             {
-                candidates = MethodCandidates(type, member.Name);
+                candidates = member.TypeArguments.Count == 0 ? MethodCandidates(type, member.Name) : GenericMethodCandidates(type, member.Name, member.TypeArguments);
                 typed = true;
             }
             else
             {
                 var value = target.Value!;
-                candidates = MethodCandidates(value.Type.Kind == CsTypeKind.Array && _symbols.ObjectType is { } objectType ? objectType : value.Type, member.Name);
+                var receiverType = value.Type.Kind == CsTypeKind.Array && _symbols.ObjectType is { } objectType ? objectType : value.Type;
+                candidates = member.TypeArguments.Count == 0 ? MethodCandidates(receiverType, member.Name) : GenericMethodCandidates(receiverType, member.Name, member.TypeArguments);
                 receiver = value;
             }
         }
@@ -128,6 +130,28 @@ public sealed partial class Binder
         if (ScriptClassOf(type) is { } script) return DeclaredMethods(script, name);
         if (_symbols.ClassRefOf(type) is { } reference) return _symbols.MethodsNamed(reference, name);
         return Array.Empty<MethodSymbol>();
+    }
+
+    private IReadOnlyList<MethodSymbol> ImplicitGenericMethods(string name, IReadOnlyList<TypeSyntax> typeArguments) =>
+        _class?.ThisRef is { } owner ? GenericCandidates(owner, name, typeArguments) : Array.Empty<MethodSymbol>();
+
+    private IReadOnlyList<MethodSymbol> GenericMethodCandidates(CsType type, string name, IReadOnlyList<TypeSyntax> typeArguments) =>
+        _symbols.ClassRefOf(type) is { } reference ? GenericCandidates(reference, name, typeArguments) : Array.Empty<MethodSymbol>();
+
+    private IReadOnlyList<MethodSymbol> GenericCandidates(TypeRef receiver, string name, IReadOnlyList<TypeSyntax> typeArguments)
+    {
+        var arguments = new List<TypeRef>();
+        foreach (var argument in typeArguments)
+        {
+            if (ResolveType(argument) is not { } type) return Array.Empty<MethodSymbol>();
+            if (_symbols.ClassRefOf(type) is not { } reference)
+            {
+                Unsupported(argument.Span, "this type argument is not supported in scripts yet");
+                return Array.Empty<MethodSymbol>();
+            }
+            arguments.Add(reference);
+        }
+        return _symbols.MethodsNamed(receiver, name, arguments);
     }
 
     private List<MethodSymbol> DeclaredMethods(ClassScope owner, string name) =>

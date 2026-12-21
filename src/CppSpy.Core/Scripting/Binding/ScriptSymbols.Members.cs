@@ -53,6 +53,20 @@ public sealed partial class ScriptSymbols
 
     public bool IsValueType(int typeDef) => typeDef >= 0 && typeDef < Program.Types.Length && Program.Types[typeDef].IsValueType;
 
+    public IReadOnlyList<MethodSymbol> MethodsNamed(TypeRef receiver, string name, IReadOnlyList<TypeRef> methodArgs)
+    {
+        var result = new List<MethodSymbol>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var owner in Hierarchy(receiver))
+            foreach (int method in MethodIndicesOf(owner.TypeDef))
+            {
+                if (Program.Methods[method].Name != name || !IsGenericMethodDefinition(Program.Methods[method].Def)) continue;
+                if (MethodOf(method, owner, methodArgs) is not { } symbol) continue;
+                if (seen.Add(SignatureKey(symbol))) result.Add(symbol);
+            }
+        return result;
+    }
+
     public MethodSymbol? MethodOf(int methodIndex, TypeRef declaring, IReadOnlyList<TypeRef> methodArgs)
     {
         if (methodIndex < 0 || methodIndex >= Program.Methods.Length) return null;
