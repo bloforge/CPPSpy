@@ -55,6 +55,7 @@
 - C# scripts find overloaded methods the game never referenced at runtime by walking `il2cpp_class_get_methods` until `il2cpp_method_get_token` matches. Before, a method that shared its name and argument count with another was refused.
 - C# scripts find nested types the game never referenced at runtime through `il2cpp_class_from_type`. Before, they were refused.
 - Recovered C# for scripts prints `System.Math` and `System.MathF`, and float `Max` and `Min` use `MathF`. Before, `MathF` (added in this version) and `Math` failed to bind when the file had no `using System;`.
+- Recovered C# qualifies names that clash with a `System` type, such as `Random` and `Object`, when the file has `using System;`. Before, `Random.Range` bound to `System.Random`.
 
 ## 1.6.0 - 2026-12-20
 
