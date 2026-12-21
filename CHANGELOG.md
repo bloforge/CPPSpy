@@ -5,7 +5,7 @@
 - The decompiler reads where the vtable starts inside a class from each build's `il2cpp_object_get_virtual_method` code. Before, it always used 0x138, so in builds such as Monkey Rot (0x130) virtual calls were matched to the wrong slot.
 - New C# scripting core: a parser for the C# subset used by scripts, with syntax errors reported by line and column.
 - C# scripts are checked against the game's IL2CPP classes, methods, fields and properties, with overload resolution, conversions and clear errors for unsupported code.
-- C# method bodies compile to ARM64 that follows IL2CPP's calling convention: calls (static, instance, virtual and interface), fields, arrays, loops, casts, boxing and string literals. `try`/`catch`, struct values and string concatenation are refused with a message for now.
+- C# method bodies compile to ARM64 that follows IL2CPP's calling convention: calls (static, instance, virtual and interface), fields, arrays, loops, casts, boxing and string literals. `try`/`catch` is refused with a message.
 - Script addresses (methods, types, string literals, field offsets, static fields and runtime helpers) are read from each build's metadata and exports, never from fixed addresses.
 - New `CSharp` hook kind: compiled C# replaces a method, or runs before or after it with `Original(...)` calling the original. The C# source is saved in hook files and compiled again when they are loaded, so C# hooks carry over to game updates. There is no menu for it yet.
 - The metadata writer can append new classes, fields, methods and parameters to global-metadata.dat for versions 27 to 39 and 104 to 108. Registering new classes in libil2cpp.so is not done yet.
