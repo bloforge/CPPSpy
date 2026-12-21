@@ -249,5 +249,11 @@ internal sealed class ScriptRuntimeFixture
         Export("il2cpp_object_new", HelperCode, 4);
         Export("il2cpp_object_get_virtual_method", VirtualCode, 4);
         Export("il2cpp_value_box", Slots, 8);
+        Export("il2cpp_domain_get", HelperCode, 4);
+        Export("il2cpp_domain_assembly_open", HelperCode, 4);
+        Export("il2cpp_assembly_get_image", HelperCode, 4);
+        Export("il2cpp_class_from_name", HelperCode, 4);
+        Export("il2cpp_class_get_method_from_name", HelperCode, 4);
+        Export("il2cpp_resolve_icall", HelperCode, 4);
     }
 }

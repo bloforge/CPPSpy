@@ -13,4 +13,10 @@ public enum ScriptRuntimeHelper
     ExceptionFromNameMessage,
     ClassIsAssignableFrom,
     ObjectGetClass,
+    DomainGet,
+    DomainAssemblyOpen,
+    AssemblyGetImage,
+    ClassFromName,
+    ClassGetMethodFromName,
+    ResolveIcall,
 }

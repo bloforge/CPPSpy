@@ -239,4 +239,25 @@ public class Il2CppScriptRuntimeTests
         var runtime = Fixture().Runtime();
         Assert.Equal("method is not an interface method", runtime.InterfaceEntryOffset(ScriptRuntimeFixture.ClassImplementer, ScriptRuntimeFixture.MethodRun).Error);
     }
+
+    [Theory]
+    [InlineData(ScriptRuntimeHelper.DomainGet)]
+    [InlineData(ScriptRuntimeHelper.DomainAssemblyOpen)]
+    [InlineData(ScriptRuntimeHelper.AssemblyGetImage)]
+    [InlineData(ScriptRuntimeHelper.ClassFromName)]
+    [InlineData(ScriptRuntimeHelper.ClassGetMethodFromName)]
+    [InlineData(ScriptRuntimeHelper.ResolveIcall)]
+    public void LookupHelpersResolveToTheirExports(ScriptRuntimeHelper helper)
+    {
+        var runtime = Fixture().Runtime();
+        Assert.Equal(ScriptRuntimeFixture.HelperCode, runtime.RuntimeHelper(helper).Value);
+    }
+
+    [Fact]
+    public void LookupHelperFailsWhenTheExportIsMissing()
+    {
+        var fixture = Fixture();
+        fixture.RemoveExport("il2cpp_class_from_name");
+        Assert.Equal("runtime export il2cpp_class_from_name not found", fixture.Runtime().RuntimeHelper(ScriptRuntimeHelper.ClassFromName).Error);
+    }
 }
