@@ -22,6 +22,7 @@
 - C# scripts accept `ref` and `out` parameters and arguments, explicit and inferred generic method calls, `??=`, and properties in new script classes.
 - Compiled C# scripts support string concatenation, `ToString`, `ref` and `out`, struct values such as Vector3 (passed and returned by the ARM64 calling convention), `typeof`, and calls between methods of one script. Integer division by zero throws `DivideByZeroException`. `try`/`catch`/`finally` and float `%` are refused with a message saying why.
 - New C# classes are registered in global-metadata.dat, in the type tables of libil2cpp.so (through new relocation entries) and in ScriptingAssemblies.json. Their methods are not registered yet.
+- Hook templates use the `[Prefix]`, `[Postfix]` and `[Replace]` attributes. A prefix or postfix on a method that returns a value returns `default`.
 
 ## 1.6.0 - 2026-12-20
 
