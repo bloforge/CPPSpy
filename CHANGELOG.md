@@ -50,6 +50,7 @@
 - C# scripts refuse a method group used as a value with a clear message instead of "the name does not exist".
 - C# scripts call a game type's `op_` methods for operators such as `==`, `+` and `*` on `Vector3` and `UnityEngine.Object`. Before, those operators were refused or compared references.
 - C# scripts use `op_Implicit` and `op_Explicit` conversions, so a `UnityEngine.Object` can be used as a `bool`. Before, that was a conversion error.
+- Decompiled C# uses `MathF` for single-precision square root, absolute value, floor, ceiling, truncate and round. Before, it printed `Math`, which works on doubles.
 
 ## 1.6.0 - 2026-12-20
 
