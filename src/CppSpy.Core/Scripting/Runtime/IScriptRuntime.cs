@@ -41,4 +41,6 @@ public interface IScriptRuntime
     Result<RuntimeLookup> PlanIcallLookup(string name) => Result<RuntimeLookup>.Fail("runtime lookup is not available");
 
     Result<int> FieldOffset(TypeRef instance, int fieldIndex) => Result<int>.Fail("generic instance layout is not available");
+
+    Result<RuntimeLookup> PlanStaticDataLookup(int typeIndex) => Result<RuntimeLookup>.Fail("runtime lookup is not available");
 }

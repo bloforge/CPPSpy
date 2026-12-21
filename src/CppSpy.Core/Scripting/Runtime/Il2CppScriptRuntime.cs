@@ -9,6 +9,7 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
     private const uint NoSlot = 0xFFFF;
     private const int VtableEntrySize = 16;
     private const ushort LiteralFieldAttribute = 0x0040;
+    private const ushort StaticFieldAttribute = 0x0010;
     private const string VtableUnknown = "vtable offset is not detected for this build";
     private const string StaticFieldDataExport = "il2cpp_class_get_static_field_data";
 
@@ -33,6 +34,7 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
         [ScriptRuntimeHelper.ResolveIcall] = "il2cpp_resolve_icall",
         [ScriptRuntimeHelper.ClassGetType] = "il2cpp_class_get_type",
         [ScriptRuntimeHelper.TypeGetObject] = "il2cpp_type_get_object",
+        [ScriptRuntimeHelper.ClassGetStaticFieldData] = "il2cpp_class_get_static_field_data",
     };
 
     private readonly BinaryImage _image;
@@ -237,6 +239,27 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
             if (!helper.IsOk) return Result<RuntimeLookup>.Fail(helper.Error!);
         }
         return Result<RuntimeLookup>.Ok(lookup);
+    }
+
+    public Result<RuntimeLookup> PlanStaticDataLookup(int typeIndex)
+    {
+        if (typeIndex < 0 || typeIndex >= Program.Types.Length) return Result<RuntimeLookup>.Fail("type index out of range");
+        var definition = Program.Meta.Types[typeIndex];
+        if (!HasStaticField(definition)) return Result<RuntimeLookup>.Fail("type has no static fields");
+        var owner = PlanClassLookup(typeIndex);
+        if (!owner.IsOk) return owner;
+        var steps = new List<RuntimeLookupStep>(owner.Value!.Steps) { new(ScriptRuntimeHelper.ClassGetStaticFieldData, [RuntimeLookupArgument.Previous]) };
+        return ValidateLookup(new RuntimeLookup(steps, owner.Value.Texts));
+    }
+
+    private bool HasStaticField(TypeDef definition)
+    {
+        for (int k = 0; k < definition.FieldCount; k++)
+        {
+            int field = definition.FieldStart + k;
+            if (field < Program.Meta.Fields.Length && (Program.FieldAttributes(field) & StaticFieldAttribute) != 0) return true;
+        }
+        return false;
     }
 
     private bool IsMethod(int methodIndex) => methodIndex >= 0 && methodIndex < Program.Methods.Length;

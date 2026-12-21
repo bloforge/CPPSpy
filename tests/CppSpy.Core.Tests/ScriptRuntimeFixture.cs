@@ -18,9 +18,9 @@ internal sealed class ScriptRuntimeFixture
 
     public const int ClassEnumerator = 0, ClassInterface = 1, ClassBox = 2, ClassImplementer = 3;
     public const int MethodRun = 0, MethodVirt = 1, MethodAct = 2, MethodRunOverload = 3;
-    public const int FieldX = 0, FieldConst = 1, FieldV = 2;
+    public const int FieldX = 0, FieldConst = 1, FieldV = 2, FieldStatic = 3;
 
-    public const int BlockClassEnumerator = 0, BlockClassInterface = 1, BlockInt = 2, BlockConstInt = 3, BlockDouble = 4, BlockClassImplementer = 5;
+    public const int BlockClassEnumerator = 0, BlockClassInterface = 1, BlockInt = 2, BlockConstInt = 3, BlockDouble = 4, BlockClassImplementer = 5, BlockStaticInt = 6;
 
     private readonly byte[] _raw = new byte[Size];
     private readonly List<Symbol> _exports = new();
@@ -58,6 +58,7 @@ internal sealed class ScriptRuntimeFixture
         AddBlock(Et.I4, 0, 0x40);
         AddBlock(Et.R8, 0);
         AddBlock(Et.Class, 3);
+        AddBlock(Et.I4, 0, 0x10);
     }
 
     public BinaryImage Image { get; }
@@ -94,13 +95,14 @@ internal sealed class ScriptRuntimeFixture
             Def(enumerator, ns, fieldStart: 0, methodStart: 0, methodCount: 2, fieldCount: 2, token: 0x02000001u),
             Def(thing, ns, flags: 0x20, methodStart: 2, methodCount: 1, token: 0x02000002u),
             Def(box, ns, genericContainer: 0, fieldStart: 2, fieldCount: 1, token: 0x02000003u),
-            Def(implementer, ns, interfaceOffsetsStart: 0, interfaceOffsetsCount: 1, token: 0x02000004u),
+            Def(implementer, ns, fieldStart: 3, fieldCount: 1, interfaceOffsetsStart: 0, interfaceOffsetsCount: 1, token: 0x02000004u),
         };
         var fields = new[]
         {
             new FieldDef(x, BlockInt, 0x04000001u),
             new FieldDef(constant, BlockConstInt, 0x04000002u),
             new FieldDef(v, BlockDouble, 0x04000003u),
+            new FieldDef(v, BlockStaticInt, 0x04000004u),
         };
         var pair = new InterfaceOffsetPair((int)BlockClassInterface, 4);
         Meta = new Il2CppMetadata

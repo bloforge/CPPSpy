@@ -132,4 +132,33 @@ public class Il2CppScriptLookupTests
         var instance = new TypeRef { Code = Et.ValueType, TypeDef = ScriptRuntimeFixture.ClassBox, Args = [new TypeRef { Code = Et.I4 }] };
         Assert.Equal("value type generic instance fields are not supported", Fixture().Runtime().FieldOffset(instance, ScriptRuntimeFixture.FieldV).Error);
     }
+
+    [Fact]
+    public void StaticDataLookupReadsTheStaticBlockOfAClassWithStaticFields()
+    {
+        var lookup = Fixture().Runtime().PlanStaticDataLookup(ScriptRuntimeFixture.ClassImplementer).Value!;
+        Assert.Equal(ClassHelpers.Append(ScriptRuntimeHelper.ClassGetStaticFieldData).ToArray(), lookup.Steps.Select(step => step.Helper).ToArray());
+        Assert.Equal(new RuntimeLookupArgument[] { RuntimeLookupArgument.Previous }, lookup.Steps[^1].Arguments);
+        Assert.Equal(["Assembly-CSharp", "Game", "Implementer"], lookup.Texts);
+    }
+
+    [Fact]
+    public void StaticDataLookupFailsForATypeWithoutStaticFields()
+    {
+        Assert.Equal("type has no static fields", Fixture().Runtime().PlanStaticDataLookup(ScriptRuntimeFixture.ClassEnumerator).Error);
+    }
+
+    [Fact]
+    public void StaticDataLookupFailsForAnIndexOutsideTheTypeTable()
+    {
+        Assert.Equal("type index out of range", Fixture().Runtime().PlanStaticDataLookup(99).Error);
+    }
+
+    [Fact]
+    public void StaticDataLookupFailsWhenTheStaticDataExportIsMissing()
+    {
+        var fixture = Fixture();
+        fixture.RemoveExport("il2cpp_class_get_static_field_data");
+        Assert.Equal("runtime export il2cpp_class_get_static_field_data not found", fixture.Runtime().PlanStaticDataLookup(ScriptRuntimeFixture.ClassImplementer).Error);
+    }
 }
