@@ -44,4 +44,23 @@ public class ScriptTypeIndexesTests
 
         Assert.False(found.IsOk);
     }
+
+    [Fact]
+    public void AByRefPrimitiveResolvesToItsByRefEntryAndTheValueEntryStaysTheSame()
+    {
+        var fixture = new BindingFixture();
+        int byRefInt = fixture.Typed(fixture.Int, 1u << 29);
+        var indexes = new ScriptTypeIndexes(fixture.Build());
+
+        Assert.Equal(byRefInt, indexes.FindByRef(CsTypes.Int).Value);
+        Assert.Equal(fixture.Int, indexes.Find(CsTypes.Int, NoNewClasses).Value);
+    }
+
+    [Fact]
+    public void AByRefWithNoEntryIsRefused()
+    {
+        var indexes = new ScriptTypeIndexes(new BindingFixture().Build());
+
+        Assert.False(indexes.FindByRef(CsTypes.Int).IsOk);
+    }
 }

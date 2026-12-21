@@ -67,4 +67,34 @@ public class ScriptClassBuilderTests
 
         Assert.False(described.IsOk);
     }
+
+    [Fact]
+    public void ARefParameterUsesTheByRefEntryOfItsType()
+    {
+        var fixture = new BindingFixture();
+        int byRefInt = fixture.Typed(fixture.Int, 1u << 29);
+        var program = fixture.Build();
+        var compiled = ScriptCompiler.Compile(program, program.Image, "namespace Mods; public class Helper { public void Set(ref int value) { value = 1; } }", new ScriptCompileOptions { Emit = new EmitOptions { NullChecks = false } }).Value!;
+        Assert.False(compiled.HasErrors, string.Join("; ", compiled.Diagnostics.Select(diagnostic => diagnostic.Message)));
+
+        var cls = ScriptClassBuilder.Describe(compiled, compiled.Classes[0], new ScriptSymbols(program), new ScriptTypeIndexes(program), new Dictionary<string, int>(), new ulong[] { 0x7000 }, ScriptNewClass.ImageName);
+
+        Assert.True(cls.IsOk, cls.Error);
+        var set = Assert.Single(cls.Value!.Methods);
+        var parameter = Assert.Single(set.Parameters);
+        Assert.Equal(byRefInt, parameter.TypeIndex);
+    }
+
+    [Fact]
+    public void ARefParameterWithNoByRefEntryIsRefused()
+    {
+        var fixture = new BindingFixture();
+        var program = fixture.Build();
+        var compiled = ScriptCompiler.Compile(program, program.Image, "namespace Mods; public class Helper { public void Set(ref int value) { value = 1; } }", new ScriptCompileOptions { Emit = new EmitOptions { NullChecks = false } }).Value!;
+
+        var cls = ScriptClassBuilder.Describe(compiled, compiled.Classes[0], new ScriptSymbols(program), new ScriptTypeIndexes(program), new Dictionary<string, int>(), new ulong[] { 0x7000 }, ScriptNewClass.ImageName);
+
+        Assert.False(cls.IsOk);
+        Assert.Contains("Set: int has no byref il2cpp type in this build", cls.Error);
+    }
 }

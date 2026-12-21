@@ -45,10 +45,9 @@ internal static class ScriptClassBuilder
             var parameters = new List<NewScriptParameter>();
             foreach (var parameter in bound.Parameters)
             {
-                if (parameter.ByRef) return Result<NewScriptClass>.Fail($"{bound.Name}: ref and out parameters are not supported in new script classes yet");
-                var parameterType = types.Find(parameter.Type, newClasses);
+                var parameterType = parameter.ByRef ? types.FindByRef(parameter.Type) : types.Find(parameter.Type, newClasses);
                 if (!parameterType.IsOk) return Result<NewScriptClass>.Fail($"{bound.Name}: {parameterType.Error}");
-                if (ArgumentOf(symbols, parameter.Type) is not { } argument) return Result<NewScriptClass>.Fail($"{bound.Name}: parameter {parameter.Name} has a type that is not supported in scripts yet");
+                if (ArgumentOf(symbols, parameter.Type, parameter.ByRef) is not { } argument) return Result<NewScriptClass>.Fail($"{bound.Name}: parameter {parameter.Name} has a type that is not supported in scripts yet");
                 parameters.Add(new NewScriptParameter(parameter.Name, parameterType.Value!, argument));
             }
             ushort flags = (ushort)(PublicFlag | (bound.IsStatic ? StaticFlag : 0));
@@ -99,9 +98,9 @@ internal static class ScriptClassBuilder
 
     private static int ObjectType(ScriptSymbols symbols) => symbols.TopLevelTypes("System.Object") is { Count: > 0 } objects ? objects[0] : -1;
 
-    private static ScriptArgument? ArgumentOf(ScriptSymbols symbols, CsType type)
+    private static ScriptArgument? ArgumentOf(ScriptSymbols symbols, CsType type, bool byRef)
     {
-        if (type.IsReference) return new ScriptArgument(ScriptArgumentKind.Reference);
+        if (byRef || type.IsReference) return new ScriptArgument(ScriptArgumentKind.Reference);
         if (type.Kind is CsTypeKind.Float) return new ScriptArgument(ScriptArgumentKind.Float32);
         if (type.Kind is CsTypeKind.Double) return new ScriptArgument(ScriptArgumentKind.Float64);
         if (symbols.StorageOf(type) is not { } storage) return null;
