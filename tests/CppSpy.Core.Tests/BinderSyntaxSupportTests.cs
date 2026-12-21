@@ -92,4 +92,22 @@ public class BinderSyntaxSupportTests
         Assert.Contains(script.Diagnostics, d => d.Code == "SC0008" && d.Severity == DiagnosticSeverity.Warning);
         Assert.Equal(2, Statements(script, "F").Length);
     }
+
+    [Fact]
+    public void Using_disposes_a_script_class_resource_in_a_finally()
+    {
+        var script = Bind("public class R { public void Dispose() { } } public class C { public void F() { using (var r = new R()) { } } }");
+
+        Assert.Empty(script.Diagnostics);
+        var block = Assert.IsType<BoundBlock>(Assert.Single(Statements(script, "F")));
+        Assert.IsType<BoundTry>(block.Statements[^1]);
+    }
+
+    [Fact]
+    public void Using_without_dispose_is_reported()
+    {
+        var script = Bind("public class R { } public class C { public void F() { using (var r = new R()) { } } }");
+
+        Assert.Contains(script.Diagnostics, d => d.Code == "CS1674");
+    }
 }

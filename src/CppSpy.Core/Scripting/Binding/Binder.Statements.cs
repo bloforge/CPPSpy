@@ -71,6 +71,9 @@ public sealed partial class Binder
             case LockStatement lockStatement:
                 BindLock(lockStatement, output);
                 break;
+            case UsingStatement usingStatement:
+                BindUsing(usingStatement, output);
+                break;
             case EmptyStatement:
                 break;
             default:
@@ -84,6 +87,58 @@ public sealed partial class Binder
         Warning("SC0008", statement.Span, "lock runs its body without a monitor in scripts yet");
         if (BindValue(statement.Target) is { } target) output.Add(new BoundExpressionStatement(target));
         output.Add(BindEmbedded(statement.Body));
+    }
+
+    private void BindUsing(UsingStatement statement, List<BoundStatement> output)
+    {
+        PushScope();
+        var outer = new List<BoundStatement>();
+        BoundVariable? resource = null;
+        if (statement.Declaration is { } declaration)
+        {
+            if (declaration.Variables.Count != 1)
+            {
+                Unsupported(declaration.Span, "using takes one resource in scripts yet");
+                PopScope();
+                return;
+            }
+            BindLocal(declaration, outer);
+            resource = FindLocal(declaration.Variables[0].Name);
+        }
+        else if (statement.Resource is { } expression && BindValue(expression) is { } value)
+        {
+            resource = new BoundVariable(NextId(), "resource", value.Type, VariableKind.Local, -1);
+            _body!.Locals.Add(resource);
+            outer.Add(new BoundLocalDeclaration(resource, value));
+        }
+        var body = BindEmbedded(statement.Body);
+        if (resource is not null && DisposeStatement(resource, statement.Span) is { } dispose)
+            outer.Add(new BoundTry(new BoundBlock(new[] { body }), Array.Empty<BoundCatch>(), new BoundBlock(new[] { dispose })));
+        else outer.Add(body);
+        PopScope();
+        output.Add(new BoundBlock(outer));
+    }
+
+    private BoundStatement? DisposeStatement(BoundVariable resource, TextSpan span)
+    {
+        if (!resource.Type.IsReference)
+        {
+            Unsupported(span, "using needs a reference type in scripts yet");
+            return null;
+        }
+        var candidates = ScriptClassOf(resource.Type) is { } owner
+            ? DeclaredMethods(owner, "Dispose")
+            : _symbols.ClassRefOf(resource.Type) is { } reference ? _symbols.MethodsNamed(reference, "Dispose") : Array.Empty<MethodSymbol>();
+        var dispose = candidates.FirstOrDefault(m => !m.IsStatic && m.ParameterTypes.Count == 0);
+        if (dispose is null)
+        {
+            Error("CS1674", span, $"{resource.Type.Name} does not implement IDisposable");
+            return null;
+        }
+        var receiver = new BoundVariableAccess(resource);
+        var call = new BoundCall(receiver, dispose, Array.Empty<BoundExpression>(), CallKindFor(dispose, false));
+        var notNull = new BoundBinary(BinaryOp.ReferenceNotEqual, receiver, new BoundLiteral(CsTypes.Null, null), CsTypes.Bool);
+        return new BoundIf(notNull, new BoundExpressionStatement(call), null);
     }
 
     private BoundStatement BindLoop(Func<int, BoundStatement> build)
