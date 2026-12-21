@@ -23,7 +23,7 @@ public sealed class PtrReader
     {
         foreach (var section in _img.Sections)
             if (section.IsExec && section.IsAlloc && addr >= section.Addr && addr < section.Addr + section.Size) return true;
-        return false;
+        return _img.Segments.Any(segment => segment.Type == "LOAD" && segment.IsExec && addr >= segment.Addr && addr < segment.Addr + segment.MemSize);
     }
 
     private int Off(ulong addr, int len)
