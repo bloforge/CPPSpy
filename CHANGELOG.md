@@ -7,7 +7,7 @@
 - C# scripts are checked against the game's IL2CPP classes, methods, fields and properties, with overload resolution, conversions and clear errors for unsupported code.
 - C# method bodies compile to ARM64 that follows IL2CPP's calling convention: calls (static, instance, virtual and interface), fields, arrays, loops, casts, boxing and string literals. `try`/`catch` is refused with a message.
 - Script addresses (methods, types, string literals, field offsets, static fields and runtime helpers) are read from each build's metadata and exports, never from fixed addresses.
-- New `CSharp` hook kind: compiled C# replaces a method, or runs before or after it with `Original(...)` calling the original. The C# source is saved in hook files and compiled again when they are loaded, so C# hooks carry over to game updates. There is no menu for it yet.
+- New `CSharp` hook kind: compiled C# replaces a method, or runs before or after it with `Original(...)` calling the original. The C# source is saved in hook files and compiled again when they are loaded, so C# hooks carry over to game updates.
 - The metadata writer can append new classes, fields, methods and parameters to global-metadata.dat for versions 27 to 39 and 104 to 108. Registering new classes in libil2cpp.so is not done yet.
 - A planner for deleting scripts makes the chosen methods and Unity callbacks of a class return at once.
 - Saving to an APK writes a new APK with the patched libil2cpp.so, metadata and edited assets, signed with v1, v2 and v3 using a key kept in %APPDATA%/CPPSpy, and checks the signatures by reading them back. It is available as the `save-apk` command; the menu item is not added yet.
