@@ -17,13 +17,16 @@ internal sealed partial class MethodEmitter
         _code.Branch("cbnz x0, ", done);
         foreach (var step in lookup.Steps)
         {
+            for (int j = 1; j < step.Arguments.Count; j++)
+            {
+                if (step.Arguments[j].Kind == RuntimeLookupArgumentKind.Previous) _code.Emit($"mov x{j}, x0");
+            }
             for (int j = 0; j < step.Arguments.Count; j++)
             {
                 var argument = step.Arguments[j];
                 switch (argument.Kind)
                 {
                     case RuntimeLookupArgumentKind.Previous:
-                        if (j != 0) _code.Emit($"mov x{j}, x0");
                         break;
                     case RuntimeLookupArgumentKind.Text:
                         _code.PageAddress($"x{j}", texts[argument.Value]);

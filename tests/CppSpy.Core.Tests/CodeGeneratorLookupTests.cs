@@ -7,7 +7,7 @@ using static CppSpy.Core.Tests.ScriptEmitFixtures;
 
 namespace CppSpy.Core.Tests;
 
-internal sealed class UnreferencedMethodRuntime(IScriptRuntime inner) : IScriptRuntime
+internal sealed class UnreferencedMethodRuntime(IScriptRuntime inner, RuntimeLookup? lookup = null) : IScriptRuntime
 {
     public Il2CppProgram Program => inner.Program;
 
@@ -40,7 +40,7 @@ internal sealed class UnreferencedMethodRuntime(IScriptRuntime inner) : IScriptR
 
     public Result<ulong> RuntimeHelper(ScriptRuntimeHelper helper) => inner.RuntimeHelper(helper);
 
-    public Result<RuntimeLookup> PlanMethodLookup(int methodIndex) => Result<RuntimeLookup>.Ok(new RuntimeLookup(
+    public Result<RuntimeLookup> PlanMethodLookup(int methodIndex) => Result<RuntimeLookup>.Ok(lookup ?? new RuntimeLookup(
         [
             new RuntimeLookupStep(ScriptRuntimeHelper.GetCorlib, []),
             new RuntimeLookupStep(ScriptRuntimeHelper.ClassIsAssignableFrom, [RuntimeLookupArgument.Previous, RuntimeLookupArgument.Text(0), RuntimeLookupArgument.Integer(7)]),
@@ -93,6 +93,24 @@ public class CodeGeneratorLookupTests
         var result = CodeGenerator.Emit(CallUnreferenced(), runtime, new EmitOptions());
         Assert.False(result.IsOk);
         Assert.Equal("method is not referenced by the game", result.Error);
+    }
+
+    [Fact]
+    public void PreviousResultIsCopiedBeforeAnArgumentOverwritesX0()
+    {
+        var lookup = new RuntimeLookup(
+            [
+                new RuntimeLookupStep(ScriptRuntimeHelper.GetCorlib, []),
+                new RuntimeLookupStep(ScriptRuntimeHelper.ClassIsAssignableFrom, [RuntimeLookupArgument.Text(0), RuntimeLookupArgument.Previous]),
+            ],
+            ["String"]);
+        var runtime = new UnreferencedMethodRuntime(new FakeScriptRuntime(), lookup);
+        var result = CodeGenerator.Emit(CallUnreferenced(), runtime, new EmitOptions { Data = new RecordingDataArea() });
+        Assert.True(result.IsOk, result.Error);
+        var lines = Listing(result.Value!);
+        int copy = lines.IndexOf("mov x1, x0");
+        Assert.True(copy >= 0);
+        Assert.True(Array.FindIndex(lines, line => line.StartsWith("adrp x0,", StringComparison.Ordinal)) > copy);
     }
 
     private static void AssertFixupsFitTheCode(CompiledMethod compiled)
