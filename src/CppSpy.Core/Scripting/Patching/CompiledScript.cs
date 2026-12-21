@@ -8,5 +8,9 @@ public sealed record CompiledScript(IReadOnlyList<CompiledMethod> Methods, IRead
 {
     public byte[] Data { get; init; } = [];
 
+    public IReadOnlyList<BoundMethod> BoundMethods { get; init; } = [];
+
+    public IReadOnlyList<BoundClass> Classes { get; init; } = [];
+
     public bool HasErrors => Diagnostics.Any(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
 }

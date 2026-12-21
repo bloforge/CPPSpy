@@ -49,4 +49,22 @@ public class ScriptNewClassFieldTests
         Assert.False(compiled.Value!.HasErrors, string.Join("; ", compiled.Value.Diagnostics.Select(d => d.Message)));
         Assert.Single(compiled.Value.Methods);
     }
+
+    [Fact]
+    public void TheCompiledScriptKeepsTheBoundClassAndItsMethodSignatures()
+    {
+        var fixture = new BindingFixture();
+        var program = fixture.Build();
+        string source = "namespace Mods; public class Helper { public int speed; public int Read(int bonus) { return speed + bonus; } }";
+
+        var compiled = ScriptCompiler.Compile(program, program.Image, source, new ScriptCompileOptions { Emit = new EmitOptions { NullChecks = false } }).Value!;
+
+        var cls = Assert.Single(compiled.Classes);
+        Assert.Equal("Helper", cls.Name);
+        Assert.Equal(compiled.Methods.Count, compiled.BoundMethods.Count);
+        var method = Assert.Single(compiled.BoundMethods);
+        Assert.Equal("Read", method.Name);
+        Assert.Equal(CsTypeKind.Int, method.ReturnType.Kind);
+        Assert.Equal(CsTypeKind.Int, Assert.Single(method.Parameters).Type.Kind);
+    }
 }

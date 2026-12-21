@@ -28,6 +28,7 @@ public static class ScriptCompiler
         var emit = options.Emit with { Data = data };
         var methods = new List<CompiledMethod>();
         var modes = new List<HookMode?>();
+        var boundMethods = new List<BoundMethod>();
         foreach (var method in bound.Methods)
         {
             var emitted = CodeGenerator.Emit(method, runtime, emit);
@@ -38,8 +39,9 @@ public static class ScriptCompiler
             }
             methods.Add(emitted.Value!);
             modes.Add(method.Target is ExistingMethodTarget ? method.Mode : null);
+            boundMethods.Add(method);
         }
         if (data.Overflow) diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "data", "script data is too large", new TextSpan(0, 0)));
-        return Result<CompiledScript>.Ok(new CompiledScript(methods, diagnostics, source, modes) { Data = data.ToArray() });
+        return Result<CompiledScript>.Ok(new CompiledScript(methods, diagnostics, source, modes) { Data = data.ToArray(), BoundMethods = boundMethods, Classes = bound.Classes });
     }
 }
