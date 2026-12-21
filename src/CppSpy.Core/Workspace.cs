@@ -626,7 +626,11 @@ public sealed class Workspace : IDisposable
 
     private sealed record ScriptPlan(CompiledScript Script, ulong Method, HookMode Mode);
 
-    private sealed record ScriptRequest(string Name, string Key, ulong Target, string Source, HookMode Mode);
+    private sealed record ScriptRequest(string Name, string Key, ulong Target, string Source, HookMode Mode, bool Class = false);
+
+    public const string ClassDetail = "class method";
+
+    public static bool IsClassScript(HookRecord hook) => hook.Kind == HookKind.CSharp && hook.Detail.StartsWith(ClassDetail, StringComparison.Ordinal);
 
     private static readonly byte[] ScriptSpace = new byte[ScriptBlock.Size];
 
@@ -669,7 +673,7 @@ public sealed class Workspace : IDisposable
             string owner = program.Types[method.TypeIndex].Name;
             string methodKey = ScriptChanges.Key(owner, method.Name, method.Def.ParameterCount);
             if (unchanged.Contains(methodKey)) reverted.Add(keys.Method(method));
-            else if (changed.Contains(methodKey)) requests.Add(new ScriptRequest($"{owner}.{method.Name}", keys.Method(method), method.Address, source, HookMode.Replace));
+            else if (changed.Contains(methodKey)) requests.Add(new ScriptRequest($"{owner}.{method.Name}", keys.Method(method), method.Address, source, HookMode.Replace, true));
         }
         if (requests.Count == 0 && reverted.Count == 0) return Result<List<HookRecord>>.Fail("no method changed from the recovered source");
         return ApplyScriptRequests(requests, reverted);
@@ -706,7 +710,7 @@ public sealed class Workspace : IDisposable
             if (Image.ReadAt(request.Target, HookCave.EntrySize) is not { Length: HookCave.EntrySize } original) return Result<List<HookRecord>>.Fail($"0x{request.Target:X} is not mapped in the file");
             var built = BuildScriptBlock(slots[i], plans[i], original.ToArray());
             if (!built.IsOk) return Result<List<HookRecord>>.Fail(built.Error!);
-            string detail = $"{plans[i].Mode.ToString().ToLowerInvariant()}, {plans[i].Script.Methods.Count} method(s)";
+            string detail = (request.Class ? ClassDetail + ", " : "") + $"{plans[i].Mode.ToString().ToLowerInvariant()}, {plans[i].Script.Methods.Count} method(s)";
             var applied = ApplyHook(HookKind.CSharp, request.Name, detail, request.Target, new[] { (request.Target, built.Value!.Entry) }, request.Key, request.Source);
             if (!applied.IsOk) return Result<List<HookRecord>>.Fail(applied.Error!);
             var scripts = Scripts();
@@ -928,7 +932,7 @@ public sealed class Workspace : IDisposable
     public Result<int> SaveHookPack(string path)
     {
         var entries = Hooks().Where(hook => hook.Key.Length > 0 && hook.Kind != HookKind.Code && !hook.Disabled)
-            .Select(hook => new HookPackEntry(hook.Kind, hook.Key, hook.Name, hook.Input)).ToList();
+            .Select(hook => new HookPackEntry(hook.Kind, hook.Key, hook.Name, hook.Input, IsClassScript(hook))).ToList();
         if (entries.Count == 0) return Result<int>.Fail("no hooks can be saved; edited code and hooks made before 0.8.5 are tied to this build");
         var options = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
         var written = WriteExport(path, stream => stream.Write(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(entries, options)));
