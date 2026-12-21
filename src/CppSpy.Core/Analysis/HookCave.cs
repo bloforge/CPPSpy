@@ -83,6 +83,19 @@ public static class HookCave
     public static ulong DataAddress(BinaryImage image, IReadOnlyList<CustomHook> hooks, IReadOnlyList<(int Slot, byte[] Code)> blocks) =>
         AlignUp(Base(image) + HeaderReserve + (ulong)Units(hooks, blocks) * SlotSize, Align);
 
+    public static Result<byte[]> Slots(BinaryImage image, IReadOnlyList<CustomHook> hooks, IReadOnlyList<(int Slot, byte[] Code)> blocks)
+    {
+        var segment = new byte[(int)HeaderReserve + Units(hooks, blocks) * (int)SlotSize];
+        foreach (var hook in hooks)
+        {
+            var built = Build(image, hook);
+            if (!built.IsOk) return Result<byte[]>.Fail($"{hook.Name}: {built.Error}");
+            built.Value!.Code.CopyTo(segment, (int)(HeaderReserve + (ulong)hook.Slot * SlotSize));
+        }
+        foreach (var (slot, code) in blocks) code.CopyTo(segment, (int)(HeaderReserve + (ulong)slot * SlotSize));
+        return Result<byte[]>.Ok(segment);
+    }
+
     public static Result<byte[]> Extend(BinaryImage image, byte[] raw, IReadOnlyList<CustomHook> hooks) => Extend(image, raw, hooks, Array.Empty<(int Slot, byte[] Code)>());
 
     public static Result<byte[]> Extend(BinaryImage image, byte[] raw, IReadOnlyList<CustomHook> hooks, IReadOnlyList<(int Slot, byte[] Code)> blocks, byte[]? data = null)

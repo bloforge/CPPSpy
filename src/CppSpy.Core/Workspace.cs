@@ -745,26 +745,15 @@ public sealed class Workspace : IDisposable
 
     private Result<HookRecord> ApplyNewClass(string name, string source)
     {
-        if (Il2Cpp is not { } program) return Result<HookRecord>.Fail("no il2cpp metadata loaded");
-        var objects = new ScriptSymbols(program).TopLevelTypes("System.Object");
-        if (objects.Count == 0) return Result<HookRecord>.Fail("System.Object is not in this build");
-        var described = ScriptNewClass.Describe(source, objects[0]);
-        if (!described.IsOk) return Result<HookRecord>.Fail(described.Error!);
-        string key = ScriptNewClass.Key(described.Value!);
-        if (Hooks().Any(hook => hook.Kind == HookKind.CSharp && hook.Key.StartsWith(ScriptNewClass.KeyPrefix, StringComparison.Ordinal) && hook.Key != key))
-            return Result<HookRecord>.Fail("only one new class can be added per build for now");
-        var compiled = ScriptCompiler.Compile(program, Image, source);
-        if (!compiled.IsOk) return Result<HookRecord>.Fail(compiled.Error!);
-        if (compiled.Value!.Diagnostics.FirstOrDefault(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error) is { } error) return Result<HookRecord>.Fail(error.Message);
-        if (MetadataBytes is not { } metadata) return Result<HookRecord>.Fail("no global-metadata.dat to register the class in");
-        var registered = ScriptClassRegistration.Register(new ElfTransaction(Image.Raw), Image, program, metadata, [described.Value!]);
-        if (!registered.IsOk) return Result<HookRecord>.Fail(registered.Error!);
+        var key = ScriptNewClass.KeyOf(source);
+        if (!key.IsOk) return Result<HookRecord>.Fail(key.Error!);
+        var built = BuildLibrary(key.Value!, source);
+        if (!built.IsOk) return Result<HookRecord>.Fail(built.Error!);
         using var batch = BeginHookBatch();
-        foreach (var existing in Hooks().Where(hook => hook.Kind == HookKind.CSharp && hook.Key == key).ToList()) RemoveHook(existing.Id);
-        var applied = ApplyHook(HookKind.CSharp, name, "new class", 0, Array.Empty<(ulong, byte[])>(), key, source);
+        foreach (var existing in Hooks().Where(hook => hook.Kind == HookKind.CSharp && hook.Key == key.Value).ToList()) RemoveHook(existing.Id);
+        var applied = ApplyHook(HookKind.CSharp, name, "new class", 0, Array.Empty<(ulong, byte[])>(), key.Value!, source);
         return applied.IsOk ? applied : Result<HookRecord>.Fail(applied.Error!);
     }
-
 
     public Result<HookRecord> ReplaceLiteral(int index, string text)
     {
@@ -841,42 +830,78 @@ public sealed class Workspace : IDisposable
         return WriteExport(path, stream => stream.Write(patched.Value!));
     }
 
-    private Result<byte[]> PatchedLibrary()
+    private const ulong TransactionCode = 0x400000;
+
+    private sealed record LibraryBuild(byte[] Library, byte[]? Metadata, bool NewClasses);
+
+    private static bool IsNewClassHook(HookRecord hook) => hook.Kind == HookKind.CSharp && hook.Key.StartsWith(ScriptNewClass.KeyPrefix, StringComparison.Ordinal);
+
+    private Result<LibraryBuild> BuildLibrary(string? replacedKey, string? extraSource)
     {
         var off = Hooks().Where(hook => hook.Kind.UsesCave() && hook.Disabled).Select(hook => hook.Target).ToHashSet();
         var customs = CustomHooks().Where(custom => !off.Contains(custom.Method)).ToList();
         var scripts = Scripts().Where(script => !off.Contains(script.Method)).ToList();
-        ulong start = ScriptDataStart(customs, scripts.Select(script => script.Slot).ToList());
+        var classes = Hooks().Where(hook => IsNewClassHook(hook) && !hook.Disabled && hook.Key != replacedKey).Select(hook => hook.Input).ToList();
+        if (extraSource is not null) classes.Add(extraSource);
+        if (customs.Count == 0 && scripts.Count == 0 && classes.Count == 0) return Result<LibraryBuild>.Ok(new LibraryBuild(Image.Raw, null, false));
+        if (Il2Cpp is not { } program) return Result<LibraryBuild>.Fail("no il2cpp metadata loaded");
+
+        var transaction = new ElfTransaction(Image.Raw, TransactionCode);
+        ulong caveBase = HookCave.Base(Image);
+        int units = HookCave.Units(customs, scripts.Select(script => (script.Slot, ScriptSpace)).ToList());
+        var cave = transaction.ReserveCode(HookCave.SlotAddress(Image, 0) - caveBase + (ulong)units * HookCave.SlotSize);
+        if (!cave.IsOk) return Result<LibraryBuild>.Fail(cave.Error!);
+        if (cave.Value != caveBase) return Result<LibraryBuild>.Fail("the library layout does not match the hook cave");
+
         var blocks = new List<(int Slot, byte[] Code)>();
-        var regions = new List<(int Slot, byte[] Data)>();
         foreach (var script in scripts)
         {
-            var plan = PlanScript(script.Method, script.Source, script.Mode, ScriptRegion(start, script.Slot));
-            if (!plan.IsOk) return Result<byte[]>.Fail($"{script.Name}: {plan.Error}");
+            var region = transaction.AddData(ScriptBlock.DataRegion, 8);
+            if (!region.IsOk) return Result<LibraryBuild>.Fail(region.Error!);
+            var plan = PlanScript(script.Method, script.Source, script.Mode, region.Value!);
+            if (!plan.IsOk) return Result<LibraryBuild>.Fail($"{script.Name}: {plan.Error}");
             var built = BuildScriptBlock(script.Slot, plan.Value!, script.Original);
-            if (!built.IsOk) return Result<byte[]>.Fail($"{script.Name}: {built.Error}");
+            if (!built.IsOk) return Result<LibraryBuild>.Fail($"{script.Name}: {built.Error}");
             blocks.Add((script.Slot, built.Value!.Block));
-            regions.Add((script.Slot, plan.Value!.Script.Data));
+            if (plan.Value!.Script.Data.Length > 0) transaction.Write(region.Value!, plan.Value.Script.Data);
         }
-        return HookCave.Extend(Image, Image.Raw, customs, blocks, ScriptDataBytes(regions));
+        var segment = HookCave.Slots(Image, customs, blocks);
+        if (!segment.IsOk) return Result<LibraryBuild>.Fail(segment.Error!);
+        transaction.Write(caveBase, segment.Value!);
+
+        byte[]? metadata = null;
+        if (classes.Count > 0)
+        {
+            if (MetadataBytes is null) return Result<LibraryBuild>.Fail("no global-metadata.dat to register the classes in");
+            var registered = ScriptClassBuilder.Register(transaction, Image, program, PatchedMetadataOrOriginal(), classes);
+            if (!registered.IsOk) return Result<LibraryBuild>.Fail(registered.Error!);
+            metadata = registered.Value!.Metadata;
+        }
+        var library = transaction.Commit();
+        if (!library.IsOk) return Result<LibraryBuild>.Fail(library.Error!);
+        return Result<LibraryBuild>.Ok(new LibraryBuild(library.Value!, metadata, classes.Count > 0));
     }
 
-    private static byte[]? ScriptDataBytes(IReadOnlyList<(int Slot, byte[] Data)> regions)
+    private byte[] PatchedMetadataOrOriginal()
     {
-        var filled = regions.Where(region => region.Data.Length > 0).ToList();
-        if (filled.Count == 0) return null;
-        var bytes = new byte[filled.Max(region => region.Slot * ScriptBlock.DataSlotBytes + region.Data.Length)];
-        foreach (var (slot, data) in filled) data.CopyTo(bytes, slot * ScriptBlock.DataSlotBytes);
-        return bytes;
+        if (LiteralEdits().Count == 0) return MetadataBytes!;
+        var patched = PatchedMetadata();
+        return patched.IsOk ? patched.Value! : MetadataBytes!;
+    }
+
+    private Result<byte[]> PatchedLibrary()
+    {
+        var built = BuildLibrary(null, null);
+        return built.IsOk ? Result<byte[]>.Ok(built.Value!.Library) : Result<byte[]>.Fail(built.Error!);
     }
 
     public Result<ApkChanges> BuildApkChanges()
     {
         if (ArchivePath is null) return Result<ApkChanges>.Fail("no apk is open");
-        var library = PatchedLibrary();
-        if (!library.IsOk) return Result<ApkChanges>.Fail(library.Error!);
-        byte[]? metadata = null;
-        if (MetadataBytes is not null && LiteralEdits().Count > 0)
+        var built = BuildLibrary(null, null);
+        if (!built.IsOk) return Result<ApkChanges>.Fail(built.Error!);
+        byte[]? metadata = built.Value!.Metadata;
+        if (metadata is null && MetadataBytes is not null && LiteralEdits().Count > 0)
         {
             var patched = PatchedMetadata();
             if (!patched.IsOk) return Result<ApkChanges>.Fail(patched.Error!);
@@ -884,35 +909,16 @@ public sealed class Workspace : IDisposable
         }
         string prefix = ArchivePath + "!/";
         string? entry = Image.Path.StartsWith(prefix, StringComparison.Ordinal) ? Image.Path[prefix.Length..] : null;
-        var changes = new ApkChanges(library.Value, metadata, null, entry);
-        if (Hooks().Where(hook => hook.Kind == HookKind.CSharp && hook.Key.StartsWith(ScriptNewClass.KeyPrefix, StringComparison.Ordinal)).ToList() is not [var newClass])
-            return Result<ApkChanges>.Ok(changes);
-        return NewClassChanges(newClass, changes);
-    }
-
-    private Result<ApkChanges> NewClassChanges(HookRecord newClass, ApkChanges changes)
-    {
-        if (Il2Cpp is not { } program) return Result<ApkChanges>.Fail("no il2cpp metadata loaded");
-        var objects = new ScriptSymbols(program).TopLevelTypes("System.Object");
-        if (objects.Count == 0) return Result<ApkChanges>.Fail("System.Object is not in this build");
-        var described = ScriptNewClass.Describe(newClass.Input, objects[0]);
-        if (!described.IsOk) return Result<ApkChanges>.Fail(described.Error!);
-        var loaded = ElfLoader.Load(changes.Library ?? Image.Raw, Image.Path);
-        if (!loaded.IsOk) return Result<ApkChanges>.Fail(loaded.Error!);
-        var transaction = new ElfTransaction(changes.Library ?? Image.Raw);
-        var registered = ScriptClassRegistration.Register(transaction, loaded.Value!, program, changes.Metadata ?? MetadataBytes!, [described.Value!]);
-        if (!registered.IsOk) return Result<ApkChanges>.Fail(registered.Error!);
-        var library = transaction.Commit();
-        if (!library.IsOk) return Result<ApkChanges>.Fail(library.Error!);
-        var archive = ApkArchive.Open(ArchivePath!);
+        var changes = new ApkChanges(built.Value.Library, metadata, null, entry);
+        if (!built.Value.NewClasses) return Result<ApkChanges>.Ok(changes);
+        var archive = ApkArchive.Open(ArchivePath);
         if (!archive.IsOk) return Result<ApkChanges>.Fail(archive.Error!);
         using var open = archive.Value!;
         var json = open.Read(ApkChanges.ScriptingAssembliesPath);
         if (!json.IsOk) return Result<ApkChanges>.Fail("the apk has no assets/bin/Data/ScriptingAssemblies.json");
         var listed = ScriptingAssemblies.AddAssembly(json.Value!, ScriptNewClass.ImageName);
         if (!listed.IsOk) return Result<ApkChanges>.Fail(listed.Error!);
-        var registeredChanges = new ApkChanges(library.Value!, registered.Value!.Metadata);
-        return Result<ApkChanges>.Ok(changes.Merge(registeredChanges).Merge(ApkChanges.ScriptingAssemblies(listed.Value!)));
+        return Result<ApkChanges>.Ok(changes.Merge(ApkChanges.ScriptingAssemblies(listed.Value!)));
     }
 
     private Result<bool> WriteExport(string path, Action<Stream> write)

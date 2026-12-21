@@ -17,20 +17,28 @@ public static class ScriptClassRegistration
         var modules = new List<ScriptModule>();
         var typeIndexes = new List<int>();
         int byvalTypeIndex = (int)program.Reg.TypesCount;
+        var imageIndexes = new Dictionary<string, int>(StringComparer.Ordinal);
+        var moduleMethods = new Dictionary<string, List<ScriptModuleMethod>>(StringComparer.Ordinal);
         foreach (var script in classes)
         {
             var check = Validate(program, script);
             if (!check.IsOk) return Result<ScriptRegistrationResult>.Fail(check.Error!);
-            var imageIndex = writer.Value!.AddImage(script.ImageName);
-            if (!imageIndex.IsOk) return Result<ScriptRegistrationResult>.Fail(imageIndex.Error!);
-            int typeDefIndex = writer.Value.TypeCount;
-            var added = writer.Value.AddType(imageIndex.Value, Spec(script, byvalTypeIndex++));
-            if (!added.IsOk) return Result<ScriptRegistrationResult>.Fail(added.Error!);
+            if (!imageIndexes.TryGetValue(script.ImageName, out int imageIndex))
+            {
+                var added = writer.Value!.AddImage(script.ImageName);
+                if (!added.IsOk) return Result<ScriptRegistrationResult>.Fail(added.Error!);
+                imageIndexes[script.ImageName] = imageIndex = added.Value;
+            }
+            int typeDefIndex = writer.Value!.TypeCount;
+            var addedType = writer.Value.AddType(imageIndex, Spec(script, byvalTypeIndex++));
+            if (!addedType.IsOk) return Result<ScriptRegistrationResult>.Fail(addedType.Error!);
 
             typeIndexes.Add(typeDefIndex);
             registrations.Add(new ScriptTypeRegistration(typeDefIndex, IsValueType: false, Attributes: 0, FieldOffsets: script.Fields.Select(field => field.Offset).ToList(), InstanceSize: script.InstanceSize));
-            modules.Add(new ScriptModule(script.ImageName, script.Methods.Select(ModuleMethod).ToList()));
+            if (!moduleMethods.TryGetValue(script.ImageName, out var methods)) moduleMethods[script.ImageName] = methods = new List<ScriptModuleMethod>();
+            methods.AddRange(script.Methods.Select(ModuleMethod));
         }
+        foreach (var (name, methods) in moduleMethods) modules.Add(new ScriptModule(name, methods));
 
         var types = RegistrationGrowth.AddTypes(transaction, image, program.Reg, program.Meta.GenericMethodTable is not null, registrations);
         if (!types.IsOk) return Result<ScriptRegistrationResult>.Fail(types.Error!);
