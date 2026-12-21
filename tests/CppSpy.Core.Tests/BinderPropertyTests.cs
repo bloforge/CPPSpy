@@ -9,7 +9,7 @@ public class BinderPropertyTests
         Binder.Bind(SyntaxTree.Parse(source), new BindingFixture().Symbols(), new BindOptions());
 
     private static BoundExpression ReturnValue(BoundScript script, string methodName) =>
-        Assert.IsType<BoundReturn>(Assert.Single(script.Methods.Where(m => m.Name == methodName)).Body.Statements[^1]).Value!;
+        Assert.IsType<BoundReturn>(Assert.Single(script.Methods, m => m.Name == methodName).Body.Statements[^1]).Value!;
 
     [Fact]
     public void Auto_property_read_binds_to_its_getter()
