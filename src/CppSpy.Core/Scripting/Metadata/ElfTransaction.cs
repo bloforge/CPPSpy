@@ -10,8 +10,7 @@ public sealed class ElfTransaction
 
     private const ulong HeaderReserve = 0x1000;
     private const ulong RelaEntrySize = 24;
-    private const long DtNull = 0, DtRela = 7, DtRelaSize = 8, DtRelaEnt = 9, DtRelrSize = 35, DtRelr = 36;
-    private static readonly long[] PackedTags = [0x6000000F, 0x60000010, 0x60000011, 0x60000012, 0x6FFFE000, 0x6FFFE001];
+    private const long DtNull = 0, DtRela = 7, DtRelaSize = 8, DtRelaEnt = 9;
 
     private readonly byte[] _raw;
     private readonly string? _setupError;
@@ -221,8 +220,6 @@ public sealed class ElfTransaction
 
     private static string? Unsupported(List<DynamicTag> tags)
     {
-        if (tags.Any(t => t.Type is DtRelr or DtRelrSize && t.Value != 0)) return "library uses relr relocations, which are not supported";
-        if (tags.Any(t => PackedTags.Contains(t.Type) && t.Value != 0)) return "library uses android packed relocations, which are not supported";
         if (tags.FirstOrDefault(t => t.Type == DtRelaEnt) is { Type: DtRelaEnt } entry && entry.Value != (long)RelaEntrySize)
             return "relocation entries are not 24 bytes";
         return null;

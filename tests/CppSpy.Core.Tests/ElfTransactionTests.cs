@@ -178,19 +178,31 @@ public class ElfTransactionTests
     }
 
     [Fact]
-    public void RelrRelocationsAreRefused()
+    public void RelrLibraryGetsThePointerInItsPlainRelaCopy()
     {
-        var result = WithPointer(MakeLibrary((36, 0x600), (35, 16))).Commit();
-        Assert.False(result.IsOk);
-        Assert.Contains("relr", result.Error);
+        var transaction = new ElfTransaction(MakeLibrary((36, 0x600), (35, 16)));
+        transaction.Pointer(NewSlotA, 0x4000);
+        var output = transaction.Commit();
+
+        Assert.True(output.IsOk, output.Error);
+        var loaded = ElfLoader.Load(output.Value!, "lib.so");
+        Assert.True(loaded.Value!.Relocations.TryGet(NewSlotA, out ulong target));
+        Assert.Equal(0x4000UL, target);
+        Assert.True(loaded.Value!.Relocations.TryGet(SlotA, out ulong kept));
+        Assert.Equal(0x1234UL, kept);
     }
 
     [Fact]
-    public void AndroidPackedRelocationsAreRefused()
+    public void AndroidPackedLibraryGetsThePointerInItsPlainRelaCopy()
     {
-        var result = WithPointer(MakeLibrary((0x60000012, 24))).Commit();
-        Assert.False(result.IsOk);
-        Assert.Contains("android packed", result.Error);
+        var transaction = new ElfTransaction(MakeLibrary((0x60000012, 24)));
+        transaction.Pointer(NewSlotA, 0x4000);
+        var output = transaction.Commit();
+
+        Assert.True(output.IsOk, output.Error);
+        var loaded = ElfLoader.Load(output.Value!, "lib.so");
+        Assert.True(loaded.Value!.Relocations.TryGet(NewSlotA, out ulong target));
+        Assert.Equal(0x4000UL, target);
     }
 
     [Fact]
