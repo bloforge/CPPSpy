@@ -313,6 +313,49 @@ public class CodeGeneratorTests
     }
 
     [Fact]
+    public void StringConcatenationCallsConcatOncePerExtraPart()
+    {
+        var a = Var(1, "a", StringType, VariableKind.Parameter, 0);
+        var concat = Symbol(5, "Concat", StringType, [StringType, StringType]);
+        var parts = new BoundExpression[] { Read(a), new BoundLiteral(StringType, "b"), new BoundLiteral(StringType, "c") };
+        var method = Method("Join", StringType, [a], [], new BoundReturn(new BoundStringConcat(parts, StringType) { ConcatMethod = concat }));
+        var compiled = Compile(method);
+        Assert.Equal(2, compiled.Fixups.Count(fixup => fixup.Kind == FixupKind.Call && fixup.Value == 0x100000 + 5 * 0x100));
+        AssertBranchTargetsInside(compiled);
+    }
+
+    [Fact]
+    public void StringConcatenationWithoutConcatMethodIsRefused()
+    {
+        var method = Method("Concat", StringType, [], [], new BoundReturn(new BoundStringConcat([new BoundLiteral(StringType, "a"), new BoundLiteral(StringType, "b")], StringType)));
+        Assert.Equal("string concatenation has no String.Concat method", Failure(method));
+    }
+
+    [Fact]
+    public void ToStringOfValueTypePassesItsAddressAsThis()
+    {
+        var a = Var(1, "a", CsTypes.Int, VariableKind.Parameter, 0);
+        var toString = Symbol(9, "ToString", StringType, [], isStatic: false);
+        var method = Method("Text", StringType, [a], [], new BoundReturn(new BoundConversion(Read(a), ConversionKind.ToString, StringType) { ToStringMethod = toString }));
+        var compiled = Compile(method);
+        Assert.Contains(compiled.Fixups, fixup => fixup.Kind == FixupKind.Call && fixup.Value == 0x100000 + 9 * 0x100);
+        Assert.Contains(Listing(compiled), line => line.StartsWith("add x0, sp,"));
+        Assert.DoesNotContain(Listing(compiled), line => line.StartsWith("blr"));
+    }
+
+    [Fact]
+    public void ToStringOfReferenceDispatchesVirtuallyAndKeepsNullAsNull()
+    {
+        var o = Var(1, "o", ObjectType, VariableKind.Parameter, 0);
+        var toString = Symbol(9, "ToString", StringType, [], isStatic: false, isVirtual: true);
+        var method = Method("Text", StringType, [o], [], new BoundReturn(new BoundConversion(Read(o), ConversionKind.ToString, StringType) { ToStringMethod = toString }));
+        var compiled = Compile(method);
+        Assert.Contains(Listing(compiled), line => line.StartsWith("blr"));
+        Assert.Contains(Listing(compiled), line => line.StartsWith("cbz x0,"));
+        AssertBranchTargetsInside(compiled);
+    }
+
+    [Fact]
     public void IntegerDivisionChecksTheDivisorForZero()
     {
         var a = Var(1, "a", CsTypes.Int, VariableKind.Parameter, 0);

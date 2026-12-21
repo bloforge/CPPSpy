@@ -75,8 +75,9 @@ internal sealed partial class MethodEmitter
                 break;
             case BoundTypeOf:
                 throw new EmitException("typeof is not supported in compiled code yet");
-            case BoundStringConcat:
-                throw new EmitException("string concatenation is not supported in compiled code yet");
+            case BoundStringConcat concat:
+                EmitStringConcat(concat);
+                break;
             default:
                 throw new EmitException($"expression {expression.GetType().Name} is not supported yet");
         }
@@ -333,8 +334,11 @@ internal sealed partial class MethodEmitter
             case ConversionKind.As:
                 EmitTypeCheck(conversion.Operand, RuntimeTypeOf(conversion.Type), castOrThrow: false);
                 break;
+            case ConversionKind.ToString:
+                EmitToString(conversion);
+                break;
             default:
-                throw new EmitException("conversion to string is not supported in compiled code yet");
+                throw new EmitException($"conversion {conversion.Kind} is not supported yet");
         }
     }
 
