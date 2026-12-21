@@ -122,6 +122,11 @@ public sealed partial class Binder
             }
             receiver = null;
         }
+        else if (receiver?.Type.Kind is >= CsTypeKind.Bool and <= CsTypeKind.Double)
+        {
+            Unsupported(member.Span, "instance methods on numbers and bool are not supported in scripts yet");
+            return null;
+        }
         else if (typed)
         {
             Error("CS0120", member.Span, $"an object reference is required to call {member.Name}");
@@ -146,7 +151,7 @@ public sealed partial class Binder
     private IReadOnlyList<MethodSymbol> MethodCandidates(CsType type, string name)
     {
         if (ScriptClassOf(type) is { } script) return DeclaredMethods(script, name);
-        if (_symbols.ClassRefOf(type) is { } reference) return _symbols.MethodsNamed(reference, name);
+        if (_symbols.ReceiverOf(type) is { } reference) return _symbols.MethodsNamed(reference, name);
         return Array.Empty<MethodSymbol>();
     }
 
