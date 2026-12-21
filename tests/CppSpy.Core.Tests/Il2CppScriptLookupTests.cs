@@ -197,4 +197,12 @@ public class Il2CppScriptLookupTests
         var instance = new TypeRef { Code = Et.GenericInst, TypeDef = ScriptRuntimeFixture.ClassEnumerator, Args = [new TypeRef { Code = Et.I4 }] };
         Assert.Equal("method index out of range", Fixture().Runtime().PlanInstanceMethodLookup(instance, 99).Error);
     }
+
+    [Fact]
+    public void InterfaceMethodLookupFindsTheMethodOnTheInterfaceClass()
+    {
+        var lookup = Fixture().Runtime().PlanMethodLookup(ScriptRuntimeFixture.MethodAct).Value!;
+        Assert.Equal(["Assembly-CSharp", "Game", "IThing", "Act"], lookup.Texts);
+        Assert.Equal(new RuntimeLookupArgument[] { RuntimeLookupArgument.Previous, RuntimeLookupArgument.Text(3), RuntimeLookupArgument.Integer(0) }, lookup.Steps[^1].Arguments);
+    }
 }
