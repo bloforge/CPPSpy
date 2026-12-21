@@ -145,7 +145,7 @@ public sealed partial class Binder
         if (BindValue(access.Arguments[0].Value) is not { } index) return null;
         if (target.Type.Kind == CsTypeKind.Array)
         {
-            if (ConvertTo(index, CsTypes.Int, access.Arguments[0].Span) is not { } position) return null;
+            if (ArrayIndex(index, access.Arguments[0].Span) is not { } position) return null;
             return new BoundArrayElement(target, position);
         }
         if (_symbols.ClassRefOf(target.Type) is not { } reference)
@@ -163,6 +163,12 @@ public sealed partial class Binder
         var getter = Resolve(getters, new[] { index }, access.Span, indexer, out var converted);
         return getter is null ? null : new BoundCall(target, getter, converted, CallKindFor(getter, false));
     }
+
+    private BoundExpression? ArrayIndex(BoundExpression index, TextSpan span) => index.Type.Kind switch
+    {
+        CsTypeKind.UInt or CsTypeKind.Long or CsTypeKind.ULong => NumericConvert(index, CsTypes.Int, span),
+        _ => ConvertTo(index, CsTypes.Int, span),
+    };
 
     private CsType? ArrayOf(CsType element, TextSpan span)
     {
