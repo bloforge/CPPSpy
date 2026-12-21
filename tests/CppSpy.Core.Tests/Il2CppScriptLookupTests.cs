@@ -1,3 +1,4 @@
+using CppSpy.Core.Il2Cpp;
 using CppSpy.Core.Scripting.Runtime;
 
 namespace CppSpy.Core.Tests;
@@ -95,5 +96,40 @@ public class Il2CppScriptLookupTests
         var fixture = Fixture();
         fixture.RemoveExport("il2cpp_resolve_icall");
         Assert.Equal("runtime export il2cpp_resolve_icall not found", fixture.Runtime().PlanIcallLookup("A.B::C").Error);
+    }
+
+    [Fact]
+    public void GenericInstanceFieldOffsetUsesTheLayoutOfTheInstance()
+    {
+        var instance = new TypeRef { Code = Et.GenericInst, TypeDef = ScriptRuntimeFixture.ClassBox, Args = [new TypeRef { Code = Et.I4 }] };
+        Assert.Equal(0x10, Fixture().Runtime().FieldOffset(instance, ScriptRuntimeFixture.FieldV).Value);
+    }
+
+    [Fact]
+    public void FieldOffsetWithAnInstanceFallsBackToTheMetadataForAPlainClass()
+    {
+        var instance = new TypeRef { Code = Et.Class, TypeDef = ScriptRuntimeFixture.ClassEnumerator };
+        Assert.Equal(16, Fixture().Runtime().FieldOffset(instance, ScriptRuntimeFixture.FieldX).Value);
+    }
+
+    [Fact]
+    public void GenericInstanceFieldOffsetFailsForAnOpenDefinitionWithoutArguments()
+    {
+        var instance = new TypeRef { Code = Et.GenericInst, TypeDef = ScriptRuntimeFixture.ClassBox };
+        Assert.Equal("field of a generic type needs an instance layout", Fixture().Runtime().FieldOffset(instance, ScriptRuntimeFixture.FieldV).Error);
+    }
+
+    [Fact]
+    public void GenericInstanceFieldOffsetFailsForAFieldOfAnotherType()
+    {
+        var instance = new TypeRef { Code = Et.GenericInst, TypeDef = ScriptRuntimeFixture.ClassBox, Args = [new TypeRef { Code = Et.I4 }] };
+        Assert.Equal("field is not an instance field of the generic instance", Fixture().Runtime().FieldOffset(instance, ScriptRuntimeFixture.FieldX).Error);
+    }
+
+    [Fact]
+    public void GenericValueTypeInstanceFieldOffsetIsNotSupported()
+    {
+        var instance = new TypeRef { Code = Et.ValueType, TypeDef = ScriptRuntimeFixture.ClassBox, Args = [new TypeRef { Code = Et.I4 }] };
+        Assert.Equal("value type generic instance fields are not supported", Fixture().Runtime().FieldOffset(instance, ScriptRuntimeFixture.FieldV).Error);
     }
 }

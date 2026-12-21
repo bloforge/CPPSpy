@@ -109,6 +109,18 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
         return offset < 0 ? Result<int>.Fail("field has no offset") : Result<int>.Ok(offset);
     }
 
+    public Result<int> FieldOffset(TypeRef instance, int fieldIndex)
+    {
+        if (!_model.IsGenericDef(instance.TypeDef) || instance.Args.Length == 0) return FieldOffset(fieldIndex);
+        if (instance.IsValueType) return Result<int>.Fail("value type generic instance fields are not supported");
+        if (Il2CppModel.IsOpen(instance)) return Result<int>.Fail("open generic instance has no field layout");
+        var layout = _model.Layout(instance);
+        if (!layout.SizeKnown) return Result<int>.Fail("generic instance layout is not known");
+        return layout.Instance.FirstOrDefault(slot => slot.FieldIndex == fieldIndex) is { } field
+            ? Result<int>.Ok(field.Offset)
+            : Result<int>.Fail("field is not an instance field of the generic instance");
+    }
+
     public Result<int> StaticFieldsOffset() => _staticFields.Value;
 
     public Result<int> VirtualEntryOffset(int methodIndex)
