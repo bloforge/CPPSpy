@@ -59,4 +59,15 @@ public class ScriptChangesTests
 
         Assert.Equal(new[] { ScriptChanges.Key("Player", "Score", 1) }, changed);
     }
+
+    [Fact]
+    public void AMethodBackToTheRecoveredTextIsUnchanged()
+    {
+        string source = Recovered.Replace("int x = 1;", "int x = 2;");
+
+        var unchanged = ScriptChanges.Unchanged(source, Recovered);
+
+        Assert.Contains(ScriptChanges.Key("Player", "Score", 1), unchanged);
+        Assert.DoesNotContain(ScriptChanges.Key("Player", "Tick", 0), unchanged);
+    }
 }
