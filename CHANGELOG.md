@@ -61,6 +61,7 @@
 - C# scripts resolve a nested type named through a type in scope, such as `ShiftAuth.Outcome`. Before, that name was not found.
 - C# scripts bind static calls on number and bool types, such as `char.IsLetterOrDigit(c)`, and refuse instance methods on numbers and bool with a clear message. Before, both were reported as missing members.
 - C# scripts assign a property that has only a setter through that setter. Before, the assignment read the property first and failed.
+- C# scripts accept array indexes of type `long`, `uint` and `ulong`, as C# does. Before, they were a conversion error.
 
 ## 1.6.0 - 2026-12-20
 
