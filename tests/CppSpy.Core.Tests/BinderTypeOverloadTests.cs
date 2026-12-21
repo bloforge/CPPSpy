@@ -46,6 +46,19 @@ public class BinderTypeOverloadTests
     }
 
     [Fact]
+    public void Unqualified_generic_call_binds_the_type_overload_on_this()
+    {
+        var unity = UnityFixture();
+        var script = Bind("using UnityEngine; namespace Game; public class Body { public Rigidbody F() { return GetComponent<Rigidbody>(); } }", unity.Fixture);
+
+        Assert.Empty(script.Diagnostics);
+        var cast = Assert.IsType<BoundConversion>(ReturnedValue(script));
+        var call = Assert.IsType<BoundCall>(cast.Operand);
+        Assert.Equal("GetComponent", call.Method.Name);
+        Assert.IsType<BoundThis>(call.Receiver);
+    }
+
+    [Fact]
     public void Generic_call_with_a_binary_instance_keeps_the_instance()
     {
         var unity = UnityFixture(withGenericInstance: true);

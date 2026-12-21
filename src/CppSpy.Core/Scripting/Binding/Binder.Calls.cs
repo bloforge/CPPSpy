@@ -38,6 +38,11 @@ public sealed partial class Binder
     {
         if (BindArguments(invocation.Arguments) is not { } args) return null;
         var candidates = ImplicitCandidates(name, args);
+        if (candidates.Count == 0 && name.TypeArguments.Count > 0)
+        {
+            var overloaded = BindTypeOverloadCall(_class?.ThisRef, name.Name, name.TypeArguments, args, null, false, name.Span, out bool handled);
+            if (handled) return overloaded;
+        }
         if (candidates.Count == 0)
         {
             Error("CS0103", name.Span, $"the name {name.Name} does not exist in the current context");
