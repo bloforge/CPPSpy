@@ -167,7 +167,7 @@ public sealed partial class Binder
     {
         if (_class!.IsNew)
         {
-            Unsupported(property.Span, "properties in new scripts are not supported yet");
+            DeclareNewProperty(property);
             return;
         }
         var existing = _symbols.PropertiesNamed(_class.ThisRef!, property.Name).Where(p => p.DeclaringType == _class.Definition).ToList();
@@ -202,6 +202,37 @@ public sealed partial class Binder
             });
         }
     }
+
+    private void DeclareNewProperty(PropertyDeclaration property)
+    {
+        if (ResolveType(property.Type) is not { } type) return;
+        if (property.Accessors.Any(accessor => accessor.Kind is not ("get" or "set")))
+        {
+            Unsupported(property.Span, "only get and set accessors are supported in scripts yet");
+            return;
+        }
+        bool isStatic = property.Modifiers.Contains("static");
+        string backing = "<" + property.Name + ">k__BackingField";
+        if (property.Accessors.Any(accessor => accessor.Body is null))
+            _class!.Fields.Add(new BoundField(backing, type, isStatic));
+        foreach (var accessor in property.Accessors)
+        {
+            var body = accessor.Body ?? AutoAccessorBody(accessor.Kind, accessor.Span, backing);
+            var attributeMode = AttributeMode(accessor.Attributes, accessor.Span);
+            if (accessor.Kind == "get")
+                DeclareCallable("get_" + property.Name, accessor.Span, isStatic, type, Array.Empty<DeclaredParameter>(), body, false, attributeMode);
+            else
+                DeclareCallable("set_" + property.Name, accessor.Span, isStatic, CsTypes.Void, new[] { new DeclaredParameter("value", type, false) }, body, false, attributeMode);
+        }
+    }
+
+    private static Block AutoAccessorBody(string kind, TextSpan span, string backing) =>
+        kind == "get"
+            ? new Block(span, [new ReturnStatement(span, new NameExpression(span, backing, []))])
+            : new Block(span, [new ExpressionStatement(span, new AssignmentExpression(span, "=", new NameExpression(span, backing, []), new NameExpression(span, "value", [])))]);
+
+    private MethodSymbol? ScriptGetter(ClassScope owner, string name, bool isStatic) =>
+        _declared.FirstOrDefault(method => method.Owner == owner && method.Name == "get_" + name && method.IsStatic == isStatic)?.Symbol;
 
     private IReadOnlyList<DeclaredParameter>? ResolveParameters(IReadOnlyList<Parameter> parameters)
     {
