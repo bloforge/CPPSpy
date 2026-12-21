@@ -28,4 +28,13 @@ public class ApkChangesTests
         Assert.Equal(new byte[] { 4 }, merged.Assets!["c"]);
         Assert.Equal(3, merged.Assets!.Count);
     }
+
+    [Fact]
+    public void ScriptingAssembliesFactoryNamesTheUnityJsonEntry()
+    {
+        var changes = ApkChanges.ScriptingAssemblies("{}"u8.ToArray());
+        Assert.Equal("assets/bin/Data/ScriptingAssemblies.json", ApkChanges.ScriptingAssembliesPath);
+        Assert.Equal("{}"u8.ToArray(), changes.Assets![ApkChanges.ScriptingAssembliesPath]);
+        Assert.Null(changes.Library);
+    }
 }

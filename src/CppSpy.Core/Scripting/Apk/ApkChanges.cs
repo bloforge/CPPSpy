@@ -2,6 +2,10 @@ namespace CppSpy.Core.Scripting.Apk;
 
 public sealed record ApkChanges(byte[]? Library = null, byte[]? Metadata = null, IReadOnlyDictionary<string, byte[]>? Assets = null, string? LibraryEntry = null)
 {
+    public const string ScriptingAssembliesPath = "assets/bin/Data/ScriptingAssemblies.json";
+
+    public static ApkChanges ScriptingAssemblies(byte[] json) => new(Assets: new Dictionary<string, byte[]> { [ScriptingAssembliesPath] = json });
+
     public ApkChanges Merge(ApkChanges other)
     {
         Dictionary<string, byte[]>? assets = null;
