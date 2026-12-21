@@ -56,6 +56,7 @@
 - C# scripts find nested types the game never referenced at runtime through `il2cpp_class_from_type`. Before, they were refused.
 - Recovered C# for scripts prints `System.Math` and `System.MathF`, and float `Max` and `Min` use `MathF`. Before, `MathF` (added in this version) and `Math` failed to bind when the file had no `using System;`.
 - Recovered C# qualifies names that clash with a `System` type, such as `Random` and `Object`, when the file has `using System;`. Before, `Random.Range` bound to `System.Random`.
+- C# scripts bind the recovered name `_X_k__BackingField` to the game's `<X>k__BackingField` field. Before, every use of an auto-property backing field failed to bind.
 
 ## 1.6.0 - 2026-12-20
 
