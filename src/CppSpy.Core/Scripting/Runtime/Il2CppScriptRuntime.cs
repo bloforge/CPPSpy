@@ -161,6 +161,58 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
             : Result<ulong>.Fail($"runtime export {name} is not code");
     }
 
+    public Result<RuntimeLookup> PlanClassLookup(int typeIndex)
+    {
+        if (typeIndex < 0 || typeIndex >= Program.Types.Length) return Result<RuntimeLookup>.Fail("type index out of range");
+        var type = Program.Types[typeIndex];
+        if (type.ImageIndex < 0 || type.ImageIndex >= Program.Images.Length) return Result<RuntimeLookup>.Fail("type has no image");
+        if (type.DeclaringIndex >= 0) return Result<RuntimeLookup>.Fail("nested type lookup is not supported");
+        if (type.Arity > 0) return Result<RuntimeLookup>.Fail("generic type lookup is not supported");
+        var steps = new List<RuntimeLookupStep>
+        {
+            new(ScriptRuntimeHelper.DomainGet, []),
+            new(ScriptRuntimeHelper.DomainAssemblyOpen, [RuntimeLookupArgument.Previous, RuntimeLookupArgument.Text(0)]),
+            new(ScriptRuntimeHelper.AssemblyGetImage, [RuntimeLookupArgument.Previous]),
+            new(ScriptRuntimeHelper.ClassFromName, [RuntimeLookupArgument.Previous, RuntimeLookupArgument.Text(1), RuntimeLookupArgument.Text(2)]),
+        };
+        var texts = new List<string> { Program.Images[type.ImageIndex].ShortName, type.Namespace, type.RawName };
+        return ValidateLookup(new RuntimeLookup(steps, texts));
+    }
+
+    public Result<RuntimeLookup> PlanMethodLookup(int methodIndex)
+    {
+        if (!IsMethod(methodIndex)) return Result<RuntimeLookup>.Fail("method index out of range");
+        var method = Program.Methods[methodIndex];
+        if (method.Def.GenericContainerIndex >= 0) return Result<RuntimeLookup>.Fail("generic method lookup is not supported");
+        if (Program.Methods.Count(other => other.TypeIndex == method.TypeIndex && other.Name == method.Name && other.Def.ParameterCount == method.Def.ParameterCount) > 1)
+            return Result<RuntimeLookup>.Fail("method name is overloaded with the same argument count");
+        var owner = PlanClassLookup(method.TypeIndex);
+        if (!owner.IsOk) return owner;
+        var texts = new List<string>(owner.Value!.Texts) { method.Name };
+        var steps = new List<RuntimeLookupStep>(owner.Value.Steps)
+        {
+            new(ScriptRuntimeHelper.ClassGetMethodFromName, [RuntimeLookupArgument.Previous, RuntimeLookupArgument.Text(owner.Value.Texts.Count), RuntimeLookupArgument.Integer(method.Def.ParameterCount)]),
+        };
+        return ValidateLookup(new RuntimeLookup(steps, texts));
+    }
+
+    public Result<RuntimeLookup> PlanIcallLookup(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return Result<RuntimeLookup>.Fail("icall name is empty");
+        if (name.Contains('\0')) return Result<RuntimeLookup>.Fail("icall name is not a plain string");
+        return ValidateLookup(new RuntimeLookup([new(ScriptRuntimeHelper.ResolveIcall, [RuntimeLookupArgument.Text(0)])], [name]));
+    }
+
+    private Result<RuntimeLookup> ValidateLookup(RuntimeLookup lookup)
+    {
+        foreach (var step in lookup.Steps)
+        {
+            var helper = RuntimeHelper(step.Helper);
+            if (!helper.IsOk) return Result<RuntimeLookup>.Fail(helper.Error!);
+        }
+        return Result<RuntimeLookup>.Ok(lookup);
+    }
+
     private bool IsMethod(int methodIndex) => methodIndex >= 0 && methodIndex < Program.Methods.Length;
 
     private Result<ulong> UsageSlot(Il2CppProgram.UsageKind kind, int index, string missing) =>

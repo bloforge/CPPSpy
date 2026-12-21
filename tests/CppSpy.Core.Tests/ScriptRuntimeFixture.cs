@@ -17,7 +17,7 @@ internal sealed class ScriptRuntimeFixture
     public const int Size = 0x8000;
 
     public const int ClassEnumerator = 0, ClassInterface = 1, ClassBox = 2, ClassImplementer = 3;
-    public const int MethodRun = 0, MethodVirt = 1, MethodAct = 2;
+    public const int MethodRun = 0, MethodVirt = 1, MethodAct = 2, MethodRunOverload = 3;
     public const int FieldX = 0, FieldConst = 1, FieldV = 2;
 
     public const int BlockClassEnumerator = 0, BlockClassInterface = 1, BlockInt = 2, BlockConstInt = 3, BlockDouble = 4, BlockClassImplementer = 5;
@@ -87,6 +87,7 @@ internal sealed class ScriptRuntimeFixture
             new MethodDef(run, 0, -1, 0, 0, -1, 0x06000001u, 0, 0, 0xFFFF, 0),
             new MethodDef(virt, 0, -1, 0, 0, -1, 0x06000002u, 0x40, 0, 2, 0),
             new MethodDef(act, 1, -1, 0, 0, -1, 0x06000003u, 0x440, 0, 0, 0),
+            new MethodDef(run, 0, -1, 0, 0, -1, 0x06000004u, 0, 0, 0xFFFF, 0),
         };
         var types = new[]
         {

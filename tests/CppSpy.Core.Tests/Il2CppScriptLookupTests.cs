@@ -1,0 +1,99 @@
+using CppSpy.Core.Scripting.Runtime;
+
+namespace CppSpy.Core.Tests;
+
+public class Il2CppScriptLookupTests
+{
+    private static readonly ScriptRuntimeHelper[] ClassHelpers =
+    [
+        ScriptRuntimeHelper.DomainGet,
+        ScriptRuntimeHelper.DomainAssemblyOpen,
+        ScriptRuntimeHelper.AssemblyGetImage,
+        ScriptRuntimeHelper.ClassFromName,
+    ];
+
+    private static ScriptRuntimeFixture Fixture() => new ScriptRuntimeFixture().Build();
+
+    [Fact]
+    public void ClassLookupOpensTheImageThenFindsTheClassByNamespaceAndName()
+    {
+        var lookup = Fixture().Runtime().PlanClassLookup(ScriptRuntimeFixture.ClassEnumerator).Value!;
+        Assert.Equal(ClassHelpers, lookup.Steps.Select(step => step.Helper).ToArray());
+        Assert.Equal(["Assembly-CSharp", "Game", "Enumerator"], lookup.Texts);
+    }
+
+    [Fact]
+    public void ClassLookupPassesTheImageFromEachStepToTheNext()
+    {
+        var lookup = Fixture().Runtime().PlanClassLookup(ScriptRuntimeFixture.ClassEnumerator).Value!;
+        Assert.Equal(new RuntimeLookupArgument[] { RuntimeLookupArgument.Previous, RuntimeLookupArgument.Text(0) }, lookup.Steps[1].Arguments);
+        Assert.Equal(new RuntimeLookupArgument[] { RuntimeLookupArgument.Previous }, lookup.Steps[2].Arguments);
+        Assert.Equal(new RuntimeLookupArgument[] { RuntimeLookupArgument.Previous, RuntimeLookupArgument.Text(1), RuntimeLookupArgument.Text(2) }, lookup.Steps[3].Arguments);
+    }
+
+    [Fact]
+    public void ClassLookupFailsForAGenericDefinition()
+    {
+        Assert.Equal("generic type lookup is not supported", Fixture().Runtime().PlanClassLookup(ScriptRuntimeFixture.ClassBox).Error);
+    }
+
+    [Fact]
+    public void ClassLookupFailsForAnIndexOutsideTheTypeTable()
+    {
+        Assert.Equal("type index out of range", Fixture().Runtime().PlanClassLookup(99).Error);
+    }
+
+    [Fact]
+    public void ClassLookupFailsWhenAHelperExportIsMissing()
+    {
+        var fixture = Fixture();
+        fixture.RemoveExport("il2cpp_domain_get");
+        Assert.Equal("runtime export il2cpp_domain_get not found", fixture.Runtime().PlanClassLookup(ScriptRuntimeFixture.ClassEnumerator).Error);
+    }
+
+    [Fact]
+    public void MethodLookupFindsTheMethodOnItsClassByNameAndArgumentCount()
+    {
+        var lookup = Fixture().Runtime().PlanMethodLookup(ScriptRuntimeFixture.MethodVirt).Value!;
+        var last = lookup.Steps[^1];
+        Assert.Equal(ScriptRuntimeHelper.ClassGetMethodFromName, last.Helper);
+        Assert.Equal(new RuntimeLookupArgument[] { RuntimeLookupArgument.Previous, RuntimeLookupArgument.Text(3), RuntimeLookupArgument.Integer(0) }, last.Arguments);
+        Assert.Equal("Virt", lookup.Texts[^1]);
+        Assert.Equal(ClassHelpers.Length + 1, lookup.Steps.Count);
+    }
+
+    [Fact]
+    public void MethodLookupFailsWhenTheNameIsOverloadedWithTheSameArgumentCount()
+    {
+        Assert.Equal("method name is overloaded with the same argument count", Fixture().Runtime().PlanMethodLookup(ScriptRuntimeFixture.MethodRun).Error);
+    }
+
+    [Fact]
+    public void MethodLookupFailsForAnIndexOutsideTheMethodTable()
+    {
+        Assert.Equal("method index out of range", Fixture().Runtime().PlanMethodLookup(99).Error);
+    }
+
+    [Fact]
+    public void IcallLookupResolvesTheNameThroughResolveIcall()
+    {
+        var lookup = Fixture().Runtime().PlanIcallLookup("UnityEngine.Transform::get_position").Value!;
+        Assert.Equal(ScriptRuntimeHelper.ResolveIcall, lookup.Steps.Single().Helper);
+        Assert.Equal(new RuntimeLookupArgument[] { RuntimeLookupArgument.Text(0) }, lookup.Steps.Single().Arguments);
+        Assert.Equal(["UnityEngine.Transform::get_position"], lookup.Texts);
+    }
+
+    [Fact]
+    public void IcallLookupFailsForAnEmptyName()
+    {
+        Assert.Equal("icall name is empty", Fixture().Runtime().PlanIcallLookup("").Error);
+    }
+
+    [Fact]
+    public void IcallLookupFailsWhenResolveIcallIsMissing()
+    {
+        var fixture = Fixture();
+        fixture.RemoveExport("il2cpp_resolve_icall");
+        Assert.Equal("runtime export il2cpp_resolve_icall not found", fixture.Runtime().PlanIcallLookup("A.B::C").Error);
+    }
+}

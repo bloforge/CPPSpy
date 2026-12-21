@@ -33,4 +33,10 @@ public interface IScriptRuntime
     Result<ScriptValueLayout> ValueTypeLayout(TypeRef type);
 
     Result<ulong> RuntimeHelper(ScriptRuntimeHelper helper);
+
+    Result<RuntimeLookup> PlanClassLookup(int typeIndex) => Result<RuntimeLookup>.Fail("runtime lookup is not available");
+
+    Result<RuntimeLookup> PlanMethodLookup(int methodIndex) => Result<RuntimeLookup>.Fail("runtime lookup is not available");
+
+    Result<RuntimeLookup> PlanIcallLookup(string name) => Result<RuntimeLookup>.Fail("runtime lookup is not available");
 }
