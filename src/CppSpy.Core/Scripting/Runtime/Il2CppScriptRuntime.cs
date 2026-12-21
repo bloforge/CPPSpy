@@ -161,9 +161,21 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
     {
         if (!type.IsValueType && !type.IsPrimitive) return Result<ScriptValueLayout>.Fail("type is not a value type");
         int size = _model.SizeOf(type, out int align, out bool known);
-        return known
-            ? Result<ScriptValueLayout>.Ok(new ScriptValueLayout(size, align, true))
-            : Result<ScriptValueLayout>.Fail("value type size is not known");
+        if (!known) return Result<ScriptValueLayout>.Fail("value type size is not known");
+        var leaves = new List<byte>();
+        if (type.IsValueType) CollectLeaves(type, leaves);
+        var (count, homogeneousSize) = HomogeneousAggregate.Shape(leaves);
+        return Result<ScriptValueLayout>.Ok(new ScriptValueLayout(size, align, true) { HomogeneousCount = count, HomogeneousSize = homogeneousSize });
+    }
+
+    private void CollectLeaves(TypeRef type, List<byte> leaves)
+    {
+        if (type.IsPrimitive || !type.IsValueType || type.TypeDef < 0)
+        {
+            leaves.Add(type.Code);
+            return;
+        }
+        foreach (var field in _model.Layout(type).Instance) CollectLeaves(field.Type, leaves);
     }
 
     public Result<ulong> RuntimeHelper(ScriptRuntimeHelper helper)
