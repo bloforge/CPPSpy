@@ -17,7 +17,7 @@ internal sealed class ScriptRuntimeFixture
     public const int Size = 0x8000;
 
     public const int ClassEnumerator = 0, ClassInterface = 1, ClassBox = 2, ClassImplementer = 3;
-    public const int MethodRun = 0, MethodVirt = 1, MethodAct = 2, MethodRunOverload = 3;
+    public const int MethodRun = 0, MethodVirt = 1, MethodAct = 2, MethodRunOverload = 3, MethodBoxRun = 4;
     public const int FieldX = 0, FieldConst = 1, FieldV = 2, FieldStatic = 3;
 
     public const int BlockClassEnumerator = 0, BlockClassInterface = 1, BlockInt = 2, BlockConstInt = 3, BlockDouble = 4, BlockClassImplementer = 5, BlockStaticInt = 6;
@@ -89,12 +89,13 @@ internal sealed class ScriptRuntimeFixture
             new MethodDef(virt, 0, -1, 0, 0, -1, 0x06000002u, 0x40, 0, 2, 0),
             new MethodDef(act, 1, -1, 0, 0, -1, 0x06000003u, 0x440, 0, 0, 0),
             new MethodDef(run, 0, -1, 0, 0, -1, 0x06000004u, 0, 0, 0xFFFF, 0),
+            new MethodDef(run, 2, -1, 0, 0, -1, 0x06000005u, 0, 0, 0xFFFF, 0),
         };
         var types = new[]
         {
             Def(enumerator, ns, fieldStart: 0, methodStart: 0, methodCount: 2, fieldCount: 2, token: 0x02000001u),
             Def(thing, ns, flags: 0x20, methodStart: 2, methodCount: 1, token: 0x02000002u),
-            Def(box, ns, genericContainer: 0, fieldStart: 2, fieldCount: 1, token: 0x02000003u),
+            Def(box, ns, genericContainer: 0, fieldStart: 2, fieldCount: 1, methodStart: 4, methodCount: 1, token: 0x02000003u),
             Def(implementer, ns, fieldStart: 3, fieldCount: 1, interfaceOffsetsStart: 0, interfaceOffsetsCount: 1, token: 0x02000004u),
         };
         var fields = new[]
@@ -260,5 +261,6 @@ internal sealed class ScriptRuntimeFixture
         Export("il2cpp_resolve_icall", HelperCode, 4);
         Export("il2cpp_class_get_type", HelperCode, 4);
         Export("il2cpp_type_get_object", HelperCode, 4);
+        Export("il2cpp_class_from_type", HelperCode, 4);
     }
 }

@@ -34,7 +34,9 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
         [ScriptRuntimeHelper.ResolveIcall] = "il2cpp_resolve_icall",
         [ScriptRuntimeHelper.ClassGetType] = "il2cpp_class_get_type",
         [ScriptRuntimeHelper.TypeGetObject] = "il2cpp_type_get_object",
+        [ScriptRuntimeHelper.ObjectGetVirtualMethod] = "il2cpp_object_get_virtual_method",
         [ScriptRuntimeHelper.ClassGetStaticFieldData] = "il2cpp_class_get_static_field_data",
+        [ScriptRuntimeHelper.ClassFromType] = "il2cpp_class_from_type",
     };
 
     private readonly BinaryImage _image;
@@ -47,6 +49,7 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
     private readonly Lazy<Result<int>> _staticFields;
     private readonly Lazy<int?> _vtableStart;
     private readonly Lazy<Dictionary<string, int>> _literalIndices;
+    private readonly Lazy<Dictionary<string, int>> _typeIndexes;
 
     public Il2CppScriptRuntime(Il2CppProgram program, BinaryImage image)
     {
@@ -61,6 +64,7 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
         _staticFields = new(DetectStaticFields);
         _vtableStart = new(() => ClassLayoutProbe.VtableStart(image));
         _literalIndices = new(BuildLiteralIndices);
+        _typeIndexes = new(BuildTypeIndexes);
     }
 
     public Il2CppProgram Program { get; }
@@ -252,6 +256,33 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
         return ValidateLookup(new RuntimeLookup(steps, owner.Value.Texts));
     }
 
+    public Result<RuntimeLookup> PlanInstanceMethodLookup(TypeRef instance, int methodIndex)
+    {
+        if (!IsMethod(methodIndex)) return Result<RuntimeLookup>.Fail("method index out of range");
+        var method = Program.Methods[methodIndex];
+        if (instance.TypeDef != method.TypeIndex) return Result<RuntimeLookup>.Fail("method is not a member of the generic instance");
+        if (method.Def.GenericContainerIndex >= 0) return Result<RuntimeLookup>.Fail("generic method lookup is not supported");
+        if (Program.Methods.Count(other => other.TypeIndex == method.TypeIndex && other.Name == method.Name && other.Def.ParameterCount == method.Def.ParameterCount) > 1)
+            return Result<RuntimeLookup>.Fail("method name is overloaded with the same argument count");
+        var owner = PlanInstanceClassLookup(instance);
+        if (!owner.IsOk) return owner;
+        var texts = new List<string>(owner.Value!.Texts) { method.Name };
+        var steps = new List<RuntimeLookupStep>(owner.Value.Steps)
+        {
+            new(ScriptRuntimeHelper.ClassGetMethodFromName, [RuntimeLookupArgument.Previous, RuntimeLookupArgument.Text(0), RuntimeLookupArgument.Integer(method.Def.ParameterCount)]),
+        };
+        return ValidateLookup(new RuntimeLookup(steps, texts));
+    }
+
+    private Result<RuntimeLookup> PlanInstanceClassLookup(TypeRef instance)
+    {
+        if (instance.Args.Length == 0 || Il2CppModel.IsOpen(instance)) return Result<RuntimeLookup>.Fail("open generic instance has no class");
+        if (!_typeIndexes.Value.TryGetValue(Program.TypeTable.Name(instance, full: true), out int index)) return Result<RuntimeLookup>.Fail("generic instance is not in the binary");
+        ulong typePointer = Program.Rd.Ptr(Program.Reg.Types + (ulong)index * 8);
+        if (typePointer == 0) return Result<RuntimeLookup>.Fail("generic instance has no type address");
+        return ValidateLookup(new RuntimeLookup([new(ScriptRuntimeHelper.ClassFromType, [RuntimeLookupArgument.Pointer(typePointer)])], []));
+    }
+
     private bool HasStaticField(TypeDef definition)
     {
         for (int k = 0; k < definition.FieldCount; k++)
@@ -310,6 +341,13 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
         var indices = new Dictionary<string, int>(StringComparer.Ordinal);
         for (int i = 0; i < Program.Meta.StringLiterals.Length; i++) indices.TryAdd(Program.Meta.GetStringLiteral(i), i);
         return indices;
+    }
+
+    private Dictionary<string, int> BuildTypeIndexes()
+    {
+        var indexes = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (int i = 0; i < Program.TypeTable.Count; i++) indexes.TryAdd(Program.TypeTable.Name(i, full: true), i);
+        return indexes;
     }
 
     private Dictionary<string, Symbol> BuildExports()

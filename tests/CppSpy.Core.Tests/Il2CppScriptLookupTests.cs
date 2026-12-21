@@ -161,4 +161,40 @@ public class Il2CppScriptLookupTests
         fixture.RemoveExport("il2cpp_class_get_static_field_data");
         Assert.Equal("runtime export il2cpp_class_get_static_field_data not found", fixture.Runtime().PlanStaticDataLookup(ScriptRuntimeFixture.ClassImplementer).Error);
     }
+
+    [Fact]
+    public void ObjectGetVirtualMethodAndClassFromTypeResolveToTheirExports()
+    {
+        var runtime = Fixture().Runtime();
+        Assert.Equal(ScriptRuntimeFixture.VirtualCode, runtime.RuntimeHelper(ScriptRuntimeHelper.ObjectGetVirtualMethod).Value);
+        Assert.Equal(ScriptRuntimeFixture.HelperCode, runtime.RuntimeHelper(ScriptRuntimeHelper.ClassFromType).Value);
+    }
+
+    [Fact]
+    public void InstanceMethodLookupFailsForAnOpenInstanceWithoutArguments()
+    {
+        var instance = new TypeRef { Code = Et.GenericInst, TypeDef = ScriptRuntimeFixture.ClassBox };
+        Assert.Equal("open generic instance has no class", Fixture().Runtime().PlanInstanceMethodLookup(instance, ScriptRuntimeFixture.MethodBoxRun).Error);
+    }
+
+    [Fact]
+    public void InstanceMethodLookupFailsForAMethodOfAnotherType()
+    {
+        var instance = new TypeRef { Code = Et.GenericInst, TypeDef = ScriptRuntimeFixture.ClassBox, Args = [new TypeRef { Code = Et.I4 }] };
+        Assert.Equal("method is not a member of the generic instance", Fixture().Runtime().PlanInstanceMethodLookup(instance, ScriptRuntimeFixture.MethodVirt).Error);
+    }
+
+    [Fact]
+    public void InstanceMethodLookupFailsForAnInstanceThatTheBinaryDoesNotContain()
+    {
+        var instance = new TypeRef { Code = Et.GenericInst, TypeDef = ScriptRuntimeFixture.ClassBox, Args = [new TypeRef { Code = Et.I4 }] };
+        Assert.Equal("generic instance is not in the binary", Fixture().Runtime().PlanInstanceMethodLookup(instance, ScriptRuntimeFixture.MethodBoxRun).Error);
+    }
+
+    [Fact]
+    public void InstanceMethodLookupFailsForAMethodIndexOutsideTheMethodTable()
+    {
+        var instance = new TypeRef { Code = Et.GenericInst, TypeDef = ScriptRuntimeFixture.ClassEnumerator, Args = [new TypeRef { Code = Et.I4 }] };
+        Assert.Equal("method index out of range", Fixture().Runtime().PlanInstanceMethodLookup(instance, 99).Error);
+    }
 }

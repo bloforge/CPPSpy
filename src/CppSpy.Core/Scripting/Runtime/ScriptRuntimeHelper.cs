@@ -21,5 +21,7 @@ public enum ScriptRuntimeHelper
     ResolveIcall,
     ClassGetType,
     TypeGetObject,
+    ObjectGetVirtualMethod,
     ClassGetStaticFieldData,
+    ClassFromType,
 }
