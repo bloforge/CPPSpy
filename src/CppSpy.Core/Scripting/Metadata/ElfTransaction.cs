@@ -47,6 +47,17 @@ public sealed class ElfTransaction
         return Result<ulong>.Ok(address);
     }
 
+    public ulong CodeBase => _codeBase;
+
+    public Result<ulong> ReserveCode(ulong size)
+    {
+        if (_setupError is not null) return Result<ulong>.Fail(_setupError);
+        ulong pad = (16 - (ulong)_code.Count % 16) % 16;
+        if ((ulong)_code.Count + pad + size > _codeCapacity) return Result<ulong>.Fail("code does not fit in the new segment");
+        _code.AddRange(new byte[pad + size]);
+        return Result<ulong>.Ok(_codeBase + (ulong)_code.Count - size);
+    }
+
     public Result<ulong> AddData(int size, ulong align = 8)
     {
         if (_setupError is not null) return Result<ulong>.Fail(_setupError);

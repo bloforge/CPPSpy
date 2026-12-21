@@ -130,6 +130,21 @@ public class ElfTransactionTests
     }
 
     [Fact]
+    public void ReservedCodeIsZeroFilledAndWritableAtItsAddress()
+    {
+        var transaction = new ElfTransaction(MakeLibrary());
+        var reserved = transaction.ReserveCode(0x1000).Value;
+        transaction.Write(reserved + 0x10, [0xC0, 0x03, 0x5F, 0xD6]);
+        var bytes = transaction.Commit().Value!;
+
+        var code = ElfProgramHeader.Read(bytes).Value!.Single(h => h.Type == ElfProgramHeader.TypeLoad && h.Flags == (ElfProgramHeader.FlagRead | ElfProgramHeader.FlagExecute));
+        Assert.Equal(transaction.CodeBase, code.VAddr);
+        Assert.Equal(reserved, code.VAddr);
+        Assert.Equal(new byte[] { 0xC0, 0x03, 0x5F, 0xD6 }, bytes.AsSpan((int)(code.Offset + 0x10), 4).ToArray());
+        Assert.Equal(0, bytes[(int)code.Offset]);
+    }
+
+    [Fact]
     public void AddDataReturnsAlignedAddressesInsideTheWritableSegment()
     {
         var transaction = new ElfTransaction(MakeLibrary());
