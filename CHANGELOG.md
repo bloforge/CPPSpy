@@ -19,6 +19,7 @@
 - Save to APK reads and writes zip64 packages, such as those over 4 GB. Before, they were refused.
 - C# hooks are replaced by kind and key, so a C# hook on one method no longer removes another hook at the same address. A class script hooks only the methods whose body changed from the recovered source.
 - C# scripts: `[Prefix]`, `[Postfix]` and `[Replace]` attributes choose the hook mode. Before, every hook was a replace.
+- C# scripts accept `ref` and `out` parameters and arguments, explicit and inferred generic method calls, `??=`, and properties in new script classes.
 
 ## 1.6.0 - 2026-12-20
 
