@@ -96,6 +96,18 @@ public class CodeGeneratorLookupTests
     }
 
     [Fact]
+    public void PointerArgumentIsAddressedPcRelative()
+    {
+        var lookup = new RuntimeLookup([new RuntimeLookupStep(ScriptRuntimeHelper.ClassFromType, [RuntimeLookupArgument.Pointer(0x123400)])], []);
+        var runtime = new UnreferencedMethodRuntime(new FakeScriptRuntime(), lookup);
+        var result = CodeGenerator.Emit(CallUnreferenced(), runtime, new EmitOptions { Data = new RecordingDataArea() });
+        Assert.True(result.IsOk, result.Error);
+        var compiled = result.Value!;
+        Assert.Contains(compiled.Fixups, fixup => fixup.Kind == FixupKind.PageAddress && fixup.Value == 0x123400);
+        Assert.Contains(compiled.Fixups, fixup => fixup.Kind == FixupKind.PageOffset && fixup.Value == 0x123400);
+    }
+
+    [Fact]
     public void PreviousResultIsCopiedBeforeAnArgumentOverwritesX0()
     {
         var lookup = new RuntimeLookup(

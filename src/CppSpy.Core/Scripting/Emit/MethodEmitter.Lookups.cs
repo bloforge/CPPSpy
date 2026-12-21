@@ -32,6 +32,10 @@ internal sealed partial class MethodEmitter
                         _code.PageAddress($"x{j}", texts[argument.Value]);
                         _code.PageOffset($"x{j}", texts[argument.Value]);
                         break;
+                    case RuntimeLookupArgumentKind.Pointer:
+                        _code.PageAddress($"x{j}", argument.Address);
+                        _code.PageOffset($"x{j}", argument.Address);
+                        break;
                     default:
                         MoveConstant(j, true, unchecked((ulong)(long)argument.Value));
                         break;
