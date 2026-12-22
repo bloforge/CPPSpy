@@ -6,6 +6,7 @@
 - A package with no library but with a 64-bit program, such as a server binary in `assets`, opens on that program.
 - The Binary tab has a Package files group with every file in the open APK, including files inside nested zips.
 - Clicking a text file under Package files, such as a script, JSON or XML file, shows it with syntax colours.
+- Right-click a file under Package files and choose Save file... to save a copy of it.
 
 ## 1.7.6 - 2026-12-22
 
