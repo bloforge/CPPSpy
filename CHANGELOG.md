@@ -6,6 +6,7 @@
 - Applying an edited class hooks only the methods whose body changed, and errors in methods you did not change no longer stop it. Before, any error anywhere in the class refused the whole apply.
 - Methods with the same name and the same number of parameters are told apart when an edited class is compared with the recovered C#, so putting one back removes only its own hook. Before, they were keyed by parameter count and could be mixed up.
 - Hook files store only the changed methods of a class script, so untouched methods that do not compile on a new build no longer stop Load Hooks.
+- Reopening Edit script after Load Hooks shows the whole class with your changed methods in place.
 
 ## 1.7.1 - 2026-12-21
 
