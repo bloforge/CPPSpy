@@ -1,0 +1,56 @@
+using CppSpy.Core.Il2Cpp;
+using CppSpy.Core.Scripting.Binding;
+using CppSpy.Core.Scripting.Syntax;
+
+namespace CppSpy.Core.Scripting.Completion;
+
+public static class ScriptCompletion
+{
+    private const string Marker = "cppspy__cursor";
+    private static readonly string[] Endings = { ";", "();", " cppspy__name;" };
+
+    public static CompletionList At(Il2CppProgram program, string text, int offset) => At(new ScriptSymbols(program), text, offset);
+
+    public static SignatureList? SignaturesAt(Il2CppProgram program, string text, int offset) => SignaturesAt(new ScriptSymbols(program), text, offset);
+
+    internal static CompletionList At(ScriptSymbols symbols, string text, int offset)
+    {
+        offset = Math.Clamp(offset, 0, text.Length);
+        if (CursorContext.At(text, offset) is not { } cursor) return CompletionList.Empty(offset);
+        var found = Find(symbols, text, cursor.Start, offset, cursor.AfterNew, null);
+        if (found is null) return CompletionList.Empty(offset);
+        var items = found.Where(item => item.Text.Contains(cursor.Prefix, StringComparison.OrdinalIgnoreCase))
+            .GroupBy(item => item.Text, StringComparer.Ordinal).Select(Merge)
+            .OrderByDescending(item => item.Text.StartsWith(cursor.Prefix, StringComparison.OrdinalIgnoreCase))
+            .ThenBy(item => item.Text, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return new CompletionList(cursor.Start, offset - cursor.Start, items);
+    }
+
+    private static CompletionItem Merge(IGrouping<string, CompletionItem> named)
+    {
+        var item = named.First();
+        int others = named.Where(other => other.Kind == item.Kind).Select(other => other.Detail).Distinct(StringComparer.Ordinal).Count() - 1;
+        return item.Kind == CompletionKind.Method && others > 0 ? item with { Detail = $"{item.Detail} (+{others})" } : item;
+    }
+
+    internal static SignatureList? SignaturesAt(ScriptSymbols symbols, string text, int offset)
+    {
+        offset = Math.Clamp(offset, 0, text.Length);
+        if (CursorContext.CallAt(text, offset) is not { } call) return null;
+        string name = text[call.NameStart..call.Open].Trim();
+        bool created = CursorContext.At(text, call.NameStart)?.AfterNew == true;
+        var found = Find(symbols, text, call.NameStart, offset, created, name);
+        return found is { Count: > 0 } ? new SignatureList(call.Open + 1, call.Argument, found.Select(item => item.Detail).Distinct().ToList()) : null;
+    }
+
+    private static IReadOnlyList<CompletionItem>? Find(ScriptSymbols symbols, string text, int start, int end, bool created, string? signaturesOf)
+    {
+        foreach (string ending in created ? Endings.Reverse() : Endings)
+        {
+            var tree = SyntaxTree.Parse(string.Concat(text.AsSpan(0, start), Marker, ending, text.AsSpan(end)));
+            if (Binder.Complete(tree, symbols, new CursorQuery(Marker, start, created, signaturesOf)) is { } items) return items;
+        }
+        return null;
+    }
+}
