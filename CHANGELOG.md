@@ -9,6 +9,7 @@
 - Right-click a file under Package files and choose Save file... to save a copy of it.
 - Save to APK now changes a library that is inside a nested zip. Before, it added a stray file and left the real library unchanged.
 - Save to APK refuses when the library is inside a nested APK, and says so. Before, it saved a package without the change.
+- Looking for libraries in a package no longer blocks the window.
 
 ## 1.7.6 - 2026-12-22
 
