@@ -1,6 +1,7 @@
 using CppSpy.Core.Decompiler;
 using CppSpy.Core.Analysis;
 using CppSpy.Core.Il2Cpp;
+using CppSpy.Core.Packages;
 using CppSpy.Core.Scripting;
 using CppSpy.Core.Scripting.Apk;
 using CppSpy.Core.Scripting.Metadata;
@@ -37,6 +38,8 @@ public sealed class Workspace : IDisposable
     public Project Project { get; private set; }
 
     public string? ArchivePath { get; private set; }
+
+    public IReadOnlyList<PackageFile> PackageFiles { get; private set; } = Array.Empty<PackageFile>();
 
     public string? MetadataPath { get; private set; }
 
@@ -219,7 +222,19 @@ public sealed class Workspace : IDisposable
         project ??= TryOpenSibling(projectPath, image, prompts) ?? Project.Create(image).Unwrap();
         program ??= metadataBytes is null ? null : Task.Run(() => ReadProgram(image, metadataBytes, progress), cancellationToken);
         var early = metadataBytes is null ? null : new EarlyMetadata(metaEntry is null ? "global-metadata.dat" : archivePath + "!/" + metaEntry, metadataBytes, program!);
-        return await FinishAsync(image, project, archivePath, cancellationToken, early, progress);
+        var files = await Task.Run(archive.Files, cancellationToken);
+        var finished = await FinishAsync(image, project, archivePath, cancellationToken, early, progress);
+        if (finished.IsOk) finished.Value!.PackageFiles = files;
+        return finished;
+    }
+
+    public Result<byte[]> ReadPackageFile(string name)
+    {
+        if (ArchivePath is not { } archivePath) return Result<byte[]>.Fail("no package is open");
+        var opened = ApkArchive.Open(archivePath);
+        if (!opened.IsOk) return Result<byte[]>.Fail(opened.Error!);
+        using var archive = opened.Value!;
+        return archive.Read(name);
     }
 
     private static Project? TryOpenSibling(string siblingPath, BinaryImage image, WorkspacePrompts prompts)
