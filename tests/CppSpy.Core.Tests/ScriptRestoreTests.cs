@@ -45,4 +45,14 @@ public class ScriptRestoreTests
 
         Assert.Equal(edited, ScriptRestore.Restore(reduced, Recovered));
     }
+
+    [Fact]
+    public void Overload_with_the_same_parameter_count_is_kept_apart()
+    {
+        string edited = Recovered.Replace("public float Score(float bonus)\n        {\n            return bonus;", "public float Score(float bonus)\n        {\n            return bonus * 2f;", StringComparison.Ordinal);
+        string restored = ScriptRestore.Restore(ScriptChanges.Reduce(edited, Recovered), Recovered);
+
+        Assert.Equal(edited, restored);
+        Assert.Contains("return bonus;", restored, StringComparison.Ordinal);
+    }
 }
