@@ -80,12 +80,13 @@
                             </TextBlock.Style>
                         </TextBlock>
                         <TextBlock Text="{Binding Detail}" Margin="10,0,0,0" VerticalAlignment="Center"
-                                   FontFamily="{StaticResource MonoFont}" FontSize="11"/>
+                                   FontFamily="{StaticResource MonoFont}" FontSize="11"
+                                   Foreground="{DynamicResource ThemeMutedTextBrush}"/>
                     </StackPanel>
                 </HierarchicalDataTemplate>
             </TreeView.Resources>
         </TreeView>
         <TextBlock x:Name="EmptyText" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12,24"
-                   TextWrapping="Wrap" TextAlignment="Center"/>
+                   TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource ThemeMutedTextBrush}"/>
     </Grid>
 </UserControl>
