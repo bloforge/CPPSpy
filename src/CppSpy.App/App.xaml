@@ -16,6 +16,7 @@
         <SolidColorBrush x:Key="ThemeControlHoverBrush" Color="#22FFFFFF"/>
         <SolidColorBrush x:Key="ThemeControlPressedBrush" Color="#38FFFFFF"/>
         <SolidColorBrush x:Key="ThemeControlBorderBrush" Color="#59FFFFFF"/>
+        <SolidColorBrush x:Key="ThemeCardBrush" Color="#12FFFFFF"/>
         <SolidColorBrush x:Key="ThemeFieldBrush" Color="#33000000"/>
         <SolidColorBrush x:Key="ThemeFieldBorderBrush" Color="#55FFFFFF"/>
         <SolidColorBrush x:Key="ThemeSurfaceBrush" Color="#F01A1D22"/>
@@ -33,6 +34,7 @@
         <local:BoolToHiddenConverter x:Key="BoolToHidden"/>
         <BooleanToVisibilityConverter x:Key="BoolToCollapsed"/>
         <CornerRadius x:Key="ControlCornerRadius">2</CornerRadius>
+        <CornerRadius x:Key="InnerCornerRadius">1</CornerRadius>
         <CornerRadius x:Key="OverlayCornerRadius">3</CornerRadius>
         <CornerRadius x:Key="PopupCornerRadius">3</CornerRadius>
 
@@ -63,18 +65,22 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" CornerRadius="2" Background="{TemplateBinding Background}"
+                        <Border x:Name="Bd" CornerRadius="{DynamicResource ControlCornerRadius}" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-                            <Border x:Name="Shade" CornerRadius="1" Background="Transparent">
+                            <Grid>
+                                <Border x:Name="Hover" CornerRadius="{DynamicResource InnerCornerRadius}" Background="{DynamicResource ThemeControlHoverBrush}" Opacity="0"/>
+                                <Border x:Name="Shade" CornerRadius="{DynamicResource InnerCornerRadius}" Background="Transparent"/>
+                                <Border x:Name="Glow" Margin="-1" CornerRadius="{DynamicResource ControlCornerRadius}" BorderThickness="1" Opacity="0"
+                                        BorderBrush="{DynamicResource ThemeAccentBrush}" Background="{DynamicResource ThemeSelectionBrush}"/>
                                 <ContentPresenter Margin="{TemplateBinding Padding}"
                                                   HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                                   RecognizesAccessKey="True"/>
-                            </Border>
+                            </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Shade" Property="Background" Value="{DynamicResource ThemeControlHoverBrush}"/>
+                                <Setter TargetName="Hover" Property="Opacity" Value="1"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Shade" Property="Background" Value="{DynamicResource ThemeControlPressedBrush}"/>
@@ -107,14 +113,18 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="Bd" CornerRadius="2" Background="{TemplateBinding Background}"
+                        <Border x:Name="Bd" CornerRadius="{DynamicResource ControlCornerRadius}" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-                            <Border x:Name="Shade" CornerRadius="1" Background="Transparent">
+                            <Grid>
+                                <Border x:Name="Hover" CornerRadius="{DynamicResource InnerCornerRadius}" Background="{DynamicResource ThemeControlHoverBrush}" Opacity="0"/>
+                                <Border x:Name="Shade" CornerRadius="{DynamicResource InnerCornerRadius}" Background="Transparent"/>
+                                <Border x:Name="Glow" Margin="-1" CornerRadius="{DynamicResource ControlCornerRadius}" BorderThickness="1" Opacity="0"
+                                        BorderBrush="{DynamicResource ThemeAccentBrush}" Background="{DynamicResource ThemeSelectionBrush}"/>
                                 <ContentPresenter Margin="{TemplateBinding Padding}"
                                                   HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                                   RecognizesAccessKey="True"/>
-                            </Border>
+                            </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
@@ -124,7 +134,7 @@
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Shade" Property="Background" Value="{DynamicResource ThemeControlHoverBrush}"/>
+                                <Setter TargetName="Hover" Property="Opacity" Value="1"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Shade" Property="Background" Value="{DynamicResource ThemeControlPressedBrush}"/>

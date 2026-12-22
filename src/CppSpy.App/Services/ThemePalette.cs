@@ -12,6 +12,7 @@ public static class ThemePalette
     public const string ControlHoverKey = "ThemeControlHoverBrush";
     public const string ControlPressedKey = "ThemeControlPressedBrush";
     public const string ControlBorderKey = "ThemeControlBorderBrush";
+    public const string CardKey = "ThemeCardBrush";
     public const string FieldKey = "ThemeFieldBrush";
     public const string FieldBorderKey = "ThemeFieldBorderBrush";
     public const string SurfaceKey = "ThemeSurfaceBrush";
@@ -40,6 +41,7 @@ public static class ThemePalette
         (ControlHoverKey, "#22FFFFFF", "#22000000"),
         (ControlPressedKey, "#38FFFFFF", "#38000000"),
         (ControlBorderKey, "#59FFFFFF", "#66000000"),
+        (CardKey, "#12FFFFFF", "#B3FFFFFF"),
         (FieldKey, "#33000000", "#D9FFFFFF"),
         (FieldBorderKey, "#55FFFFFF", "#88000000"),
         (SurfaceKey, "#F01A1D22", "#F4F6F7FA"),
