@@ -104,7 +104,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
             return;
         }
         var items = report.Value!.Diagnostics.OrderBy(diagnostic => diagnostic.Span.Start)
-            .Select(diagnostic => new DiagnosticItem(LineOf(text, diagnostic.Span.Start), diagnostic.Severity, diagnostic.Message))
+            .Select(diagnostic => new DiagnosticItem(diagnostic.Span is { Start: 0, Length: 0 } ? 0 : LineOf(text, diagnostic.Span.Start), diagnostic.Severity, diagnostic.Message))
             .ToList();
         foreach (var item in items) Diagnostics.Items.Add(item);
         Diagnostics.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -204,6 +204,10 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
 
     private sealed record DiagnosticItem(int Line, DiagnosticSeverity Severity, string Message)
     {
-        public override string ToString() => Severity == DiagnosticSeverity.Warning ? $"line {Line}: warning: {Message}" : $"line {Line}: {Message}";
+        public override string ToString()
+        {
+            string text = Severity == DiagnosticSeverity.Warning ? $"warning: {Message}" : Message;
+            return Line > 0 ? $"line {Line}: {text}" : text;
+        }
     }
 }
