@@ -159,6 +159,7 @@ public sealed partial class Binder
 
     private BoundExpression? FieldAccess(FieldSymbol field, BoundExpression? receiver, TextSpan span)
     {
+        if (_symbols.ConstantOf(field) is { } constant) return constant;
         if (field.IsStatic) return new BoundFieldAccess(null, field);
         if (receiver is null)
         {
@@ -237,7 +238,7 @@ public sealed partial class Binder
             return null;
         }
         var staticField = _symbols.FieldsNamed(reference, member.Name).FirstOrDefault(f => f.IsStatic);
-        if (staticField is not null) return new NameResult(new BoundFieldAccess(null, staticField), null, null);
+        if (staticField is not null) return new NameResult(FieldAccess(staticField, null, member.Span), null, null);
         var getter = _symbols.PropertiesNamed(reference, member.Name).Select(p => p.Getter).FirstOrDefault(g => g is { IsStatic: true });
         if (getter is not null) return new NameResult(new BoundCall(null, getter, Array.Empty<BoundExpression>(), CallKind.Static), null, null);
         if (type.TypeDef >= 0 && _symbols.NestedType(type.TypeDef, member.Name) is { } nested)
