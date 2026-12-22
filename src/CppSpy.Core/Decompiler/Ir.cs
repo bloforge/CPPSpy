@@ -33,6 +33,11 @@ public sealed class Var
 
     public bool IsMutable { get; set; }
 
+    internal int Round;
+    internal bool Live;
+    internal Assign? RoundAssign;
+    internal PhiNode? RoundPhi;
+
     public override string ToString() => Class switch
     {
         RegClass.Int => $"{(Reg == 31 ? "sp" : "x" + Reg)}_{Version}",
@@ -95,6 +100,10 @@ public abstract record Expr
     }
 
     public abstract int Bits { get; }
+
+    public virtual int ChildCount => 0;
+
+    public virtual Expr Child(int index) => throw new ArgumentOutOfRangeException(nameof(index));
 }
 
 public sealed record Const(long Value, int Width = 64) : Expr { public override int Bits => Width; }
@@ -106,53 +115,147 @@ public sealed record VarRef(Var Var) : Expr
     public override int Bits => Var.Class == RegClass.Float ? Math.Max(32, Var.Bits) : Var.Bits;
 }
 
-public sealed record Bin(BinOp Op, Expr A, Expr B, int Width = 64) : Expr { public override int Bits => Width; }
+public sealed record Bin(BinOp Op, Expr A, Expr B, int Width = 64) : Expr
+{
+    public override int Bits => Width;
+    public override int ChildCount => 2;
+    public override Expr Child(int index) => index == 0 ? A : B;
+}
 
 public enum UnOp : byte { Neg, Not, Clz, Rbit, Rev, Cls }
 
-public sealed record Un(UnOp Op, Expr A, int Width = 64) : Expr { public override int Bits => Width; }
+public sealed record Un(UnOp Op, Expr A, int Width = 64) : Expr
+{
+    public override int Bits => Width;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => A;
+}
 
-public sealed record Trunc(Expr A, int Width) : Expr { public override int Bits => Width; }
+public sealed record Trunc(Expr A, int Width) : Expr
+{
+    public override int Bits => Width;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => A;
+}
 
-public sealed record Ext(bool Signed, int FromBits, Expr A) : Expr { public override int Bits => 64; }
+public sealed record Ext(bool Signed, int FromBits, Expr A) : Expr
+{
+    public override int Bits => 64;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => A;
+}
 
-public sealed record FBin(FOp Op, Expr A, Expr B, bool IsDouble) : Expr { public override int Bits => IsDouble ? 64 : 32; }
-public sealed record FUn(FOp Op, Expr A, bool IsDouble) : Expr { public override int Bits => IsDouble ? 64 : 32; }
+public sealed record FBin(FOp Op, Expr A, Expr B, bool IsDouble) : Expr
+{
+    public override int Bits => IsDouble ? 64 : 32;
+    public override int ChildCount => 2;
+    public override Expr Child(int index) => index == 0 ? A : B;
+}
+public sealed record FUn(FOp Op, Expr A, bool IsDouble) : Expr
+{
+    public override int Bits => IsDouble ? 64 : 32;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => A;
+}
 
-public sealed record Cvt(CvtKind Kind, Expr A, int ToBits, int FromBits) : Expr { public override int Bits => ToBits; }
+public sealed record Cvt(CvtKind Kind, Expr A, int ToBits, int FromBits) : Expr
+{
+    public override int Bits => ToBits;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => A;
+}
 
 public sealed record Load(Expr Addr, int Bytes, bool Signed = false, bool IsFloat = false) : Expr
 {
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => Addr;
     public override int Bits => Bytes * 8;
 }
 
-public sealed record FlagsSub(Expr A, Expr B, int Width) : Expr { public override int Bits => 0; }
+public sealed record FlagsSub(Expr A, Expr B, int Width) : Expr
+{
+    public override int Bits => 0;
+    public override int ChildCount => 2;
+    public override Expr Child(int index) => index == 0 ? A : B;
+}
 
-public sealed record FlagsAdd(Expr A, Expr B, int Width) : Expr { public override int Bits => 0; }
+public sealed record FlagsAdd(Expr A, Expr B, int Width) : Expr
+{
+    public override int Bits => 0;
+    public override int ChildCount => 2;
+    public override Expr Child(int index) => index == 0 ? A : B;
+}
 
-public sealed record FlagsTest(Expr A, Expr B, int Width) : Expr { public override int Bits => 0; }
+public sealed record FlagsTest(Expr A, Expr B, int Width) : Expr
+{
+    public override int Bits => 0;
+    public override int ChildCount => 2;
+    public override Expr Child(int index) => index == 0 ? A : B;
+}
 
-public sealed record FlagsFloat(Expr A, Expr B, bool IsDouble) : Expr { public override int Bits => 0; }
+public sealed record FlagsFloat(Expr A, Expr B, bool IsDouble) : Expr
+{
+    public override int Bits => 0;
+    public override int ChildCount => 2;
+    public override Expr Child(int index) => index == 0 ? A : B;
+}
 
 public sealed record FlagsConst(int Nzcv) : Expr { public override int Bits => 0; }
 
-public sealed record FlagsSelect(Expr Cond, Expr IfTrue, Expr IfFalse) : Expr { public override int Bits => 0; }
+public sealed record FlagsSelect(Expr Cond, Expr IfTrue, Expr IfFalse) : Expr
+{
+    public override int Bits => 0;
+    public override int ChildCount => 3;
+    public override Expr Child(int index) => index switch { 0 => Cond, 1 => IfTrue, _ => IfFalse };
+}
 
-public sealed record CcOf(Cc Cc, Expr Flags) : Expr { public override int Bits => 1; }
+public sealed record CcOf(Cc Cc, Expr Flags) : Expr
+{
+    public override int Bits => 1;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => Flags;
+}
 
-public sealed record Cmp(Cc Cc, Expr A, Expr B, int Width = 64, bool IsFloat = false) : Expr { public override int Bits => 1; }
+public sealed record Cmp(Cc Cc, Expr A, Expr B, int Width = 64, bool IsFloat = false) : Expr
+{
+    public override int Bits => 1;
+    public override int ChildCount => 2;
+    public override Expr Child(int index) => index == 0 ? A : B;
+}
 
-public sealed record BoolAnd(Expr A, Expr B) : Expr { public override int Bits => 1; }
-public sealed record BoolOr(Expr A, Expr B) : Expr { public override int Bits => 1; }
-public sealed record BoolNot(Expr A) : Expr { public override int Bits => 1; }
+public sealed record BoolAnd(Expr A, Expr B) : Expr
+{
+    public override int Bits => 1;
+    public override int ChildCount => 2;
+    public override Expr Child(int index) => index == 0 ? A : B;
+}
+public sealed record BoolOr(Expr A, Expr B) : Expr
+{
+    public override int Bits => 1;
+    public override int ChildCount => 2;
+    public override Expr Child(int index) => index == 0 ? A : B;
+}
+public sealed record BoolNot(Expr A) : Expr
+{
+    public override int Bits => 1;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => A;
+}
 public sealed record BoolConst(bool Value) : Expr { public override int Bits => 1; }
 
-public sealed record Select(Expr Cond, Expr IfTrue, Expr IfFalse) : Expr { public override int Bits => IfTrue.Bits; }
+public sealed record Select(Expr Cond, Expr IfTrue, Expr IfFalse) : Expr
+{
+    public override int Bits => IfTrue.Bits;
+    public override int ChildCount => 3;
+    public override Expr Child(int index) => index switch { 0 => Cond, 1 => IfTrue, _ => IfFalse };
+}
 
 public sealed record StackAddr(long Offset) : Expr { public override int Bits => 64; }
 
 public sealed record Intrinsic(string Name, List<Expr> Args, int Width = 64) : Expr
 {
+    public override int ChildCount => Args.Count;
+    public override Expr Child(int index) => Args[index];
     public override int Bits => Width;
     public bool Equals(Intrinsic? other) => ReferenceEquals(this, other) || (other is not null && Name == other.Name && Width == other.Width && Args.SequenceEqual(other.Args));
     public override int GetHashCode() => HashCode.Combine(Name, Args.Count, Width);
@@ -160,12 +263,19 @@ public sealed record Intrinsic(string Name, List<Expr> Args, int Width = 64) : E
 
 public sealed record Pack(List<Expr> Lanes) : Expr
 {
+    public override int ChildCount => Lanes.Count;
+    public override Expr Child(int index) => Lanes[index];
     public override int Bits => 32 * Lanes.Count;
     public bool Equals(Pack? other) => ReferenceEquals(this, other) || (other is not null && Lanes.SequenceEqual(other.Lanes));
     public override int GetHashCode() => HashCode.Combine(Lanes.Count, Lanes.Count > 0 ? Lanes[0] : null);
 }
 
-public sealed record Lane(Expr Vec, int Index) : Expr { public override int Bits => 32; }
+public sealed record Lane(Expr Vec, int Index) : Expr
+{
+    public override int Bits => 32;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => Vec;
+}
 
 public sealed record ClassOf(int TypeIndex, int SlotKind = 1) : Expr { public override int Bits => 64; }
 
@@ -179,30 +289,84 @@ public sealed record NullConst : Expr { public override int Bits => 64; }
 
 public sealed record Undef : Expr { public override int Bits => 64; }
 
-public sealed record FieldAccess(Expr Object, int FieldIndex, int Bytes) : Expr { public override int Bits => Bytes * 8; }
+public sealed record FieldAccess(Expr Object, int FieldIndex, int Bytes) : Expr
+{
+    public override int Bits => Bytes * 8;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => Object;
+}
 
 public sealed record StaticFieldAccess(int FieldIndex, int Bytes) : Expr { public override int Bits => Bytes * 8; }
-public sealed record ArrayElem(Expr Array, Expr Index, int ElemBytes, bool IsFloat = false) : Expr { public override int Bits => ElemBytes * 8; }
-public sealed record ArrayLength(Expr Array) : Expr { public override int Bits => 32; }
-public sealed record StringLength(Expr Str) : Expr { public override int Bits => 32; }
-public sealed record StringChar(Expr Str, Expr Index) : Expr { public override int Bits => 16; }
+public sealed record ArrayElem(Expr Array, Expr Index, int ElemBytes, bool IsFloat = false) : Expr
+{
+    public override int Bits => ElemBytes * 8;
+    public override int ChildCount => 2;
+    public override Expr Child(int index) => index == 0 ? Array : Index;
+}
+public sealed record ArrayLength(Expr Array) : Expr
+{
+    public override int Bits => 32;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => Array;
+}
+public sealed record StringLength(Expr Str) : Expr
+{
+    public override int Bits => 32;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => Str;
+}
+public sealed record StringChar(Expr Str, Expr Index) : Expr
+{
+    public override int Bits => 16;
+    public override int ChildCount => 2;
+    public override Expr Child(int index) => index == 0 ? Str : Index;
+}
 public sealed record NewObject(int TypeIndex) : Expr { public override int Bits => 64; }
-public sealed record NewArray(int ElementTypeIndex, Expr Length) : Expr { public override int Bits => 64; }
-public sealed record IsInstOf(Expr Obj, int TypeIndex, bool Throwing) : Expr { public override int Bits => 64; }
-public sealed record BoxOf(int TypeIndex, Expr Value) : Expr { public override int Bits => 64; }
-public sealed record UnboxOf(Expr Obj, int TypeIndex) : Expr { public override int Bits => 64; }
+public sealed record NewArray(int ElementTypeIndex, Expr Length) : Expr
+{
+    public override int Bits => 64;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => Length;
+}
+public sealed record IsInstOf(Expr Obj, int TypeIndex, bool Throwing) : Expr
+{
+    public override int Bits => 64;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => Obj;
+}
+public sealed record BoxOf(int TypeIndex, Expr Value) : Expr
+{
+    public override int Bits => 64;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => Value;
+}
+public sealed record UnboxOf(Expr Obj, int TypeIndex) : Expr
+{
+    public override int Bits => 64;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => Obj;
+}
 public sealed record DefaultOf(CsType Type) : Expr { public override int Bits => 64; }
 
-public sealed record AddrOf(Expr Inner) : Expr { public override int Bits => 64; }
+public sealed record AddrOf(Expr Inner) : Expr
+{
+    public override int Bits => 64;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => Inner;
+}
 
 public sealed record NewValue(CsType Type, int MethodIndex, int GenericIndex, List<Expr> Args) : Expr
 {
+    public override int ChildCount => Args.Count;
+    public override Expr Child(int index) => Args[index];
     public override int Bits => 64;
     public bool Equals(NewValue? other) => ReferenceEquals(this, other) || (other is not null && Type.Equals(other.Type) && MethodIndex == other.MethodIndex && GenericIndex == other.GenericIndex && Args.SequenceEqual(other.Args));
     public override int GetHashCode() => HashCode.Combine(Type, MethodIndex, Args.Count);
 }
 public sealed record CallExpr(CallTarget Target, List<Expr> Args, int Width = 64) : Expr
 {
+    public override int ChildCount => Args.Count + (Target is IndirectTarget ? 1 : 0);
+    public override Expr Child(int index) => Target is not IndirectTarget indirect ? Args[index] : index == 0 ? indirect.Address : Args[index - 1];
     public override int Bits => Width;
     public bool Equals(CallExpr? other) => ReferenceEquals(this, other) || (other is not null && Width == other.Width && Target.Equals(other.Target) && Args.SequenceEqual(other.Args));
     public override int GetHashCode() => HashCode.Combine(Target, Args.Count, Width);
@@ -210,6 +374,8 @@ public sealed record CallExpr(CallTarget Target, List<Expr> Args, int Width = 64
 
 public sealed record NewWithCtor(int TypeIndex, int MethodIndex, List<Expr> Args) : Expr
 {
+    public override int ChildCount => Args.Count;
+    public override Expr Child(int index) => Args[index];
     public override int Bits => 64;
     public bool Equals(NewWithCtor? other) => ReferenceEquals(this, other) || (other is not null && TypeIndex == other.TypeIndex && MethodIndex == other.MethodIndex && Args.SequenceEqual(other.Args));
     public override int GetHashCode() => HashCode.Combine(TypeIndex, MethodIndex, Args.Count);
@@ -217,22 +383,49 @@ public sealed record NewWithCtor(int TypeIndex, int MethodIndex, List<Expr> Args
 
 public sealed record MakeStruct(CsType Type, List<Expr> Parts) : Expr
 {
+    public override int ChildCount => Parts.Count;
+    public override Expr Child(int index) => Parts[index];
     public override int Bits => 64;
     public bool Equals(MakeStruct? other) => ReferenceEquals(this, other) || (other is not null && Type.Equals(other.Type) && Parts.SequenceEqual(other.Parts));
     public override int GetHashCode() => HashCode.Combine(Type, Parts.Count);
 }
 
-public sealed record StructPart(Expr Struct, int Index, bool IsDouble) : Expr { public override int Bits => IsDouble ? 64 : 32; }
+public sealed record StructPart(Expr Struct, int Index, bool IsDouble) : Expr
+{
+    public override int Bits => IsDouble ? 64 : 32;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => Struct;
+}
 
-public sealed record InterfaceInvokeData(Expr Obj, int InterfaceType, int Slot) : Expr { public override int Bits => 64; }
+public sealed record InterfaceInvokeData(Expr Obj, int InterfaceType, int Slot) : Expr
+{
+    public override int Bits => 64;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => Obj;
+}
 
-public sealed record VirtualInvokeData(Expr Obj, int VtableOffset) : Expr { public override int Bits => 64; }
+public sealed record VirtualInvokeData(Expr Obj, int VtableOffset) : Expr
+{
+    public override int Bits => 64;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => Obj;
+}
 
 public sealed record StaticBase(int TypeIndex) : Expr { public override int Bits => 64; }
 
-public sealed record BoxedData(Expr Obj) : Expr { public override int Bits => 64; }
+public sealed record BoxedData(Expr Obj) : Expr
+{
+    public override int Bits => 64;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => Obj;
+}
 
-public sealed record UnboxValue(Expr Obj, int Bytes, bool Signed, bool IsFloat) : Expr { public override int Bits => Bytes * 8; }
+public sealed record UnboxValue(Expr Obj, int Bytes, bool Signed, bool IsFloat) : Expr
+{
+    public override int Bits => Bytes * 8;
+    public override int ChildCount => 1;
+    public override Expr Child(int index) => Obj;
+}
 
 public abstract record CallTarget;
 public sealed record DirectTarget(ulong Address) : CallTarget;
@@ -250,6 +443,8 @@ public abstract class Stmt
 
     public abstract IEnumerable<Expr> Operands();
 
+    public abstract void EachOperand(Action<Expr> visitor);
+
     public virtual IEnumerable<Var> Defs() => Array.Empty<Var>();
 
     public virtual bool HasSideEffects => false;
@@ -262,6 +457,7 @@ public sealed class Assign : Stmt
     public Expr Value { get; set; }
     public override void MapExprs(Func<Expr, Expr> mapper) => Value = mapper(Value);
     public override IEnumerable<Expr> Operands() { yield return Value; }
+    public override void EachOperand(Action<Expr> visitor) => visitor(Value);
     public override IEnumerable<Var> Defs() { yield return Dst; }
 }
 
@@ -278,6 +474,7 @@ public sealed class StoreStmt : Stmt
     public bool IsFloat { get; }
     public override void MapExprs(Func<Expr, Expr> mapper) { Address = mapper(Address); Value = mapper(Value); }
     public override IEnumerable<Expr> Operands() { yield return Address; yield return Value; }
+    public override void EachOperand(Action<Expr> visitor) { visitor(Address); visitor(Value); }
     public override bool HasSideEffects => true;
 }
 
@@ -309,6 +506,13 @@ public sealed class CallStmt : Stmt
         foreach (var otherArgument in Args) yield return otherArgument;
     }
 
+    public override void EachOperand(Action<Expr> visitor)
+    {
+        if (Target is IndirectTarget indirectTarget) visitor(indirectTarget.Address);
+        foreach (var argument in RegArgs) visitor(argument);
+        foreach (var otherArgument in Args) visitor(otherArgument);
+    }
+
     public override IEnumerable<Var> Defs() => Outputs;
     public override bool HasSideEffects => true;
 }
@@ -321,6 +525,7 @@ public sealed class Jump : Terminator
     public Block Target { get; set; }
     public override void MapExprs(Func<Expr, Expr> mapper) { }
     public override IEnumerable<Expr> Operands() => Array.Empty<Expr>();
+    public override void EachOperand(Action<Expr> visitor) { }
 }
 
 public sealed class CondJump : Terminator
@@ -331,6 +536,7 @@ public sealed class CondJump : Terminator
     public Block IfFalse { get; set; }
     public override void MapExprs(Func<Expr, Expr> mapper) => Cond = mapper(Cond);
     public override IEnumerable<Expr> Operands() { yield return Cond; }
+    public override void EachOperand(Action<Expr> visitor) => visitor(Cond);
 }
 
 public sealed class SwitchJump : Terminator
@@ -341,6 +547,7 @@ public sealed class SwitchJump : Terminator
     public Block Default { get; set; }
     public override void MapExprs(Func<Expr, Expr> mapper) => Value = mapper(Value);
     public override IEnumerable<Expr> Operands() { yield return Value; }
+    public override void EachOperand(Action<Expr> visitor) => visitor(Value);
 }
 
 public sealed class Return : Terminator
@@ -358,6 +565,12 @@ public sealed class Return : Terminator
         foreach (var registerValue in RegValues) yield return registerValue;
         if (Value is not null) yield return Value;
     }
+
+    public override void EachOperand(Action<Expr> visitor)
+    {
+        foreach (var registerValue in RegValues) visitor(registerValue);
+        if (Value is not null) visitor(Value);
+    }
 }
 
 public sealed class Unreachable : Terminator
@@ -365,6 +578,7 @@ public sealed class Unreachable : Terminator
     public string? Reason { get; set; }
     public override void MapExprs(Func<Expr, Expr> mapper) { }
     public override IEnumerable<Expr> Operands() => Array.Empty<Expr>();
+    public override void EachOperand(Action<Expr> visitor) { }
 }
 
 public sealed class IndirectJump : Terminator
@@ -373,6 +587,7 @@ public sealed class IndirectJump : Terminator
     public Expr Target { get; set; }
     public override void MapExprs(Func<Expr, Expr> mapper) => Target = mapper(Target);
     public override IEnumerable<Expr> Operands() { yield return Target; }
+    public override void EachOperand(Action<Expr> visitor) => visitor(Target);
 }
 
 public sealed class ExprStmt : Stmt
@@ -381,6 +596,7 @@ public sealed class ExprStmt : Stmt
     public Expr Value { get; set; }
     public override void MapExprs(Func<Expr, Expr> mapper) => Value = mapper(Value);
     public override IEnumerable<Expr> Operands() { yield return Value; }
+    public override void EachOperand(Action<Expr> visitor) => visitor(Value);
     public override bool HasSideEffects => true;
 }
 
@@ -390,6 +606,7 @@ public sealed class ThrowStmt : Terminator
     public Expr Exception { get; set; }
     public override void MapExprs(Func<Expr, Expr> mapper) => Exception = mapper(Exception);
     public override IEnumerable<Expr> Operands() { yield return Exception; }
+    public override void EachOperand(Action<Expr> visitor) => visitor(Exception);
 }
 
 public sealed class AsmStmt : Stmt
@@ -403,6 +620,10 @@ public sealed class AsmStmt : Stmt
         for (int i = 0; i < Reads.Count; i++) Reads[i] = mapper(Reads[i]);
     }
     public override IEnumerable<Expr> Operands() => Reads;
+    public override void EachOperand(Action<Expr> visitor)
+    {
+        foreach (var read in Reads) visitor(read);
+    }
     public override IEnumerable<Var> Defs() => Writes;
     public override bool HasSideEffects => true;
 }
@@ -455,6 +676,8 @@ public sealed class IrFunction
 
     public long? FramePointer { get; set; }
 
+    internal int OptimizerRound;
+
     public Var Arch(RegClass registerClass, int register)
     {
         if (!ArchVars.TryGetValue((registerClass, register), out var variable)) ArchVars[(registerClass, register)] = variable = new Var(registerClass, register);
@@ -467,10 +690,8 @@ public static class ExprUtil
     public static Expr Map(Expr expression, Func<Expr, Expr> mapper)
     {
         DecompileBudget.Check();
-        return mapper(IsLeaf(expression) ? expression : MapChildren(expression, mapper));
+        return mapper(expression.ChildCount == 0 ? expression : MapChildren(expression, mapper));
     }
-
-    private static bool IsLeaf(Expr expression) => expression is VarRef or Const or StackAddr or ClassOf or StringLit or Undef or FConst or StaticFieldAccess;
 
     private static bool Same(Expr left, Expr right) => ReferenceEquals(left, right);
 
@@ -717,122 +938,30 @@ public static class ExprUtil
     public static void Visit(Expr expression, Action<Expr> visitor)
     {
         DecompileBudget.Check();
-        if (IsLeaf(expression)) { visitor(expression); return; }
-        switch (expression)
-        {
-            case Bin binary: Visit(binary.A, visitor); Visit(binary.B, visitor); break;
-            case Un unary: Visit(unary.A, visitor); break;
-            case Trunc truncate: Visit(truncate.A, visitor); break;
-            case Ext extend: Visit(extend.A, visitor); break;
-            case FBin floatBinary: Visit(floatBinary.A, visitor); Visit(floatBinary.B, visitor); break;
-            case FUn floatUnary: Visit(floatUnary.A, visitor); break;
-            case Cvt convert: Visit(convert.A, visitor); break;
-            case Load load: Visit(load.Addr, visitor); break;
-            case FlagsSub flagsSub: Visit(flagsSub.A, visitor); Visit(flagsSub.B, visitor); break;
-            case FlagsAdd flagsAdd: Visit(flagsAdd.A, visitor); Visit(flagsAdd.B, visitor); break;
-            case FlagsTest flagsTest: Visit(flagsTest.A, visitor); Visit(flagsTest.B, visitor); break;
-            case FlagsFloat flagsFloat: Visit(flagsFloat.A, visitor); Visit(flagsFloat.B, visitor); break;
-            case FlagsSelect flagsSelect: Visit(flagsSelect.Cond, visitor); Visit(flagsSelect.IfTrue, visitor); Visit(flagsSelect.IfFalse, visitor); break;
-            case CcOf conditionOf: Visit(conditionOf.Flags, visitor); break;
-            case Cmp compare: Visit(compare.A, visitor); Visit(compare.B, visitor); break;
-            case BoolAnd boolAnd: Visit(boolAnd.A, visitor); Visit(boolAnd.B, visitor); break;
-            case BoolOr boolOr: Visit(boolOr.A, visitor); Visit(boolOr.B, visitor); break;
-            case BoolNot boolNot: Visit(boolNot.A, visitor); break;
-            case Select selectNode: Visit(selectNode.Cond, visitor); Visit(selectNode.IfTrue, visitor); Visit(selectNode.IfFalse, visitor); break;
-            case Intrinsic intrinsic: foreach (var intrinsicArgument in intrinsic.Args) Visit(intrinsicArgument, visitor); break;
-            case Pack pack: foreach (var laneExpression in pack.Lanes) Visit(laneExpression, visitor); break;
-            case Lane lane: Visit(lane.Vec, visitor); break;
-            case FieldAccess fieldAccess: Visit(fieldAccess.Object, visitor); break;
-            case ArrayElem arrayElement: Visit(arrayElement.Array, visitor); Visit(arrayElement.Index, visitor); break;
-            case ArrayLength arrayLength: Visit(arrayLength.Array, visitor); break;
-            case StringLength stringLength: Visit(stringLength.Str, visitor); break;
-            case StringChar stringChar: Visit(stringChar.Str, visitor); Visit(stringChar.Index, visitor); break;
-            case NewArray newArray: Visit(newArray.Length, visitor); break;
-            case IsInstOf isInstance: Visit(isInstance.Obj, visitor); break;
-            case BoxOf boxOf: Visit(boxOf.Value, visitor); break;
-            case UnboxOf unboxOf: Visit(unboxOf.Obj, visitor); break;
-            case NewWithCtor newWithConstructor: foreach (var constructorArgument in newWithConstructor.Args) Visit(constructorArgument, visitor); break;
-            case NewValue newValue: foreach (var valueArgument in newValue.Args) Visit(valueArgument, visitor); break;
-            case AddrOf addressOf: Visit(addressOf.Inner, visitor); break;
-            case MakeStruct makeStruct: foreach (var structMember in makeStruct.Parts) Visit(structMember, visitor); break;
-            case ObjectInit objectInit: Visit(objectInit.Created, visitor); foreach (var member in objectInit.Members) Visit(member.Value, visitor); break;
-            case StructPart structPart: Visit(structPart.Struct, visitor); break;
-            case InterfaceInvokeData interfaceData: Visit(interfaceData.Obj, visitor); break;
-            case VirtualInvokeData virtualData: Visit(virtualData.Obj, visitor); break;
-            case BoxedData boxedData: Visit(boxedData.Obj, visitor); break;
-            case UnboxValue unboxValue: Visit(unboxValue.Obj, visitor); break;
-            case CallExpr callExpression:
-                if (callExpression.Target is IndirectTarget indirectTarget) Visit(indirectTarget.Address, visitor);
-                foreach (var callArgument in callExpression.Args) Visit(callArgument, visitor);
-                break;
-        }
+        int count = expression.ChildCount;
+        for (int i = 0; i < count; i++) Visit(expression.Child(i), visitor);
         visitor(expression);
     }
 
-    public static bool ReadsMemory(Expr expression)
+    public static bool Any(Expr expression, Func<Expr, bool> predicate)
     {
-        bool found = false;
-        Visit(expression, node => { if (node is Load or FieldAccess or StaticFieldAccess or ArrayElem or ArrayLength or StringLength or StringChar or CallExpr or NewWithCtor or NewValue or InterfaceInvokeData or VirtualInvokeData) found = true; });
-        return found;
+        DecompileBudget.Check();
+        if (predicate(expression)) return true;
+        int count = expression.ChildCount;
+        for (int i = 0; i < count; i++)
+            if (Any(expression.Child(i), predicate)) return true;
+        return false;
     }
 
-    public static bool HasCall(Expr expression)
-    {
-        bool found = false;
-        Visit(expression, node => { if (node is CallExpr or NewObject or NewArray or BoxOf or IsInstOf or NewWithCtor or NewValue) found = true; });
-        return found;
-    }
+    public static bool ReadsMemory(Expr expression) =>
+        Any(expression, node => node is Load or FieldAccess or StaticFieldAccess or ArrayElem or ArrayLength or StringLength or StringChar or CallExpr or NewWithCtor or NewValue or InterfaceInvokeData or VirtualInvokeData);
+
+    public static bool HasCall(Expr expression) =>
+        Any(expression, node => node is CallExpr or NewObject or NewArray or BoxOf or IsInstOf or NewWithCtor or NewValue);
 
     public static IEnumerable<Expr> Children(Expr expression)
     {
-        switch (expression)
-        {
-            case Bin binary: yield return binary.A; yield return binary.B; break;
-            case Un unary: yield return unary.A; break;
-            case Trunc truncate: yield return truncate.A; break;
-            case Ext extend: yield return extend.A; break;
-            case FBin floatBinary: yield return floatBinary.A; yield return floatBinary.B; break;
-            case FUn floatUnary: yield return floatUnary.A; break;
-            case Cvt convert: yield return convert.A; break;
-            case Load load: yield return load.Addr; break;
-            case FlagsSub flagsSub: yield return flagsSub.A; yield return flagsSub.B; break;
-            case FlagsAdd flagsAdd: yield return flagsAdd.A; yield return flagsAdd.B; break;
-            case FlagsTest flagsTest: yield return flagsTest.A; yield return flagsTest.B; break;
-            case FlagsFloat flagsFloat: yield return flagsFloat.A; yield return flagsFloat.B; break;
-            case FlagsSelect flagsSelect: yield return flagsSelect.Cond; yield return flagsSelect.IfTrue; yield return flagsSelect.IfFalse; break;
-            case CcOf conditionOf: yield return conditionOf.Flags; break;
-            case Cmp compare: yield return compare.A; yield return compare.B; break;
-            case BoolAnd boolAnd: yield return boolAnd.A; yield return boolAnd.B; break;
-            case BoolOr boolOr: yield return boolOr.A; yield return boolOr.B; break;
-            case BoolNot boolNot: yield return boolNot.A; break;
-            case Select selectNode: yield return selectNode.Cond; yield return selectNode.IfTrue; yield return selectNode.IfFalse; break;
-            case Intrinsic intrinsic: foreach (var intrinsicArgument in intrinsic.Args) yield return intrinsicArgument; break;
-            case Pack pack: foreach (var laneExpression in pack.Lanes) yield return laneExpression; break;
-            case Lane lane: yield return lane.Vec; break;
-            case FieldAccess fieldAccess: yield return fieldAccess.Object; break;
-            case ArrayElem arrayElement: yield return arrayElement.Array; yield return arrayElement.Index; break;
-            case ArrayLength arrayLength: yield return arrayLength.Array; break;
-            case StringLength stringLength: yield return stringLength.Str; break;
-            case StringChar stringChar: yield return stringChar.Str; yield return stringChar.Index; break;
-            case NewArray newArray: yield return newArray.Length; break;
-            case IsInstOf isInstance: yield return isInstance.Obj; break;
-            case BoxOf boxOf: yield return boxOf.Value; break;
-            case UnboxOf unboxOf: yield return unboxOf.Obj; break;
-            case NewWithCtor newWithConstructor: foreach (var constructorArgument in newWithConstructor.Args) yield return constructorArgument; break;
-            case NewValue newValue: foreach (var valueArgument in newValue.Args) yield return valueArgument; break;
-            case AddrOf addressOf: yield return addressOf.Inner; break;
-            case MakeStruct makeStruct: foreach (var structMember in makeStruct.Parts) yield return structMember; break;
-            case ObjectInit objectInit: yield return objectInit.Created; foreach (var member in objectInit.Members) yield return member.Value; break;
-            case StructPart structPart: yield return structPart.Struct; break;
-            case InterfaceInvokeData interfaceData: yield return interfaceData.Obj; break;
-            case VirtualInvokeData virtualData: yield return virtualData.Obj; break;
-            case BoxedData boxedData: yield return boxedData.Obj; break;
-            case UnboxValue unboxValue: yield return unboxValue.Obj; break;
-            case CallExpr callExpression:
-                if (callExpression.Target is IndirectTarget indirectTarget) yield return indirectTarget.Address;
-                foreach (var callArgument in callExpression.Args) yield return callArgument;
-                break;
-        }
+        for (int i = 0; i < expression.ChildCount; i++) yield return expression.Child(i);
     }
 
     public static void CountVars(Expr expression, Dictionary<Var, int> counts)

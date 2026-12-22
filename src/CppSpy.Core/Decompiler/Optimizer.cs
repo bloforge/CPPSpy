@@ -71,6 +71,7 @@ public sealed class Optimizer
 
         foreach (var phiBlock in _fn.Blocks)
         {
+            if (phiBlock.Phis.Count == 0) continue;
             foreach (var phi in phiBlock.Phis.ToList())
             {
                 if (phi.Dst.Class is not (RegClass.Float or RegClass.Int) || phi.Dst.IsMutable || map.ContainsKey(phi.Dst)) continue;
@@ -165,14 +166,16 @@ public sealed class Optimizer
             if (expression is Lane { Vec: VarRef laneVar } && candidates.ContainsKey(laneVar.Var)) { laneUsed.Add(laneVar.Var); return; }
             if (expression is Trunc { Width: 32 or 64, A: VarRef truncVar } && candidates.ContainsKey(truncVar.Var)) { laneUsed.Add(truncVar.Var); return; }
             if (expression is VarRef reference && candidates.ContainsKey(reference.Var)) { bad.Add(reference.Var); return; }
-            foreach (var child in ExprUtil.Children(expression)) Check(child);
+            int count = expression.ChildCount;
+            for (int i = 0; i < count; i++) Check(expression.Child(i));
         }
+        Action<Expr> check = Check;
         foreach (var checkBlock in _fn.Blocks)
         {
             foreach (var checkStatement in checkBlock.Stmts)
             {
                 if (checkStatement is StoreStmt { Value: VarRef storedVariable } store && candidates.ContainsKey(storedVariable.Var)) { Check(store.Address); continue; }
-                foreach (var operand in checkStatement.Operands()) Check(operand);
+                checkStatement.EachOperand(check);
             }
             foreach (var phi in checkBlock.Phis) foreach (var input in phi.Inputs.Values) Check(input);
         }
@@ -203,6 +206,7 @@ public sealed class Optimizer
         bool changed = false;
         foreach (var block in _fn.Blocks)
         {
+            if (!block.Phis.Any(phi => phi.Dst.Class == RegClass.Flags)) continue;
             foreach (var phi in block.Phis.ToList())
             {
                 if (phi.Dst.Class != RegClass.Flags) continue;
@@ -335,6 +339,7 @@ public sealed class Optimizer
 
     private static Expr Resolve(Expr expression, Dictionary<Var, Expr> substitutions)
     {
+        if (expression.ChildCount == 0 && (expression is not VarRef start || !substitutions.ContainsKey(start.Var))) return expression;
         for (int i = 0; i < 64; i++)
         {
             var next = ExprUtil.Map(expression, n => n is VarRef reference && substitutions.TryGetValue(reference.Var, out var replacement) ? replacement : n);
@@ -347,86 +352,92 @@ public sealed class Optimizer
     public Dictionary<Var, int> CountUses()
     {
         var counts = new Dictionary<Var, int>();
+        Action<Expr> count = operand => ExprUtil.CountVars(operand, counts);
         foreach (var block in _fn.Blocks)
         {
             foreach (var statement in block.Stmts)
-                foreach (var operand in statement.Operands())
-                    ExprUtil.CountVars(operand, counts);
+                statement.EachOperand(count);
             foreach (var phi in block.Phis)
-                foreach (var input in phi.Inputs.Values)
-                    ExprUtil.CountVars(input, counts);
+                foreach (var input in phi.Inputs.Values) count(input);
         }
         return counts;
     }
 
     private bool RemoveDead()
     {
-        var live = new HashSet<Var>();
+        int round = ++_fn.OptimizerRound;
         var work = new Stack<Var>();
-        void MarkExpr(Expr expression)
+        Dictionary<Var, List<Assign>>? mutableAssigns = null;
+
+        Var Touch(Var variable)
         {
-            ExprUtil.Visit(expression, node => { if (node is VarRef reference && live.Add(reference.Var)) work.Push(reference.Var); });
+            if (variable.Round == round) return variable;
+            variable.Round = round;
+            variable.Live = false;
+            variable.RoundAssign = null;
+            variable.RoundPhi = null;
+            return variable;
         }
 
-        var assignOf = new Dictionary<Var, Assign>();
-        var moreAssigns = new Dictionary<Var, List<Assign>>();
-        var phiOf = new Dictionary<Var, PhiNode>();
+        Action<Expr> mark = null!;
+        mark = expression =>
+        {
+            if (expression is VarRef reference)
+            {
+                var variable = Touch(reference.Var);
+                if (variable.Live) return;
+                variable.Live = true;
+                work.Push(variable);
+                return;
+            }
+            DecompileBudget.Check();
+            int count = expression.ChildCount;
+            for (int i = 0; i < count; i++) mark(expression.Child(i));
+        };
+
         foreach (var block in _fn.Blocks)
         {
-            foreach (var phi in block.Phis) phiOf[phi.Dst] = phi;
+            foreach (var phi in block.Phis) Touch(phi.Dst).RoundPhi = phi;
             foreach (var statement in block.Stmts)
             {
-                if (statement is Assign assign)
+                if (statement is not Assign assign)
                 {
-                    if (assign.Dst.IsMutable)
-                    {
-                        if (!moreAssigns.TryGetValue(assign.Dst, out var list)) moreAssigns[assign.Dst] = list = new List<Assign>();
-                        list.Add(assign);
-                    }
-                    else assignOf[assign.Dst] = assign;
-                    if (HasEffects(assign.Value)) foreach (var effectOperand in statement.Operands()) MarkExpr(effectOperand);
+                    statement.EachOperand(mark);
+                    continue;
                 }
-                else foreach (var operand in statement.Operands()) MarkExpr(operand);
+                if (assign.Dst.IsMutable)
+                {
+                    mutableAssigns ??= new Dictionary<Var, List<Assign>>();
+                    if (!mutableAssigns.TryGetValue(assign.Dst, out var list)) mutableAssigns[assign.Dst] = list = new List<Assign>();
+                    list.Add(assign);
+                }
+                else Touch(assign.Dst).RoundAssign = assign;
+                if (HasEffects(assign.Value)) mark(assign.Value);
             }
         }
         while (work.Count > 0)
         {
             DecompileBudget.Check();
             var variable = work.Pop();
-            if (moreAssigns.TryGetValue(variable, out var many)) foreach (var extraAssign in many) MarkExpr(extraAssign.Value);
-            else if (assignOf.TryGetValue(variable, out var definition)) MarkExpr(definition.Value);
-            else if (phiOf.TryGetValue(variable, out var phi)) foreach (var input in phi.Inputs.Values) MarkExpr(input);
+            if (mutableAssigns is not null && mutableAssigns.TryGetValue(variable, out var many)) foreach (var extraAssign in many) mark(extraAssign.Value);
+            else if (variable.RoundAssign is { } definition) mark(definition.Value);
+            else if (variable.RoundPhi is { } phi) foreach (var input in phi.Inputs.Values) mark(input);
         }
 
+        bool IsLive(Var variable) => variable.Round == round && variable.Live;
         bool changed = false;
         foreach (var cleanupBlock in _fn.Blocks)
         {
-            for (int i = cleanupBlock.Stmts.Count - 1; i >= 0; i--)
+            changed |= cleanupBlock.Stmts.RemoveAll(statement => statement is Assign dead && !IsLive(dead.Dst) && !HasEffects(dead.Value)) > 0;
+            foreach (var current in cleanupBlock.Stmts)
             {
-                var current = cleanupBlock.Stmts[i];
-                switch (current)
-                {
-                    case Assign deadAssign when !live.Contains(deadAssign.Dst) && !HasEffects(deadAssign.Value):
-                        cleanupBlock.Stmts.RemoveAt(i);
-                        changed = true;
-                        break;
-                    case CallStmt call:
-                        changed |= call.Outputs.RemoveAll(o => !live.Contains(o)) > 0;
-                        break;
-                    case AsmStmt asm:
-                        changed |= asm.Writes.RemoveAll(o => !live.Contains(o)) > 0;
-                        break;
-                }
+                if (current is CallStmt call) changed |= call.Outputs.RemoveAll(output => !IsLive(output)) > 0;
+                else if (current is AsmStmt asm) changed |= asm.Writes.RemoveAll(written => !IsLive(written)) > 0;
             }
-            changed |= cleanupBlock.Phis.RemoveAll(p => !live.Contains(p.Dst)) > 0;
+            changed |= cleanupBlock.Phis.RemoveAll(phi => !IsLive(phi.Dst)) > 0;
         }
         return changed;
     }
 
-    private static bool HasEffects(Expr expression)
-    {
-        bool effect = false;
-        ExprUtil.Visit(expression, node => { if (node is CallExpr or NewObject or NewArray or BoxOf) effect = true; });
-        return effect;
-    }
+    private static bool HasEffects(Expr expression) => ExprUtil.Any(expression, node => node is CallExpr or NewObject or NewArray or BoxOf);
 }

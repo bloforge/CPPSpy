@@ -11,10 +11,11 @@ public static class Simplify
 
     public static Expr Fold(Expr expression)
     {
+        if (expression.ChildCount == 0) return Step(expression);
         for (int i = 0; i < 8; i++)
         {
             var next = ExprUtil.Map(expression, Step);
-            if (next.Equals(expression)) return next;
+            if (ReferenceEquals(next, expression) || next.Equals(expression)) return next;
             expression = next;
         }
         return expression;
@@ -22,6 +23,7 @@ public static class Simplify
 
     public static Expr Step(Expr expression)
     {
+        if (expression.ChildCount == 0) return expression;
         switch (expression)
         {
             case Trunc truncate: return FoldTrunc(truncate);
