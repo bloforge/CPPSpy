@@ -5,6 +5,7 @@
 - Buttons are more see-through by default, and lines and borders are fainter. Before, the glass effect drew an opaque blurred copy of the window behind every button, which looked like a white haze. Button opacity in Settings > Appearance changes it.
 - Settings > Files can export your look as a file to share, and import one. Recent files, paths and your own wallpaper or cursor file are not included.
 - The font lists in Settings show each font's name in that font.
+- The start page shows an Android robot for packages. The logo and the list of shortcuts are gone.
 
 ## 1.7.3 - 2026-12-22
 
