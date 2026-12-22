@@ -47,6 +47,7 @@
 - The speed of a video background can be set from 25% to 200%.
 - The Settings window is new: larger, with a title and a description on every page, lighter groups with one row per setting, theme previews that look like the window, round colour swatches and the version at the bottom.
 - Searching in Settings also looks in the descriptions and group names. Before, only the name of a setting was searched.
+- Reset the look puts colours, fonts, corners, cursor and motion back to their defaults.
 
 ## 1.7.2 - 2026-12-22
 
