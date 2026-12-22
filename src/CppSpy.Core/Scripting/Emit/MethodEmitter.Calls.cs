@@ -112,8 +112,7 @@ internal sealed partial class MethodEmitter
         if (method.GenericInstance is { } generic)
         {
             slot = Require(_runtime.GenericMethodInfoSlot(generic.SpecIndex));
-            _code.PageAddress("x9", slot);
-            _code.PageLoad("x11", "x9", slot);
+            LoadSlotValue("x11", "x9", slot);
             PassHidden(hidden, "x11");
             _code.Call(FixupKind.Call, Require(_runtime.GenericMethodAddress(generic.SpecIndex)));
             return;
@@ -122,8 +121,7 @@ internal sealed partial class MethodEmitter
         else
         {
             slot = Require(_runtime.MethodInfoSlot(method.MethodIndex));
-            _code.PageAddress("x9", slot);
-            _code.PageLoad("x11", "x9", slot);
+            LoadSlotValue("x11", "x9", slot);
         }
         PassHidden(hidden, "x11");
         if (original)
@@ -157,8 +155,7 @@ internal sealed partial class MethodEmitter
         }
         ulong slot = Require(_runtime.TypeInfoSlot(type));
         string reg = Asm.Reg(register, true);
-        _code.PageAddress(reg, slot);
-        _code.PageLoad(reg, reg, slot);
+        LoadSlotValue(reg, reg, slot);
     }
 
     private void EmitTypeOf(BoundTypeOf typeOf)

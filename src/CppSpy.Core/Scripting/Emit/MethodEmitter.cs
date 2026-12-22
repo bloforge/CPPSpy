@@ -18,10 +18,13 @@ internal sealed partial class MethodEmitter
     private readonly Dictionary<int, int> _continueLabels = [];
     private readonly int _epilogue;
     private readonly Dictionary<string, int> _throwLabels = [];
+    private readonly IReadOnlyList<ulong> _initialize;
+    private readonly List<ulong> _slots = [];
     private int _requiredOutgoing;
 
-    public MethodEmitter(BoundMethod method, IScriptRuntime runtime, EmitOptions options, int outgoingBytes)
+    public MethodEmitter(BoundMethod method, IScriptRuntime runtime, EmitOptions options, int outgoingBytes, IReadOnlyList<ulong> initialize)
     {
+        _initialize = initialize;
         _method = method;
         _runtime = runtime;
         _options = options;
@@ -47,6 +50,7 @@ internal sealed partial class MethodEmitter
             else StoreArgument(location, _frame.Variable(parameter.Id));
         }
 
+        InitializeSlots();
         EmitBlock(_method.Body);
         if (_method.Body.Statements.LastOrDefault() is not BoundReturn) _code.Branch("b ", _epilogue);
 
@@ -72,7 +76,41 @@ internal sealed partial class MethodEmitter
         var body = _code.Finish();
         var words = prologue.Concat(body).ToArray();
         var fixups = _code.Fixups.Select(fixup => fixup with { WordIndex = fixup.WordIndex + prologue.Length }).ToArray();
-        return new EmitPass(words, fixups, size, _requiredOutgoing);
+        return new EmitPass(words, fixups, size, _requiredOutgoing, _slots);
+    }
+
+    private void InitializeSlots()
+    {
+        if (_initialize.Count == 0 || _runtime.MetadataInitializer is not { } initializer) return;
+        int ready = _code.NewLabel();
+        ulong? flag = _options.Data?.Add(new byte[8], 8);
+        if (flag is { } done)
+        {
+            _code.PageAddress("x9", done);
+            _code.PageLoad("x9", "x9", done);
+            _code.Branch("cbnz x9, ", ready);
+        }
+        foreach (ulong slot in _initialize)
+        {
+            _code.PageAddress("x0", slot);
+            _code.PageOffset("x0", slot);
+            _code.Call(FixupKind.Call, initializer);
+        }
+        if (flag is { } set)
+        {
+            _code.PageAddress("x9", set);
+            _code.PageOffset("x9", set);
+            MoveConstant(10, true, 1);
+            _code.Emit("str x10, [x9, #0]");
+        }
+        _code.Bind(ready);
+    }
+
+    private void LoadSlotValue(string destination, string page, ulong slot)
+    {
+        if (!_slots.Contains(slot)) _slots.Add(slot);
+        _code.PageAddress(page, slot);
+        _code.PageLoad(destination, page, slot);
     }
 
     private void StoreArgument(ArgumentLocation location, int slot)

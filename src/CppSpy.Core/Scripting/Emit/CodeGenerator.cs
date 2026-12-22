@@ -9,9 +9,10 @@ public static class CodeGenerator
     {
         try
         {
-            var first = new MethodEmitter(method, runtime, options, 0).Generate();
-            var pass = first.RequiredOutgoing > 0
-                ? new MethodEmitter(method, runtime, options, first.RequiredOutgoing).Generate()
+            var trial = options.Data is null ? options : options with { Data = new TrialDataArea() };
+            var first = new MethodEmitter(method, runtime, trial, 0, []).Generate();
+            var pass = first.RequiredOutgoing > 0 || first.Slots.Count > 0 || options.Data is not null
+                ? new MethodEmitter(method, runtime, options, first.RequiredOutgoing, first.Slots).Generate()
                 : first;
             return Result<CompiledMethod>.Ok(new CompiledMethod(method.Target, pass.Words, pass.Fixups, pass.FrameSize));
         }
@@ -19,5 +20,10 @@ public static class CodeGenerator
         {
             return Result<CompiledMethod>.Fail(exception.Message);
         }
+    }
+
+    private sealed class TrialDataArea : IScriptDataArea
+    {
+        public ulong Add(byte[] bytes, int alignment) => 0x1000;
     }
 }

@@ -84,8 +84,7 @@ internal sealed partial class MethodEmitter
         var slot = _runtime.MethodInfoSlot(method.MethodIndex);
         if (slot.IsOk)
         {
-            _code.PageAddress("x9", slot.Value);
-            _code.PageLoad("x0", "x9", slot.Value);
+            LoadSlotValue("x0", "x9", slot.Value);
             return Stash(Pointer);
         }
         if (_options.Data is null) throw new EmitException(slot.Error!);
