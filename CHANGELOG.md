@@ -23,6 +23,7 @@
 - Selecting an entry in the script error list goes to the exact column. Before, it went to the start of the line.
 - The script editor marks the lines that differ from the recovered code in the margin.
 - The script editor folds blocks, finds text with Ctrl+F, goes to a line with Ctrl+G, comments lines with Ctrl+/, indents new lines, and zooms with Ctrl+wheel.
+- Applying a C# script compiles in the background, so the window stays responsive. If the hooks or the text change meanwhile, nothing is applied and a message says so.
 
 ## 1.7.2 - 2026-12-22
 
