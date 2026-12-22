@@ -20,6 +20,7 @@ public static class Glass
     private static bool _queued;
     private static int _version;
     private static bool _buttons = true;
+    private static double _strength = 1;
     private static readonly DependencyProperty OriginalProperty =
         DependencyProperty.RegisterAttached("Original", typeof(object), typeof(Glass), new PropertyMetadata(null));
 
@@ -42,6 +43,15 @@ public static class Glass
         if (shown) RefreshAll(owner);
         else
             foreach (var button in Buttons) Restore(button);
+    }
+
+    public static void SetStrength(int opacity, Window owner)
+    {
+        double strength = Math.Clamp(opacity, 0, 100) / 100.0;
+        if (_strength == strength) return;
+        _strength = strength;
+        _version++;
+        RefreshAll(owner);
     }
 
     private static void Restore(ButtonBase button)
@@ -106,6 +116,7 @@ public static class Glass
     private static void Cover(ButtonBase button, Brush brush)
     {
         if (button.GetValue(OriginalProperty) is null) button.SetValue(OriginalProperty, button.ReadLocalValue(Control.BackgroundProperty));
+        brush.Opacity = _strength;
         button.Background = brush;
     }
 
