@@ -2,123 +2,53 @@
                      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                      xmlns:panels="clr-namespace:CppSpy.App.Views.Panels">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="0,0,12,0">
-            <TextBlock Style="{StaticResource PanelTitle}" Text="Background"/>
-
-            <TextBlock Style="{StaticResource PanelSection}" Text="Picture"/>
-            <Border Style="{StaticResource PanelCard}">
-                <StackPanel>
-                    <Border Style="{StaticResource PanelRow}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource PanelRowLabel}" Text="Wallpaper"/>
-                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="Your own picture or video. Remove goes back to the built-in background"/>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button x:Name="ChooseButton" Content="Choose..." Style="{StaticResource PanelButton}"
-                                        Click="OnChooseClick" Margin="0,0,8,0"/>
-                                <Button x:Name="RemoveButton" Content="Remove" Style="{StaticResource PanelButton}"
-                                        Click="OnRemoveClick"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                    <StackPanel x:Name="Tiles" Margin="0,10,0,12"/>
+    <StackPanel>
+        <panels:SettingSection Title="Picture">
+            <panels:SettingRow Label="Wallpaper" Description="Your own picture or video. Remove goes back to the built-in background">
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="ChooseButton" Content="Choose..." Style="{StaticResource PanelButton}" Click="OnChooseClick" Margin="0,0,8,0"/>
+                    <Button x:Name="RemoveButton" Content="Remove" Style="{StaticResource PanelButton}" Click="OnRemoveClick"/>
                 </StackPanel>
-            </Border>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Built-in backgrounds" Description="" IsWide="True">
+                <StackPanel x:Name="Tiles"/>
+            </panels:SettingRow>
+        </panels:SettingSection>
 
-            <TextBlock Style="{StaticResource PanelSection}" Text="Stars"/>
-            <Border Style="{StaticResource PanelCard}">
-                <StackPanel>
-                    <Border Style="{StaticResource PanelRow}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource PanelRowLabel}" Text="Star colour"/>
-                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="Colour of the stars drawn over the background"/>
-                            </StackPanel>
-                            <WrapPanel x:Name="StarSwatches" Grid.Column="1" Width="216" VerticalAlignment="Center"/>
-                        </Grid>
-                    </Border>
+        <panels:SettingSection Title="Look">
+            <panels:SettingRow Label="Blur" Description="Blur the picture behind the panels">
+                <ToggleButton x:Name="BlurSwitch" Style="{StaticResource PanelSwitch}" Click="OnBlurClick"/>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Intensity" Description="100% shows the picture as it is. Lower values fade it into the background colour">
+                <StackPanel Orientation="Horizontal">
+                    <Slider x:Name="IntensitySlider" Width="180" Minimum="10" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="OnLookSliderChanged"/>
+                    <TextBlock x:Name="IntensityText" Style="{StaticResource SettingValue}"/>
                 </StackPanel>
-            </Border>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Dim" Description="Darkens the picture">
+                <StackPanel Orientation="Horizontal">
+                    <Slider x:Name="DimSlider" Width="180" Minimum="0" Maximum="90" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="OnLookSliderChanged"/>
+                    <TextBlock x:Name="DimText" Style="{StaticResource SettingValue}"/>
+                </StackPanel>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Panel opacity" Description="How strongly the panels tint the picture behind the text">
+                <StackPanel Orientation="Horizontal">
+                    <Slider x:Name="PanelSlider" Width="180" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="OnLookSliderChanged"/>
+                    <TextBlock x:Name="PanelText" Style="{StaticResource SettingValue}"/>
+                </StackPanel>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Video speed" Description="How fast a video background plays">
+                <StackPanel Orientation="Horizontal">
+                    <Slider x:Name="VideoSlider" Width="180" Minimum="25" Maximum="200" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="OnVideoSpeedChanged"/>
+                    <TextBlock x:Name="VideoText" Style="{StaticResource SettingValue}"/>
+                </StackPanel>
+            </panels:SettingRow>
+        </panels:SettingSection>
 
-            <TextBlock Style="{StaticResource PanelSection}" Text="Look"/>
-            <Border Style="{StaticResource PanelCard}">
-                <StackPanel>
-                    <Border Style="{StaticResource PanelRow}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource PanelRowLabel}" Text="Blur"/>
-                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="Blur the picture behind the panels"/>
-                            </StackPanel>
-                            <ToggleButton x:Name="BlurSwitch" Grid.Column="1" Style="{StaticResource PanelSwitch}" Click="OnBlurClick"/>
-                        </Grid>
-                    </Border>
-                    <Border Style="{StaticResource PanelRow}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource PanelRowLabel}" Text="Intensity"/>
-                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="100% shows the picture as it is. Lower values fade it into the background colour"/>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Slider x:Name="IntensitySlider" Width="180" Minimum="10" Maximum="100" TickFrequency="5"
-                                        IsSnapToTickEnabled="True" ValueChanged="OnLookSliderChanged"/>
-                                <TextBlock x:Name="IntensityText" Width="44" Margin="8,0,0,0" TextAlignment="Right" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                    <Border Style="{StaticResource PanelRow}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource PanelRowLabel}" Text="Dim"/>
-                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="Darkens the picture"/>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Slider x:Name="DimSlider" Width="180" Minimum="0" Maximum="90" TickFrequency="5"
-                                        IsSnapToTickEnabled="True" ValueChanged="OnLookSliderChanged"/>
-                                <TextBlock x:Name="DimText" Width="44" Margin="8,0,0,0" TextAlignment="Right" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                    <Border Style="{StaticResource PanelRow}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource PanelRowLabel}" Text="Panel opacity"/>
-                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="How strongly the panels tint the picture behind the text"/>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Slider x:Name="PanelSlider" Width="180" Minimum="0" Maximum="100" TickFrequency="5"
-                                        IsSnapToTickEnabled="True" ValueChanged="OnLookSliderChanged"/>
-                                <TextBlock x:Name="PanelText" Width="44" Margin="8,0,0,0" TextAlignment="Right" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                </StackPanel>
-            </Border>
-        </StackPanel>
-    </ScrollViewer>
+        <panels:SettingSection Title="Stars">
+            <panels:SettingRow Label="Star colour" Description="Colour of the stars drawn over the background">
+                <panels:SwatchBar x:Name="StarSwatches"/>
+            </panels:SettingRow>
+        </panels:SettingSection>
+    </StackPanel>
 </panels:SettingsPage>

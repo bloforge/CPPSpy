@@ -2,107 +2,85 @@
                      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                      xmlns:panels="clr-namespace:CppSpy.App.Views.Panels">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="0,0,12,0">
-            <TextBlock Style="{StaticResource PanelTitle}" Text="Appearance"/>
-
-            <TextBlock Style="{StaticResource PanelSection}" Text="Mode"/>
-            <Border Style="{StaticResource PanelCard}">
-                <StackPanel>
-                    <Border Style="{StaticResource PanelRow}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource PanelRowLabel}" Text="Mode"/>
-                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="Follow Windows, or always use light or dark"/>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                <Button x:Name="ModeSystem" Tag="System" Style="{StaticResource PanelButton}" Click="OnModeClick"
-                                        Width="76" Padding="4" Margin="0,0,8,0">
-                                    <StackPanel>
-                                        <Grid Width="68" Height="38">
-                                            <Border Background="#FFF4F6FA" CornerRadius="2"/>
-                                            <Border Background="#FF1A1D22" CornerRadius="2" HorizontalAlignment="Right" Width="34"/>
-                                        </Grid>
-                                        <TextBlock Text="System" FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0"/>
-                                    </StackPanel>
-                                </Button>
-                                <Button x:Name="ModeLight" Tag="Light" Style="{StaticResource PanelButton}" Click="OnModeClick"
-                                        Width="76" Padding="4" Margin="0,0,8,0">
-                                    <StackPanel>
-                                        <Border Width="68" Height="38" Background="#FFF4F6FA" CornerRadius="2"/>
-                                        <TextBlock Text="Light" FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0"/>
-                                    </StackPanel>
-                                </Button>
-                                <Button x:Name="ModeDark" Tag="Dark" Style="{StaticResource PanelButton}" Click="OnModeClick"
-                                        Width="76" Padding="4">
-                                    <StackPanel>
-                                        <Border Width="68" Height="38" Background="#FF1A1D22" CornerRadius="2"/>
-                                        <TextBlock Text="Dark" FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0"/>
-                                    </StackPanel>
-                                </Button>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                </StackPanel>
-            </Border>
-
-            <TextBlock Style="{StaticResource PanelSection}" Text="Colours"/>
-            <Border Style="{StaticResource PanelCard}">
-                <StackPanel>
-                    <Border Style="{StaticResource PanelRow}">
+    <StackPanel>
+        <panels:SettingSection Title="Theme">
+            <panels:SettingRow Label="Mode" Description="Follow Windows, or always use light or dark" IsWide="True">
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="ModeSystem" Tag="System" Style="{StaticResource Tile}" Click="OnModeClick">
                         <StackPanel>
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource PanelRowLabel}" Text="Accent colour"/>
-                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="Used for selection and the primary buttons"/>
-                            </StackPanel>
-                            <WrapPanel x:Name="Swatches" Margin="0,8,0,0"/>
-                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                <Button x:Name="FromPicture" Content="From background" Style="{StaticResource PanelButton}"
-                                        Click="OnFromPictureClick" Margin="0,0,6,0"/>
-                                <Button x:Name="CustomAccent" Content="Custom..." Style="{StaticResource PanelButton}"
-                                        Click="OnCustomAccentClick"/>
-                            </StackPanel>
+                            <Grid>
+                                <ContentControl Template="{StaticResource MiniWindow}" Background="#FFF4F6FA" Foreground="#FF1B1B1F"/>
+                                <ContentControl Template="{StaticResource MiniWindow}" Background="#FF1A1D22" Foreground="#FFFFFFFF">
+                                    <ContentControl.Clip>
+                                        <RectangleGeometry Rect="60,0,60,72"/>
+                                    </ContentControl.Clip>
+                                </ContentControl>
+                            </Grid>
+                            <TextBlock Text="System" FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0"/>
                         </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource PanelRow}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource PanelRowLabel}" Text="Code colours"/>
-                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="Syntax colours in decompiled and disassembled code"/>
-                            </StackPanel>
-                            <ComboBox x:Name="SchemeBox" Grid.Column="1" Width="180" SelectionChanged="OnSchemeChanged"/>
-                        </Grid>
-                    </Border>
-                    <Border Style="{StaticResource PanelRow}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource PanelRowLabel}" Text="Code font size"/>
-                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="Applies to all code views. A view you zoomed with Ctrl+wheel keeps its zoom"/>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Slider x:Name="CodeSize" Width="160" Minimum="9" Maximum="24" TickFrequency="1"
-                                        IsSnapToTickEnabled="True" ValueChanged="OnCodeSizeChanged"/>
-                                <TextBlock x:Name="CodeSizeText" Width="30" Margin="8,0,0,0" TextAlignment="Right" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                    <Border x:Name="SampleBox" Background="{DynamicResource ThemeFieldBrush}" CornerRadius="3" Padding="12,10" Margin="0,12,0,12">
-                        <TextBlock x:Name="Sample" FontFamily="{StaticResource MonoFont}" TextWrapping="NoWrap"/>
-                    </Border>
+                    </Button>
+                    <Button x:Name="ModeLight" Tag="Light" Style="{StaticResource Tile}" Click="OnModeClick">
+                        <StackPanel>
+                            <ContentControl Template="{StaticResource MiniWindow}" Background="#FFF4F6FA" Foreground="#FF1B1B1F"/>
+                            <TextBlock Text="Light" FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ModeDark" Tag="Dark" Style="{StaticResource Tile}" Click="OnModeClick">
+                        <StackPanel>
+                            <ContentControl Template="{StaticResource MiniWindow}" Background="#FF1A1D22" Foreground="#FFFFFFFF"/>
+                            <TextBlock Text="Dark" FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
-            </Border>
-        </StackPanel>
-    </ScrollViewer>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Accent colour" Description="Used for selection, tabs and highlights" IsWide="True">
+                <WrapPanel>
+                    <panels:SwatchBar x:Name="Swatches" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <Button x:Name="FromPicture" Content="From background" Style="{StaticResource PanelButton}" Click="OnFromPictureClick" Margin="0,0,6,0"/>
+                    <Button x:Name="CustomAccent" Content="Custom..." Style="{StaticResource PanelButton}" Click="OnCustomAccentClick"/>
+                </WrapPanel>
+            </panels:SettingRow>
+        </panels:SettingSection>
+
+        <panels:SettingSection Title="Code">
+            <panels:SettingRow Label="Code colours" Description="Syntax colours in decompiled and disassembled code">
+                <ComboBox x:Name="SchemeBox" Width="190" SelectionChanged="OnSchemeChanged"/>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Code font" Description="Fonts where every letter has the same width">
+                <ComboBox x:Name="CodeFontBox" Width="190" SelectionChanged="OnCodeFontChanged"/>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Code font size" Description="A view you zoomed with Ctrl+wheel keeps its zoom">
+                <StackPanel Orientation="Horizontal">
+                    <Slider x:Name="CodeSize" Width="160" Minimum="9" Maximum="24" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnCodeSizeChanged"/>
+                    <TextBlock x:Name="CodeSizeText" Style="{StaticResource SettingValue}"/>
+                </StackPanel>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Preview" Description="" IsWide="True">
+                <Border x:Name="SampleBox" Background="{DynamicResource ThemeFieldBrush}" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="14,12">
+                    <TextBlock x:Name="Sample" FontFamily="{DynamicResource MonoFont}" TextWrapping="NoWrap"/>
+                </Border>
+            </panels:SettingRow>
+        </panels:SettingSection>
+
+        <panels:SettingSection Title="Interface">
+            <panels:SettingRow Label="Interface font" Description="Menus, buttons and the sidebar">
+                <ComboBox x:Name="InterfaceFontBox" Width="190" SelectionChanged="OnInterfaceFontChanged"/>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Corners" Description="How round buttons, boxes and popups are">
+                <StackPanel Orientation="Horizontal">
+                    <Slider x:Name="CornerSlider" Width="160" Minimum="0" Maximum="12" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnCornersChanged"/>
+                    <TextBlock x:Name="CornerText" Style="{StaticResource SettingValue}"/>
+                </StackPanel>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Sidebar rows" Description="How much space each row of the trees takes">
+                <ListBox x:Name="DensityBox" Style="{StaticResource ChoiceBar}" SelectionChanged="OnDensityChanged"/>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Glass buttons" Description="Buttons show the blurred background. Off gives them a plain colour">
+                <ToggleButton x:Name="GlassSwitch" Style="{StaticResource PanelSwitch}" Click="OnGlassClick"/>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Reset the look" Description="Puts every option on this page and on Cursor and Motion back to its default">
+                <Button Content="Reset" Style="{StaticResource PanelButton}" Click="OnResetClick"/>
+            </panels:SettingRow>
+        </panels:SettingSection>
+    </StackPanel>
 </panels:SettingsPage>

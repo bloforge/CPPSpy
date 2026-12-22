@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using CppSpy.App.Services;
 using CppSpy.App.Views.Panels;
 
 namespace CppSpy.App.Dialogs;
@@ -14,10 +15,12 @@ public partial class SettingsWindow : Window
     private SettingsWindow(MainWindow owner)
     {
         InitializeComponent();
-        _entries.Add(new SettingsEntry("Appearance", "\uE790", new AppearancePage { Host = owner }));
-        _entries.Add(new SettingsEntry("Background", "\uE8B9", new BackgroundPage { Host = owner }));
-        _entries.Add(new SettingsEntry("Updates and News", "\uE895", new UpdatesPage { Host = owner }));
-        _entries.Add(new SettingsEntry("Files", "\uE8B7", new FilesPage { Host = owner }));
+        _entries.Add(new SettingsEntry("Appearance", "\uE790", "Theme, colours, fonts and shapes", new AppearancePage { Host = owner }));
+        _entries.Add(new SettingsEntry("Cursor and Motion", "\uE962", "The mouse pointer, hover effects and animations", new MotionPage { Host = owner }));
+        _entries.Add(new SettingsEntry("Background", "\uE8B9", "The picture or video behind the window", new BackgroundPage { Host = owner }));
+        _entries.Add(new SettingsEntry("Updates and News", "\uE895", "New versions and messages from the project", new UpdatesPage { Host = owner }));
+        _entries.Add(new SettingsEntry("Files", "\uE8B7", "Recent files, sounds and the crash log", new FilesPage { Host = owner }));
+        VersionText.Text = $"CPPSpy {UpdateChecker.LocalVersion}";
         Nav.ItemsSource = _entries;
         Nav.SelectedIndex = 0;
     }
@@ -51,8 +54,17 @@ public partial class SettingsWindow : Window
         Nav.SelectedItem = previous is not null && shown.Contains(previous) ? previous : shown.FirstOrDefault();
     }
 
-    private void OnNavChanged(object sender, SelectionChangedEventArgs e) =>
-        PageHost.Content = (Nav.SelectedItem as SettingsEntry)?.Page;
+    private void OnNavChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var entry = Nav.SelectedItem as SettingsEntry;
+        NothingFound.Visibility = entry is null ? Visibility.Visible : Visibility.Collapsed;
+        PageTitle.Text = entry?.Title ?? "";
+        PageDescription.Text = entry?.Description ?? "";
+        if (PageHost.Content == entry?.Page) return;
+        PageHost.Content = entry?.Page;
+        PageScroll.ScrollToTop();
+        if (entry is not null) HoverMotion.FadeIn(PageHost);
+    }
 
     private void OnKeyDown(object sender, KeyEventArgs e)
     {

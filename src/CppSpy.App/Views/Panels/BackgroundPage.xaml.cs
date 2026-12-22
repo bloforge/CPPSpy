@@ -1,6 +1,5 @@
 using System.IO;
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -21,7 +20,8 @@ public partial class BackgroundPage : SettingsPage
     {
         InitializeComponent();
         BuildTiles();
-        BuildStarSwatches();
+        StarSwatches.Fill(PremadeThemes.StarColors, swatch => swatch.SetResourceReference(BackgroundProperty, ThemePalette.MutedTextKey));
+        StarSwatches.Picked += hex => Host.SetStarColor(hex);
         Loaded += (_, _) => Refresh();
     }
 
@@ -32,8 +32,8 @@ public partial class BackgroundPage : SettingsPage
             Tiles.Children.Add(new TextBlock
             {
                 Text = group.Key,
-                Style = (Style)FindResource("PanelRowDescription"),
-                Margin = new Thickness(0, 6, 0, 6),
+                Style = (Style)FindResource("SettingHint"),
+                Margin = new Thickness(0, 2, 0, 6),
             });
             var panel = new WrapPanel();
             foreach (var theme in group)
@@ -41,9 +41,7 @@ public partial class BackgroundPage : SettingsPage
                 var image = new Image { Width = 160, Height = 90, Stretch = Stretch.UniformToFill };
                 var button = new Button
                 {
-                    Style = (Style)FindResource("PanelButton"),
-                    Padding = new Thickness(4),
-                    Margin = new Thickness(0, 0, 8, 8),
+                    Style = (Style)FindResource("Tile"),
                     Content = new StackPanel
                     {
                         Children =
@@ -95,32 +93,6 @@ public partial class BackgroundPage : SettingsPage
         }
     }
 
-    private void BuildStarSwatches()
-    {
-        foreach (var (name, hex) in PremadeThemes.StarColors)
-        {
-            var swatch = new Button
-            {
-                Style = (Style)FindResource("PanelButton"),
-                Width = 24,
-                Height = 24,
-                MinHeight = 0,
-                Padding = new Thickness(0),
-                Margin = new Thickness(0, 0, 6, 6),
-                Tag = hex,
-            };
-            AutomationProperties.SetName(swatch, name);
-            if (PremadeThemes.ParseColor(hex) is { } color) swatch.Background = new SolidColorBrush(color);
-            else swatch.SetResourceReference(Control.BackgroundProperty, ThemePalette.MutedTextKey);
-            swatch.Click += (_, _) =>
-            {
-                Host.SetStarColor(hex);
-                RefreshSelections();
-            };
-            StarSwatches.Children.Add(swatch);
-        }
-    }
-
     private void Refresh()
     {
         _ready = false;
@@ -128,6 +100,7 @@ public partial class BackgroundPage : SettingsPage
         IntensitySlider.Value = AppSettings.Shared.WallpaperIntensity;
         DimSlider.Value = AppSettings.Shared.WallpaperDim;
         PanelSlider.Value = Host.PanelOpacityNow;
+        VideoSlider.Value = AppSettings.Shared.VideoSpeed;
         _ready = true;
         ShowLookText();
         RefreshSelections();
@@ -137,8 +110,7 @@ public partial class BackgroundPage : SettingsPage
     {
         foreach (var (theme, _, button) in _tiles)
             SetSelected(button, theme.Name == AppSettings.Shared.BackgroundTheme && AppSettings.Shared.Wallpaper is null);
-        foreach (var swatch in StarSwatches.Children.OfType<Button>())
-            SetSelected(swatch, (string)swatch.Tag == (AppSettings.Shared.StarColor ?? ""), ThemePalette.TextKey);
+        StarSwatches.Select(AppSettings.Shared.StarColor);
         RemoveButton.IsEnabled = AppSettings.Shared.Wallpaper is not null;
     }
 
@@ -166,11 +138,20 @@ public partial class BackgroundPage : SettingsPage
         ApplyLook();
     }
 
+    private void OnVideoSpeedChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_ready) return;
+        ShowLookText();
+        Save(settings => settings.VideoSpeed = (int)Math.Round(e.NewValue));
+        Host.ApplyVideoSpeed();
+    }
+
     private void ShowLookText()
     {
         IntensityText.Text = $"{Math.Round(IntensitySlider.Value)}%";
         DimText.Text = $"{Math.Round(DimSlider.Value)}%";
         PanelText.Text = $"{Math.Round(PanelSlider.Value)}%";
+        VideoText.Text = $"{Math.Round(VideoSlider.Value)}%";
     }
 
     private void ApplyLook() =>

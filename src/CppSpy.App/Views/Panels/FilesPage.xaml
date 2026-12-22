@@ -2,79 +2,26 @@
                      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                      xmlns:panels="clr-namespace:CppSpy.App.Views.Panels">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="0,0,12,0">
-            <TextBlock Style="{StaticResource PanelTitle}" Text="Files"/>
+    <StackPanel>
+        <panels:SettingSection Title="Recent files">
+            <panels:SettingRow Label="Clear recent files" Description="Empties Open Recent and the recent list on the start page">
+                <Button x:Name="ClearButton" Content="Clear" Style="{StaticResource PanelButton}" Click="OnClearClick"/>
+            </panels:SettingRow>
+        </panels:SettingSection>
 
-            <TextBlock Style="{StaticResource PanelSection}" Text="Recent files"/>
-            <Border Style="{StaticResource PanelCard}">
-                <StackPanel>
-                    <Border Style="{StaticResource PanelRow}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource PanelRowLabel}" Text="Clear recent files"/>
-                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="Empties Open Recent and the recent list on the start page"/>
-                            </StackPanel>
-                            <Button x:Name="ClearButton" Grid.Column="1" Content="Clear" Style="{StaticResource PanelButton}" Click="OnClearClick"/>
-                        </Grid>
-                    </Border>
-                </StackPanel>
-            </Border>
+        <panels:SettingSection Title="Sound">
+            <panels:SettingRow Label="Play sounds when opened" Description="Starts playback as soon as a sound is shown">
+                <ToggleButton x:Name="AutoPlaySwitch" Style="{StaticResource PanelSwitch}" Click="OnAutoPlayClick"/>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Loop sounds" Description="Starts the sound again when it ends">
+                <ToggleButton x:Name="LoopSwitch" Style="{StaticResource PanelSwitch}" Click="OnLoopClick"/>
+            </panels:SettingRow>
+        </panels:SettingSection>
 
-            <TextBlock Style="{StaticResource PanelSection}" Text="Sound"/>
-            <Border Style="{StaticResource PanelCard}">
-                <StackPanel>
-                    <Border Style="{StaticResource PanelRow}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource PanelRowLabel}" Text="Play sounds when opened"/>
-                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="Starts playback as soon as a sound is shown"/>
-                            </StackPanel>
-                            <ToggleButton x:Name="AutoPlaySwitch" Grid.Column="1" Style="{StaticResource PanelSwitch}" Click="OnAutoPlayClick"/>
-                        </Grid>
-                    </Border>
-                    <Border Style="{StaticResource PanelRow}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource PanelRowLabel}" Text="Loop sounds"/>
-                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="Starts the sound again when it ends"/>
-                            </StackPanel>
-                            <ToggleButton x:Name="LoopSwitch" Grid.Column="1" Style="{StaticResource PanelSwitch}" Click="OnLoopClick"/>
-                        </Grid>
-                    </Border>
-                </StackPanel>
-            </Border>
-
-            <TextBlock Style="{StaticResource PanelSection}" Text="Crash log"/>
-            <Border Style="{StaticResource PanelCard}">
-                <StackPanel>
-                    <Border Style="{StaticResource PanelRow}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource PanelRowLabel}" Text="Open crash log"/>
-                                <TextBlock Style="{StaticResource PanelRowDescription}" Text="Shows the log written when CPPSpy last crashed"/>
-                            </StackPanel>
-                            <Button Grid.Column="1" Content="Open" Style="{StaticResource PanelButton}" Click="OnCrashLogClick"/>
-                        </Grid>
-                    </Border>
-                </StackPanel>
-            </Border>
-        </StackPanel>
-    </ScrollViewer>
+        <panels:SettingSection Title="Crash log">
+            <panels:SettingRow Label="Open crash log" Description="Shows the log written when CPPSpy last crashed">
+                <Button Content="Open" Style="{StaticResource PanelButton}" Click="OnCrashLogClick"/>
+            </panels:SettingRow>
+        </panels:SettingSection>
+    </StackPanel>
 </panels:SettingsPage>

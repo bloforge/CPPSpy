@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
@@ -9,15 +8,16 @@ namespace CppSpy.App.Views.Panels;
 
 public partial class AppearancePage : SettingsPage
 {
+    private const string DefaultFont = "Default";
     private bool _refreshing;
     private bool _ready;
 
     public AppearancePage()
     {
         InitializeComponent();
-        BuildSwatches();
-        CodeSize.Value = AppSettings.Shared.CodeFontSize;
-        _ready = true;
+        Swatches.Fill(ThemePalette.AccentPresets.Skip(1).Prepend(("Blue", "")), swatch => swatch.Background = new SolidColorBrush(ThemePalette.DefaultAccent));
+        Swatches.Picked += hex => Host.SetAccent(hex);
+        DensityBox.ItemsSource = LookResources.Densities.Select(density => density.Name).ToList();
         Loaded += OnLoaded;
         Unloaded += (_, _) => ThemeBus.Changed -= OnThemeChanged;
     }
@@ -26,37 +26,39 @@ public partial class AppearancePage : SettingsPage
     {
         ThemeBus.Changed -= OnThemeChanged;
         ThemeBus.Changed += OnThemeChanged;
+        RefreshAll();
+        _ = LoadFontsAsync();
+    }
+
+    private void RefreshAll()
+    {
+        var settings = AppSettings.Shared;
+        _ready = false;
+        CodeSize.Value = settings.CodeFontSize;
+        CornerSlider.Value = settings.Corners;
+        CornerText.Text = settings.Corners.ToString();
+        DensityBox.SelectedItem = settings.Density;
+        GlassSwitch.IsChecked = settings.GlassButtons;
+        _ready = true;
         RefreshModes();
         RefreshAccent();
         RefreshSchemes();
     }
 
-    private void OnThemeChanged() => RefreshSchemes();
-
-    private void BuildSwatches()
+    private async Task LoadFontsAsync()
     {
-        foreach (var (name, hex) in ThemePalette.AccentPresets.Prepend(("Default", "")))
-        {
-            var swatch = new Button
-            {
-                Style = (Style)FindResource("PanelButton"),
-                Width = 24,
-                Height = 24,
-                MinHeight = 0,
-                Padding = new Thickness(0),
-                Margin = new Thickness(0, 0, 6, 6),
-                Background = new SolidColorBrush(PremadeThemes.ParseColor(hex) ?? ThemePalette.DefaultAccent),
-                Tag = hex,
-            };
-            AutomationProperties.SetName(swatch, name);
-            swatch.Click += (_, _) =>
-            {
-                Host.SetAccent(hex);
-                RefreshAccent();
-            };
-            Swatches.Children.Add(swatch);
-        }
+        var (all, code) = await Task.Run(InstalledFonts.Read);
+        _ready = false;
+        InterfaceFontBox.ItemsSource = all.Prepend(DefaultFont).ToList();
+        InterfaceFontBox.SelectedItem = AppSettings.Shared.InterfaceFont ?? DefaultFont;
+        CodeFontBox.ItemsSource = code.Prepend(DefaultFont).ToList();
+        CodeFontBox.SelectedItem = AppSettings.Shared.CodeFont ?? DefaultFont;
+        _ready = true;
     }
+
+    private void RefreshAccent() => Swatches.Select(AppSettings.Shared.Accent == ThemePalette.AccentPresets[0].Hex ? null : AppSettings.Shared.Accent);
+
+    private void OnThemeChanged() => RefreshSchemes();
 
     private void OnModeClick(object sender, RoutedEventArgs e)
     {
@@ -67,12 +69,6 @@ public partial class AppearancePage : SettingsPage
     private void RefreshModes()
     {
         foreach (var button in new[] { ModeSystem, ModeLight, ModeDark }) SetSelected(button, (string)button.Tag == AppSettings.Shared.Theme);
-    }
-
-    private void RefreshAccent()
-    {
-        foreach (var swatch in Swatches.Children.OfType<Button>())
-            SetSelected(swatch, (string)swatch.Tag == (AppSettings.Shared.Accent ?? ""), ThemePalette.TextKey);
     }
 
     private async void OnFromPictureClick(object sender, RoutedEventArgs e)
@@ -112,6 +108,43 @@ public partial class AppearancePage : SettingsPage
         AppSettings.Shared.Save();
         CodeFontBus.Update();
         RebuildSample();
+    }
+
+    private void OnCodeFontChanged(object sender, SelectionChangedEventArgs e) => ChangeLook(CodeFontBox, (settings, font) => settings.CodeFont = font);
+
+    private void OnInterfaceFontChanged(object sender, SelectionChangedEventArgs e) => ChangeLook(InterfaceFontBox, (settings, font) => settings.InterfaceFont = font);
+
+    private void ChangeLook(ComboBox box, Action<AppSettings, string?> change)
+    {
+        if (box.SelectedItem is string font) ChangeLook(settings => change(settings, font == DefaultFont ? null : font));
+    }
+
+    private void ChangeLook(Action<AppSettings> change)
+    {
+        if (!_ready) return;
+        Save(change);
+        Host.ApplyInterfaceLook();
+    }
+
+    private void OnCornersChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        ChangeLook(settings => settings.Corners = (int)Math.Round(e.NewValue));
+        if (_ready) CornerText.Text = AppSettings.Shared.Corners.ToString();
+    }
+
+    private void OnDensityChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (DensityBox.SelectedItem is string density) ChangeLook(settings => settings.Density = density);
+    }
+
+    private void OnGlassClick(object sender, RoutedEventArgs e) => ChangeLook(settings => settings.GlassButtons = GlassSwitch.IsChecked == true);
+
+    private void OnResetClick(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show(Window.GetWindow(this), "Put the colours, fonts, corners, cursor and motion back to their defaults?", "Reset the look", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        Host.ResetLook();
+        RefreshAll();
+        _ = LoadFontsAsync();
     }
 
     private void RebuildSample()

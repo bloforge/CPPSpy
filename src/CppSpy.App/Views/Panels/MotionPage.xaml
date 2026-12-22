@@ -1,0 +1,55 @@
+<panels:SettingsPage x:Class="CppSpy.App.Views.Panels.MotionPage"
+                     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:panels="clr-namespace:CppSpy.App.Views.Panels">
+    <StackPanel>
+        <panels:SettingSection Title="Cursor">
+            <panels:SettingRow Label="Cursor style" Description="Text boxes keep the text cursor. The title bar and the window edges keep the cursor of Windows" IsWide="True">
+                <WrapPanel x:Name="CursorTiles" Margin="0,0,0,-8"/>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Cursor colour" Description="Links use the same shape with the colours swapped" IsWide="True">
+                <WrapPanel>
+                    <panels:SwatchBar x:Name="CursorSwatches" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <Button Content="Custom..." Style="{StaticResource PanelButton}" Click="OnCustomCursorColorClick"/>
+                </WrapPanel>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Cursor size" Description="For the drawn cursors and pictures. A .cur or .ani file has its own size">
+                <StackPanel Orientation="Horizontal">
+                    <Slider x:Name="CursorSizeSlider" Width="160" Minimum="16" Maximum="96" TickFrequency="4" IsSnapToTickEnabled="True" ValueChanged="OnCursorSizeChanged"/>
+                    <TextBlock x:Name="CursorSizeText" Style="{StaticResource SettingValue}"/>
+                </StackPanel>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Click ripple" Description="Draws a ring where you click in the main window">
+                <ToggleButton x:Name="RippleSwitch" Style="{StaticResource PanelSwitch}" Click="OnRippleClick"/>
+            </panels:SettingRow>
+        </panels:SettingSection>
+
+        <panels:SettingSection Title="Motion">
+            <panels:SettingRow Label="Hover effect" Description="What a button does under the mouse" IsWide="True">
+                <StackPanel>
+                    <ListBox x:Name="HoverBox" Style="{StaticResource ChoiceBar}" SelectionChanged="OnHoverChanged" HorizontalAlignment="Left"/>
+                    <Border Background="{DynamicResource ThemeFieldBrush}" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="16" Margin="0,10,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Try it" Foreground="{DynamicResource ThemeMutedTextBrush}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                            <Button Content="Open" Padding="18,6" Margin="0,0,8,0"/>
+                            <Button Content="Go to..." Padding="18,6" Margin="0,0,8,0"/>
+                            <ToggleButton Content="Assembly" Padding="18,6"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Press effect" Description="Buttons shrink a little while pressed">
+                <ToggleButton x:Name="PressSwitch" Style="{StaticResource PanelSwitch}" Click="OnPressClick"/>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Fade in tabs" Description="A tab fades in when you switch to it">
+                <ToggleButton x:Name="TabFadeSwitch" Style="{StaticResource PanelSwitch}" Click="OnTabFadeClick"/>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Animation time" Description="Shorter is faster. Animations stay off when they are turned off in Windows">
+                <StackPanel Orientation="Horizontal">
+                    <Slider x:Name="SpeedSlider" Width="160" Minimum="60" Maximum="500" TickFrequency="20" IsSnapToTickEnabled="True" ValueChanged="OnSpeedChanged"/>
+                    <TextBlock x:Name="SpeedText" Style="{StaticResource SettingValue}"/>
+                </StackPanel>
+            </panels:SettingRow>
+        </panels:SettingSection>
+    </StackPanel>
+</panels:SettingsPage>
