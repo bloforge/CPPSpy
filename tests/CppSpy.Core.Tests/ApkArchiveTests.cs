@@ -129,4 +129,34 @@ public class ApkArchiveTests
 
         Assert.False(ApkArchive.Open(path).IsOk);
     }
+
+    [Fact]
+    public void LibraryOutsideAnAbiFolderIsFoundInsideANestedZip()
+    {
+        byte[] package = Zip(("assets/payload.zip", Zip(("boot.sh", "#!/system/bin/sh"u8.ToArray()), ("libmenu.so", Elf(183)), ("inject", Elf(183)))));
+        using var archive = ApkArchive.Open(WriteTemp(package, ".apk")).Value!;
+
+        Assert.Equal(new[] { "assets/payload.zip/libmenu.so" }, archive.NativeLibraries());
+        Assert.Equal("assets/payload.zip/libmenu.so", archive.DefaultLibrary());
+    }
+
+    [Fact]
+    public void LooseFilesThatAreNot64BitLibrariesAreIgnored()
+    {
+        byte[] package = Zip(("assets/libtext.so", "not a library, only a name"u8.ToArray()), ("assets/libold.so", Elf(40)), ("assets/libshort.so", new byte[4]));
+        using var archive = ApkArchive.Open(WriteTemp(package, ".apk")).Value!;
+
+        Assert.Empty(archive.NativeLibraries());
+    }
+
+    [Fact]
+    public void LooseIl2CppLibraryIsPickedOverOthers()
+    {
+        byte[] package = Zip(("lib/arm64-v8a/libmain.so", Il2CppBytes), ("assets/libil2cpp.so", Elf(183)));
+        using var archive = ApkArchive.Open(WriteTemp(package, ".apk")).Value!;
+
+        Assert.Equal("assets/libil2cpp.so", archive.DefaultLibrary());
+    }
+
+    private static byte[] Elf(ushort machine) => ElfMachineTests.MakeElf(machine, 0x403);
 }

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 
 namespace CppSpy.Core.Il2Cpp;
@@ -34,6 +35,7 @@ public static class Il2CppLocator
 public sealed class ApkArchive : IDisposable
 {
     private const long MaxContainerBytes = 1L << 30;
+    private const int ElfHeaderBytes = 20;
     private readonly ZipArchive _zip;
     private readonly Dictionary<string, ZipArchive?> _containers = new(StringComparer.Ordinal);
 
@@ -67,14 +69,9 @@ public sealed class ApkArchive : IDisposable
 
     public IReadOnlyList<string> NativeLibraries()
     {
-        var libraries = _zip.Entries.Select(e => e.FullName).Where(IsNativeLibrary).ToList();
-        foreach (var container in ContainerNames())
-        {
-            var nested = OpenContainer(container);
-            if (nested is null) continue;
-            libraries.AddRange(nested.Entries.Select(e => container + "/" + e.FullName).Where(IsNativeLibrary));
-        }
-        return libraries.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+        var entries = AllEntries(MaxContainerBytes).ToList();
+        var libraries = entries.Where(e => IsNativeLibrary(e.Entry.FullName) || HasSuffix(e.Name, ".so") && Is64BitElf(e.Entry)).ToList();
+        return libraries.Select(e => e.Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     public string? DefaultLibrary()
@@ -87,12 +84,32 @@ public sealed class ApkArchive : IDisposable
 
     public IReadOnlyList<string> FileNames() => _zip.Entries.Select(e => e.FullName).ToList();
 
-    public IReadOnlyList<string> AllFileNames()
+    public IReadOnlyList<string> AllFileNames() => AllEntries(MaxContainerBytes).Select(e => e.Name).ToList();
+
+    private IEnumerable<(string Name, ZipArchiveEntry Entry)> AllEntries(long maxContainerBytes)
     {
-        var names = new List<string>(FileNames());
-        foreach (var container in ContainerNames())
-            if (OpenContainer(container) is { } nested) names.AddRange(nested.Entries.Select(entry => container + "/" + entry.FullName));
-        return names;
+        foreach (var entry in _zip.Entries) yield return (entry.FullName, entry);
+        foreach (var container in _zip.Entries.Where(e => IsContainerName(e.FullName) && e.Length <= maxContainerBytes).ToList())
+            if (OpenContainer(container.FullName) is { } nested)
+                foreach (var entry in nested.Entries) yield return (container.FullName + "/" + entry.FullName, entry);
+    }
+
+    private static bool Is64BitElf(ZipArchiveEntry entry)
+    {
+        if (entry.Length < ElfHeaderBytes) return false;
+        try
+        {
+            using var stream = entry.Open();
+            var header = new byte[ElfHeaderBytes];
+            stream.ReadExactly(header);
+            return header.AsSpan().StartsWith("\u007fELF"u8) && header[4] == 2 && header[5] == 1 &&
+                   BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(16)) is 2 or 3 &&
+                   BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(18)) is 183 or 62;
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException)
+        {
+            return false;
+        }
     }
 
     public string? MetadataEntry()
