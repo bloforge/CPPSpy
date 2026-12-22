@@ -279,7 +279,8 @@ A project is a `.cppspy` file. It is a SQLite database with these tables: `meta`
 **Edit > Settings** (Ctrl+,) has five pages. Every change applies at once.
 
 - **Appearance**: light, dark or the same as Windows, the accent colour, the code colours, font and font size, the interface font, round or square corners, the height of sidebar rows and glass buttons. **Reset the look** puts the defaults back.
-- **Background**: the built-in backgrounds as pictures, your own wallpaper, the star colour, blur, intensity, dim and panel opacity.
+- **Cursor and Motion**: the style, colour and size of the mouse pointer or your own cursor file, a ring where you click, and the hover, press and tab animations with their length.
+- **Background**: the built-in backgrounds as pictures, your own wallpaper, the speed of a video, the star colour, blur, intensity, dim and panel opacity.
 - **Updates and News**: the update check, older copies of CPPSpy and announcements.
 - **Files**: the recent files list, sound playback and the crash log.
 
