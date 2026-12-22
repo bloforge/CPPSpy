@@ -435,18 +435,26 @@ public sealed class StableNames
         get
         {
             if (_semantics is not null) return _semantics;
-            _semantics = new();
-            foreach (var propertyDefinition in _p.Meta.Properties)
+            var semantics = new Dictionary<int, string>();
+            var meta = _p.Meta;
+            foreach (var definition in meta.Types)
             {
-                if (propertyDefinition.Get >= 0) _semantics[propertyDefinition.Get] = "_get";
-                if (propertyDefinition.Set >= 0) _semantics[propertyDefinition.Set] = "_set";
+                void Mark(int accessor, string suffix) { if (accessor >= 0) semantics[definition.MethodStart + accessor] = suffix; }
+                for (int k = 0; k < definition.PropertyCount && definition.PropertyStart + k < meta.Properties.Length; k++)
+                {
+                    var property = meta.Properties[definition.PropertyStart + k];
+                    Mark(property.Get, "_get");
+                    Mark(property.Set, "_set");
+                }
+                for (int k = 0; k < definition.EventCount && definition.EventStart + k < meta.Events.Length; k++)
+                {
+                    var raised = meta.Events[definition.EventStart + k];
+                    Mark(raised.Add, "_add");
+                    Mark(raised.Remove, "_rem");
+                    Mark(raised.Raise, "_fire");
+                }
             }
-            foreach (var eventDefinition in _p.Meta.Events)
-            {
-                if (eventDefinition.Add >= 0) _semantics[eventDefinition.Add] = "_add";
-                if (eventDefinition.Remove >= 0) _semantics[eventDefinition.Remove] = "_rem";
-                if (eventDefinition.Raise >= 0) _semantics[eventDefinition.Raise] = "_fire";
-            }
+            _semantics = semantics;
             return _semantics;
         }
     }
