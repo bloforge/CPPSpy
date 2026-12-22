@@ -5,6 +5,7 @@ using System.Windows.Input;
 using CppSpy.App.ViewModels;
 using CppSpy.Core;
 using CppSpy.Core.Explorer;
+using CppSpy.Core.Packages;
 
 namespace CppSpy.App.Controls;
 
@@ -33,6 +34,7 @@ public partial class ExplorerTree : UserControl
     public event Action<ExplorerNode>? RemoveHookRequested;
     public event Action<ExplorerNode>? ToggleHookRequested;
     public event Action<ExplorerNode>? RevertPatchRequested;
+    public event Action<ExplorerNode>? SaveFileRequested;
     public event Action<ExplorerNode>? NoteRequested;
     public event Action<ExplorerNode>? CSharpHookRequested;
     public event Action<ExplorerNode>? ScriptEditRequested;
@@ -182,6 +184,7 @@ public partial class ExplorerTree : UserControl
         ToggleHookItem.Visibility = RemoveHookItem.Visibility;
         ToggleHookItem.Header = tag is HookTag { Disabled: true } ? "Turn hook on" : "Turn hook off";
         RevertPatchItem.Visibility = tag is Patch ? Visibility.Visible : Visibility.Collapsed;
+        SaveFileItem.Visibility = tag is PackageFile ? Visibility.Visible : Visibility.Collapsed;
         EditScriptItem.Visibility = tag is TypeTag or ScriptTag ? Visibility.Visible : Visibility.Collapsed;
         DeleteScriptItem.Visibility = EditScriptItem.Visibility;
     }
@@ -225,6 +228,11 @@ public partial class ExplorerTree : UserControl
     private void OnMenuFindAssets(object sender, RoutedEventArgs e)
     {
         if (_menuNode is { Model: { Tag: not null } model }) FindAssetsRequested?.Invoke(model);
+    }
+
+    private void OnMenuSaveFile(object sender, RoutedEventArgs e)
+    {
+        if (_menuNode is { Model: { Tag: PackageFile } model }) SaveFileRequested?.Invoke(model);
     }
 
     private void OnMenuNote(object sender, RoutedEventArgs e)

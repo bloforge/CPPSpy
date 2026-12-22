@@ -86,6 +86,7 @@ public partial class MainWindow : Window
         Sidebar.RemoveHookRequested += RemoveHook;
         Sidebar.ToggleHookRequested += ToggleHook;
         Sidebar.RevertPatchRequested += RevertSelectedPatch;
+        Sidebar.SaveFileRequested += async node => await SavePackageFileAsync(node);
         Sidebar.NoteRequested += EditNote;
         Sidebar.CSharpHookRequested += HookCSharpNode;
         Sidebar.ScriptEditRequested += EditScriptNode;

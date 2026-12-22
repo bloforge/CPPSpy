@@ -1,9 +1,11 @@
 using System.IO;
 using CppSpy.App.Controls;
 using CppSpy.Core;
+using CppSpy.Core.Explorer;
 using CppSpy.Core.Manifest;
 using CppSpy.Core.Packages;
 using ICSharpCode.AvalonEdit.Highlighting;
+using Microsoft.Win32;
 
 namespace CppSpy.App;
 
@@ -47,5 +49,17 @@ public partial class MainWindow
         if (file.Length > PackageText.MaxBytes) return Result<string>.Fail($"the file is too large to show ({file.Length:N0} bytes)");
         var data = workspace.ReadPackageFile(file.Name);
         return data.IsOk ? PackageText.Decode(data.Value!) : Result<string>.Fail(data.Error!);
+    }
+
+    private async Task SavePackageFileAsync(ExplorerNode node)
+    {
+        if (_ws is not { } workspace || node.Tag is not PackageFile file) return;
+        string name = string.Concat(Path.GetFileName(file.Name).Split(Path.GetInvalidFileNameChars()));
+        var dialog = new SaveFileDialog { Title = "Save file", Filter = "All files (*.*)|*.*", FileName = name };
+        if (dialog.ShowDialog(this) != true) return;
+        string target = dialog.FileName;
+        StatusState.Text = $"saving {name}...";
+        var saved = await Task.Run(() => workspace.ExportPackageFile(file.Name, target));
+        StatusState.Text = saved.IsOk ? $"saved {PathDisplay.Mask(target)}" : saved.Error!;
     }
 }

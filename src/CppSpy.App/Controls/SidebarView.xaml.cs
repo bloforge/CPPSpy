@@ -36,6 +36,7 @@ public partial class SidebarView : UserControl
             tree.RemoveHookRequested += node => RemoveHookRequested?.Invoke(node);
             tree.ToggleHookRequested += node => ToggleHookRequested?.Invoke(node);
             tree.RevertPatchRequested += node => RevertPatchRequested?.Invoke(node);
+            tree.SaveFileRequested += node => SaveFileRequested?.Invoke(node);
             tree.NoteRequested += node => NoteRequested?.Invoke(node);
             tree.CSharpHookRequested += node => CSharpHookRequested?.Invoke(node);
             tree.ScriptEditRequested += node => ScriptEditRequested?.Invoke(node);
@@ -61,6 +62,7 @@ public partial class SidebarView : UserControl
     public event Action<ExplorerNode>? RemoveHookRequested;
     public event Action<ExplorerNode>? ToggleHookRequested;
     public event Action<ExplorerNode>? RevertPatchRequested;
+    public event Action<ExplorerNode>? SaveFileRequested;
     public event Action<ExplorerNode>? NoteRequested;
     public event Action<ExplorerNode>? CSharpHookRequested;
     public event Action<ExplorerNode>? ScriptEditRequested;
