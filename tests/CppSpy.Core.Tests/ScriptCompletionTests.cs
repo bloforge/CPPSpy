@@ -96,7 +96,7 @@ public class ScriptCompletionTests
 
         Assert.Equal(source.IndexOf('|') - 2, list.Start);
         Assert.Equal(2, list.Length);
-        Assert.Equal(new[] { "Heal", "health" }, Names(list));
+        Assert.Equal(new[] { "health", "Heal" }, Names(list));
     }
 
     [Fact]

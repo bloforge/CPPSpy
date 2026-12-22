@@ -19,12 +19,9 @@ public static class ScriptCompletion
         if (CursorContext.At(text, offset) is not { } cursor) return CompletionList.Empty(offset);
         var found = Find(symbols, text, cursor.Start, offset, cursor.AfterNew, null);
         if (found is null) return CompletionList.Empty(offset);
-        var items = found.Where(item => item.Text.Contains(cursor.Prefix, StringComparison.OrdinalIgnoreCase))
-            .GroupBy(item => item.Text, StringComparer.Ordinal).Select(Merge)
-            .OrderByDescending(item => item.Text.StartsWith(cursor.Prefix, StringComparison.OrdinalIgnoreCase))
-            .ThenBy(item => item.Text, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        return new CompletionList(cursor.Start, offset - cursor.Start, items);
+        var items = found.GroupBy(item => item.Text, StringComparer.Ordinal).Select(Merge).ToList();
+        var list = new CompletionList(cursor.Start, offset - cursor.Start, items);
+        return list with { Items = list.Matching(cursor.Prefix) };
     }
 
     private static CompletionItem Merge(IGrouping<string, CompletionItem> named)
