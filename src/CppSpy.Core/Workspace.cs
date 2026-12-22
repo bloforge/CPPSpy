@@ -668,17 +668,28 @@ public sealed class Workspace : IDisposable
         var unchanged = ScriptChanges.Unchanged(source, recovered);
         var keys = new HookKeys(program);
         var requests = new List<ScriptRequest>();
-        var reverted = new HashSet<string>(StringComparer.Ordinal);
         foreach (int index in compiled.Value.Methods.Select(method => method.Target).OfType<ExistingMethodTarget>().Select(target => target.MethodIndex).Distinct())
         {
             var method = program.Methods[index];
             string owner = program.Types[method.TypeIndex].Name;
-            string methodKey = ScriptChanges.Key(owner, method.Name, method.Def.ParameterCount);
-            if (unchanged.Contains(methodKey)) reverted.Add(keys.Method(method));
-            else if (changed.Contains(methodKey)) requests.Add(new ScriptRequest($"{owner}.{method.Name}", keys.Method(method), method.Address, source, HookMode.Replace, true));
+            if (changed.Contains(ScriptChanges.Key(owner, method.Name, method.Def.ParameterCount)))
+                requests.Add(new ScriptRequest($"{owner}.{method.Name}", keys.Method(method), method.Address, source, HookMode.Replace, true));
         }
-        if (requests.Count == 0 && reverted.Count == 0) return Result<List<HookRecord>>.Fail("no method changed from the recovered source");
+        var reverted = RevertedClassHooks(program, unchanged);
+        if (requests.Count == 0 && unchanged.Count == 0) return Result<List<HookRecord>>.Fail("no method changed from the recovered source");
         return ApplyScriptRequests(requests, reverted);
+    }
+
+    private HashSet<string> RevertedClassHooks(Il2CppProgram program, IReadOnlySet<string> unchanged)
+    {
+        var reverted = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var hook in Hooks().Where(IsClassScript))
+        {
+            if (!program.MethodByAddress.TryGetValue(hook.Target, out int index)) continue;
+            var method = program.Methods[index];
+            if (unchanged.Contains(ScriptChanges.Key(program.Types[method.TypeIndex].Name, method.Name, method.Def.ParameterCount))) reverted.Add(hook.Key);
+        }
+        return reverted;
     }
 
     private Result<List<HookRecord>> ApplyScriptRequests(IReadOnlyList<ScriptRequest> requests, IReadOnlySet<string> reverted)
