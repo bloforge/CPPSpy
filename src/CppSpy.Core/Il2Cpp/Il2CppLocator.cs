@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
+using CppSpy.Core.Packages;
 
 namespace CppSpy.Core.Il2Cpp;
 
@@ -35,6 +36,7 @@ public static class Il2CppLocator
 public sealed class ApkArchive : IDisposable
 {
     private const long MaxContainerBytes = 1L << 30;
+    private const long MaxListedContainerBytes = 256L << 20;
     private const int ElfHeaderBytes = 20;
     private readonly ZipArchive _zip;
     private readonly Dictionary<string, ZipArchive?> _containers = new(StringComparer.Ordinal);
@@ -86,6 +88,9 @@ public sealed class ApkArchive : IDisposable
     public IReadOnlyList<string> FileNames() => _zip.Entries.Select(e => e.FullName).ToList();
 
     public IReadOnlyList<string> AllFileNames() => AllEntries(MaxContainerBytes).Select(e => e.Name).ToList();
+
+    public IReadOnlyList<PackageFile> Files() =>
+        AllEntries(MaxListedContainerBytes).Where(e => !e.Name.EndsWith('/')).Select(e => new PackageFile(e.Name, e.Entry.Length)).ToList();
 
     private IEnumerable<(string Name, ZipArchiveEntry Entry)> AllEntries(long maxContainerBytes)
     {

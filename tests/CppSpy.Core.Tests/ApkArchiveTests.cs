@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using CppSpy.Core.Il2Cpp;
+using CppSpy.Core.Packages;
 
 namespace CppSpy.Core.Tests;
 
@@ -165,6 +166,15 @@ public class ApkArchiveTests
         using var archive = ApkArchive.Open(WriteTemp(package, ".apk")).Value!;
 
         Assert.Equal("assets/libil2cpp.so", archive.DefaultLibrary());
+    }
+
+    [Fact]
+    public void FilesListNestedEntriesWithTheirSizes()
+    {
+        byte[] nested = Zip(("menu.js", new byte[12]), ("sounds/", []));
+        using var archive = ApkArchive.Open(WriteTemp(Zip(("assets/payload.zip", nested)), ".apk")).Value!;
+
+        Assert.Equal(new[] { new PackageFile("assets/payload.zip", nested.Length), new PackageFile("assets/payload.zip/menu.js", 12) }, archive.Files());
     }
 
     private static byte[] Elf(ushort machine) => ElfMachineTests.MakeElf(machine, 0x403);
