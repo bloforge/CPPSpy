@@ -278,11 +278,11 @@ A project is a `.cppspy` file. It is a SQLite database with these tables: `meta`
 
 **Edit > Settings** (Ctrl+,) has five pages. Every change applies at once.
 
-- **Appearance**: light, dark or the same as Windows, the accent colour, the code colours, font and font size, the interface font, round or square corners, the height of sidebar rows and glass buttons. **Reset the look** puts the defaults back.
+- **Appearance**: light, dark or the same as Windows, the accent colour, the code colours, font and font size, the interface font, round or square corners, the height of sidebar rows, glass buttons and how see-through buttons are. **Reset the look** puts the defaults back.
 - **Cursor and Motion**: the style, colour and size of the mouse pointer or your own cursor file, a ring where you click, and the hover, press and tab animations with their length.
 - **Background**: the built-in backgrounds as pictures, your own wallpaper, the speed of a video, the star colour, blur, intensity, dim and panel opacity.
 - **Updates and News**: the update check, older copies of CPPSpy and announcements.
-- **Files**: the recent files list, sound playback and the crash log.
+- **Files**: export and import of your look as a `.cppspylook` file, the recent files list, sound playback and the crash log.
 
 A wallpaper can be a `.jpg`, `.png`, `.bmp`, or `.mp4`. The app reads the file where it is and does not copy it. The first run shows a note where you can pick a theme, choose a picture, and give a rating from one to five stars. The rating is stored in the settings file. See [PRIVACY.md](PRIVACY.md).
 
