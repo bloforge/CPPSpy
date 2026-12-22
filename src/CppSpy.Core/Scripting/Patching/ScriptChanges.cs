@@ -1,4 +1,7 @@
+using CppSpy.Core.Il2Cpp;
+using CppSpy.Core.Scripting.Binding;
 using CppSpy.Core.Scripting.Syntax;
+using RefKind = CppSpy.Core.Scripting.Syntax.RefKind;
 
 namespace CppSpy.Core.Scripting.Patching;
 
@@ -23,18 +26,40 @@ internal static class ScriptChanges
 
     public static string Reduce(string source, string recovered)
     {
+        var reduced = source.ToCharArray();
+        foreach (var span in Blanked(source, recovered)) Blank(reduced, span);
+        return new string(reduced);
+    }
+
+    public static (HashSet<int> Changed, HashSet<int> Unchanged) Methods(Il2CppProgram program, string source, string recovered)
+    {
+        var blanked = Blanked(source, recovered);
+        var bound = Binder.Bind(SyntaxTree.Parse(source), new ScriptSymbols(program), new BindOptions());
+        var changed = new HashSet<int>();
+        var unchanged = new HashSet<int>();
+        foreach (var method in bound.Methods)
+        {
+            if (method.Target is not ExistingMethodTarget target) continue;
+            if (blanked.Any(span => method.Span.Start >= span.Start && method.Span.Start < span.Start + span.Length)) unchanged.Add(target.MethodIndex);
+            else changed.Add(target.MethodIndex);
+        }
+        return (changed, unchanged);
+    }
+
+    private static List<TextSpan> Blanked(string source, string recovered)
+    {
         var before = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (key, member) in Members(recovered)) before[key] = Compact(Slice(recovered, member.Span));
-        var reduced = source.ToCharArray();
+        var blanked = new List<TextSpan>();
         int blankedEnd = -1;
         foreach (var (key, member) in Members(source))
         {
             if (member.Span.Start < blankedEnd) continue;
             if (!before.TryGetValue(key, out string? old) || old != Compact(Slice(source, member.Span))) continue;
-            Blank(reduced, member.Span);
+            blanked.Add(member.Span);
             blankedEnd = member.Span.Start + member.Span.Length;
         }
-        return new string(reduced);
+        return blanked;
     }
 
     internal static List<(string Key, MemberDeclaration Member)> Members(string text)

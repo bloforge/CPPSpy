@@ -142,4 +142,16 @@ public class ScriptCompilerRecoveredTests
         Assert.Equal("emit", error.Code);
         Assert.Equal(source.IndexOf("public int Score", StringComparison.Ordinal), error.Span.Start);
     }
+
+    [Fact]
+    public void ChangedAndUnchangedMethodsAreReportedByMethodIndex()
+    {
+        var (program, tick, scoreInt, scoreFloat) = Program();
+        string source = Recovered.Replace("public float Score(float bonus)\n        {\n            return bonus;", "public float Score(float bonus)\n        {\n            return bonus * 2f;");
+
+        var (changed, unchanged) = ScriptChanges.Methods(program, source, Recovered);
+
+        Assert.Equal(new[] { scoreFloat }, changed);
+        Assert.Equal(new[] { tick, scoreInt }, unchanged.Order());
+    }
 }
