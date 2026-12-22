@@ -132,6 +132,11 @@ public sealed partial class Binder
             Error("CS0120", member.Span, $"an object reference is required to call {member.Name}");
             return null;
         }
+        if (receiver is { Type.Kind: CsTypeKind.Struct or CsTypeKind.Enum } unboxed && !viaBase)
+        {
+            if (method.DeclaringType == unboxed.Type.TypeDef) return new BoundCall(unboxed, method, converted, CallKind.Instance);
+            if (_symbols.ObjectType is { } boxed) receiver = new BoundConversion(unboxed, ConversionKind.Box, boxed);
+        }
         return new BoundCall(receiver, method, converted, CallKindFor(method, viaBase));
     }
 
