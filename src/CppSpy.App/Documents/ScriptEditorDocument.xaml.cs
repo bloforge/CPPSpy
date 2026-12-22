@@ -120,12 +120,16 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
     {
         string text = Editor.Text;
         int generation = ++_checkGeneration;
-        var report = await CompileAsync(text);
-        if (generation != _checkGeneration) return;
-        ShowReport(text, report);
-        if (_errors || !report.IsOk) return;
         var baseline = await BaselineAsync();
+        if (generation != _checkGeneration) return;
         if (!baseline.IsOk) { SetStatus(baseline.Error!, failed: true); return; }
+        if (text != _baseline)
+        {
+            var report = await CompileAsync(text);
+            if (generation != _checkGeneration) return;
+            ShowReport(text, report);
+            if (_errors || !report.IsOk) return;
+        }
         var result = _edit.Apply(text, baseline.Value!);
         if (!result.IsOk) { SetStatus(result.Error!, failed: true); return; }
         SetStatus(result.Value!, failed: false);
