@@ -236,8 +236,10 @@ public partial class MainWindow
     private void OpenCSharpHook(HookRecord hook)
     {
         if (_ws?.Il2Cpp is not { } program) return;
-        if (hook.Key.Contains('(')) OpenMethodScript(hook);
-        else if (new HookKeys(program).FindType(hook.Key) is { } typeDef) EditScript(typeDef);
+        var keys = new HookKeys(program);
+        if (Workspace.IsClassScript(hook) && keys.FindMethod(hook.Key) is { } method) EditScript(program.Methods[method].TypeIndex);
+        else if (hook.Key.Contains('(')) OpenMethodScript(hook);
+        else if (keys.FindType(hook.Key) is { } typeDef) EditScript(typeDef);
         else OpenNewScript(hook.Key);
     }
 
