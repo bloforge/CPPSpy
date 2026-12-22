@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.5 - 2026-12-22
 
 - The Android robot on the start page is an outline in the same colour as the other icons. Before, it was solid green.
 
