@@ -11,6 +11,7 @@ using CppSpy.Core.Il2Cpp;
 using CppSpy.Core.Scripting.Apk;
 using CppSpy.Core.Scripting.Binding;
 using CppSpy.Core.Scripting.Metadata;
+using CppSpy.Core.Scripting.Patching;
 using Microsoft.Win32;
 
 namespace CppSpy.App;
@@ -44,10 +45,14 @@ public partial class MainWindow
         _ => null,
     };
 
-    private static Task<Result<string>> RecoverScriptAsync(Workspace workspace, Il2CppProgram program, int typeDef, Func<Task<Result<string>>> recover)
+    private static async Task<Result<string>> RecoverScriptAsync(Workspace workspace, Il2CppProgram program, int typeDef, Func<Task<Result<string>>> recover)
     {
-        if (SavedClassSource(workspace, program, typeDef) is { } saved) return Task.FromResult(Result<string>.Ok(saved));
-        return recover();
+        string? saved = SavedClassSource(workspace, program, typeDef);
+        var recovered = await recover();
+        if (saved is null) return recovered;
+        if (!recovered.IsOk) return Result<string>.Ok(saved);
+        string baseline = recovered.Value!;
+        return Result<string>.Ok(await Task.Run(() => ScriptRestore.Restore(saved, baseline)));
     }
 
     private static string? SavedClassSource(Workspace workspace, Il2CppProgram program, int typeDef)
