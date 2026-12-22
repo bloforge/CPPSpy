@@ -103,8 +103,9 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
             SetStatus(report.Error!, failed: true);
             return;
         }
+        var source = new SourceText(text);
         var items = report.Value!.Diagnostics.OrderBy(diagnostic => diagnostic.Span.Start)
-            .Select(diagnostic => new DiagnosticItem(diagnostic.Span is { Start: 0, Length: 0 } ? 0 : LineOf(text, diagnostic.Span.Start), diagnostic.Severity, diagnostic.Message))
+            .Select(diagnostic => new DiagnosticItem(diagnostic.Span is { Start: 0, Length: 0 } ? 0 : source.LineColumn(diagnostic.Span.Start).Line, diagnostic.Severity, diagnostic.Message))
             .ToList();
         foreach (var item in items) Diagnostics.Items.Add(item);
         Diagnostics.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -172,14 +173,6 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
     {
         Status.Text = text;
         Status.SetResourceReference(TextBlock.ForegroundProperty, failed ? "CodeReturnBrush" : ThemePalette.TextKey);
-    }
-
-    private static int LineOf(string text, int offset)
-    {
-        int line = 1;
-        for (int i = 0; i < offset && i < text.Length; i++)
-            if (text[i] == '\n') line++;
-        return line;
     }
 
     private void ApplyTheme()
