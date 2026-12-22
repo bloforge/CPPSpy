@@ -24,6 +24,13 @@
                                 <Ellipse x:Name="Dot" Width="8" Height="8" Margin="0,0,8,0" Fill="{DynamicResource CodePatchedBrush}"/>
                                 <TextBlock Text="{Binding Place}" MinWidth="64" Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="{DynamicResource MonoFont}" FontSize="12"
                                            Foreground="{DynamicResource ThemeMutedTextBrush}"/>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding HasFix, Converter={StaticResource BoolToCollapsed}}">
+                                    <Button Style="{StaticResource PanelButton}" MinHeight="22" Padding="10,1" Margin="12,0,0,0" Click="OnFixClick">
+                                        <TextBlock Text="{Binding FirstFix}" FontSize="12" MaxWidth="360" TextTrimming="CharacterEllipsis"/>
+                                    </Button>
+                                    <Button Content="more" Style="{StaticResource PanelButton}" FontSize="12" MinHeight="22" Padding="8,1" Margin="4,0,0,0" Click="OnMoreFixesClick"
+                                            Visibility="{Binding HasMore, Converter={StaticResource BoolToCollapsed}}"/>
+                                </StackPanel>
                                 <TextBlock Text="{Binding Message}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                             </DockPanel>
                             <DataTemplate.Triggers>
@@ -35,8 +42,10 @@
                     </ListBox.ItemTemplate>
                 </ListBox>
                 <DockPanel>
-                    <TextBlock x:Name="Position" DockPanel.Dock="Right" Margin="12,0,0,0" Foreground="{DynamicResource ThemeMutedTextBrush}"/>
-                    <TextBlock x:Name="Status" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="Position" DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource ThemeMutedTextBrush}"/>
+                    <Button x:Name="FixAllBtn" DockPanel.Dock="Right" Content="Fix all" Style="{StaticResource PanelButton}" MinHeight="22" Padding="12,1" Margin="12,0,0,0"
+                            Visibility="Collapsed" Click="OnFixAll"/>
+                    <TextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap"/>
                 </DockPanel>
             </StackPanel>
         </Border>

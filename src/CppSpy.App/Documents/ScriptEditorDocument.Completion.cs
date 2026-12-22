@@ -47,7 +47,7 @@ public partial class ScriptEditorDocument
 
     private bool HandlePopupKey(KeyEventArgs e)
     {
-        if (e.Key == Keys.Escape && (_completion.IsOpen || _signatures.IsOpen))
+        if (e.Key == Keys.Escape && (_completion.IsOpen || _signatures.IsOpen || _fixes.IsOpen))
         {
             ClosePopups();
             return true;
@@ -140,6 +140,7 @@ public partial class ScriptEditorDocument
 
     private void ClosePopups()
     {
+        _fixes.IsOpen = false;
         CloseCompletion();
         CloseSignatures();
     }
