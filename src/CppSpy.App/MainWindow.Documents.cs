@@ -10,6 +10,7 @@ using CppSpy.Core;
 using CppSpy.Core.Analysis;
 using CppSpy.Core.Explorer;
 using CppSpy.Core.Il2Cpp;
+using CppSpy.Core.Packages;
 
 namespace CppSpy.App;
 
@@ -366,6 +367,7 @@ public partial class MainWindow
             case Segment segment: OpenHex((long)segment.Offset, preview); break;
             case Bookmark bookmark: NavigateTo(bookmark.Addr); break;
             case JniEntry jni: NavigateTo(jni.Addr); break;
+            case PackageFile file: _ = OpenPackageFileAsync(file, preview); break;
             case Patch patch: OpenHex(patch.Offset, preview); break;
             case HookTag hookTag when !preview: OpenHookTarget(hookTag.Id); break;
             case Symbol { PltAddr: not 0 } symbol: NavigateTo(symbol.PltAddr); break;
