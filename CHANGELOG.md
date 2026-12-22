@@ -11,6 +11,7 @@
 - C# scripts allow casts that go through an implicit operator, such as `(int)layerMask`, and `null` as a string.
 - Opening a game is faster: the metadata is read while functions are found, and method names are built on all cores.
 - Class and script views decompile their methods on all cores, so large classes appear sooner and fewer methods are left out by the time limit.
+- The decompiler allocates about half as much memory for the same output.
 
 ## 1.7.2 - 2026-12-22
 
