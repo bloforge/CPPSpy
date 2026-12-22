@@ -144,5 +144,13 @@ public class ScriptChangesTests
         Assert.Equal("namespaceGame{publicclassPlayer{publicclassInner{publicvoidRun(){inta=2;}}}}", Compact(reduced));
     }
 
+    [Fact]
+    public void ReducingTreatsLineEndingsAsWhitespace()
+    {
+        string source = Recovered.ReplaceLineEndings("\r\n");
+
+        Assert.Equal("namespaceGame{}", Compact(ScriptChanges.Reduce(source, Recovered.ReplaceLineEndings("\n"))));
+    }
+
     private static string Compact(string text) => new(text.Where(character => !char.IsWhiteSpace(character)).ToArray());
 }
