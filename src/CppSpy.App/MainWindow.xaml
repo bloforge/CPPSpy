@@ -193,33 +193,39 @@
             </Menu>
 
             <Border DockPanel.Dock="Top" Padding="8,4" BorderThickness="0,0,0,1"
-                    BorderBrush="{DynamicResource {x:Static SystemColors.ControlLightBrushKey}}">
-                <StackPanel Orientation="Horizontal">
-                    <Button Command="{x:Static local:AppCommands.Back}" Width="34" Padding="0,6"
-                            Content="&#xE72B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/>
-                    <Button Command="{x:Static local:AppCommands.Forward}" Width="34" Padding="0,6" Margin="3,0,10,0"
-                            Content="&#xE72A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/>
-                    <Button Command="ApplicationCommands.Open" Padding="12,6" Margin="0,0,3,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE8E5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Open"/>
-                        </StackPanel>
+                    BorderBrush="{DynamicResource ThemeControlBrush}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Command="{x:Static local:AppCommands.GoToAnything}" Width="320" Padding="10,5" HorizontalContentAlignment="Stretch">
+                        <DockPanel>
+                            <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
+                            <Border DockPanel.Dock="Right" Style="{StaticResource KeyCap}">
+                                <TextBlock Text="Ctrl+P" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource ThemeMutedTextBrush}"/>
+                            </Border>
+                            <TextBlock Text="Go to type, method, string..." VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource ThemeMutedTextBrush}"/>
+                        </DockPanel>
                     </Button>
-                    <Button Command="{x:Static local:AppCommands.LoadMetadata}" Padding="12,6" Margin="0,0,10,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE943;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Metadata"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Command="{x:Static local:AppCommands.GoToAnything}" Padding="12,6" Margin="0,0,3,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Go to..."/>
-                        </StackPanel>
-                    </Button>
-                    <Button Command="{x:Static local:AppCommands.Jump}" Padding="12,6" Margin="0,0,3,0" Content="Address"/>
-                    <Button Command="{x:Static local:AppCommands.Console}" Padding="12,6" Content="Console"/>
-                </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Command="{x:Static local:AppCommands.Back}" Width="34" Padding="0,6"
+                                Content="&#xE72B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+                        <Button Command="{x:Static local:AppCommands.Forward}" Width="34" Padding="0,6" Margin="3,0,10,0"
+                                Content="&#xE72A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+                        <Button Command="ApplicationCommands.Open" Padding="12,6" Margin="0,0,3,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8E5;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
+                                <TextBlock Text="Open"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{x:Static local:AppCommands.LoadMetadata}" Padding="12,6" Margin="0,0,10,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE943;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
+                                <TextBlock Text="Metadata"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{x:Static local:AppCommands.Jump}" Padding="12,6" Margin="0,0,3,0" Content="Address"/>
+                        <Button Command="{x:Static local:AppCommands.Console}" Padding="12,6" Content="Console"/>
+                    </StackPanel>
+                </DockPanel>
             </Border>
 
             <Border DockPanel.Dock="Bottom" Padding="10,4" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ThemeControlBrush}">
