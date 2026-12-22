@@ -6,7 +6,7 @@ CPPSpy reads arm64-v8a Android `.so` files, and `.apk`, `.aab`, `.xapk`, `.apks`
 
 ## Opening a file
 
-- **File > Open Library or APK** opens a `.so`, or an `.apk`, `.aab`, `.xapk`, `.apks` or `.apkm`. Split APKs and OBB files inside are searched too. **Open Project** opens a `.cppspy` file. **Open Recent** keeps the last 12 paths.
+- **File > Open Library or APK** opens a `.so`, or an `.apk`, `.aab`, `.xapk`, `.apks` or `.apkm`. Split APKs, OBB files and zips inside are searched too. A 64-bit library outside the usual `lib` folders, such as one a mod menu keeps in `assets/payload.zip`, is found by its contents. **Open Project** opens a `.cppspy` file. **Open Recent** keeps the last 12 paths.
 - From an archive, the app lists the `arm64-v8a` and `x86_64` `.so` files. It opens `libil2cpp.so` by default, or the only library if there is one. If there are several to choose from, you pick one.
 - For a plain `.so`, a sibling `<file>.cppspy` is loaded if it is there.
 - For IL2CPP libraries, `global-metadata.dat` is read from the archive, from the path saved in the project, or from a nearby folder. If it is not found or cannot be read, a message says why; use **File > Load global-metadata.dat**.
