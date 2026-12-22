@@ -31,6 +31,7 @@
 - The sidebar tabs are plain labels with a line under the selected one, and wrap when the sidebar is narrow.
 - Document tabs mark the selected tab with an accent line and dim the others.
 - The toolbar has a wide Go to button on the right, which opens the same search as Ctrl+P.
+- The status bar hides empty parts and shortens long messages.
 
 ## 1.7.2 - 2026-12-22
 
