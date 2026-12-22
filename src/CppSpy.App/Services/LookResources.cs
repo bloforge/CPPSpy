@@ -13,7 +13,7 @@ public static class LookResources
     public static readonly IReadOnlyList<(string Name, double RowHeight)> Densities = new[] { ("Compact", 19.0), ("Normal", 22.0), ("Roomy", 28.0) };
 
     public static void Initialize() =>
-        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((sender, _) => ApplyFont((Window)sender)));
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.SizeChangedEvent, new SizeChangedEventHandler((sender, _) => ApplyFont((Window)sender)));
 
     public static void Apply()
     {
@@ -32,7 +32,7 @@ public static class LookResources
 
     private static void ApplyFont(Window window)
     {
-        if (AppSettings.Shared.InterfaceFont is { Length: > 0 } font) window.FontFamily = new FontFamily(font);
-        else window.ClearValue(Control.FontFamilyProperty);
+        if (AppSettings.Shared.InterfaceFont is not { Length: > 0 } font) window.ClearValue(Control.FontFamilyProperty);
+        else if (window.FontFamily.Source != font) window.FontFamily = new FontFamily(font);
     }
 }
