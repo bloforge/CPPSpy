@@ -174,10 +174,11 @@ public sealed class Workspace : IDisposable
         if (!opened.IsOk) return Result<Workspace>.Fail(opened.Error!);
         using var archive = opened.Value!;
 
-        entry ??= archive.DefaultLibrary();
+        progress?.Report($"looking inside {Path.GetFileName(archivePath)}");
+        entry ??= await Task.Run(archive.DefaultLibrary, cancellationToken);
         if (entry is null)
         {
-            var libraries = archive.NativeLibraries();
+            var libraries = await Task.Run(archive.NativeLibraries, cancellationToken);
             if (libraries.Count == 0) return Result<Workspace>.Fail($"no arm64-v8a or x86_64 native libraries in {archivePath}");
             entry = prompts.ChooseEntry?.Invoke(libraries);
             if (entry is null) return Result<Workspace>.Fail("cancelled");
