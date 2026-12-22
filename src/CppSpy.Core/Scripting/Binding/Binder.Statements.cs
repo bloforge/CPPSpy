@@ -267,11 +267,18 @@ public sealed partial class Binder
         if (ConvertTo(value, returnType, statement.Value.Span) is { } converted) output.Add(new BoundReturn(converted));
     }
 
+    private const string Unrecovered = "CPPSpy could not reconstruct";
+
     private void BindThrow(ThrowStatement statement, List<BoundStatement> output)
     {
         if (statement.Value is null)
         {
             output.Add(new BoundThrow(null));
+            return;
+        }
+        if (statement.Value is ObjectCreationExpression { Arguments: [{ Value: LiteralExpression { Value: string reason } }] } && reason.StartsWith(Unrecovered, StringComparison.Ordinal))
+        {
+            Error("SC0007", statement.Span, reason);
             return;
         }
         var value = BindValue(statement.Value);
