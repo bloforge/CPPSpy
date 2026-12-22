@@ -4,7 +4,7 @@
              xmlns:c="clr-namespace:CppSpy.App.Controls">
     <DockPanel>
         <Border DockPanel.Dock="Top" Padding="8,5" BorderThickness="0,0,0,1"
-                BorderBrush="{DynamicResource {x:Static SystemColors.ControlLightBrushKey}}">
+                BorderBrush="{DynamicResource ThemeControlBrush}">
             <DockPanel LastChildFill="False">
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
                     <ToggleButton x:Name="CsBtn" Content="C# (recovered)" Padding="12,3" Margin="0,0,3,0" IsChecked="True"
@@ -16,7 +16,7 @@
                     <ComboBox x:Name="Outline" MinWidth="220" MaxWidth="360" SelectionChanged="OnOutlineChanged"/>
                 </StackPanel>
                 <TextBlock x:Name="Info" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"
-                           Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" FontFamily="{StaticResource MonoFont}" FontSize="11"/>
+                           Foreground="{DynamicResource ThemeMutedTextBrush}" FontFamily="{StaticResource MonoFont}" FontSize="11"/>
             </DockPanel>
         </Border>
         <c:PaneHost x:Name="Host"/>

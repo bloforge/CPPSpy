@@ -4,7 +4,7 @@
              xmlns:c="clr-namespace:CppSpy.App.Controls">
     <DockPanel>
         <Border DockPanel.Dock="Top" Padding="10,5" BorderThickness="0,0,0,1"
-                BorderBrush="{DynamicResource {x:Static SystemColors.ControlLightBrushKey}}">
+                BorderBrush="{DynamicResource ThemeControlBrush}">
             <DockPanel LastChildFill="False">
                 <TextBlock x:Name="Info" VerticalAlignment="Center" FontWeight="SemiBold" DockPanel.Dock="Left" Margin="0,0,16,0"/>
                 <ToggleButton x:Name="CsBtn" DockPanel.Dock="Left" Content="C#" Padding="10,2" Margin="0,0,3,0"
