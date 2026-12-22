@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.7 - 2026-12-22
 
 - APKs that keep their native library outside `lib/arm64-v8a`, such as mod menus and loaders with a `payload.zip` in `assets`, now open. Before, CPPSpy said the package had no native libraries.
 - A package with no library but with a 64-bit program, such as a server binary in `assets`, opens on that program.
