@@ -9,6 +9,8 @@ public partial class MainWindow
     {
         LookResources.Apply();
         PointerStyle.Apply();
+        ThemePalette.ApplyButtons(ThemeBus.IsDark, _settings.ButtonOpacity);
+        Glass.SetStrength(_settings.ButtonOpacity, this);
         Glass.ShowOnButtons(_settings.GlassButtons, this);
         ApplyVideoSpeed();
     }
@@ -24,6 +26,7 @@ public partial class MainWindow
         _settings.Corners = defaults.Corners;
         _settings.Density = defaults.Density;
         _settings.GlassButtons = defaults.GlassButtons;
+        _settings.ButtonOpacity = defaults.ButtonOpacity;
         _settings.CursorStyle = defaults.CursorStyle;
         _settings.CursorFile = defaults.CursorFile;
         _settings.CursorSize = defaults.CursorSize;
@@ -36,6 +39,18 @@ public partial class MainWindow
         _settings.Accent = defaults.Accent;
         SetCodeScheme(defaults.CodeScheme);
         SetThemeMode(defaults.Theme);
+        ApplyInterfaceLook();
+        CodeFontBus.Update();
+    }
+
+    internal void ImportLook(SharedLook look, IReadOnlyCollection<string> installedFonts)
+    {
+        look.ApplyTo(_settings, installedFonts);
+        _settings.Wallpaper = null;
+        _settings.Save();
+        SetCodeScheme(_settings.CodeScheme);
+        SetThemeMode(_settings.Theme);
+        ApplyBackground();
         ApplyInterfaceLook();
         CodeFontBus.Update();
     }
