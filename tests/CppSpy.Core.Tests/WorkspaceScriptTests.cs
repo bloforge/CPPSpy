@@ -215,6 +215,18 @@ public sealed class WorkspaceScriptTests : IDisposable
     }
 
     [Fact]
+    public void AClassScriptHookKeepsTheWholeEditedTextAsItsInput()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+
+        Assert.True(workspace.ApplyClassScript("Player", Edited, Recovered).IsOk);
+
+        Assert.Equal(Edited, Assert.Single(workspace.Hooks()).Input);
+        Assert.DoesNotContain("Tick", Assert.Single(workspace.Scripts()).Source);
+    }
+
+    [Fact]
     public void ApplyClassScriptWithTheRecoveredTextHooksNothing()
     {
         var program = Program();
