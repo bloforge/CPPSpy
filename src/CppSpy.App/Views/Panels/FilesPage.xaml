@@ -3,6 +3,15 @@
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                      xmlns:panels="clr-namespace:CppSpy.App.Views.Panels">
     <StackPanel>
+        <panels:SettingSection Title="Share your settings">
+            <panels:SettingRow Label="Settings file" Description="Saves your look as a file for others, or loads one. Recent files, paths and your own wallpaper or cursor file are not included">
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="Export..." Style="{StaticResource PanelButton}" Click="OnExportClick" Margin="0,0,8,0"/>
+                    <Button Content="Import..." Style="{StaticResource PanelButton}" Click="OnImportClick"/>
+                </StackPanel>
+            </panels:SettingRow>
+        </panels:SettingSection>
+
         <panels:SettingSection Title="Recent files">
             <panels:SettingRow Label="Clear recent files" Description="Empties Open Recent and the recent list on the start page">
                 <Button x:Name="ClearButton" Content="Clear" Style="{StaticResource PanelButton}" Click="OnClearClick"/>
