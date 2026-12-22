@@ -41,6 +41,7 @@
 - Tabs and settings pages fade in when you switch to them. This can be turned off.
 - Click ripple draws a ring where you click in the main window. It is off by default.
 - The code font and the interface font can be chosen from the installed fonts. Before, only the size of the code font could be changed.
+- Corners sets how round buttons, boxes and popups are, from square to 12 pixels.
 
 ## 1.7.2 - 2026-12-22
 
