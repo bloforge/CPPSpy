@@ -34,6 +34,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         Glass.Initialize();
+        HoverMotion.Initialize();
+        PointerStyle.Initialize();
+        LookResources.Initialize();
         InitializeComponent();
         WallpaperVideo.MediaEnded += (_, _) =>
         {
@@ -100,6 +103,7 @@ public partial class MainWindow : Window
         CodeColorSchemes.Selected = _settings.CodeScheme;
         ApplyThemeSetting(_settings.Theme);
         ApplyBackground();
+        ApplyInterfaceLook();
         if (_settings.FirstRunDone) FirstRun.Visibility = Visibility.Collapsed;
         else ShowFirstRunPage();
         FirstRun.ThemePicked += themeName =>
@@ -819,6 +823,7 @@ public partial class MainWindow : Window
 
     private void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
+        RippleAt(e);
         if (e.ChangedButton == MouseButton.XButton1 && _history.CanGoBack) { GoBack(); e.Handled = true; }
         else if (e.ChangedButton == MouseButton.XButton2 && _history.CanGoForward) { GoForward(); e.Handled = true; }
     }

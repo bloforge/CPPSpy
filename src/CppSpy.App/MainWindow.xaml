@@ -199,7 +199,7 @@
                         <DockPanel>
                             <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
                             <Border DockPanel.Dock="Right" Style="{StaticResource KeyCap}">
-                                <TextBlock Text="Ctrl+P" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource ThemeMutedTextBrush}"/>
+                                <TextBlock Text="Ctrl+P" FontFamily="{DynamicResource MonoFont}" FontSize="11" Foreground="{DynamicResource ThemeMutedTextBrush}"/>
                             </Border>
                             <TextBlock Text="Go to type, method, string..." VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                        Foreground="{DynamicResource ThemeMutedTextBrush}"/>
@@ -239,7 +239,7 @@
                         <TextBlock x:Name="StatusArch" Style="{StaticResource StatusPart}"/>
                         <TextBlock x:Name="StatusIl2Cpp" Style="{StaticResource StatusPart}"/>
                         <TextBlock x:Name="StatusProject" Style="{StaticResource StatusPart}"/>
-                        <TextBlock x:Name="StatusAddr" Style="{StaticResource StatusPart}" FontFamily="{StaticResource MonoFont}"/>
+                        <TextBlock x:Name="StatusAddr" Style="{StaticResource StatusPart}" FontFamily="{DynamicResource MonoFont}"/>
                     </StackPanel>
                     <TextBlock x:Name="StatusState" Text="ready" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
@@ -288,6 +288,7 @@
                 <views:ConsolePanel x:Name="ConsolePane" Grid.Row="2"/>
             </Grid>
         </DockPanel>
+        <ctl:ClickRipple x:Name="Ripple"/>
         <views:FirstRunNote x:Name="FirstRun" Margin="0,32,0,0"/>
         <views:AnnouncementOverlay x:Name="AnnouncementOverlay" Margin="0,32,0,0" Visibility="Collapsed"/>
         <views:UpdateNotice x:Name="UpdateOverlay" Margin="0,32,0,0" Visibility="Collapsed"/>
