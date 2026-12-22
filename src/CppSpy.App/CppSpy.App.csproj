@@ -12,6 +12,7 @@
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
 
   <PropertyGroup>
