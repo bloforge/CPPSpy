@@ -16,7 +16,7 @@ public static class ScriptRestore
         {
             if (member.Span.Start < insertedEnd) continue;
             if (member is TypeDeclaration && before.ContainsKey(key)) continue;
-            string text = Slice(saved, member.Span);
+            string text = Slice(saved, member.Span).ReplaceLineEndings(newline);
             if (before.TryGetValue(key, out var old))
             {
                 edits.Add((old.Span.Start, old.Span.Length, text));

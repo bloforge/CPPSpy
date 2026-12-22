@@ -82,4 +82,14 @@ public class ScriptRestoreTests
 
         Assert.Equal(Recovered.Replace("Missing();", "Hits++;", StringComparison.Ordinal), restored);
     }
+
+    [Fact]
+    public void New_method_keeps_crlf_line_endings_of_the_recovered_text()
+    {
+        string recovered = Recovered.Replace("\n", "\r\n", StringComparison.Ordinal);
+        string saved = "namespace Game\n{\n    public class Player\n    {\n        public void Jump()\n        {\n        }\n    }\n}\n";
+        string restored = ScriptRestore.Restore(saved, recovered);
+
+        Assert.EndsWith("        }\r\n        public void Jump()\r\n        {\r\n        }\r\n    }\r\n}", restored, StringComparison.Ordinal);
+    }
 }
