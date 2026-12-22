@@ -80,6 +80,7 @@ public partial class MainWindow
             BorderThickness = new Thickness(0),
             Background = System.Windows.Media.Brushes.Transparent,
             FontSize = 9,
+            Tag = "caption",
         };
         var header = new StackPanel { Orientation = Orientation.Horizontal };
         header.Children.Add(titleBlock);
