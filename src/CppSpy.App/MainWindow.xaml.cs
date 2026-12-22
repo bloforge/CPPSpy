@@ -827,6 +827,7 @@ public partial class MainWindow : Window
         MessageBox.Show(this,
             "Navigation\n  Ctrl+P  Go to anything      Ctrl+Shift+P  Command palette\n  Ctrl+G  Jump to address     Ctrl+L  Filter sidebar\n  Alt+Left / Alt+Right  Back / Forward\n  Alt+1..4  Functions / Types / Strings / Binary\n\n" +
             "Code\n  Ctrl+click  Follow a reference      F12  Go to definition\n  Ctrl+F  Find in the current view    Ctrl+wheel  Zoom\n\n" +
+            "Script editor\n  Ctrl+S  Apply     Ctrl+Space  Complete     Ctrl+Shift+Space  Show parameters\n  F8  Next error     Ctrl+G  Go to line     Ctrl+/  Comment lines\n\n" +
             "Assembly view\n  F2  Rename function     ;  Comment     Ctrl+B  Bookmark     X  Cross-references\n  Enter  Follow call/branch   Ctrl+P (in a row: use the menu)  Patch\n\n" +
             "Windows\n  Ctrl+O  Open     Ctrl+Shift+O  Open project     Ctrl+S  Save project     Ctrl+W  Close tab\n  Ctrl+`  Console     Ctrl+Shift+M  Load metadata     Ctrl+,  Settings",
             "Keyboard shortcuts");
