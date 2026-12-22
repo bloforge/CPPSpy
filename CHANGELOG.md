@@ -32,6 +32,7 @@
 - Document tabs mark the selected tab with an accent line and dim the others.
 - The toolbar has a wide Go to button on the right, which opens the same search as Ctrl+P.
 - The status bar hides empty parts and shortens long messages.
+- The start page has icons for the kinds of recent files and lists the main shortcuts.
 
 ## 1.7.2 - 2026-12-22
 
