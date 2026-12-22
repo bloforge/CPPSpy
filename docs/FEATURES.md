@@ -276,7 +276,7 @@ A project is a `.cppspy` file. It is a SQLite database with these tables: `meta`
 
 ## Appearance
 
-**Edit > Settings** (Ctrl+,) has four pages. Every change applies at once.
+**Edit > Settings** (Ctrl+,) has five pages. Every change applies at once.
 
 - **Appearance**: light, dark or the same as Windows, the accent colour, the code colours and the code font size.
 - **Background**: the built-in backgrounds as pictures, your own wallpaper, the star colour, blur, intensity, dim and panel opacity.
