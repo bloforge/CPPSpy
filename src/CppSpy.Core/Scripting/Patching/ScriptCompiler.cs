@@ -34,7 +34,7 @@ public static class ScriptCompiler
             var emitted = CodeGenerator.Emit(method, runtime, emit);
             if (!emitted.IsOk)
             {
-                diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "emit", emitted.Error!, new TextSpan(0, 0)));
+                diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "emit", emitted.Error!, method.Span));
                 continue;
             }
             methods.Add(emitted.Value!);

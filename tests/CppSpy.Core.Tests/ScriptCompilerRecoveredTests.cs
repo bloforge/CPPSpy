@@ -129,4 +129,17 @@ public class ScriptCompilerRecoveredTests
         Assert.True(script.HasErrors);
         Assert.Empty(script.Methods);
     }
+
+    [Fact]
+    public void AnEmitErrorPointsAtItsMethod()
+    {
+        var (program, _, _, _) = Program();
+        string source = Recovered.Replace("public int Score(int bonus)\n        {\n            return bonus;", "public int Score(int bonus)\n        {\n            Tick();\n            return bonus;");
+
+        var script = Compile(program, source);
+
+        var error = Assert.Single(script.Diagnostics);
+        Assert.Equal("emit", error.Code);
+        Assert.Equal(source.IndexOf("public int Score", StringComparison.Ordinal), error.Span.Start);
+    }
 }
