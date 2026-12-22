@@ -9,6 +9,7 @@ using CppSpy.Core;
 using CppSpy.Core.Scripting.Patching;
 using CppSpy.Core.Scripting.Syntax;
 using ICSharpCode.AvalonEdit.Highlighting;
+using ICSharpCode.AvalonEdit.Indentation.CSharp;
 using Keys = System.Windows.Input.Key;
 
 namespace CppSpy.App.Documents;
@@ -36,11 +37,17 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         _timer.Tick += (_, _) => { _timer.Stop(); _ = CheckAsync(); };
         Editor.TextChanged += (_, _) => { _timer.Stop(); _timer.Start(); };
         Editor.PreviewKeyDown += OnEditorKeyDown;
+        Editor.PreviewMouseWheel += OnWheel;
+        Editor.Options.ConvertTabsToSpaces = true;
+        Editor.TextArea.IndentationStrategy = new CSharpIndentationStrategy(Editor.Options);
+        Editor.TextArea.SelectionCornerRadius = 1;
         _underline = new DiagnosticUnderline(Editor.TextArea.TextView, Editor.Document);
         Editor.TextArea.TextView.BackgroundRenderers.Add(_underline);
         Editor.TextArea.TextView.MouseMove += OnEditorMouseMove;
         Loaded += (_, _) => { ThemeBus.Changed -= ApplyTheme; ThemeBus.Changed += ApplyTheme; ApplyTheme(); };
         Unloaded += (_, _) => ThemeBus.Changed -= ApplyTheme;
+        Loaded += (_, _) => { CodeFontBus.Changed -= ApplyFont; CodeFontBus.Changed += ApplyFont; };
+        Unloaded += (_, _) => CodeFontBus.Changed -= ApplyFont;
         ApplyTheme();
         _ = LoadAsync();
     }
@@ -202,6 +209,13 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         action();
     }
 
+    private void OnWheel(object sender, MouseWheelEventArgs e)
+    {
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
+        Editor.FontSize = Math.Clamp(Editor.FontSize + (e.Delta > 0 ? 1 : -1), 8, 40);
+        e.Handled = true;
+    }
+
     private void OnEditorMouseMove(object sender, MouseEventArgs e)
     {
         var position = Editor.GetPositionFromPoint(e.GetPosition(Editor));
@@ -225,6 +239,8 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         Status.Text = text;
         Status.SetResourceReference(TextBlock.ForegroundProperty, failed ? "CodeReturnBrush" : ThemePalette.TextKey);
     }
+
+    private void ApplyFont() => Editor.FontSize = AppSettings.Shared.CodeFontSize;
 
     private void ApplyTheme()
     {
