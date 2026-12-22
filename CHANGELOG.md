@@ -34,6 +34,7 @@
 - The status bar hides empty parts and shortens long messages.
 - The start page has icons for the kinds of recent files and lists the main shortcuts.
 - Details in the sidebar trees are dimmed, so names stand out.
+- The dividers between panels light up under the mouse.
 
 ## 1.7.2 - 2026-12-22
 
