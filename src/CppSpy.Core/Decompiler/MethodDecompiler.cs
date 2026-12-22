@@ -48,6 +48,39 @@ public sealed class MethodDecompiler
 
     public void EndDocument() { _deadlineTicks = 0; _maxBytes = 0; _cancellation = default; }
 
+    public void Prepare(int typeDef)
+    {
+        if (_deadlineTicks == 0) return;
+        var methods = BodiesOf(typeDef).Take(MaxCachedMethods * 3 / 4).ToList();
+        if (methods.Count < 2) return;
+        _ = _lifter.Value;
+        var (deadline, maxBytes, limit, token) = (_deadlineTicks, _maxBytes, _methodLimit, _cancellation);
+        Parallel.ForEach(methods, new ParallelOptions { CancellationToken = token }, method =>
+        {
+            var previous = (_deadlineTicks, _maxBytes, _methodLimit, _cancellation);
+            (_deadlineTicks, _maxBytes, _methodLimit, _cancellation) = (deadline, maxBytes, limit, token);
+            try { if (!OverBudget()) Get(method); }
+            finally { (_deadlineTicks, _maxBytes, _methodLimit, _cancellation) = previous; }
+        });
+    }
+
+    internal IEnumerable<int> BodiesOf(int typeDef)
+    {
+        var types = new Stack<int>();
+        types.Push(typeDef);
+        ulong largest = (ulong)(_maxBytes > 0 ? _maxBytes : MaxBytesInTypeView);
+        while (types.Count > 0)
+        {
+            int current = types.Pop();
+            foreach (int nested in Program.Types[current].Nested) types.Push(nested);
+            foreach (int index in Program.TypeMethods(current))
+            {
+                if (index < 0 || index >= Program.Methods.Length || Program.Methods[index].Address == 0 || _slow.ContainsKey(index)) continue;
+                if ((Program.Image.FunctionAt(Program.Methods[index].Address)?.Size ?? 0) is > 0 and var size && size <= largest) yield return index;
+            }
+        }
+    }
+
     public Action<int>? BodyNotWritten { get; set; }
 
     public VariableRenames Renames { get; set; } = new();
