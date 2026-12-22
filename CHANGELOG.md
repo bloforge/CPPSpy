@@ -22,6 +22,7 @@
 - Script errors and warnings are underlined at their place, and the mouse shows the message. F8 goes to the next one. Before, errors were only listed with a line number.
 - Selecting an entry in the script error list goes to the exact column. Before, it went to the start of the line.
 - The script editor marks the lines that differ from the recovered code in the margin.
+- The script editor folds blocks, finds text with Ctrl+F, goes to a line with Ctrl+G, comments lines with Ctrl+/, indents new lines, and zooms with Ctrl+wheel.
 
 ## 1.7.2 - 2026-12-22
 
