@@ -116,11 +116,21 @@ public partial class MainWindow
     private void CloseTab(TabEntry entry)
     {
         if (entry.Content is AssetBrowserDocument { HasUnsavedChanges: true } && MessageBox.Show(this, "this asset browser has unsaved changes. Close it anyway?", "Close tab", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        if (entry.Content is ScriptEditorDocument { HasUnappliedChanges: true } script && !ConfirmDropEdits($"{script.Title} has edits that are not applied. Close it anyway?")) return;
         Tabs.Items.Remove(entry.Tab);
         _tabs.Remove(entry.Key);
         if (_previewTab == entry) _previewTab = null;
         UpdateWelcome();
         PersistTabs();
+    }
+
+    private bool ConfirmDropEdits(string message) =>
+        MessageBox.Show(this, message, "Unapplied script", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+
+    private bool ConfirmDropScripts()
+    {
+        var titles = _tabs.Values.Select(entry => entry.Content).OfType<ScriptEditorDocument>().Where(script => script.HasUnappliedChanges).Select(script => script.Title).ToList();
+        return titles.Count == 0 || ConfirmDropEdits($"{string.Join(", ", titles)}: edits that are not applied will be lost. Continue?");
     }
 
     private void CloseCurrentTab()

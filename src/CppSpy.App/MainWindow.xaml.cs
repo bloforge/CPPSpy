@@ -483,7 +483,9 @@ public partial class MainWindow : Window
 
     private bool ConfirmCloseWorkspace()
     {
-        if (_devShotDone || _ws is not { HasUnsavedChanges: true }) return true;
+        if (_devShotDone) return true;
+        if (!ConfirmDropScripts()) return false;
+        if (_ws is not { HasUnsavedChanges: true }) return true;
         var answer = MessageBox.Show(this, "the project has comments, renames or patches that are not saved;\nsave the project first?",
             "Unsaved project", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
         return answer switch

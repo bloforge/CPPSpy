@@ -30,6 +30,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
     private bool _errors;
     private const string ChangedText = "the text changed while it compiled, apply it again";
     private bool _applying;
+    private string _applied = "";
     private readonly DiagnosticUnderline _underline;
     private readonly ChangedLineMargin _changed = new();
     private readonly FoldingManager _folding;
@@ -65,6 +66,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
 
     public string Key => _edit.Key;
     public string Title => _edit.Title;
+    public bool HasUnappliedChanges => Editor.Document.TextLength != _applied.Length || Editor.Text != _applied;
 
     public void RefreshContent()
     {
@@ -82,6 +84,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
             return;
         }
         _recovered = loaded.Value!;
+        _applied = _recovered;
         Editor.Text = _recovered;
         Editor.Document.UndoStack.ClearAll();
         Editor.ScrollToHome();
@@ -200,6 +203,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         SetStatus("applying...", failed: false);
         var result = await _edit.Apply(text, baseline.Value!);
         if (!result.IsOk) { SetStatus(result.Error!, failed: true); return; }
+        _applied = text;
         SetStatus(result.Value!, failed: false);
     }
 
