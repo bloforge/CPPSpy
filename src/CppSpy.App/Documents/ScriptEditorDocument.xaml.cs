@@ -18,6 +18,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private int _checkGeneration;
     private string _recovered = "";
+    private string? _baseline;
     private bool _errors;
 
     public ScriptEditorDocument(Workspace workspace, ScriptEdit edit)
@@ -108,16 +109,20 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         if (generation != _checkGeneration) return;
         ShowReport(text, report);
         if (_errors || !report.IsOk) return;
-        string recovered = "";
-        if (_edit.Recover is { } recover)
-        {
-            var baseline = await recover();
-            if (!baseline.IsOk) { SetStatus(baseline.Error!, failed: true); return; }
-            recovered = baseline.Value!;
-        }
-        var result = _edit.Apply(text, recovered);
+        var baseline = await BaselineAsync();
+        if (!baseline.IsOk) { SetStatus(baseline.Error!, failed: true); return; }
+        var result = _edit.Apply(text, baseline.Value!);
         if (!result.IsOk) { SetStatus(result.Error!, failed: true); return; }
         SetStatus(result.Value!, failed: false);
+    }
+
+    private async Task<Result<string>> BaselineAsync()
+    {
+        if (_baseline is { } cached) return Result<string>.Ok(cached);
+        if (_edit.Recover is not { } recover) return Result<string>.Ok("");
+        var baseline = await recover();
+        if (baseline.IsOk) _baseline = baseline.Value;
+        return baseline;
     }
 
     private void OnApply(object sender, RoutedEventArgs e) => _ = ApplyAsync();
