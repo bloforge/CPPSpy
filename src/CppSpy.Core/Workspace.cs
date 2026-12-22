@@ -237,6 +237,14 @@ public sealed class Workspace : IDisposable
         return archive.Read(name);
     }
 
+    public Result<bool> ExportPackageFile(string name, string path)
+    {
+        if (ArchivePath is { } archivePath && string.Equals(Path.GetFullPath(archivePath), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
+            return Result<bool>.Fail($"cannot write over {PathDisplay.Mask(path)}, which is open in cppspy");
+        var data = ReadPackageFile(name);
+        return data.IsOk ? WriteExport(path, stream => stream.Write(data.Value!)) : Result<bool>.Fail(data.Error!);
+    }
+
     private static Project? TryOpenSibling(string siblingPath, BinaryImage image, WorkspacePrompts prompts)
     {
         if (!File.Exists(siblingPath)) return null;
