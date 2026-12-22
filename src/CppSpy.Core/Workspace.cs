@@ -661,10 +661,10 @@ public sealed class Workspace : IDisposable
     public Result<List<HookRecord>> ApplyClassScript(string name, string source, string recovered)
     {
         if (Il2Cpp is not { } program) return Result<List<HookRecord>>.Fail("no il2cpp metadata loaded");
-        var compiled = ScriptCompiler.Compile(program, Image, source);
+        string reduced = ScriptChanges.Reduce(source, recovered);
+        var compiled = ScriptCompiler.Compile(program, Image, reduced);
         if (!compiled.IsOk) return Result<List<HookRecord>>.Fail(compiled.Error!);
         if (compiled.Value!.Diagnostics.FirstOrDefault(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error) is { } error) return Result<List<HookRecord>>.Fail(error.Message);
-        var changed = ScriptChanges.Changed(source, recovered);
         var unchanged = ScriptChanges.Unchanged(source, recovered);
         var keys = new HookKeys(program);
         var requests = new List<ScriptRequest>();
@@ -672,8 +672,7 @@ public sealed class Workspace : IDisposable
         {
             var method = program.Methods[index];
             string owner = program.Types[method.TypeIndex].Name;
-            if (changed.Contains(ScriptChanges.Key(owner, method.Name, method.Def.ParameterCount)))
-                requests.Add(new ScriptRequest($"{owner}.{method.Name}", keys.Method(method), method.Address, source, HookMode.Replace, true));
+            requests.Add(new ScriptRequest($"{owner}.{method.Name}", keys.Method(method), method.Address, reduced, HookMode.Replace, true));
         }
         var reverted = RevertedClassHooks(program, unchanged);
         if (requests.Count == 0 && unchanged.Count == 0) return Result<List<HookRecord>>.Fail("no method changed from the recovered source");

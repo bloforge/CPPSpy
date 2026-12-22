@@ -136,6 +136,21 @@ public sealed class WorkspaceScriptTests : IDisposable
     }
 
     [Fact]
+    public void ApplyClassScriptIgnoresErrorsInMethodsThatDidNotChange()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+        const string recovered = "namespace Game; public partial class Player { void Tick() { Missing.Call(); } void Other() { } }";
+        const string edited = "namespace Game; public partial class Player { void Tick() { Missing.Call(); } void Other() { int x = 1; } }";
+
+        var applied = workspace.ApplyClassScript("Player", edited, recovered);
+
+        Assert.True(applied.IsOk, applied.Error);
+        Assert.Equal("Player.Other", Assert.Single(applied.Value!).Name);
+        Assert.Single(workspace.Scripts());
+    }
+
+    [Fact]
     public void ApplyClassScriptWithTheRecoveredTextHooksNothing()
     {
         var program = Program();
