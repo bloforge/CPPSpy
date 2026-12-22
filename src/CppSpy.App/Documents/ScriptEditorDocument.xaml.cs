@@ -120,6 +120,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         _errors = errors > 0;
         if (errors > 0) SetStatus($"{errors} error(s)", failed: true);
         else if (warnings > 0) SetStatus($"{warnings} warning(s), ready to apply", failed: false);
+        else if (_baseline is not null) SetStatus($"{report.Value.Methods.Count} changed method(s) compile, ready to apply", failed: false);
         else SetStatus("compiles, ready to apply", failed: false);
     }
 
