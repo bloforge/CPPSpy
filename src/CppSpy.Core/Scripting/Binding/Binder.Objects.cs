@@ -58,7 +58,7 @@ public sealed partial class Binder
         var temp = new BoundVariable(NextId(), "$new", type, VariableKind.Local, -1);
         _body!.Locals.Add(temp);
         var receiver = new BoundVariableAccess(temp);
-        var reference = _symbols.ClassRefOf(type);
+        var reference = GameRefOf(type);
         var assignments = new List<BoundExpression>();
         foreach (var item in initializer.Items)
         {
@@ -80,9 +80,11 @@ public sealed partial class Binder
         if (ScriptClassOf(type) is { } script)
         {
             var scriptField = script.Fields.FirstOrDefault(f => f.Name == name && !f.IsStatic);
-            if (scriptField is null) return NotAMember(type, name, span);
-            var symbol = new FieldSymbol(-1, -1, name, scriptField.Type, false, scriptField.Offset) { ScriptType = script.FullName };
-            return new LValue(scriptField.Type, new BoundFieldAccess(receiver, symbol), null, null, null, Array.Empty<BoundExpression>());
+            if (scriptField is not null)
+            {
+                var symbol = new FieldSymbol(-1, -1, name, scriptField.Type, false, scriptField.Offset) { ScriptType = script.FullName };
+                return new LValue(scriptField.Type, new BoundFieldAccess(receiver, symbol), null, null, null, Array.Empty<BoundExpression>());
+            }
         }
         if (reference is null) return NotAMember(type, name, span);
         if (_symbols.FieldsNamed(reference, name).FirstOrDefault(f => !f.IsStatic) is { } field)

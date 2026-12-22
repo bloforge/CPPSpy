@@ -143,12 +143,14 @@ public sealed partial class Binder
                 var symbol = new FieldSymbol(-1, -1, name, scriptField.Type, scriptField.IsStatic, scriptField.Offset) { ScriptType = _class.FullName };
                 return new NameResult(FieldAccess(symbol, null, span), null, null);
             }
-            if ((ScriptGetter(_class, name, false) ?? ScriptGetter(_class, name, true)) is not { } scriptGetter) return null;
-            var scriptReceiver = scriptGetter.IsStatic ? null : ThisReceiver(span);
-            if (scriptReceiver is null && !scriptGetter.IsStatic) return null;
-            return new NameResult(new BoundCall(scriptReceiver, scriptGetter, Array.Empty<BoundExpression>(), CallKindFor(scriptGetter, false)), null, null);
+            if ((ScriptGetter(_class, name, false) ?? ScriptGetter(_class, name, true)) is { } scriptGetter)
+            {
+                var scriptReceiver = scriptGetter.IsStatic ? null : ThisReceiver(span);
+                if (scriptReceiver is null && !scriptGetter.IsStatic) return null;
+                return new NameResult(new BoundCall(scriptReceiver, scriptGetter, Array.Empty<BoundExpression>(), CallKindFor(scriptGetter, false)), null, null);
+            }
         }
-        var ownerRef = _class.ThisRef!;
+        if (OwnRef is not { } ownerRef) return null;
         if (_symbols.FieldsNamed(ownerRef, name) is { Count: > 0 } fields)
             return new NameResult(FieldAccess(fields[0], null, span), null, null);
         if (_symbols.PropertiesNamed(ownerRef, name) is { Count: > 0 } properties)
@@ -241,9 +243,9 @@ public sealed partial class Binder
             var field = script.Fields.FirstOrDefault(f => f.Name == member.Name && f.IsStatic);
             if (field is null && ScriptGetter(script, member.Name, true) is { } staticGetter)
                 return new NameResult(new BoundCall(null, staticGetter, Array.Empty<BoundExpression>(), CallKindFor(staticGetter, false)), null, null);
-            return field is null ? null : new NameResult(new BoundFieldAccess(null, new FieldSymbol(-1, -1, member.Name, field.Type, true, -1) { ScriptType = script.FullName }), null, null);
+            if (field is not null) return new NameResult(new BoundFieldAccess(null, new FieldSymbol(-1, -1, member.Name, field.Type, true, -1) { ScriptType = script.FullName }), null, null);
         }
-        if (_symbols.ClassRefOf(type) is not { } reference)
+        if (GameRefOf(type) is not { } reference)
         {
             Error("CS0117", member.Span, $"{type.Name} does not contain a definition for {member.Name}");
             return null;
@@ -267,14 +269,9 @@ public sealed partial class Binder
             var field = script.Fields.FirstOrDefault(f => f.Name == member.Name && !f.IsStatic);
             if (field is null && ScriptGetter(script, member.Name, false) is { } instanceGetter)
                 return new NameResult(new BoundCall(value, instanceGetter, Array.Empty<BoundExpression>(), CallKindFor(instanceGetter, false)), null, null);
-            if (field is null)
-            {
-                Error("CS1061", member.Span, $"{type.Name} does not contain a definition for {member.Name}");
-                return null;
-            }
-            return new NameResult(new BoundFieldAccess(value, new FieldSymbol(-1, -1, member.Name, field.Type, false, field.Offset) { ScriptType = script.FullName }), null, null);
+            if (field is not null) return new NameResult(new BoundFieldAccess(value, new FieldSymbol(-1, -1, member.Name, field.Type, false, field.Offset) { ScriptType = script.FullName }), null, null);
         }
-        if (_symbols.ClassRefOf(type) is not { } reference)
+        if (GameRefOf(type) is not { } reference)
         {
             Error("CS1061", member.Span, $"{type.Name} does not contain a definition for {member.Name}");
             return null;
@@ -336,7 +333,7 @@ public sealed partial class Binder
 
     private PropertySymbol? SetOnlyProperty(BoundExpression value, string name)
     {
-        if (ScriptClassOf(value.Type) is not null || _symbols.ClassRefOf(value.Type) is not { } reference) return null;
+        if (GameRefOf(value.Type) is not { } reference) return null;
         return _symbols.PropertiesNamed(reference, name).FirstOrDefault(p => p.Getter is null && p.Setter is { IsStatic: false });
     }
 
@@ -401,7 +398,7 @@ public sealed partial class Binder
     {
         if (getter.ScriptType is not null)
             return _declared.Select(method => method.Symbol).FirstOrDefault(symbol => symbol.Name == "set_" + getter.Name[4..] && symbol.ScriptType == getter.ScriptType && symbol.IsStatic == getter.IsStatic && symbol.ParameterTypes.Count == 1);
-        var reference = receiver is null ? _symbols.ByvalType(getter.DeclaringType) : _symbols.ClassRefOf(receiver.Type);
+        var reference = receiver is null ? _symbols.ByvalType(getter.DeclaringType) : GameRefOf(receiver.Type);
         if (reference is null) return null;
         string name = "set_" + getter.Name[4..];
         return _symbols.MethodsNamed(reference, name).FirstOrDefault(m => m.IsStatic == getter.IsStatic && m.ParameterTypes.Count == getter.ParameterTypes.Count + 1);

@@ -40,7 +40,7 @@ public sealed partial class Binder
         var candidates = ImplicitCandidates(name, args);
         if (candidates.Count == 0 && name.TypeArguments.Count > 0)
         {
-            var overloaded = BindTypeOverloadCall(_class?.ThisRef, name.Name, name.TypeArguments, args, null, false, name.Span, out bool handled);
+            var overloaded = BindTypeOverloadCall(OwnRef, name.Name, name.TypeArguments, args, null, false, name.Span, out bool handled);
             if (handled) return overloaded;
         }
         if (candidates.Count == 0)
@@ -65,7 +65,7 @@ public sealed partial class Binder
         bool typed = false;
         if (viaBase)
         {
-            if (_class?.ThisRef is not { } owner || _symbols.BaseOf(owner) is not { } baseRef)
+            if ((_class?.ThisRef is { } owner ? _symbols.BaseOf(owner) : OwnRef) is not { } baseRef)
             {
                 Error("CS1511", member.Span, "base is not available here");
                 return null;
@@ -89,7 +89,7 @@ public sealed partial class Binder
                 typed = true;
                 if (candidates.Count == 0 && member.TypeArguments.Count > 0)
                 {
-                    var overloaded = BindTypeOverloadCall(_symbols.ClassRefOf(type), member.Name, member.TypeArguments, args, null, true, member.Span, out bool handled);
+                    var overloaded = BindTypeOverloadCall(GameRefOf(type), member.Name, member.TypeArguments, args, null, true, member.Span, out bool handled);
                     if (handled) return overloaded;
                 }
             }
@@ -101,7 +101,7 @@ public sealed partial class Binder
                 receiver = value;
                 if (candidates.Count == 0 && member.TypeArguments.Count > 0)
                 {
-                    var overloaded = BindTypeOverloadCall(_symbols.ClassRefOf(receiverType), member.Name, member.TypeArguments, args, value, false, member.Span, out bool handled);
+                    var overloaded = BindTypeOverloadCall(GameRefOf(receiverType), member.Name, member.TypeArguments, args, value, false, member.Span, out bool handled);
                     if (handled) return overloaded;
                 }
             }
@@ -147,15 +147,27 @@ public sealed partial class Binder
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var symbol in DeclaredMethods(_class, name))
             if (seen.Add(_symbols.SignatureKey(symbol))) result.Add(symbol);
-        if (!_class.IsNew)
-            foreach (var symbol in _symbols.MethodsNamed(_class.ThisRef!, name))
+        if (OwnRef is { } owner)
+            foreach (var symbol in _symbols.MethodsNamed(owner, name))
                 if (seen.Add(_symbols.SignatureKey(symbol))) result.Add(symbol);
         return result;
     }
 
+    private TypeRef? OwnRef => _class is null ? null : _class.ThisRef ?? GameRefOf(_class.ThisType);
+
+    private TypeRef? GameRefOf(CsType type) =>
+        ScriptClassOf(type) is not { } script ? _symbols.ClassRefOf(type)
+        : (script.BaseType ?? _symbols.ObjectType) is { } parent ? _symbols.ClassRefOf(parent) : null;
+
     private IReadOnlyList<MethodSymbol> MethodCandidates(CsType type, string name)
     {
-        if (ScriptClassOf(type) is { } script) return DeclaredMethods(script, name);
+        if (ScriptClassOf(type) is { } script)
+        {
+            var declared = DeclaredMethods(script, name);
+            if (GameRefOf(type) is not { } parent) return declared;
+            var known = declared.Select(_symbols.SignatureKey).ToHashSet(StringComparer.Ordinal);
+            return declared.Concat(_symbols.MethodsNamed(parent, name).Where(method => !known.Contains(_symbols.SignatureKey(method)))).ToList();
+        }
         if (_symbols.ReceiverOf(type) is { } reference) return _symbols.MethodsNamed(reference, name);
         return Array.Empty<MethodSymbol>();
     }
@@ -163,23 +175,23 @@ public sealed partial class Binder
     private IReadOnlyList<MethodSymbol> ImplicitCandidates(NameExpression name, IReadOnlyList<BoundExpression> args)
     {
         if (name.TypeArguments.Count > 0) return ImplicitGenericMethods(name.Name, name.TypeArguments);
-        return ImplicitMethods(name.Name).Concat(InferredCandidates(_class?.ThisRef, name.Name, args)).ToList();
+        return ImplicitMethods(name.Name).Concat(InferredCandidates(OwnRef, name.Name, args)).ToList();
     }
 
     private IReadOnlyList<MethodSymbol> CallCandidates(CsType type, string name, IReadOnlyList<TypeSyntax> typeArguments, IReadOnlyList<BoundExpression> args)
     {
         if (typeArguments.Count > 0) return GenericMethodCandidates(type, name, typeArguments);
-        return MethodCandidates(type, name).Concat(InferredCandidates(_symbols.ClassRefOf(type), name, args)).ToList();
+        return MethodCandidates(type, name).Concat(InferredCandidates(GameRefOf(type), name, args)).ToList();
     }
 
     private IReadOnlyList<MethodSymbol> InferredCandidates(TypeRef? receiver, string name, IReadOnlyList<BoundExpression> args) =>
         receiver is null ? Array.Empty<MethodSymbol>() : _symbols.GenericMethodsInferred(receiver, name, args.Select(arg => arg.Type).ToList());
 
     private IReadOnlyList<MethodSymbol> ImplicitGenericMethods(string name, IReadOnlyList<TypeSyntax> typeArguments) =>
-        _class?.ThisRef is { } owner ? GenericCandidates(owner, name, typeArguments) : Array.Empty<MethodSymbol>();
+        OwnRef is { } owner ? GenericCandidates(owner, name, typeArguments) : Array.Empty<MethodSymbol>();
 
     private IReadOnlyList<MethodSymbol> GenericMethodCandidates(CsType type, string name, IReadOnlyList<TypeSyntax> typeArguments) =>
-        _symbols.ClassRefOf(type) is { } reference ? GenericCandidates(reference, name, typeArguments) : Array.Empty<MethodSymbol>();
+        GameRefOf(type) is { } reference ? GenericCandidates(reference, name, typeArguments) : Array.Empty<MethodSymbol>();
 
     private IReadOnlyList<MethodSymbol> GenericCandidates(TypeRef receiver, string name, IReadOnlyList<TypeSyntax> typeArguments)
     {
