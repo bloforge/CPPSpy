@@ -48,7 +48,8 @@
                                 <Grid Width="22" Margin="0,0,12,0">
                                     <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" FontSize="17" HorizontalAlignment="Center"
                                                Foreground="{DynamicResource ThemeMutedTextBrush}"/>
-                                    <Path Data="{StaticResource AndroidRobot}" Fill="#FF3DDC84" Stretch="Uniform" Height="22" VerticalAlignment="Center"
+                                    <Path Data="{StaticResource AndroidRobot}" Stroke="{DynamicResource ThemeMutedTextBrush}" StrokeThickness="1.3" Stretch="Uniform" Height="21"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" VerticalAlignment="Center"
                                           Visibility="{Binding IsPackage, Converter={StaticResource BoolToCollapsed}}"/>
                                 </Grid>
                                 <StackPanel>
