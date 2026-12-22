@@ -6,6 +6,8 @@ CPPSpy writes its dummy DLLs with [AsmResolver](https://github.com/Washi1337/Asm
 
 CPPSpy shows announcements as markdown with [Markdig.Wpf](https://www.nuget.org/packages/Markdig.Wpf), which is MIT licensed, and [Markdig](https://www.nuget.org/packages/Markdig), which is BSD-2-Clause licensed.
 
+The robot next to packages on the start page is the Android robot, redrawn as a simple shape. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the [Creative Commons 3.0 Attribution License](https://creativecommons.org/licenses/by/3.0/).
+
 ## Cpp2IL
 
 - Project: https://github.com/SamboyCoding/Cpp2IL
