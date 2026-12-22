@@ -192,6 +192,29 @@ public sealed class WorkspaceScriptTests : IDisposable
     }
 
     [Fact]
+    public void ApplyClassScriptTellsOverloadsWithTheSameParameterCountApart()
+    {
+        var fixture = new BindingFixture();
+        fixture.Method(fixture.Player, "Set", fixture.Void, false, true, ("value", fixture.Int));
+        fixture.Method(fixture.Player, "Set", fixture.Void, false, true, ("value", fixture.Float));
+        var program = fixture.Build();
+        for (int i = 0; i < program.Methods.Length; i++) program.MethodByAddress[program.Methods[i].Address] = i;
+        program.Image.Il2Cpp = program;
+        using var workspace = Open(program);
+        const string recovered = "namespace Game; public partial class Player { void Set(int value) { } void Set(float value) { } }";
+        const string both = "namespace Game; public partial class Player { void Set(int value) { int a = 1; } void Set(float value) { int b = 2; } }";
+        const string floatOnly = "namespace Game; public partial class Player { void Set(int value) { } void Set(float value) { int b = 2; } }";
+        Assert.Equal(2, workspace.ApplyClassScript("Player", both, recovered).Value!.Count);
+
+        var applied = workspace.ApplyClassScript("Player", floatOnly, recovered);
+
+        Assert.True(applied.IsOk, applied.Error);
+        ulong floatSet = program.Methods[1].Address;
+        Assert.Equal(floatSet, Assert.Single(workspace.Hooks()).Target);
+        Assert.Equal(floatSet, Assert.Single(workspace.Scripts()).Method);
+    }
+
+    [Fact]
     public void ApplyClassScriptWithTheRecoveredTextHooksNothing()
     {
         var program = Program();
