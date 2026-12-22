@@ -7,6 +7,6 @@
                        FontSize="13" WordWrap="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                        Padding="4,2,0,0" BorderThickness="0" Background="Transparent"/>
         <TextBlock x:Name="Overlay" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"
-                   FontSize="14" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+                   FontSize="14" Foreground="{DynamicResource ThemeMutedTextBrush}"/>
     </Grid>
 </UserControl>

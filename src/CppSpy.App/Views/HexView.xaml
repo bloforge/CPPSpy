@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DockPanel>
         <TextBlock DockPanel.Dock="Top" Margin="8,4" FontFamily="{StaticResource MonoFont}"
-                   Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"
+                   Foreground="{DynamicResource ThemeMutedTextBrush}"
                    Text="Offset    VAddr      00 01 02 03 04 05 06 07  08 09 0a 0b 0c 0d 0e 0f   ASCII"/>
         <ListBox x:Name="List" FontFamily="{StaticResource MonoFont}" BorderThickness="0"
                  VirtualizingPanel.IsVirtualizing="True"
