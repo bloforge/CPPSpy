@@ -16,7 +16,7 @@
                 <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
                     <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
                     <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
-                    <Setter Property="MinHeight" Value="22"/>
+                    <Setter Property="MinHeight" Value="{DynamicResource TreeRowHeight}"/>
                     <Setter Property="Padding" Value="2,0"/>
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding IsMultiSelected}" Value="True">
@@ -80,7 +80,7 @@
                             </TextBlock.Style>
                         </TextBlock>
                         <TextBlock Text="{Binding Detail}" Margin="10,0,0,0" VerticalAlignment="Center"
-                                   FontFamily="{StaticResource MonoFont}" FontSize="11"
+                                   FontFamily="{DynamicResource MonoFont}" FontSize="11"
                                    Foreground="{DynamicResource ThemeMutedTextBrush}"/>
                     </StackPanel>
                 </HierarchicalDataTemplate>
