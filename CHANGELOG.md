@@ -44,6 +44,7 @@
 - Corners sets how round buttons, boxes and popups are, from square to 12 pixels.
 - The rows of the sidebar trees can be compact, normal or roomy.
 - Glass buttons can be turned off for plain ones.
+- The speed of a video background can be set from 25% to 200%.
 
 ## 1.7.2 - 2026-12-22
 
