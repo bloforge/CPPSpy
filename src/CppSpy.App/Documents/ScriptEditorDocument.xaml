@@ -22,9 +22,9 @@
                         <DataTemplate>
                             <DockPanel>
                                 <Ellipse x:Name="Dot" Width="8" Height="8" Margin="0,0,8,0" Fill="{DynamicResource CodePatchedBrush}"/>
-                                <TextBlock Text="{Binding Place}" MinWidth="64" Margin="0,0,8,0" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                <TextBlock Text="{Binding Place}" MinWidth="64" Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}" FontSize="12"
                                            Foreground="{DynamicResource ThemeMutedTextBrush}"/>
-                                <TextBlock Text="{Binding Message}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Message}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                             </DockPanel>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsError}" Value="True">
