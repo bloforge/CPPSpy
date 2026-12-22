@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Width="680" SizeToContent="Height"
         WindowStartupLocation="Manual" Deactivated="OnDeactivated" PreviewKeyDown="OnKeyDown" Topmost="True">
-    <Border BorderThickness="1" CornerRadius="2" Padding="8"
+    <Border BorderThickness="1" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="8"
             BorderBrush="{DynamicResource ThemeControlBorderBrush}"
             Background="{DynamicResource ThemeSurfaceBrush}">
         <DockPanel>
@@ -24,7 +24,7 @@
                                     Visibility="{Binding HasBadge, Converter={StaticResource BoolToCollapsed}}">
                                 <TextBlock Text="{Binding Letter}" Foreground="White" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Margin="12,0,0,0" FontFamily="{StaticResource MonoFont}" FontSize="11" VerticalAlignment="Center"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Margin="12,0,0,0" FontFamily="{DynamicResource MonoFont}" FontSize="11" VerticalAlignment="Center"/>
                             <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                         </DockPanel>
                     </DataTemplate>

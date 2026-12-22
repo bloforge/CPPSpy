@@ -8,6 +8,6 @@
             <Button Content="OK" Width="80" IsDefault="True" Click="OnOk" Margin="0,0,8,0"/>
             <Button Content="Cancel" Width="80" IsCancel="True"/>
         </StackPanel>
-        <ListBox x:Name="List" FontFamily="{StaticResource MonoFont}" MouseDoubleClick="OnDouble"/>
+        <ListBox x:Name="List" FontFamily="{DynamicResource MonoFont}" MouseDoubleClick="OnDouble"/>
     </DockPanel>
 </Window>

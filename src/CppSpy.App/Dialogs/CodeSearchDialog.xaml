@@ -9,7 +9,7 @@
             <TextBox x:Name="Query" FontSize="14" MinHeight="28"/>
         </DockPanel>
         <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="0,8,0,0" TextWrapping="Wrap"/>
-        <ListView x:Name="Results" FontFamily="{StaticResource MonoFont}" MouseDoubleClick="OnResultDoubleClick"
+        <ListView x:Name="Results" FontFamily="{DynamicResource MonoFont}" MouseDoubleClick="OnResultDoubleClick"
                   PreviewKeyDown="OnResultsKeyDown" VirtualizingPanel.IsVirtualizing="True">
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">

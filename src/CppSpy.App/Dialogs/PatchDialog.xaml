@@ -4,15 +4,15 @@
         Title="Patch" Width="540" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <StackPanel Margin="16">
-        <TextBlock x:Name="Where" FontFamily="{StaticResource MonoFont}" Margin="0,0,0,10"/>
+        <TextBlock x:Name="Where" FontFamily="{DynamicResource MonoFont}" Margin="0,0,0,10"/>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
             <RadioButton x:Name="AsmMode" Content="Assembly" IsChecked="True" Margin="0,0,16,0" Checked="OnModeChanged"/>
             <RadioButton x:Name="HexMode" Content="Hex bytes" Checked="OnModeChanged"/>
         </StackPanel>
         <TextBox x:Name="Box" MinHeight="64" AcceptsReturn="True" TextWrapping="Wrap"
-                 FontFamily="{StaticResource MonoFont}" TextChanged="OnTextChanged"/>
+                 FontFamily="{DynamicResource MonoFont}" TextChanged="OnTextChanged"/>
         <TextBlock x:Name="Status" Margin="0,8,0,4" TextWrapping="Wrap"/>
-        <TextBox x:Name="Preview" IsReadOnly="True" MinHeight="64" MaxHeight="160" FontFamily="{StaticResource MonoFont}"
+        <TextBox x:Name="Preview" IsReadOnly="True" MinHeight="64" MaxHeight="160" FontFamily="{DynamicResource MonoFont}"
                  VerticalScrollBarVisibility="Auto" BorderThickness="1"/>
         <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"
                    Foreground="{DynamicResource ThemeMutedTextBrush}"

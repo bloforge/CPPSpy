@@ -13,7 +13,7 @@
             <CheckBox x:Name="KComments" Content="Comments" IsChecked="True" Click="OnKindChanged"/>
         </StackPanel>
         <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="0,8,0,0"/>
-        <ListView x:Name="Results" FontFamily="{StaticResource MonoFont}" MouseDoubleClick="OnResultDoubleClick"
+        <ListView x:Name="Results" FontFamily="{DynamicResource MonoFont}" MouseDoubleClick="OnResultDoubleClick"
                   PreviewKeyDown="OnResultsKeyDown" VirtualizingPanel.IsVirtualizing="True">
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">
