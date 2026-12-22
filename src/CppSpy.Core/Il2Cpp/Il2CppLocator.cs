@@ -71,6 +71,7 @@ public sealed class ApkArchive : IDisposable
     {
         var entries = AllEntries(MaxContainerBytes).ToList();
         var libraries = entries.Where(e => IsNativeLibrary(e.Entry.FullName) || HasSuffix(e.Name, ".so") && Is64BitElf(e.Entry)).ToList();
+        if (libraries.Count == 0) libraries = entries.Where(e => Is64BitElf(e.Entry)).ToList();
         return libraries.Select(e => e.Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
     }
 

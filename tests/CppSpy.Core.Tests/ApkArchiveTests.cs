@@ -150,6 +150,15 @@ public class ApkArchiveTests
     }
 
     [Fact]
+    public void ProgramWithoutAnExtensionIsUsedWhenThereIsNoLibrary()
+    {
+        byte[] package = Zip(("assets/readme", "plain text in a package file"u8.ToArray()), ("assets/server", Elf(183)));
+        using var archive = ApkArchive.Open(WriteTemp(package, ".apk")).Value!;
+
+        Assert.Equal("assets/server", archive.DefaultLibrary());
+    }
+
+    [Fact]
     public void LooseIl2CppLibraryIsPickedOverOthers()
     {
         byte[] package = Zip(("lib/arm64-v8a/libmain.so", Il2CppBytes), ("assets/libil2cpp.so", Elf(183)));
