@@ -7,6 +7,7 @@
 - Methods with the same name and the same number of parameters are told apart when an edited class is compared with the recovered C#, so putting one back removes only its own hook. Before, they were keyed by parameter count and could be mixed up.
 - Hook files store only the changed methods of a class script, so untouched methods that do not compile on a new build no longer stop Load Hooks.
 - Reopening Edit script after Load Hooks shows the whole class with your changed methods in place.
+- Opening a class-script hook from the Hooks list opens the class editor. Before, it opened a single-method editor.
 
 ## 1.7.1 - 2026-12-21
 
