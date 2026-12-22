@@ -59,6 +59,8 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         Editor.Text = _recovered;
         Editor.Document.UndoStack.ClearAll();
         Editor.ScrollToHome();
+        await BaselineAsync();
+        if (generation != _checkGeneration) return;
         await CheckAsync();
     }
 
@@ -66,6 +68,11 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
     {
         int generation = ++_checkGeneration;
         string text = Editor.Text;
+        if (text == _baseline)
+        {
+            ShowUnchanged();
+            return;
+        }
         var report = await CompileAsync(text);
         if (generation != _checkGeneration) return;
         ShowReport(text, report);
@@ -76,6 +83,14 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         if (_ws.Il2Cpp is not { } program) return Task.FromResult(Result<CompiledScript>.Fail("nothing is open"));
         var image = _ws.Image;
         return Task.Run(() => ScriptCompiler.Compile(program, image, text, new ScriptCompileOptions()));
+    }
+
+    private void ShowUnchanged()
+    {
+        Diagnostics.Items.Clear();
+        Diagnostics.Visibility = Visibility.Collapsed;
+        _errors = false;
+        SetStatus("no changes", failed: false);
     }
 
     private void ShowReport(string text, Result<CompiledScript> report)
