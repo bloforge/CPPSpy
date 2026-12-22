@@ -34,7 +34,7 @@ public partial class MainWindow
         Task<Result<string>>? decompiled = null;
         Func<Task<Result<string>>> recover = () => decompiled ??= DecompileScriptAsync(workspace, program, typeDef);
         var edit = new ScriptEdit($"edit:{typeDef}", $"{name}.cs", "change method bodies, then apply", () => RecoverScriptAsync(workspace, program, typeDef, recover),
-            (text, recovered) => ApplyClassText(workspace, name, text, recovered), recover);
+            (text, recovered) => ApplyClassTextAsync(workspace, name, text, recovered), recover);
         OpenScriptEditor(edit, $"edit:{typeDef}");
     }
 
@@ -131,9 +131,9 @@ public partial class MainWindow
         };
         if (dialog.ShowDialog(this) != true) return;
         string output = dialog.FileName;
-        var changes = workspace.BuildApkChanges();
-        if (!changes.IsOk) { StatusState.Text = changes.Error!; return; }
         StatusState.Text = $"saving {Path.GetFileName(output)}...";
+        var changes = await Task.Run(workspace.DraftApkChanges());
+        if (!changes.IsOk) { StatusState.Text = changes.Error!; return; }
         var saved = await Task.Run(() => ApkSaver.Save(source, output, changes.Value!));
         StatusState.Text = saved.IsOk ? $"saved {Path.GetFileName(output)}" : saved.Error!;
     }
@@ -154,7 +154,7 @@ public partial class MainWindow
         string className = TypeTable.StripArity(program.Types[method.TypeIndex].Name);
         var edit = new ScriptEdit($"hook:{method.Index}", $"hook {className}.{method.Name}",
             $"{modeName} hook for {method.Name}. The method body is the hook.", () => SavedOrTemplate(workspace, key, template),
-            (text, _) => ApplyScriptText(workspace, method.Name, key, method.Address, text, mode));
+            (text, _) => ApplyScriptTextAsync(workspace, method.Name, key, method.Address, text, mode));
         OpenScriptEditor(edit, $"hook:{method.Index}");
     }
 
@@ -219,7 +219,7 @@ public partial class MainWindow
         if (_ws is null) return;
         var workspace = _ws;
         var edit = new ScriptEdit($"new:{name}", $"{name}.cs", "a new class. Applying creates it in the game.",
-            () => SavedOrTemplate(workspace, name, NewScriptTemplate(name)), (text, _) => ApplyScriptText(workspace, name, name, 0, text, HookMode.Replace));
+            () => SavedOrTemplate(workspace, name, NewScriptTemplate(name)), (text, _) => ApplyScriptTextAsync(workspace, name, name, 0, text, HookMode.Replace));
         OpenScriptEditor(edit, $"new:{name}");
     }
 
@@ -252,32 +252,42 @@ public partial class MainWindow
         if (_ws is not { } workspace) return;
         var mode = HookModeOf(hook.Detail);
         var edit = new ScriptEdit($"hook:{hook.Key}", $"hook {hook.Name}", $"{mode} hook for {hook.Name}. The method body is the hook.",
-            () => Task.FromResult(Result<string>.Ok(hook.Input)), (text, _) => ApplyScriptText(workspace, hook.Name, hook.Key, hook.Target, text, mode));
+            () => Task.FromResult(Result<string>.Ok(hook.Input)), (text, _) => ApplyScriptTextAsync(workspace, hook.Name, hook.Key, hook.Target, text, mode));
         OpenScriptEditor(edit, $"hook:{hook.Key}");
     }
 
     private static HookMode HookModeOf(string detail) =>
         detail.Split(',', StringSplitOptions.TrimEntries).Select(part => Enum.TryParse(part, true, out HookMode mode) ? (HookMode?)mode : null).FirstOrDefault(mode => mode is not null) ?? HookMode.Replace;
 
-    private Result<string> ApplyScriptText(Workspace workspace, string name, string key, ulong target, string text, HookMode mode)
+    private async Task<Result<string>> ApplyScriptTextAsync(Workspace workspace, string name, string key, ulong target, string text, HookMode mode)
     {
-        if (workspace != _ws) return Result<string>.Fail("the open file changed");
-        if (!workspace.Image.IsArm64) return Result<string>.Fail("scripts need an arm64-v8a library");
-        var result = workspace.ApplyScript(name, key, target, text, mode);
-        if (!result.IsOk) return Result<string>.Fail(result.Error!);
-        Sidebar.RefreshHooks();
-        AfterPatch($"applied {name}");
-        return Result<string>.Ok($"applied {name} ({result.Value!.Detail})");
+        if (ScriptRefusal(workspace) is { } refusal) return Result<string>.Fail(refusal);
+        var applied = await ApplyDraftAsync(workspace, name, workspace.DraftScript(name, key, target, text, mode));
+        return applied.IsOk ? Result<string>.Ok($"applied {name} ({applied.Value![0].Detail})") : Result<string>.Fail(applied.Error!);
     }
 
-    private Result<string> ApplyClassText(Workspace workspace, string name, string text, string recovered)
+    private async Task<Result<string>> ApplyClassTextAsync(Workspace workspace, string name, string text, string recovered)
     {
-        if (workspace != _ws) return Result<string>.Fail("the open file changed");
-        if (!workspace.Image.IsArm64) return Result<string>.Fail("scripts need an arm64-v8a library");
-        var result = workspace.ApplyClassScript(name, text, recovered);
-        if (!result.IsOk) return Result<string>.Fail(result.Error!);
+        if (ScriptRefusal(workspace) is { } refusal) return Result<string>.Fail(refusal);
+        var applied = await ApplyDraftAsync(workspace, name, workspace.DraftClassScript(text, recovered));
+        return applied.IsOk ? Result<string>.Ok($"applied {name} ({applied.Value!.Count} method(s) changed)") : Result<string>.Fail(applied.Error!);
+    }
+
+    private string? ScriptRefusal(Workspace workspace)
+    {
+        if (workspace != _ws) return "the open file changed";
+        return workspace.Image.IsArm64 ? null : "scripts need an arm64-v8a library";
+    }
+
+    private async Task<Result<List<HookRecord>>> ApplyDraftAsync(Workspace workspace, string name, Func<Result<Workspace.ScriptDraft>> compile)
+    {
+        var draft = await Task.Run(compile);
+        if (!draft.IsOk) return Result<List<HookRecord>>.Fail(draft.Error!);
+        if (workspace != _ws) return Result<List<HookRecord>>.Fail("the open file changed");
+        var applied = workspace.ApplyDraft(draft.Value!);
+        if (!applied.IsOk) return applied;
         Sidebar.RefreshHooks();
         AfterPatch($"applied {name}");
-        return Result<string>.Ok($"applied {name} ({result.Value!.Count} method(s) changed)");
+        return applied;
     }
 }

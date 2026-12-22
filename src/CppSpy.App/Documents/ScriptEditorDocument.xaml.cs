@@ -20,6 +20,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
     private string _recovered = "";
     private string? _baseline;
     private bool _errors;
+    private bool _applying;
 
     public ScriptEditorDocument(Workspace workspace, ScriptEdit edit)
     {
@@ -126,6 +127,19 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
 
     private async Task ApplyAsync()
     {
+        if (_applying) return;
+        _applying = true;
+        ApplyBtn.IsEnabled = false;
+        try { await CompileAndApplyAsync(); }
+        finally
+        {
+            _applying = false;
+            ApplyBtn.IsEnabled = true;
+        }
+    }
+
+    private async Task CompileAndApplyAsync()
+    {
         string text = Editor.Text;
         int generation = ++_checkGeneration;
         var baseline = await BaselineAsync();
@@ -138,7 +152,8 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
             ShowReport(text, report);
             if (_errors || !report.IsOk) return;
         }
-        var result = _edit.Apply(text, baseline.Value!);
+        SetStatus("applying...", failed: false);
+        var result = await _edit.Apply(text, baseline.Value!);
         if (!result.IsOk) { SetStatus(result.Error!, failed: true); return; }
         SetStatus(result.Value!, failed: false);
     }
