@@ -15,6 +15,7 @@
 - The app uses the server garbage collector and no longer profiles its own code while running. In decompiling tests this cut the pauses and the time for the first classes. Frame rate and memory in the app itself were not measured.
 - Opening a package or library whose metadata cannot be read says why. Before, a package said it had no global-metadata.dat.
 - A damaged global-metadata.dat next to a loose libil2cpp.so is repaired when the library is opened, as it already was inside packages.
+- Generated names in obfuscated games are the same in every view. Before, names read from several threads at once could be incomplete.
 
 ## 1.7.2 - 2026-12-22
 
