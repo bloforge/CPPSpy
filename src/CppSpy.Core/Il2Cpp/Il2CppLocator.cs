@@ -135,16 +135,16 @@ public sealed class ApkArchive : IDisposable
     private IEnumerable<string> ContainerNames() =>
         _zip.Entries.Select(e => e.FullName).Where(IsContainerName).ToList();
 
-    private ZipArchiveEntry? Find(string entryName)
+    private ZipArchiveEntry? Find(string entryName) =>
+        _zip.GetEntry(entryName) ?? (ContainerOf(entryName) is var (container, inner) ? OpenContainer(container)?.GetEntry(inner) : null);
+
+    public (string Container, string Inner)? ContainerOf(string entryName)
     {
-        var direct = _zip.GetEntry(entryName);
-        if (direct is not null) return direct;
+        if (_zip.GetEntry(entryName) is not null) return null;
         for (int slash = entryName.IndexOf('/'); slash > 0; slash = entryName.IndexOf('/', slash + 1))
         {
-            string container = entryName[..slash];
-            if (!IsContainerName(container)) continue;
-            var nested = OpenContainer(container)?.GetEntry(entryName[(slash + 1)..]);
-            if (nested is not null) return nested;
+            string container = entryName[..slash], inner = entryName[(slash + 1)..];
+            if (IsContainerName(container) && OpenContainer(container)?.GetEntry(inner) is not null) return (container, inner);
         }
         return null;
     }

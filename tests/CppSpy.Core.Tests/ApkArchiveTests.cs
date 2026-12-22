@@ -177,5 +177,15 @@ public class ApkArchiveTests
         Assert.Equal(new[] { new PackageFile("assets/payload.zip", nested.Length), new PackageFile("assets/payload.zip/menu.js", 12) }, archive.Files());
     }
 
+    [Fact]
+    public void ContainerOfSplitsANestedName()
+    {
+        using var archive = ApkArchive.Open(WriteTemp(Zip(("assets/a.txt", new byte[1]), ("assets/payload.zip", Zip(("bin/x.so", new byte[1])))), ".apk")).Value!;
+
+        Assert.Equal(("assets/payload.zip", "bin/x.so"), archive.ContainerOf("assets/payload.zip/bin/x.so"));
+        Assert.Null(archive.ContainerOf("assets/a.txt"));
+        Assert.Null(archive.ContainerOf("assets/payload.zip/missing.so"));
+    }
+
     private static byte[] Elf(ushort machine) => ElfMachineTests.MakeElf(machine, 0x403);
 }
