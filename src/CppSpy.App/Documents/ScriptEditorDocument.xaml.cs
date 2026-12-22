@@ -104,6 +104,11 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
             SetStatus(report.Error!, failed: true);
             return;
         }
+        if (_baseline is not null && report.Value!.Methods.Count == 0 && report.Value.Diagnostics.Count == 0)
+        {
+            ShowUnchanged();
+            return;
+        }
         var source = new SourceText(text);
         var items = report.Value!.Diagnostics.OrderBy(diagnostic => diagnostic.Span.Start)
             .Select(diagnostic => new DiagnosticItem(diagnostic.Span is { Start: 0, Length: 0 } ? 0 : source.LineColumn(diagnostic.Span.Start).Line, diagnostic.Severity, diagnostic.Message))
