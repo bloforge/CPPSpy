@@ -138,9 +138,18 @@ internal sealed partial class MethodEmitter
 
     private void EmitStringLiteral(string text)
     {
-        ulong slot = Require(_runtime.StringLiteralSlot(text));
-        _code.PageAddress("x0", slot);
-        _code.PageLoad("x0", "x0", slot);
+        var slot = _runtime.StringLiteralSlot(text);
+        if (slot.IsOk)
+        {
+            LoadSlotValue("x0", "x0", slot.Value);
+            return;
+        }
+        if (_options.Data is not { } data) throw new EmitException(slot.Error!);
+        if (text.Contains('\0')) throw new EmitException("text with a null character is only supported when the game has it too");
+        ulong address = data.Add(System.Text.Encoding.UTF8.GetBytes(text + "\0"), 1);
+        _code.PageAddress("x0", address);
+        _code.PageOffset("x0", address);
+        CallHelper(ScriptRuntimeHelper.StringNew);
     }
 
     private void EmitFloatConstant(Scalar type, ulong bits)
