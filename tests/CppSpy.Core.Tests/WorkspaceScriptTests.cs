@@ -390,6 +390,34 @@ public sealed class WorkspaceScriptTests : IDisposable
         Assert.Contains(reloaded.Value!.Segments, segment => segment.Type == "LOAD" && segment.IsExec && cave >= segment.Addr && cave < segment.Addr + segment.MemSize);
     }
 
+    [Fact]
+    public void ExportPatchedRebuildsAClassScriptWhoseUntouchedMethodDoesNotCompile()
+    {
+        var fixture = new BindingFixture();
+        fixture.Method(fixture.Player, "Tick", fixture.Void, isVirtual: true);
+        fixture.Method(fixture.Player, "Other", fixture.Void, isVirtual: true);
+        var program = fixture.Build();
+        var image = ElfLoader.Load(ElfTransactionTests.MakeLibrary(), "libil2cpp.so").Unwrap();
+        image.Il2Cpp = program;
+        program.Methods[0].Address = ElfMethod;
+        program.Methods[1].Address = ElfOther;
+        program.MethodByAddress[ElfMethod] = 0;
+        program.MethodByAddress[ElfOther] = 1;
+        using var workspace = Workspace.Attach(image, Project.Create(image).Unwrap());
+        const string recovered = "namespace Game; public partial class Player { void Tick() { Missing.Call(); } void Other() { } }";
+        const string edited = "namespace Game; public partial class Player { void Tick() { Missing.Call(); } void Other() { int x = 1; } }";
+        Assert.True(workspace.ApplyClassScript("Player", edited, recovered).IsOk);
+        string path = Path.Combine(_folder, "libil2cpp.so");
+
+        var exported = workspace.ExportPatched(path);
+
+        Assert.True(exported.IsOk, exported.Error);
+        var entry = Bytes(ElfLoader.Load(File.ReadAllBytes(path), path).Unwrap(), ElfOther);
+        Assert.Equal(new[] { LdrX17, BrX17 }, new[] { Word(entry, 0), Word(entry, 1) });
+    }
+
+    private const ulong ElfOther = 0x2C0;
+
     private const ulong ElfMethod = 0x280;
 
     private static Workspace OpenElf()
