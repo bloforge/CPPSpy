@@ -7,6 +7,7 @@
 - The font lists in Settings show each font's name in that font.
 - The start page shows an Android robot for packages. The logo and the list of shortcuts are gone.
 - `.xapk`, `.apks` and `.apkm` files get the package icon in the recent list. Before, they had the icon of a plain file.
+- Classes and scripts have a `#` icon in the sidebar and the search lists. Before, they had `C` and `C#`.
 
 ## 1.7.3 - 2026-12-22
 
