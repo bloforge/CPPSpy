@@ -2,7 +2,7 @@
        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
        Placement="Top" AllowsTransparency="True" StaysOpen="True" Focusable="False">
-    <Border MaxWidth="720" Padding="10,6" BorderThickness="1" CornerRadius="{StaticResource PopupCornerRadius}" Background="{DynamicResource ThemeSurfaceBrush}"
+    <Border MaxWidth="720" Padding="10,6" BorderThickness="1" CornerRadius="{DynamicResource PopupCornerRadius}" Background="{DynamicResource ThemeSurfaceBrush}"
             BorderBrush="{DynamicResource ThemeControlBorderBrush}">
         <StackPanel x:Name="Lines"/>
     </Border>

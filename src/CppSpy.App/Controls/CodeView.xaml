@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ae="http://icsharpcode.net/sharpdevelop/avalonedit">
     <Grid>
-        <ae:TextEditor x:Name="Editor" IsReadOnly="True" ShowLineNumbers="True" FontFamily="{StaticResource MonoFont}"
+        <ae:TextEditor x:Name="Editor" IsReadOnly="True" ShowLineNumbers="True" FontFamily="{DynamicResource MonoFont}"
                        FontSize="13" WordWrap="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                        Padding="4,2,0,0" BorderThickness="0" Background="Transparent"/>
         <TextBlock x:Name="Overlay" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"
