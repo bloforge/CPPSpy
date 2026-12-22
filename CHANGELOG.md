@@ -20,6 +20,7 @@
 - The script editor suggests names while you type: members after a dot, locals, types, namespaces and keywords. Ctrl+Space opens the list, Enter or Tab inserts. The names come from the open game.
 - The script editor shows the parameters of a method while you type a call, with the current one marked. Ctrl+Shift+Space shows them again.
 - Script errors and warnings are underlined at their place, and the mouse shows the message. F8 goes to the next one. Before, errors were only listed with a line number.
+- Selecting an entry in the script error list goes to the exact column. Before, it went to the start of the line.
 
 ## 1.7.2 - 2026-12-22
 
