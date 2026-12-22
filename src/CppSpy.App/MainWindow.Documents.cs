@@ -222,7 +222,11 @@ public partial class MainWindow
     {
         if (e.OriginalSource != Tabs) return;
         UpdateWelcome();
-        if (CurrentTab() is { } current) LoadTab(current);
+        if (CurrentTab() is { } current)
+        {
+            LoadTab(current);
+            HoverMotion.FadeIn(current.Content);
+        }
         if (CurrentTab()?.Content is FunctionDocument { SelectedRow: { } row } doc) OnInstructionSelected(doc, row.Addr);
         else if (CurrentTab()?.Content is FunctionDocument functionDoc) UpdateXRefs(functionDoc.Function, functionDoc.Function.Addr, false);
         else if (CurrentTab()?.Content is TypeDocument or ScriptDocument) XRefs.Clear();
