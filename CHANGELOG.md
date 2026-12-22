@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Buttons are more see-through by default, and lines and borders are fainter. Before, the glass effect drew an opaque blurred copy of the window behind every button, which looked like a white haze. Button opacity in Settings > Appearance changes it.
+
 ## 1.7.3 - 2026-12-22
 
 - C# hooks and scripts can use any text. Before, a script that used a string the game does not already contain was refused with "string literal not found in the binary".
