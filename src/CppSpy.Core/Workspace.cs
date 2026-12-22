@@ -136,12 +136,36 @@ public sealed class Workspace : IDisposable
 
     private static async Task<Result<Workspace>> OpenBinaryAsync(string path, WorkspacePrompts prompts, CancellationToken cancellationToken, IProgress<string>? progress)
     {
-        var loaded = await Task.Run(() => Analyzer.LoadAndAnalyze(path, CppFiltDemangler.TryCreate(), cancellationToken, progress, buildXRefs: false), cancellationToken);
+        string? metadata = Il2CppLocator.LooksLikeIl2CppName(path) && !File.Exists(path + ".cppspy") ? Il2CppLocator.FindMetadata(path) : null;
+        byte[]? metadataBytes = null;
+        Task<Result<Il2CppProgram>>? program = null;
+        var loaded = await Task.Run(() =>
+        {
+            progress?.Report($"reading {Path.GetFileName(path)}");
+            var result = ElfLoader.Load(path);
+            if (!result.IsOk) return result;
+            if (metadata is not null && Il2CppLocator.LooksLikeIl2Cpp(result.Value!) && ReadMetadata(metadata) is { } bytes)
+            {
+                metadataBytes = bytes;
+                program = Task.Run(() => ReadProgram(result.Value!, bytes, progress), cancellationToken);
+            }
+            Analyzer.Run(result.Value!, CppFiltDemangler.TryCreate(), cancellationToken, progress, buildXRefs: false);
+            return result;
+        }, cancellationToken);
         if (!loaded.IsOk) return Result<Workspace>.Fail(loaded.Error!);
         var image = loaded.Value!;
 
         var project = TryOpenSibling(path + ".cppspy", image, prompts);
-        return await FinishAsync(image, project ?? Project.Create(image).Unwrap(), archivePath: null, cancellationToken, progress: progress);
+        var early = metadataBytes is null || program is null ? null : new EarlyMetadata(metadata!, metadataBytes, program);
+        return await FinishAsync(image, project ?? Project.Create(image).Unwrap(), archivePath: null, cancellationToken, early: early, progress: progress);
+    }
+
+    private sealed record EarlyMetadata(string Path, byte[] Bytes, Task<Result<Il2CppProgram>> Program);
+
+    private static byte[]? ReadMetadata(string path)
+    {
+        try { return File.ReadAllBytes(path); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
     }
 
     private static async Task<Result<Workspace>> OpenArchiveAsync(string archivePath, string? entry, WorkspacePrompts prompts, CancellationToken cancellationToken, Project? project = null, IProgress<string>? progress = null)
@@ -173,9 +197,11 @@ public sealed class Workspace : IDisposable
         }
         string display = archivePath + "!/" + entry;
 
+        Task<Result<Il2CppProgram>>? program = null;
         var loaded = await Task.Run(() =>
         {
             var result = ElfLoader.Load(libraryBytes, display);
+            if (result.IsOk && metadataBytes is { } bytes && Il2CppLocator.LooksLikeIl2Cpp(result.Value!)) program = Task.Run(() => ReadProgram(result.Value!, bytes, progress), cancellationToken);
             if (result.IsOk) Analyzer.Run(result.Value!, CppFiltDemangler.TryCreate(), cancellationToken, progress, buildXRefs: false);
             return result;
         }, cancellationToken);
@@ -190,7 +216,9 @@ public sealed class Workspace : IDisposable
             return Result<Workspace>.Fail("project cancelled: binary does not match");
         }
         project ??= TryOpenSibling(projectPath, image, prompts) ?? Project.Create(image).Unwrap();
-        return await FinishAsync(image, project, archivePath, cancellationToken, metadataBytes, metaEntry is null ? null : archivePath + "!/" + metaEntry, progress);
+        program ??= metadataBytes is null ? null : Task.Run(() => ReadProgram(image, metadataBytes, progress), cancellationToken);
+        var early = metadataBytes is null ? null : new EarlyMetadata(metaEntry is null ? "global-metadata.dat" : archivePath + "!/" + metaEntry, metadataBytes, program!);
+        return await FinishAsync(image, project, archivePath, cancellationToken, early, progress);
     }
 
     private static Project? TryOpenSibling(string siblingPath, BinaryImage image, WorkspacePrompts prompts)
@@ -249,25 +277,25 @@ public sealed class Workspace : IDisposable
     }
 
     private static async Task<Result<Workspace>> FinishAsync(BinaryImage image, Project project, string? archivePath, CancellationToken cancellationToken,
-                                                             byte[]? archiveMetadata = null, string? archiveMetadataName = null, IProgress<string>? progress = null)
+                                                             EarlyMetadata? early = null, IProgress<string>? progress = null)
     {
         var workspace = new Workspace(image, project) { ArchivePath = archivePath };
 
         if (Il2CppLocator.LooksLikeIl2Cpp(image))
         {
             string? remembered = project.GetMeta(MetaIl2CppMetadata);
-            if (archiveMetadata is not null)
+            if (archivePath is null && remembered is not null && remembered != early?.Path && File.Exists(remembered)) early = null;
+            else remembered = null;
+            if (early is not null)
             {
-                var attached = await workspace.AttachAsync(archiveMetadata, archiveMetadataName ?? "global-metadata.dat", false, cancellationToken, progress);
-                if (!attached.IsOk)
+                workspace.MetadataError = (await workspace.AttachAsync(early.Bytes, early.Path, false, cancellationToken, progress, early.Program)).Error;
+                if (workspace.MetadataError is not null)
                 {
-                    workspace.MetadataPath = archiveMetadataName ?? "global-metadata.dat";
-                    workspace.MetadataBytes = (byte[])archiveMetadata.Clone();
+                    workspace.MetadataPath = early.Path;
+                    workspace.MetadataBytes = (byte[])early.Bytes.Clone();
                 }
             }
-            else if (remembered is not null && File.Exists(remembered))
-                workspace.MetadataError = (await workspace.AttachFileAsync(remembered, false, cancellationToken, progress)).Error;
-            else if (!image.Path.Contains("!/") && Il2CppLocator.FindMetadata(image.Path) is { } found)
+            else if (archivePath is null && (remembered ?? Il2CppLocator.FindMetadata(image.Path)) is { } found)
                 workspace.MetadataError = (await workspace.AttachFileAsync(found, false, cancellationToken, progress)).Error;
         }
 
@@ -294,18 +322,22 @@ public sealed class Workspace : IDisposable
     public Task<Result<ApplyStats>> AttachMetadataAsync(byte[] data, string displayPath, CancellationToken cancellationToken = default, IProgress<string>? progress = null) =>
         AttachAsync(data, displayPath, true, cancellationToken, progress);
 
-    private async Task<Result<ApplyStats>> AttachAsync(byte[] data, string displayPath, bool buildXRefs, CancellationToken cancellationToken, IProgress<string>? progress)
+    private static Result<Il2CppProgram> ReadProgram(BinaryImage image, byte[] data, IProgress<string>? progress)
     {
+        progress?.Report("Reading global-metadata.dat...");
+        var parsed = MetadataParser.Parse(data);
+        if (!parsed.IsOk) return Result<Il2CppProgram>.Fail(parsed.Error!);
+        foreach (var warning in parsed.Value!.Warnings) progress?.Report(warning);
+        progress?.Report($"Locating IL2CPP registration tables ({parsed.Value!.Types.Length:N0} types, {parsed.Value.Methods.Length:N0} methods)...");
+        return Il2CppProgram.Build(image, parsed.Value!);
+    }
+
+    private async Task<Result<ApplyStats>> AttachAsync(byte[] data, string displayPath, bool buildXRefs, CancellationToken cancellationToken, IProgress<string>? progress, Task<Result<Il2CppProgram>>? started = null)
+    {
+        var program = await (started ?? Task.Run(() => ReadProgram(Image, data, progress), cancellationToken));
+        if (!program.IsOk) return Result<ApplyStats>.Fail(program.Error!);
         var result = await Task.Run(() =>
         {
-            progress?.Report("Reading global-metadata.dat...");
-
-            var parsed = MetadataParser.Parse(data);
-            if (!parsed.IsOk) return Result<ApplyStats>.Fail(parsed.Error!);
-            foreach (var warning in parsed.Value!.Warnings) progress?.Report(warning);
-            progress?.Report($"Locating IL2CPP registration tables ({parsed.Value!.Types.Length:N0} types, {parsed.Value.Methods.Length:N0} methods)...");
-            var program = Il2CppProgram.Build(Image, parsed.Value!);
-            if (!program.IsOk) return Result<ApplyStats>.Fail(program.Error!);
             progress?.Report("Naming managed methods...");
             var stats = Il2CppApplier.Apply(Image, program.Value!);
             if (stats.FunctionsCreated > 0 && buildXRefs) Analyzer.BuildXRefs(Image, cancellationToken, progress);
