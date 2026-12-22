@@ -83,7 +83,11 @@ public partial class MainWindow
             ParameterRenames = renames,
         });
         localDecompiler.BeginDocument(TimeSpan.FromSeconds(60), maxBytes: 96 * 1024);
-        try { return Result<string>.Ok(writer.WriteType(typeDef).Text); }
+        try
+        {
+            localDecompiler.Prepare(typeDef);
+            return Result<string>.Ok(writer.WriteType(typeDef).Text);
+        }
         finally { localDecompiler.EndDocument(); }
     }
 
