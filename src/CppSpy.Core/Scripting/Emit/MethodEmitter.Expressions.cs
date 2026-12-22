@@ -100,7 +100,7 @@ internal sealed partial class MethodEmitter
     {
         switch (literal.Value)
         {
-            case null when literal.Type.Kind is CsTypeKind.Null or CsTypeKind.Class or CsTypeKind.Object or CsTypeKind.Array or CsTypeKind.Interface:
+            case null when literal.Type.IsReference:
                 MoveConstant(0, true, 0);
                 return;
             case null:

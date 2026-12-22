@@ -10,6 +10,10 @@ namespace CppSpy.Core.Tests;
 
 internal sealed class FakeScriptRuntime : IScriptRuntime
 {
+    public ulong? MetadataInitializer { get; init; }
+
+    public Func<string, Result<ulong>>? Literals { get; init; }
+
     public Il2CppProgram Program => null!;
 
     public Result<ulong> MethodAddress(int methodIndex) => Result<ulong>.Ok(0x100000UL + (ulong)methodIndex * 0x100);
@@ -26,7 +30,7 @@ internal sealed class FakeScriptRuntime : IScriptRuntime
 
     public Result<int> StringLiteralIndex(string text) => Result<int>.Ok(text.Length);
 
-    public Result<ulong> StringLiteralSlot(string text) => Result<ulong>.Ok(0x400000UL + (ulong)text.Length * 8);
+    public Result<ulong> StringLiteralSlot(string text) => Literals?.Invoke(text) ?? Result<ulong>.Ok(0x400000UL + (ulong)text.Length * 8);
 
     public Result<int> FieldOffset(int fieldIndex) => Result<int>.Ok(16 + fieldIndex * 8);
 
