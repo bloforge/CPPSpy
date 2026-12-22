@@ -222,25 +222,22 @@
                 </StackPanel>
             </Border>
 
-            <StatusBar DockPanel.Dock="Bottom">
-                <StatusBarItem><TextBlock x:Name="StatusFile" Text="no file loaded"/></StatusBarItem>
-                <Separator/>
-                <StatusBarItem><TextBlock x:Name="StatusArch"/></StatusBarItem>
-                <Separator/>
-                <StatusBarItem><TextBlock x:Name="StatusIl2Cpp"/></StatusBarItem>
-                <Separator/>
-                <StatusBarItem><TextBlock x:Name="StatusAddr" FontFamily="{StaticResource MonoFont}" MinWidth="110"/></StatusBarItem>
-                <Separator/>
-                <StatusBarItem><TextBlock x:Name="StatusProject"/></StatusBarItem>
-                <Separator/>
-                <StatusBarItem><TextBlock x:Name="StatusState" Text="ready"/></StatusBarItem>
-                <StatusBarItem HorizontalAlignment="Right">
-                    <StackPanel Orientation="Horizontal">
-                        <ProgressBar x:Name="Busy" Width="140" Height="8" IsIndeterminate="True" Visibility="Collapsed"/>
+            <Border DockPanel.Dock="Bottom" Padding="10,4" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ThemeControlBrush}">
+                <DockPanel MinHeight="20">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <ProgressBar x:Name="Busy" Width="140" Height="4" IsIndeterminate="True" Visibility="Collapsed"/>
                         <Button x:Name="CancelBusy" Content="Cancel" Padding="8,0" Margin="8,0,0,0" Visibility="Collapsed" Click="OnCancelBusy"/>
                     </StackPanel>
-                </StatusBarItem>
-            </StatusBar>
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                        <TextBlock x:Name="StatusFile" Text="no file loaded" Style="{StaticResource StatusPart}" Foreground="{DynamicResource ThemeTextBrush}"/>
+                        <TextBlock x:Name="StatusArch" Style="{StaticResource StatusPart}"/>
+                        <TextBlock x:Name="StatusIl2Cpp" Style="{StaticResource StatusPart}"/>
+                        <TextBlock x:Name="StatusProject" Style="{StaticResource StatusPart}"/>
+                        <TextBlock x:Name="StatusAddr" Style="{StaticResource StatusPart}" FontFamily="{StaticResource MonoFont}"/>
+                    </StackPanel>
+                    <TextBlock x:Name="StatusState" Text="ready" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+            </Border>
 
             <Border x:Name="MetaBanner" DockPanel.Dock="Top" Visibility="Collapsed" Padding="12,8" BorderThickness="0,0,0,1"
                     Background="{DynamicResource ThemeSelectionBrush}">
