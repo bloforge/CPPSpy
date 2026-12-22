@@ -37,6 +37,7 @@
 - The dividers between panels light up under the mouse.
 - About CPPSpy shows the real version. Before, it always said 0.3.1.
 - Settings has a Cursor and Motion page. The mouse pointer can be an arrow, a kite, a dot, a ring or a cross in any colour and size, or your own .cur, .ani or .png file. The title bar and the window edges keep the cursor of Windows.
+- Buttons can fade, glow, lift or grow under the mouse, and shrink a little while pressed. The length of the animations can be set, and they stay off when animations are turned off in Windows.
 
 ## 1.7.2 - 2026-12-22
 
