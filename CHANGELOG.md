@@ -3,6 +3,7 @@
 ## Unreleased
 
 - New C# scripts can use everything they inherit, such as `transform`, `gameObject`, `enabled`, `GetComponent<T>()` and `Destroy(...)` in a MonoBehaviour. Before, the checker reported these names as errors in a new script.
+- Script errors have a fix button that repairs them with one click, such as a misspelled name, a missing `;`, `)` or quote, a missing `using`, `1.5` instead of `1.5f`, or `transform.position.x = 5f`. Every fix is compiled first and is only offered when it removes the error.
 
 ## 1.7.5 - 2026-12-22
 
