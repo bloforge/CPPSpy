@@ -4,7 +4,7 @@
     <DockPanel>
         <TextBlock x:Name="CountText" DockPanel.Dock="Top" Margin="10,8,10,0" FontWeight="SemiBold"/>
         <TextBlock x:Name="NoteText" DockPanel.Dock="Top" Margin="10,6,10,8" TextWrapping="Wrap"
-                   Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+                   Foreground="{DynamicResource ThemeMutedTextBrush}"/>
         <DataGrid x:Name="Grid" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
                   GridLinesVisibility="None" SelectionMode="Single" BorderThickness="0"
                   FontFamily="{StaticResource MonoFont}" MouseDoubleClick="OnDoubleClick">
