@@ -19,6 +19,9 @@ public static class Glass
     private static bool _hooked;
     private static bool _queued;
     private static int _version;
+    private static bool _buttons = true;
+    private static readonly DependencyProperty OriginalProperty =
+        DependencyProperty.RegisterAttached("Original", typeof(object), typeof(Glass), new PropertyMetadata(null));
 
     public static void Initialize()
     {
@@ -31,6 +34,24 @@ public static class Glass
     public static void Track(Border border) => Borders.Add(border);
 
     public static void Untrack(Border border) => Borders.Remove(border);
+
+    public static void ShowOnButtons(bool shown, Window owner)
+    {
+        if (_buttons == shown) return;
+        _buttons = shown;
+        if (shown) RefreshAll(owner);
+        else
+            foreach (var button in Buttons) Restore(button);
+    }
+
+    private static void Restore(ButtonBase button)
+    {
+        if (button.GetValue(StateProperty) is null) return;
+        button.ClearValue(StateProperty);
+        object original = button.GetValue(OriginalProperty);
+        if (original is Brush brush) button.Background = brush;
+        else button.ClearValue(Control.BackgroundProperty);
+    }
 
     public static void Capture(FrameworkElement backdrop, Window owner)
     {
@@ -75,10 +96,17 @@ public static class Glass
 
     private static void RefreshAll(Window owner)
     {
-        foreach (var button in Buttons.ToArray())
-            if (Window.GetWindow(button) == owner) Refresh(button, owner, brush => button.Background = brush);
+        if (_buttons)
+            foreach (var button in Buttons.ToArray())
+                if (Window.GetWindow(button) == owner) Refresh(button, owner, brush => Cover(button, brush));
         foreach (var border in Borders.ToArray())
             if (Window.GetWindow(border) == owner) Refresh(border, owner, brush => border.Background = brush);
+    }
+
+    private static void Cover(ButtonBase button, Brush brush)
+    {
+        if (button.GetValue(OriginalProperty) is null) button.SetValue(OriginalProperty, button.ReadLocalValue(Control.BackgroundProperty));
+        button.Background = brush;
     }
 
     private static void Refresh(FrameworkElement element, Window owner, Action<Brush> setBackground)
