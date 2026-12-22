@@ -73,4 +73,13 @@ public class ScriptRestoreTests
 
         Assert.Equal(edited, ScriptRestore.Restore(edited, Recovered));
     }
+
+    [Fact]
+    public void Collapsed_hook_file_text_restores_the_changed_method()
+    {
+        const string saved = "namespace Game\n{\n    public class Player\n    {\n        public void Tick()\n        {\n            Hits++;\n        }\n    }\n}\n";
+        string restored = ScriptRestore.Restore(saved, Recovered);
+
+        Assert.Equal(Recovered.Replace("Missing();", "Hits++;", StringComparison.Ordinal), restored);
+    }
 }
