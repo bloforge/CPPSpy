@@ -118,6 +118,7 @@ public partial class ScriptDocument : UserControl, IDocumentView
                 localDecompiler.BeginDocument(TimeSpan.FromSeconds(60), maxBytes: 96 * 1024);
                 try
                 {
+                    localDecompiler.Prepare(TypeDef);
                     var cs = writer.WriteType(TypeDef);
                     var cpp = new CppWriter(program, localDecompiler) { ParameterRenames = _ws.VariableRenamesFor }.WriteType(TypeDef);
                     return (cs, cpp);
