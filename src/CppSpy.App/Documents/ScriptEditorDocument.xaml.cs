@@ -6,10 +6,13 @@ using System.Windows.Threading;
 using CppSpy.App.Controls;
 using CppSpy.App.Services;
 using CppSpy.Core;
+using CppSpy.Core.Il2Cpp;
 using CppSpy.Core.Scripting.Patching;
 using CppSpy.Core.Scripting.Syntax;
+using ICSharpCode.AvalonEdit.Folding;
 using ICSharpCode.AvalonEdit.Highlighting;
 using ICSharpCode.AvalonEdit.Indentation.CSharp;
+using ICSharpCode.AvalonEdit.Search;
 using Keys = System.Windows.Input.Key;
 
 namespace CppSpy.App.Documents;
@@ -26,6 +29,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
     private const string ChangedText = "the text changed while it compiled, apply it again";
     private bool _applying;
     private readonly DiagnosticUnderline _underline;
+    private readonly FoldingManager _folding;
 
     public ScriptEditorDocument(Workspace workspace, ScriptEdit edit)
     {
@@ -44,6 +48,8 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         _underline = new DiagnosticUnderline(Editor.TextArea.TextView, Editor.Document);
         Editor.TextArea.TextView.BackgroundRenderers.Add(_underline);
         Editor.TextArea.TextView.MouseMove += OnEditorMouseMove;
+        _folding = FoldingManager.Install(Editor.TextArea);
+        SearchPanel.Install(Editor);
         Loaded += (_, _) => { ThemeBus.Changed -= ApplyTheme; ThemeBus.Changed += ApplyTheme; ApplyTheme(); };
         Unloaded += (_, _) => ThemeBus.Changed -= ApplyTheme;
         Loaded += (_, _) => { CodeFontBus.Changed -= ApplyFont; CodeFontBus.Changed += ApplyFont; };
@@ -84,6 +90,8 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
     {
         int generation = ++_checkGeneration;
         string text = Editor.Text;
+        await ShowStructureAsync(text, generation);
+        if (IsStale(generation)) return;
         if (text == _baseline)
         {
             ShowUnchanged();
@@ -95,6 +103,13 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
     }
 
     private bool IsStale(int generation) => generation != _checkGeneration || _timer.IsEnabled;
+
+    private async Task ShowStructureAsync(string text, int generation)
+    {
+        var folds = await Task.Run(() => BraceFolds.Find(text));
+        if (IsStale(generation)) return;
+        _folding.UpdateFoldings(folds.Select(fold => new NewFolding(fold.Start, fold.End)), -1);
+    }
 
     private Task<Result<CompiledScript>> CompileAsync(string text)
     {
@@ -171,6 +186,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         {
             var report = await CompileAsync(text);
             if (IsStale(generation)) { SetStatus(ChangedText, failed: true); return; }
+            await ShowStructureAsync(text, generation);
             ShowReport(text, report);
             if (_errors || !report.IsOk) return;
         }
