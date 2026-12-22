@@ -40,6 +40,7 @@
 - Buttons can fade, glow, lift or grow under the mouse, and shrink a little while pressed. The length of the animations can be set, and they stay off when animations are turned off in Windows.
 - Tabs and settings pages fade in when you switch to them. This can be turned off.
 - Click ripple draws a ring where you click in the main window. It is off by default.
+- The code font and the interface font can be chosen from the installed fonts. Before, only the size of the code font could be changed.
 
 ## 1.7.2 - 2026-12-22
 
