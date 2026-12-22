@@ -7,6 +7,7 @@
 - The Binary tab has a Package files group with every file in the open APK, including files inside nested zips.
 - Clicking a text file under Package files, such as a script, JSON or XML file, shows it with syntax colours.
 - Right-click a file under Package files and choose Save file... to save a copy of it.
+- Save to APK now changes a library that is inside a nested zip. Before, it added a stray file and left the real library unchanged.
 
 ## 1.7.6 - 2026-12-22
 
