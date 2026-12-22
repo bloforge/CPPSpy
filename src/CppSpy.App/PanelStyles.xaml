@@ -170,6 +170,15 @@
         </Setter>
     </Style>
 
+    <DataTemplate x:Key="FontItem">
+        <TextBlock Text="{Binding}" FontFamily="{Binding}" FontSize="14" Height="22" LineHeight="20" LineStackingStrategy="BlockLineHeight"
+                   TextTrimming="CharacterEllipsis"/>
+    </DataTemplate>
+
+    <ItemsPanelTemplate x:Key="VirtualRows">
+        <VirtualizingStackPanel/>
+    </ItemsPanelTemplate>
+
     <Style x:Key="ChoiceItem" TargetType="ListBoxItem">
         <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
         <Setter Property="FontSize" Value="12"/>
@@ -238,8 +247,8 @@
 
     <Style x:Key="PanelButton" TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
-        <Setter Property="Background" Value="{DynamicResource ThemeControlBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource ThemeControlBorderBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource ThemeButtonBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeButtonBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="12,4"/>
         <Setter Property="MinHeight" Value="28"/>

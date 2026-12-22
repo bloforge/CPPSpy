@@ -12,7 +12,7 @@ public class SettingsPage : UserControl
 
     protected static void SetSelected(Button button, bool selected, string selectedKey = ThemePalette.AccentKey)
     {
-        button.SetResourceReference(BorderBrushProperty, selected ? selectedKey : ThemePalette.ControlBorderKey);
+        button.SetResourceReference(BorderBrushProperty, selected ? selectedKey : ThemePalette.ButtonBorderKey);
         button.BorderThickness = new Thickness(selected ? 2 : 1);
     }
 

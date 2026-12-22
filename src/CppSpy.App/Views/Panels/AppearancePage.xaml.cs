@@ -39,6 +39,8 @@ public partial class AppearancePage : SettingsPage
         CornerText.Text = settings.Corners.ToString();
         DensityBox.SelectedItem = settings.Density;
         GlassSwitch.IsChecked = settings.GlassButtons;
+        ButtonSlider.Value = settings.ButtonOpacity;
+        ButtonText.Text = $"{settings.ButtonOpacity}%";
         _ready = true;
         RefreshModes();
         RefreshAccent();
@@ -138,6 +140,12 @@ public partial class AppearancePage : SettingsPage
     }
 
     private void OnGlassClick(object sender, RoutedEventArgs e) => ChangeLook(settings => settings.GlassButtons = GlassSwitch.IsChecked == true);
+
+    private void OnButtonOpacityChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        ChangeLook(settings => settings.ButtonOpacity = (int)Math.Round(e.NewValue));
+        if (_ready) ButtonText.Text = $"{AppSettings.Shared.ButtonOpacity}%";
+    }
 
     private void OnResetClick(object sender, RoutedEventArgs e)
     {

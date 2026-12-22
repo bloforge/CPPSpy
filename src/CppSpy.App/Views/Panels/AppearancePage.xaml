@@ -44,10 +44,10 @@
 
         <panels:SettingSection Title="Code">
             <panels:SettingRow Label="Code colours" Description="Syntax colours in decompiled and disassembled code">
-                <ComboBox x:Name="SchemeBox" Width="190" SelectionChanged="OnSchemeChanged"/>
+                <ComboBox x:Name="SchemeBox" Width="220" SelectionChanged="OnSchemeChanged"/>
             </panels:SettingRow>
             <panels:SettingRow Label="Code font" Description="Fonts where every letter has the same width">
-                <ComboBox x:Name="CodeFontBox" Width="190" SelectionChanged="OnCodeFontChanged"/>
+                <ComboBox x:Name="CodeFontBox" Width="220" ItemTemplate="{StaticResource FontItem}" ItemsPanel="{StaticResource VirtualRows}" ScrollViewer.CanContentScroll="True" MaxDropDownHeight="420" SelectionChanged="OnCodeFontChanged"/>
             </panels:SettingRow>
             <panels:SettingRow Label="Code font size" Description="A view you zoomed with Ctrl+wheel keeps its zoom">
                 <StackPanel Orientation="Horizontal">
@@ -64,7 +64,7 @@
 
         <panels:SettingSection Title="Interface">
             <panels:SettingRow Label="Interface font" Description="Menus, buttons and the sidebar">
-                <ComboBox x:Name="InterfaceFontBox" Width="190" SelectionChanged="OnInterfaceFontChanged"/>
+                <ComboBox x:Name="InterfaceFontBox" Width="220" ItemTemplate="{StaticResource FontItem}" ItemsPanel="{StaticResource VirtualRows}" ScrollViewer.CanContentScroll="True" MaxDropDownHeight="420" SelectionChanged="OnInterfaceFontChanged"/>
             </panels:SettingRow>
             <panels:SettingRow Label="Corners" Description="How round buttons, boxes and popups are">
                 <StackPanel Orientation="Horizontal">
@@ -77,6 +77,12 @@
             </panels:SettingRow>
             <panels:SettingRow Label="Glass buttons" Description="Buttons show the blurred background. Off gives them a plain colour">
                 <ToggleButton x:Name="GlassSwitch" Style="{StaticResource PanelSwitch}" Click="OnGlassClick"/>
+            </panels:SettingRow>
+            <panels:SettingRow Label="Button opacity" Description="Lower is more see-through">
+                <StackPanel Orientation="Horizontal">
+                    <Slider x:Name="ButtonSlider" Width="160" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="OnButtonOpacityChanged"/>
+                    <TextBlock x:Name="ButtonText" Style="{StaticResource SettingValue}"/>
+                </StackPanel>
             </panels:SettingRow>
             <panels:SettingRow Label="Reset the look" Description="Puts every option on this page and on Cursor and Motion back to its default">
                 <Button Content="Reset" Style="{StaticResource PanelButton}" Click="OnResetClick"/>
