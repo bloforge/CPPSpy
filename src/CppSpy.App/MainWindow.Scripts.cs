@@ -59,7 +59,7 @@ public partial class MainWindow
     {
         string prefix = new HookKeys(program).Type(typeDef) + "::";
         string owner = program.Types[typeDef].Name + ".";
-        return workspace.Hooks().FirstOrDefault(hook => hook.Kind == HookKind.CSharp && hook.Key.StartsWith(prefix, StringComparison.Ordinal) && hook.Name.StartsWith(owner, StringComparison.Ordinal))?.Input;
+        return workspace.Hooks().FirstOrDefault(hook => Workspace.IsClassScript(hook) && hook.Key.StartsWith(prefix, StringComparison.Ordinal) && hook.Name.StartsWith(owner, StringComparison.Ordinal))?.Input;
     }
 
     private static Task<Result<string>> DecompileScriptAsync(Workspace workspace, Il2CppProgram program, int typeDef)
