@@ -151,6 +151,29 @@ public sealed class WorkspaceScriptTests : IDisposable
     }
 
     [Fact]
+    public void AClassScriptHookFileKeepsOnlyTheChangedMethodAndLoadsIntoAnotherProject()
+    {
+        var program = Program();
+        const string recovered = "namespace Game; public partial class Player { void Tick() { Missing.Call(); } void Other() { } }";
+        const string edited = "namespace Game; public partial class Player { void Tick() { Missing.Call(); } void Other() { int x = 1; } }";
+        string path = Path.Combine(_folder, "player.hooks.json");
+        using (var workspace = Open(program))
+        {
+            Assert.True(workspace.ApplyClassScript("Player", edited, recovered).IsOk);
+            Assert.True(workspace.SaveHookPack(path).IsOk);
+        }
+        var entry = Assert.Single(Workspace.LoadHookPack(path).Value!);
+        using var other = Open(Program());
+
+        var applied = other.ApplyClassScript(entry.Name, entry.Input, recovered);
+
+        Assert.DoesNotContain("Missing", entry.Input);
+        Assert.Contains("int x = 1;", entry.Input);
+        Assert.True(applied.IsOk, applied.Error);
+        Assert.Equal("Player.Other", Assert.Single(other.Hooks()).Name);
+    }
+
+    [Fact]
     public void ApplyClassScriptWithTheRecoveredTextHooksNothing()
     {
         var program = Program();
