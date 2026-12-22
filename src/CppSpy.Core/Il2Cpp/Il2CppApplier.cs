@@ -24,11 +24,14 @@ public static class Il2CppApplier
             return f;
         }
 
-        foreach (var method in prog.Methods)
+        var methodNames = Names(prog.Methods.Length, i => prog.Methods[i].Address == 0 ? default : (prog.MethodSymbol(prog.Methods[i]), prog.MethodDisplay(prog.Methods[i])));
+        var genericNames = Names(prog.GenericMethods.Length, i => prog.GenericMethods[i].Address == 0 ? default : (prog.GenericMethodSymbol(prog.GenericMethods[i]), prog.GenericMethodDisplay(prog.GenericMethods[i])));
+
+        for (int m = 0; m < prog.Methods.Length; m++)
         {
+            var method = prog.Methods[m];
             if (method.Address == 0) continue;
-            string symbol = prog.MethodSymbol(method);
-            string display = prog.MethodDisplay(method);
+            var (symbol, display) = methodNames[m];
             var methodFunction = Ensure(method.Address, symbol);
 
             if (methodFunction.Il2CppMethod < 0 && methodFunction.Il2CppGeneric < 0)
@@ -51,8 +54,7 @@ public static class Il2CppApplier
         {
             var genericMethod = prog.GenericMethods[i];
             if (genericMethod.Address == 0) continue;
-            string symbol = prog.GenericMethodSymbol(genericMethod);
-            string display = prog.GenericMethodDisplay(genericMethod);
+            var (symbol, display) = genericNames[i];
             var genericFunction = Ensure(genericMethod.Address, symbol);
 
             if (genericFunction.Il2CppMethod < 0 && genericFunction.Il2CppGeneric < 0)
@@ -92,6 +94,13 @@ public static class Il2CppApplier
         image.Il2Cpp = prog;
         image.Labeler = prog.DescribeUsage;
         return new ApplyStats(named, generics, created);
+    }
+
+    private static (string Symbol, string Display)[] Names(int count, Func<int, (string Symbol, string Display)> make)
+    {
+        var names = new (string Symbol, string Display)[count];
+        Parallel.For(0, count, i => names[i] = make(i));
+        return names;
     }
 
     public static string GenericMethodSymbol(this Il2CppProgram program, GenericMethodInfo genericMethod)
