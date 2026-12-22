@@ -16,7 +16,7 @@
                     <Button x:Name="ExportBtn" Content="&#xE74E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Padding="9,3" Click="OnExportClick"/>
                 </StackPanel>
                 <TextBlock x:Name="Info" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"
-                           Foreground="{DynamicResource ThemeMutedTextBrush}" FontFamily="{StaticResource MonoFont}" FontSize="11"/>
+                           Foreground="{DynamicResource ThemeMutedTextBrush}" FontFamily="{DynamicResource MonoFont}" FontSize="11"/>
             </DockPanel>
         </Border>
         <c:PaneHost x:Name="Host"/>
