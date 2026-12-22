@@ -35,6 +35,7 @@
 - The start page has icons for the kinds of recent files and lists the main shortcuts.
 - Details in the sidebar trees are dimmed, so names stand out.
 - The dividers between panels light up under the mouse.
+- About CPPSpy shows the real version. Before, it always said 0.3.1.
 
 ## 1.7.2 - 2026-12-22
 
