@@ -24,6 +24,7 @@
 - The script editor marks the lines that differ from the recovered code in the margin.
 - The script editor folds blocks, finds text with Ctrl+F, goes to a line with Ctrl+G, comments lines with Ctrl+/, indents new lines, and zooms with Ctrl+wheel.
 - Applying a C# script compiles in the background, so the window stays responsive. If the hooks or the text change meanwhile, nothing is applied and a message says so.
+- Save to APK builds the library in the background. Before, the window froze while the hooks were compiled.
 
 ## 1.7.2 - 2026-12-22
 
