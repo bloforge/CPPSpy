@@ -25,11 +25,18 @@ public partial class WelcomeView : UserControl
 
     public void SetRecent(IEnumerable<string> paths)
     {
-        var items = paths.Select(p => new { Path = p, Name = System.IO.Path.GetFileName(p), Folder = PathDisplay.Mask(System.IO.Path.GetDirectoryName(p)) })
+        var items = paths.Select(p => new { Path = p, Name = System.IO.Path.GetFileName(p), Folder = PathDisplay.Mask(System.IO.Path.GetDirectoryName(p)), Icon = IconOf(p) })
                          .Where(i => i.Name.Length > 0).Take(8).ToList();
         RecentList.ItemsSource = items;
         RecentTitle.Visibility = items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
+
+    private static string IconOf(string path) => System.IO.Path.GetExtension(path).ToLowerInvariant() switch
+    {
+        ".cppspy" => "\uE8B7",
+        ".apk" or ".aab" => "\uE8EA",
+        _ => "\uE8A5",
+    };
 
     private void OnOpen(object sender, RoutedEventArgs e) => OpenRequested?.Invoke();
     private void OnOpenProject(object sender, RoutedEventArgs e) => OpenProjectRequested?.Invoke();
