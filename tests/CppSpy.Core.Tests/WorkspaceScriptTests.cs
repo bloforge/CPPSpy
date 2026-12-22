@@ -76,6 +76,39 @@ public sealed class WorkspaceScriptTests : IDisposable
     }
 
     [Fact]
+    public async Task ADraftCompiledOnAnotherThreadIsAppliedLater()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+        ulong target = Address(program, "Tick");
+        byte[] before = Bytes(workspace.Image, target);
+
+        var draft = await Task.Run(workspace.DraftScript("Tick", "Player::Tick()", target, ScriptTick));
+
+        Assert.True(draft.IsOk, draft.Error);
+        Assert.Empty(workspace.Hooks());
+        Assert.Equal(before, Bytes(workspace.Image, target));
+        Assert.True(workspace.ApplyDraft(draft.Value!).IsOk);
+        Assert.Single(workspace.Hooks());
+    }
+
+    [Fact]
+    public void ADraftIsRefusedWhenTheHooksChangedMeanwhile()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+        var draft = workspace.DraftClassScript(Edited, Recovered)();
+        Assert.True(draft.IsOk, draft.Error);
+        Assert.True(workspace.ApplyScript("Tick", "Player::Tick()", Address(program, "Tick"), ScriptTick).IsOk);
+
+        var applied = workspace.ApplyDraft(draft.Value!);
+
+        Assert.False(applied.IsOk);
+        Assert.Contains("hooks changed", applied.Error, StringComparison.Ordinal);
+        Assert.Single(workspace.Hooks());
+    }
+
+    [Fact]
     public void ApplyingTheSameKeyAgainReplacesTheOldHook()
     {
         var program = Program();
