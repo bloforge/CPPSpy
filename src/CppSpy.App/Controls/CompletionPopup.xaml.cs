@@ -51,7 +51,9 @@ public partial class CompletionPopup : Popup
 
     private void OnClick(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is DependencyObject source && ItemsControl.ContainerFromElement(List, source) is ListBoxItem { Content: Row row }) Accepted?.Invoke(row.Item);
+        if (e.OriginalSource is not DependencyObject source || ItemsControl.ContainerFromElement(List, source) is not ListBoxItem { Content: Row row }) return;
+        e.Handled = true;
+        Accepted?.Invoke(row.Item);
     }
 
     private sealed record Row(CompletionItem Item)

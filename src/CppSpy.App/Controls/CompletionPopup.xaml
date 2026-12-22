@@ -9,7 +9,7 @@
                        FontFamily="{DynamicResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource ThemeMutedTextBrush}"/>
             <ListBox x:Name="List" MaxHeight="236" BorderThickness="0" Background="Transparent" Focusable="False"
                      ItemContainerStyle="{StaticResource CompactItem}" SelectionChanged="OnSelectionChanged"
-                     PreviewMouseLeftButtonUp="OnClick" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     PreviewMouseLeftButtonDown="OnClick" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
