@@ -45,6 +45,7 @@
 - The rows of the sidebar trees can be compact, normal or roomy.
 - Glass buttons can be turned off for plain ones.
 - The speed of a video background can be set from 25% to 200%.
+- The Settings window is new: larger, with a title and a description on every page, lighter groups with one row per setting, theme previews that look like the window, round colour swatches and the version at the bottom.
 
 ## 1.7.2 - 2026-12-22
 
