@@ -25,9 +25,10 @@ public sealed class StableNames
     private readonly Dictionary<int, string> _events = new();
     private Dictionary<int, string>? _semantics;
     private Constants? _constants;
-    private bool _allTypesNamed;
+    private readonly object _gate = new();
+    private bool _namingTypes, _namingMembers;
+    private volatile bool _typesNamed, _membersNamed;
     private bool _withMethods;
-    private bool _allMembersNamed;
 
     public StableNames(Il2CppProgram program) => _p = program;
 
@@ -149,8 +150,18 @@ public sealed class StableNames
 
     private void EnsureAllTypes()
     {
-        if (_allTypesNamed) return;
-        _allTypesNamed = true;
+        if (_typesNamed) return;
+        lock (_gate)
+        {
+            if (_typesNamed || _namingTypes) return;
+            _namingTypes = true;
+            NameAllTypes();
+            _typesNamed = true;
+        }
+    }
+
+    private void NameAllTypes()
+    {
         for (int typeIndex = 0; typeIndex < _p.Types.Length; typeIndex++)
             if (IsObfuscated(_p.Types[typeIndex].RawName)) StableType(typeIndex);
 
@@ -187,10 +198,15 @@ public sealed class StableNames
 
     private void EnsureAllMembers()
     {
-        if (_allMembersNamed) return;
-        _allMembersNamed = true;
-        EnsureAllTypes();
-        for (int typeIndex = 0; typeIndex < _p.Types.Length; typeIndex++) EnsureMembers(typeIndex);
+        if (_membersNamed) return;
+        lock (_gate)
+        {
+            if (_membersNamed || _namingMembers) return;
+            _namingMembers = true;
+            EnsureAllTypes();
+            for (int typeIndex = 0; typeIndex < _p.Types.Length; typeIndex++) EnsureMembers(typeIndex);
+            _membersNamed = true;
+        }
     }
 
     private string StableType(int typeDef)
