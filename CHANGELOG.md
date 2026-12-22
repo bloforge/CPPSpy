@@ -39,6 +39,7 @@
 - Settings has a Cursor and Motion page. The mouse pointer can be an arrow, a kite, a dot, a ring or a cross in any colour and size, or your own .cur, .ani or .png file. The title bar and the window edges keep the cursor of Windows.
 - Buttons can fade, glow, lift or grow under the mouse, and shrink a little while pressed. The length of the animations can be set, and they stay off when animations are turned off in Windows.
 - Tabs and settings pages fade in when you switch to them. This can be turned off.
+- Click ripple draws a ring where you click in the main window. It is off by default.
 
 ## 1.7.2 - 2026-12-22
 
