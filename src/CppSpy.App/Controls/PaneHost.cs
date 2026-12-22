@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using CppSpy.App.Services;
 
 namespace CppSpy.App.Controls;
 
@@ -19,7 +20,7 @@ public sealed class PaneHost : Grid
         {
             var dock = new DockPanel();
             var header = new Border { BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(10, 3, 10, 3) };
-            header.SetResourceReference(Border.BorderBrushProperty, SystemColors.ControlLightBrushKey);
+            header.SetResourceReference(Border.BorderBrushProperty, ThemePalette.ControlKey);
             header.Child = new TextBlock { Text = pane.Title, FontSize = 11, FontWeight = FontWeights.SemiBold, Opacity = 0.7 };
             DockPanel.SetDock(header, Dock.Top);
             dock.Children.Add(header);
