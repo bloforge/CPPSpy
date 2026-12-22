@@ -6,6 +6,7 @@
 - Compiled C# fills in the game's string, class and method references before it uses them, as the game's own code does. Before, a hook could read a reference the game had not filled in yet, which could crash the game. The function that fills them in was found in four sample games. Nothing has been run on a device.
 - C# scripts on Unity versions before 2020.2 find classes and methods through the runtime instead of reading references that may still be empty.
 - C# scripts can use constant fields and enum members of game types. Before, they were refused with "constant field has no storage".
+- C# scripts report recovered code that CPPSpy could not reconstruct as an error. Before, the placeholder compiled into a hook that threw an exception in the game.
 
 ## 1.7.2 - 2026-12-22
 
