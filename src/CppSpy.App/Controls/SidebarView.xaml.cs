@@ -94,7 +94,6 @@ public partial class SidebarView : UserControl
         TabTypes.Visibility = il2cpp ? Visibility.Visible : Visibility.Collapsed;
         TabScripts.Visibility = il2cpp ? Visibility.Visible : Visibility.Collapsed;
         TabHooks.Visibility = il2cpp ? Visibility.Visible : Visibility.Collapsed;
-        TabBar.Columns = il2cpp ? 7 : 4;
         if (workspace is null) { Summary.Text = ""; return; }
 
         _built = true;

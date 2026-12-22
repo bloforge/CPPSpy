@@ -7,22 +7,22 @@
             <TextBox x:Name="Filter" MinHeight="28" Padding="28,4,8,4" TextChanged="OnFilterChanged" PreviewKeyDown="OnFilterKeyDown"/>
             <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Margin="9,0,0,0"
                        VerticalAlignment="Center" IsHitTestVisible="False"/>
-            <TextBlock x:Name="Hint" Margin="28,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Text="Filter (Ctrl+L)"/>
+            <TextBlock x:Name="Hint" Margin="28,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Text="Filter (Ctrl+L)"
+                       Foreground="{DynamicResource ThemeMutedTextBrush}"/>
         </Grid>
 
-        <DockPanel DockPanel.Dock="Top" Margin="8,2,8,6" LastChildFill="False">
-            <UniformGrid x:Name="TabBar" Rows="1" DockPanel.Dock="Left">
-            <RadioButton x:Name="TabTypes" Content="Types" Style="{StaticResource {x:Type ToggleButton}}" GroupName="SidebarTab" Margin="0,0,3,0" Checked="OnTabChecked" Tag="Types"/>
-            <RadioButton x:Name="TabScripts" Content="Scripts" Style="{StaticResource {x:Type ToggleButton}}" GroupName="SidebarTab" Margin="0,0,3,0" Checked="OnTabChecked" Tag="Scripts"/>
-            <RadioButton x:Name="TabFunctions" Content="Functions" Style="{StaticResource {x:Type ToggleButton}}" GroupName="SidebarTab" Margin="0,0,3,0" Checked="OnTabChecked" Tag="Functions" IsChecked="True"/>
-            <RadioButton x:Name="TabStrings" Content="Strings" Style="{StaticResource {x:Type ToggleButton}}" GroupName="SidebarTab" Margin="0,0,3,0" Checked="OnTabChecked" Tag="Strings"/>
-            <RadioButton x:Name="TabBinary" Content="Binary" Style="{StaticResource {x:Type ToggleButton}}" GroupName="SidebarTab" Margin="0,0,3,0" Checked="OnTabChecked" Tag="Binary"/>
-            <RadioButton x:Name="TabSecrets" Content="Secrets" Style="{StaticResource {x:Type ToggleButton}}" GroupName="SidebarTab" Margin="0,0,3,0" Checked="OnTabChecked" Tag="Secrets"/>
-            <RadioButton x:Name="TabHooks" Content="Hooks" Style="{StaticResource {x:Type ToggleButton}}" GroupName="SidebarTab" Checked="OnTabChecked" Tag="Hooks"/>
-            </UniformGrid>
-        </DockPanel>
+        <WrapPanel DockPanel.Dock="Top" Margin="6,0,6,4">
+            <RadioButton x:Name="TabTypes" Content="Types" Style="{StaticResource SidebarTab}" GroupName="SidebarTab" Checked="OnTabChecked" Tag="Types"/>
+            <RadioButton x:Name="TabScripts" Content="Scripts" Style="{StaticResource SidebarTab}" GroupName="SidebarTab" Checked="OnTabChecked" Tag="Scripts"/>
+            <RadioButton x:Name="TabFunctions" Content="Functions" Style="{StaticResource SidebarTab}" GroupName="SidebarTab" Checked="OnTabChecked" Tag="Functions" IsChecked="True"/>
+            <RadioButton x:Name="TabStrings" Content="Strings" Style="{StaticResource SidebarTab}" GroupName="SidebarTab" Checked="OnTabChecked" Tag="Strings"/>
+            <RadioButton x:Name="TabBinary" Content="Binary" Style="{StaticResource SidebarTab}" GroupName="SidebarTab" Checked="OnTabChecked" Tag="Binary"/>
+            <RadioButton x:Name="TabSecrets" Content="Secrets" Style="{StaticResource SidebarTab}" GroupName="SidebarTab" Checked="OnTabChecked" Tag="Secrets"/>
+            <RadioButton x:Name="TabHooks" Content="Hooks" Style="{StaticResource SidebarTab}" GroupName="SidebarTab" Checked="OnTabChecked" Tag="Hooks"/>
+        </WrapPanel>
 
-        <TextBlock x:Name="Summary" DockPanel.Dock="Bottom" Margin="10,4" FontSize="11"/>
+        <TextBlock x:Name="Summary" DockPanel.Dock="Bottom" Margin="10,4" FontSize="11"
+                   Foreground="{DynamicResource ThemeMutedTextBrush}"/>
 
         <Grid>
             <c:ExplorerTree x:Name="TypesTree" Visibility="Collapsed"/>
