@@ -13,6 +13,8 @@
         <SolidColorBrush x:Key="ThemeTextBrush" Color="#EBFFFFFF"/>
         <SolidColorBrush x:Key="ThemeMutedTextBrush" Color="#B3FFFFFF"/>
         <SolidColorBrush x:Key="ThemeControlBrush" Color="#26FFFFFF"/>
+        <SolidColorBrush x:Key="ThemeButtonBrush" Color="#13FFFFFF"/>
+        <SolidColorBrush x:Key="ThemeButtonBorderBrush" Color="#30FFFFFF"/>
         <SolidColorBrush x:Key="ThemeControlHoverBrush" Color="#22FFFFFF"/>
         <SolidColorBrush x:Key="ThemeControlPressedBrush" Color="#38FFFFFF"/>
         <SolidColorBrush x:Key="ThemeControlBorderBrush" Color="#59FFFFFF"/>
@@ -55,8 +57,8 @@
 
         <Style TargetType="Button">
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeControlBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeControlBorderBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource ThemeButtonBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeButtonBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="10,5"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -103,8 +105,8 @@
 
         <Style TargetType="ToggleButton">
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
-            <Setter Property="Background" Value="{DynamicResource ThemeControlBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeControlBorderBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource ThemeButtonBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeButtonBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="10,5"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>

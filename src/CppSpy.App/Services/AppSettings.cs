@@ -34,6 +34,7 @@ public sealed class AppSettings
     public int Corners { get; set; } = 2;
     public string Density { get; set; } = "Normal";
     public bool GlassButtons { get; set; } = true;
+    public int ButtonOpacity { get; set; } = 30;
     public string CursorStyle { get; set; } = CursorShapes.Windows;
     public string? CursorFile { get; set; }
     public int CursorSize { get; set; } = 32;
