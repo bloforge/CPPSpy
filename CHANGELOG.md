@@ -12,6 +12,7 @@
 - Opening a game is faster: the metadata is read while functions are found, and method names are built on all cores.
 - Class and script views decompile their methods on all cores, so large classes appear sooner and fewer methods are left out by the time limit.
 - The decompiler allocates about half as much memory for the same output.
+- The app uses the server garbage collector and no longer profiles its own code while running. In decompiling tests this cut the pauses and the time for the first classes. Frame rate and memory in the app itself were not measured.
 
 ## 1.7.2 - 2026-12-22
 
