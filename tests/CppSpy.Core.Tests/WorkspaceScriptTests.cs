@@ -167,6 +167,21 @@ public sealed class WorkspaceScriptTests : IDisposable
     }
 
     [Fact]
+    public void ApplyClassScriptRemovesTheHookOfARevertedMethodAndKeepsTheOther()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+        const string both = "namespace Game; public partial class Player { void Tick() { int y = 2; } void Other() { int x = 1; } }";
+        Assert.Equal(2, workspace.ApplyClassScript("Player", both, Recovered).Value!.Count);
+
+        var applied = workspace.ApplyClassScript("Player", Edited, Recovered);
+
+        Assert.True(applied.IsOk, applied.Error);
+        Assert.Equal("Player.Other", Assert.Single(workspace.Hooks()).Name);
+        Assert.Equal(Address(program, "Other"), Assert.Single(workspace.Scripts()).Method);
+    }
+
+    [Fact]
     public void HookFileRoundTripsAClassScriptEntry()
     {
         var program = Program();
