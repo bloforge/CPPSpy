@@ -2,7 +2,6 @@
 
 ## 2026-12-22
 
-CPPSpy 1.7.4 is out: https://github.com/bloforge/CPPSpy/releases/tag/v1.7.4
-Buttons are see-through now, with a slider to change how much.
-Share your look: export your settings as a file, or import one from a friend.
-Pick fonts by how they look, and spot APKs by the Android robot on a cleaner start page.
+CPPSpy 1.7.5 is out: https://github.com/bloforge/CPPSpy/releases/tag/v1.7.5
+The Android robot on the start page is now a clean outline that matches the other icons.
+New since 1.7.3: see-through buttons, and your look can be exported and shared as a file.
