@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using CppSpy.App.Controls;
+using CppSpy.App.Dialogs;
 using CppSpy.App.Services;
 using CppSpy.Core;
 using CppSpy.Core.Analysis;
@@ -222,6 +223,9 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
     {
         bool control = Keyboard.Modifiers == ModifierKeys.Control;
         if (e.Key == Keys.S && control) Handle(e, () => _ = ApplyAsync());
+        else if (e.Key == Keys.G && control) Handle(e, GoToLine);
+        else if (e.Key == Keys.Oem2 && control) Handle(e, ToggleComment);
+        else if (e.Key == Keys.F8) Handle(e, GoToNextError);
     }
 
     private static void Handle(KeyEventArgs e, Action action)
@@ -241,6 +245,34 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
     {
         var position = Editor.GetPositionFromPoint(e.GetPosition(Editor));
         Editor.TextArea.TextView.ToolTip = position is { } place ? _underline.MessageAt(Editor.Document.GetOffset(place.Location)) : null;
+    }
+
+    private void GoToLine()
+    {
+        int lines = Editor.Document.LineCount;
+        string? typed = InputDialog.Ask(Window.GetWindow(this), "Go to Line", $"line number (1 to {lines}):", "", null, value => CodeLine.Parse(value, lines).Error);
+        if (typed is null || CodeLine.Parse(typed, lines) is not { IsOk: true, Value: { } line }) return;
+        MoveTo(Editor.Document.GetLineByNumber(line).Offset);
+    }
+
+    private void GoToNextError()
+    {
+        if (_underline.Next(Editor.CaretOffset) is not { } mark) return;
+        MoveTo(mark.StartOffset);
+        SetStatus(mark.Message, failed: mark.IsError);
+    }
+
+    private void ToggleComment()
+    {
+        var document = Editor.Document;
+        var first = document.GetLineByOffset(Editor.SelectionStart);
+        var last = document.GetLineByOffset(Editor.SelectionStart + Editor.SelectionLength);
+        if (last.LineNumber > first.LineNumber && last.Offset == Editor.SelectionStart + Editor.SelectionLength) last = last.PreviousLine;
+        var lines = Enumerable.Range(first.LineNumber, last.LineNumber - first.LineNumber + 1).Select(document.GetLineByNumber).ToList();
+        var toggled = LineComments.Toggle(lines.Select(line => document.GetText(line)).ToList());
+        document.BeginUpdate();
+        for (int i = lines.Count - 1; i >= 0; i--) document.Replace(lines[i], toggled[i]);
+        document.EndUpdate();
     }
 
     private void MoveTo(int offset)
