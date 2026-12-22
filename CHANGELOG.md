@@ -28,6 +28,7 @@
 - Closing a script tab, opening another file or closing CPPSpy asks first when a script has edits that are not applied. Before, they were lost without a question.
 - Every view uses the colours of the chosen theme. Before, borders, hints, the command palette, the control flow graph and the sound player used the colours of Windows, which were hard to read when Windows used the other theme.
 - The message that asks for global-metadata.dat uses the accent colour. Before, it was pale yellow in every theme.
+- The sidebar tabs are plain labels with a line under the selected one, and wrap when the sidebar is narrow.
 
 ## 1.7.2 - 2026-12-22
 
