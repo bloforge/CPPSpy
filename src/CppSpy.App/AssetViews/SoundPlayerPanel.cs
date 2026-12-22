@@ -26,8 +26,8 @@ public sealed class SoundPlayerPanel : Grid, IDisposable
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly TextBlock _summary = new() { Margin = new Thickness(0, 0, 0, 6), TextWrapping = TextWrapping.Wrap };
     private readonly Canvas _canvas = new() { Height = 120, Background = Brushes.Transparent, Margin = new Thickness(0, 0, 0, 6) };
-    private readonly Path _wave = new() { Stroke = SystemColors.ControlTextBrush, StrokeThickness = 1 };
-    private readonly Rectangle _head = new() { Width = 2, Fill = SystemColors.HighlightBrush };
+    private readonly Path _wave = new() { StrokeThickness = 1 };
+    private readonly Rectangle _head = new() { Width = 2 };
     private readonly Button _previous = new() { Content = "previous", Margin = new Thickness(0, 0, 6, 0) };
     private readonly Button _play = new() { Content = "play", Width = 70, Margin = new Thickness(0, 0, 6, 0) };
     private readonly Button _stop = new() { Content = "stop", Width = 60, Margin = new Thickness(0, 0, 6, 0) };
@@ -51,6 +51,8 @@ public sealed class SoundPlayerPanel : Grid, IDisposable
         Margin = new Thickness(4);
         Focusable = true;
         _summary.Text = summary;
+        _wave.SetResourceReference(Shape.StrokeProperty, ThemePalette.TextKey);
+        _head.SetResourceReference(Shape.FillProperty, ThemePalette.AccentKey);
         _time.Text = FormatTime(0, 0);
         _volume.Value = Math.Clamp(settings.SoundVolume, 0, 1);
         _loop.IsChecked = settings.SoundLoop;
