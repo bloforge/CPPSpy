@@ -6,6 +6,7 @@
 - Script errors have a fix button that repairs them with one click, such as a misspelled name, a missing `;`, `)` or quote, a missing `using`, `1.5` instead of `1.5f`, or `transform.position.x = 5f`. Every fix is compiled first and is only offered when it removes the error.
 - Clicking an underlined word in the script editor, or Ctrl+., shows its fixes.
 - Fix all repairs every script error that has one clear fix.
+- Clicking a name in the suggestion list of the script editor inserts it. Before, the list closed without inserting, and only Tab or Enter worked.
 
 ## 1.7.5 - 2026-12-22
 
