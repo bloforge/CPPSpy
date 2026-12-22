@@ -665,7 +665,7 @@ public sealed class Workspace : IDisposable
         var compiled = ScriptCompiler.Compile(program, Image, reduced);
         if (!compiled.IsOk) return Result<List<HookRecord>>.Fail(compiled.Error!);
         if (compiled.Value!.Diagnostics.FirstOrDefault(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error) is { } error) return Result<List<HookRecord>>.Fail(error.Message);
-        var unchanged = ScriptChanges.Unchanged(source, recovered);
+        var unchanged = ScriptChanges.Methods(program, source, recovered).Unchanged;
         var keys = new HookKeys(program);
         var requests = new List<ScriptRequest>();
         foreach (int index in compiled.Value.Methods.Select(method => method.Target).OfType<ExistingMethodTarget>().Select(target => target.MethodIndex).Distinct())
@@ -688,17 +688,9 @@ public sealed class Workspace : IDisposable
         return string.Join("\n", lines);
     }
 
-    private HashSet<string> RevertedClassHooks(Il2CppProgram program, IReadOnlySet<string> unchanged)
-    {
-        var reverted = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var hook in Hooks().Where(IsClassScript))
-        {
-            if (!program.MethodByAddress.TryGetValue(hook.Target, out int index)) continue;
-            var method = program.Methods[index];
-            if (unchanged.Contains(ScriptChanges.Key(program.Types[method.TypeIndex].Name, method.Name, method.Def.ParameterCount))) reverted.Add(hook.Key);
-        }
-        return reverted;
-    }
+    private HashSet<string> RevertedClassHooks(Il2CppProgram program, IReadOnlySet<int> unchanged) =>
+        Hooks().Where(hook => IsClassScript(hook) && program.MethodByAddress.TryGetValue(hook.Target, out int index) && unchanged.Contains(index))
+            .Select(hook => hook.Key).ToHashSet(StringComparer.Ordinal);
 
     private Result<List<HookRecord>> ApplyScriptRequests(IReadOnlyList<ScriptRequest> requests, IReadOnlySet<string> reverted)
     {
