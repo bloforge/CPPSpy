@@ -174,7 +174,7 @@ public sealed class WorkspaceScriptTests : IDisposable
     }
 
     [Fact]
-    public void AClassScriptHookStoresTheChangedMethodWithoutTheBlankLinesOfTheOthers()
+    public void AClassScriptRecordStoresTheChangedMethodWithoutTheBlankLinesOfTheOthers()
     {
         var program = Program();
         using var workspace = Open(program);
@@ -184,7 +184,7 @@ public sealed class WorkspaceScriptTests : IDisposable
         var applied = workspace.ApplyClassScript("Player", edited, recovered);
 
         Assert.True(applied.IsOk, applied.Error);
-        string input = Assert.Single(workspace.Hooks()).Input;
+        string input = Assert.Single(workspace.Scripts()).Source;
         Assert.DoesNotContain("Tick", input);
         var lines = input.Split('\n');
         Assert.DoesNotContain(lines.Zip(lines.Skip(1)), pair => string.IsNullOrWhiteSpace(pair.First) && string.IsNullOrWhiteSpace(pair.Second));
