@@ -8,6 +8,7 @@
 - C# scripts can use constant fields and enum members of game types. Before, they were refused with "constant field has no storage".
 - C# scripts report recovered code that CPPSpy could not reconstruct as an error. Before, the placeholder compiled into a hook that threw an exception in the game.
 - C# scripts call `ToString` and other inherited methods on structs and enums through a boxed copy. Before, the value was read as if it were an object.
+- C# scripts allow casts that go through an implicit operator, such as `(int)layerMask`, and `null` as a string.
 
 ## 1.7.2 - 2026-12-22
 
