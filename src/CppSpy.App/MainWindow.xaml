@@ -272,7 +272,7 @@
                     <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="Transparent"/>
 
                     <Grid Grid.Column="2">
-                        <TabControl x:Name="Tabs" BorderThickness="0,1,0,0" SelectionChanged="OnTabSelectionChanged"/>
+                        <TabControl x:Name="Tabs" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ThemeControlBrush}" SelectionChanged="OnTabSelectionChanged"/>
                         <views:WelcomeView x:Name="Welcome"/>
                     </Grid>
 
