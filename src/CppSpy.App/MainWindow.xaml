@@ -243,7 +243,7 @@
             </StatusBar>
 
             <Border x:Name="MetaBanner" DockPanel.Dock="Top" Visibility="Collapsed" Padding="12,8" BorderThickness="0,0,0,1"
-                    Background="{DynamicResource {x:Static SystemColors.InfoBrushKey}}">
+                    Background="{DynamicResource ThemeSelectionBrush}">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="Dismiss" Click="OnDismissBanner" Margin="8,0,0,0" Padding="10,3"/>
                     <Button DockPanel.Dock="Right" Content="Load global-metadata.dat..." Command="{x:Static local:AppCommands.LoadMetadata}" Padding="12,3"/>
