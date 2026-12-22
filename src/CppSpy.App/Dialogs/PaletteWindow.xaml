@@ -4,8 +4,8 @@
         WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Width="680" SizeToContent="Height"
         WindowStartupLocation="Manual" Deactivated="OnDeactivated" PreviewKeyDown="OnKeyDown" Topmost="True">
     <Border BorderThickness="1" CornerRadius="2" Padding="8"
-            BorderBrush="{DynamicResource {x:Static SystemColors.ControlDarkBrushKey}}"
-            Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}">
+            BorderBrush="{DynamicResource ThemeControlBorderBrush}"
+            Background="{DynamicResource ThemeSurfaceBrush}">
         <DockPanel>
             <TextBox x:Name="Query" DockPanel.Dock="Top" FontSize="15" Padding="10,8" TextChanged="OnQueryChanged"/>
             <ListBox x:Name="Results" Margin="0,8,0,0" MaxHeight="420" BorderThickness="0" Background="Transparent"
