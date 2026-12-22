@@ -9,7 +9,7 @@
             <Button Content="+" Width="28" Click="OnZoomIn"/>
             <Button Content="Fit" Margin="8,0,0,0" Padding="10,0" Click="OnFit"/>
             <TextBlock Margin="16,0,0,0" VerticalAlignment="Center"
-                       Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"
+                       Foreground="{DynamicResource ThemeMutedTextBrush}"
                        Text="green = taken, red = fall-through, blue = jump, purple dashed = inferred switch case"/>
         </StackPanel>
         <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"

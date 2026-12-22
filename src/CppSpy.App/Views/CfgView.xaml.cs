@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using CppSpy.App.Services;
 using CppSpy.Core;
 using CppSpy.Core.Analysis;
 
@@ -78,7 +79,7 @@ public partial class CfgView : UserControl
                 LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
                 Margin = new Thickness(PadX, PadY, PadX, PadY),
             };
-            text.SetResourceReference(TextBlock.ForegroundProperty, SystemColors.ControlTextBrushKey);
+            text.SetResourceReference(TextBlock.ForegroundProperty, ThemePalette.TextKey);
             var box = new Border
             {
                 Width = node.Width,
@@ -88,8 +89,8 @@ public partial class CfgView : UserControl
                 CornerRadius = new CornerRadius(1.5),
                 Cursor = Cursors.Hand,
             };
-            box.SetResourceReference(Border.BackgroundProperty, SystemColors.ControlBrushKey);
-            box.SetResourceReference(Border.BorderBrushProperty, SystemColors.ControlDarkBrushKey);
+            box.SetResourceReference(Border.BackgroundProperty, ThemePalette.SurfaceKey);
+            box.SetResourceReference(Border.BorderBrushProperty, ThemePalette.ControlBorderKey);
             box.MouseLeftButtonDown += (_, _) => Navigate?.Invoke(node.Id);
             Canvas.SetLeft(box, node.X);
             Canvas.SetTop(box, node.Y);
