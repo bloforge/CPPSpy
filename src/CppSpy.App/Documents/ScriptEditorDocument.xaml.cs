@@ -197,6 +197,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
             var report = await CompileAsync(text);
             if (IsStale(generation)) { SetStatus(ChangedText, failed: true); return; }
             await ShowStructureAsync(text, generation);
+            if (IsStale(generation)) { SetStatus(ChangedText, failed: true); return; }
             ShowReport(text, report);
             if (_errors || !report.IsOk) return;
         }
