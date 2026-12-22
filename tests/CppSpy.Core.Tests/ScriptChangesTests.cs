@@ -70,4 +70,68 @@ public class ScriptChangesTests
         Assert.Contains(ScriptChanges.Key("Player", "Score", 1), unchanged);
         Assert.DoesNotContain(ScriptChanges.Key("Player", "Tick", 0), unchanged);
     }
+
+    [Fact]
+    public void ReducingAnUnchangedSourceBlanksEveryMember()
+    {
+        string reduced = ScriptChanges.Reduce(Recovered, Recovered);
+
+        Assert.Equal("namespaceGame{}", Compact(reduced));
+    }
+
+    [Fact]
+    public void ReducingKeepsLengthAndLineBreaks()
+    {
+        string source = Recovered.Replace("int x = 1;", "int x = 2;");
+
+        string reduced = ScriptChanges.Reduce(source, Recovered);
+
+        Assert.Equal(source.Length, reduced.Length);
+        Assert.Equal(source.Split('\n').Length, reduced.Split('\n').Length);
+    }
+
+    [Fact]
+    public void ReducingKeepsOnlyTheChangedMethod()
+    {
+        string source = Recovered.Replace("int x = 1;", "int x = 2;");
+
+        string reduced = ScriptChanges.Reduce(source, Recovered);
+
+        Assert.Contains("int x = 2;", reduced);
+        Assert.DoesNotContain("Score", reduced);
+        Assert.Contains("public class Player", reduced);
+    }
+
+    [Fact]
+    public void ReducingIgnoresWhitespaceEdits()
+    {
+        string source = Recovered.Replace("int x = 1;", "int   x=1 ;");
+
+        Assert.Equal("namespaceGame{}", Compact(ScriptChanges.Reduce(source, Recovered)));
+    }
+
+    [Fact]
+    public void ReducingTellsOverloadsWithTheSameCountApart()
+    {
+        string recovered = Recovered.Replace("public int Score(int bonus)", "public float Score(float bonus)\n        {\n            return bonus;\n        }\n\n        public int Score(int bonus)");
+        string source = recovered.Replace("public float Score(float bonus)\n        {\n            return bonus;", "public float Score(float bonus)\n        {\n            return bonus * 2f;");
+
+        string reduced = ScriptChanges.Reduce(source, recovered);
+
+        Assert.Contains("bonus * 2f", reduced);
+        Assert.DoesNotContain("int Score", reduced);
+    }
+
+    [Fact]
+    public void ReducingKeepsANewMethod()
+    {
+        string source = Recovered.Replace("public int Score(int bonus)", "public void Jump() { }\n\n        public int Score(int bonus)");
+
+        string reduced = ScriptChanges.Reduce(source, Recovered);
+
+        Assert.Contains("public void Jump() { }", reduced);
+        Assert.DoesNotContain("Score", reduced);
+    }
+
+    private static string Compact(string text) => new(text.Where(character => !char.IsWhiteSpace(character)).ToArray());
 }
