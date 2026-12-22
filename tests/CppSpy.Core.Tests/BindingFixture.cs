@@ -20,6 +20,8 @@ internal sealed class BindingFixture
     private readonly List<ParamDef> _parameters = new();
     private readonly List<FieldDef> _fields = new();
     private readonly List<PropertyDef> _properties = new();
+    private readonly List<FieldDefault> _defaults = new();
+    private readonly List<byte> _defaultBytes = new();
     private readonly List<GenericContainerDef> _containers = new();
     private readonly List<GenericParamDef> _genericParams = new();
     private readonly Dictionary<string, int> _strings = new(StringComparer.Ordinal);
@@ -165,11 +167,19 @@ internal sealed class BindingFixture
         return index;
     }
 
-    public int Field(int typeDef, string name, int type, bool isStatic = false)
+    public int Constant(int typeDef, string name, int type, params byte[] value)
+    {
+        int index = Field(typeDef, name, type, isStatic: true, isConstant: true);
+        _defaults.Add(new FieldDefault(index, type, _defaultBytes.Count));
+        _defaultBytes.AddRange(value);
+        return index;
+    }
+
+    public int Field(int typeDef, string name, int type, bool isStatic = false, bool isConstant = false)
     {
         if (_typeFieldStart[typeDef] < 0) _typeFieldStart[typeDef] = _fields.Count;
         int index = _fields.Count;
-        int fieldType = Typed(type, isStatic ? 0x10u : 0u);
+        int fieldType = Typed(type, (isStatic ? 0x10u : 0u) | (isConstant ? 0x40u : 0u));
         _fields.Add(new FieldDef(Str(name), fieldType, 0x04000000u + (uint)index + 1));
         var definition = _types[typeDef];
         _types[typeDef] = definition with { FieldCount = (ushort)(definition.FieldCount + 1), FieldStart = _typeFieldStart[typeDef] };
@@ -251,12 +261,12 @@ internal sealed class BindingFixture
         var metadata = new Il2CppMetadata
         {
             Version = 29,
-            Data = _stringBytes.ToArray(),
+            Data = [.. _stringBytes.ToArray(), .. _defaultBytes],
             StringOffset = 0,
             StringSize = (int)_stringBytes.Length,
             StringLiteralDataOffset = (int)_stringBytes.Length,
-            DefaultDataOffset = 0,
-            DefaultDataSize = 0,
+            DefaultDataOffset = (int)_stringBytes.Length,
+            DefaultDataSize = _defaultBytes.Count,
             Types = _types.ToArray(),
             Methods = _methods.ToArray(),
             Fields = _fields.ToArray(),
@@ -272,7 +282,7 @@ internal sealed class BindingFixture
             InterfaceOffsets = Array.Empty<InterfaceOffsetPair>(),
             Images = [new ImageDef(imageName, 0, 0, (uint)_types.Count, 0, 0, -1, 0, 0, 0)],
             Assemblies = Array.Empty<AssemblyDef>(),
-            FieldDefaults = Array.Empty<FieldDefault>(),
+            FieldDefaults = _defaults.ToArray(),
             ParamDefaults = Array.Empty<ParamDefault>(),
             StringLiterals = Array.Empty<StringLiteralDef>(),
             FieldRefs = Array.Empty<FieldRef>(),
