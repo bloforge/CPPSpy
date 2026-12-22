@@ -30,8 +30,10 @@ public partial class MainWindow
         if (_ws?.Il2Cpp is not { } program || typeDef < 0 || typeDef >= program.Types.Length) return;
         var workspace = _ws;
         string name = TypeTable.StripArity(program.Names.Type(typeDef));
-        var edit = new ScriptEdit($"edit:{typeDef}", $"{name}.cs", "change method bodies, then apply", () => RecoverScriptAsync(workspace, program, typeDef),
-            (text, recovered) => ApplyClassText(workspace, name, text, recovered), () => DecompileScriptAsync(workspace, program, typeDef));
+        Task<Result<string>>? decompiled = null;
+        Func<Task<Result<string>>> recover = () => decompiled ??= DecompileScriptAsync(workspace, program, typeDef);
+        var edit = new ScriptEdit($"edit:{typeDef}", $"{name}.cs", "change method bodies, then apply", () => RecoverScriptAsync(workspace, program, typeDef, recover),
+            (text, recovered) => ApplyClassText(workspace, name, text, recovered), recover);
         OpenScriptEditor(edit, $"edit:{typeDef}");
     }
 
@@ -42,10 +44,10 @@ public partial class MainWindow
         _ => null,
     };
 
-    private static Task<Result<string>> RecoverScriptAsync(Workspace workspace, Il2CppProgram program, int typeDef)
+    private static Task<Result<string>> RecoverScriptAsync(Workspace workspace, Il2CppProgram program, int typeDef, Func<Task<Result<string>>> recover)
     {
         if (SavedClassSource(workspace, program, typeDef) is { } saved) return Task.FromResult(Result<string>.Ok(saved));
-        return DecompileScriptAsync(workspace, program, typeDef);
+        return recover();
     }
 
     private static string? SavedClassSource(Workspace workspace, Il2CppProgram program, int typeDef)
