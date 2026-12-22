@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Edit script checks only the methods you changed against the recovered C#: an unchanged class shows "no changes", and an edited class shows only the errors of the changed methods and parse errors. Before, every recovered method that did not compile back was listed, often over 1000 errors.
+
 ## 1.7.1 - 2026-12-21
 
 - The release exe no longer carries the .NET runtime, so it is about 36 MB instead of about 94 MB. It needs the .NET 10 Desktop Runtime (x64) or a newer major version; Windows offers the download the first time if it is missing. Before, the exe ran without .NET installed.
