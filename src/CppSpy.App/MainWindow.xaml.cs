@@ -830,6 +830,6 @@ public partial class MainWindow : Window
             "Keyboard shortcuts");
 
     private void OnAbout(object sender, RoutedEventArgs e) =>
-        MessageBox.Show(this, "CPPSpy 0.3.1\nReverse-engineering workbench for arm64-v8a Android libraries, with Unity IL2CPP support.\n" +
+        MessageBox.Show(this, $"CPPSpy {UpdateChecker.LocalVersion}\nReverse-engineering workbench for arm64-v8a Android libraries, with Unity IL2CPP support.\n" +
                               "Offline, open-source, no telemetry.\n\nBuilt by Vlsion (TMHModsLmao).", "About CPPSpy");
 }
