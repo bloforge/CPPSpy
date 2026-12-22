@@ -15,7 +15,7 @@
         <TextBox x:Name="Preview" IsReadOnly="True" MinHeight="64" MaxHeight="160" FontFamily="{StaticResource MonoFont}"
                  VerticalScrollBarVisibility="Auto" BorderThickness="1"/>
         <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"
-                   Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"
+                   Foreground="{DynamicResource ThemeMutedTextBrush}"
                    Text="Several instructions can be separated with ; or new lines. Branch operands are absolute addresses (b 0x11040). The patch changes the in-memory copy; use Export > Export Patched .so to write a file."/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
             <Button x:Name="Ok" Content="Apply patch" Padding="14,0" IsDefault="True" Click="OnOk" Margin="0,0,8,0"/>

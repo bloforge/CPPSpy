@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using CppSpy.App.Services;
 using CppSpy.Core;
 using CppSpy.Core.Analysis;
 using CppSpy.Core.Arch;
@@ -63,7 +64,7 @@ public partial class PatchDialog : Window
         var original = _image.ReadAt(_addr, _bytes.Length);
         bool fits = original?.Length == _bytes.Length;
         Status.Text = fits ? $"{_bytes.Length} byte(s) will be written" : $"patch at 0x{_addr:X} runs past the end of the file";
-        Status.Foreground = fits ? System.Windows.SystemColors.ControlTextBrush : System.Windows.Media.Brushes.IndianRed;
+        Status.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, fits ? ThemePalette.TextKey : "CodeReturnBrush");
         Ok.IsEnabled = fits;
 
         var builder = new System.Text.StringBuilder();
