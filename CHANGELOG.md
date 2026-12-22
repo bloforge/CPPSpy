@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- C# hooks and scripts can use any text. Before, a script that used a string the game does not already contain was refused with "string literal not found in the binary".
+
 ## 1.7.2 - 2026-12-22
 
 - Edit script checks only the methods you changed against the recovered C#: an unchanged class shows "no changes", and an edited class shows only the errors of the changed methods and parse errors. Before, every recovered method that did not compile back was listed, often over 1000 errors.
