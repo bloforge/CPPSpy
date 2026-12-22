@@ -24,6 +24,9 @@ public static class ScriptCompletion
         return list with { Items = list.Matching(cursor.Prefix) };
     }
 
+    internal static IReadOnlyList<CompletionItem> Visible(ScriptSymbols symbols, string text, int start, int end) =>
+        Find(symbols, text, start, end, CursorContext.At(text, start)?.AfterNew == true, null) ?? Array.Empty<CompletionItem>();
+
     private static CompletionItem Merge(IGrouping<string, CompletionItem> named)
     {
         var item = named.First();

@@ -19,4 +19,11 @@ public static class SignatureText
         }
         return (signature, "", "");
     }
+
+    public static IReadOnlyList<string> Parameters(string signature)
+    {
+        var parameters = new List<string>();
+        for (int i = 0; Split(signature, i) is { Current.Length: > 0 } parts; i++) parameters.Add(parts.Current);
+        return parameters;
+    }
 }
