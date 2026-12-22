@@ -112,7 +112,11 @@ public partial class TypeDocument : UserControl, IDocumentView
             var doc = await Task.Run(() =>
             {
                 if (showBodies) decompiler?.BeginDocument(TimeSpan.FromSeconds(6));
-                try { return cpp ? new CppWriter(program, decompiler!) { ParameterRenames = _ws.VariableRenamesFor }.WriteType(TypeDef, includeBodies: showBodies) : new CSharpWriter(program, csharp).WriteType(TypeDef); }
+                try
+                {
+                    if (showBodies) decompiler?.Prepare(TypeDef);
+                    return cpp ? new CppWriter(program, decompiler!) { ParameterRenames = _ws.VariableRenamesFor }.WriteType(TypeDef, includeBodies: showBodies) : new CSharpWriter(program, csharp).WriteType(TypeDef);
+                }
                 finally { if (showBodies) decompiler?.EndDocument(); }
             });
             if (generation != _generation) return;
