@@ -182,6 +182,7 @@ public partial class SidebarView : UserControl
             SidebarTab.Scripts when workspace.Il2Cpp is { } scriptsProgram => ExplorerBuilder.Scripts(scriptsProgram),
             SidebarTab.Functions => ExplorerBuilder.Functions(workspace.Image),
             SidebarTab.Strings => ExplorerBuilder.Strings(workspace.Image),
+            SidebarTab.Binary when workspace.PackageFiles.Count > 0 => [.. ExplorerBuilder.Binary(workspace.Image, bookmarks!), PackageNodes.Group(workspace.PackageFiles)],
             SidebarTab.Binary => ExplorerBuilder.Binary(workspace.Image, bookmarks!),
             SidebarTab.Hooks => ExplorerBuilder.Hooks(hooks!),
             SidebarTab.Secrets when secrets is not null => ExplorerBuilder.Secrets(workspace.Image, secrets),
