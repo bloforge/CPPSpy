@@ -53,6 +53,7 @@ public static class NodeStyle
         NodeKind.Patch => new("✎", Orange),
         NodeKind.Secret => new("!", Red),
         NodeKind.Hook => new("H", Purple),
+        NodeKind.PackageFile => new("▤", Gray),
         _ => None,
     };
 }

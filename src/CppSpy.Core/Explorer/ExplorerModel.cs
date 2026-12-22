@@ -4,7 +4,7 @@ public enum NodeKind
 {
     Group, Page, Assembly, Namespace, Class, StaticClass, Struct, Interface, Enum, Delegate,
     Method, Constructor, Field, Property, Event, GenericMethod, Script,
-    Function, PltStub, String, Literal, Section, Segment, Import, Export, Library, Jni, Bookmark, Patch, Secret, Hook,
+    Function, PltStub, String, Literal, Section, Segment, Import, Export, Library, Jni, Bookmark, Patch, Secret, Hook, PackageFile,
 }
 
 public readonly record struct TypeTag(int TypeDef);
