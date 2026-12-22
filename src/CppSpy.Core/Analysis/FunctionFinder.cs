@@ -26,10 +26,10 @@ public static class FunctionFinder
             .Where(s => s.IsExec && s.IsAlloc && s.HasFileData && s.Size > 0 && !s.Name.StartsWith(".plt", StringComparison.Ordinal))
             .OrderBy(s => s.Addr).ToList();
 
-        var byAddress = new SortedDictionary<ulong, Function>();
+        var byAddress = new Dictionary<ulong, Function>();
 
         foreach (var stub in PltResolver.Resolve(image)) byAddress[stub.Addr] = stub;
-        if (execSections.Count == 0) return byAddress.Values.ToList();
+        if (execSections.Count == 0) return ByAddress(byAddress.Values);
 
         foreach (var symbol in image.DefinedSymbols)
         {
@@ -61,7 +61,7 @@ public static class FunctionFinder
         var found = new List<ulong>[chunks.Count];
         Parallel.For(0, chunks.Count, index => found[index] = ScanChunk(chunks[index], execSections, addresses, covered));
 
-        var ordered = Merge(byAddress.Values.ToList(), found.SelectMany(list => list).ToList());
+        var ordered = Merge(ByAddress(byAddress.Values), found.SelectMany(list => list).ToList());
         for (int i = 0; i < ordered.Count; i++)
         {
             var function = ordered[i];
@@ -71,6 +71,13 @@ public static class FunctionFinder
             if (i + 1 < ordered.Count && ordered[i + 1].Addr < limit) limit = ordered[i + 1].Addr;
             function.Size = limit - function.Addr;
         }
+        return ordered;
+    }
+
+    private static List<Function> ByAddress(IEnumerable<Function> functions)
+    {
+        var ordered = functions.ToList();
+        ordered.Sort((left, right) => left.Addr.CompareTo(right.Addr));
         return ordered;
     }
 
