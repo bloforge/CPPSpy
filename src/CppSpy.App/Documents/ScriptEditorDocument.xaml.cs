@@ -82,7 +82,8 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
     {
         if (_ws.Il2Cpp is not { } program) return Task.FromResult(Result<CompiledScript>.Fail("nothing is open"));
         var image = _ws.Image;
-        return Task.Run(() => ScriptCompiler.Compile(program, image, text, new ScriptCompileOptions()));
+        var options = new ScriptCompileOptions { Recovered = _baseline };
+        return Task.Run(() => ScriptCompiler.Compile(program, image, text, options));
     }
 
     private void ShowUnchanged()
