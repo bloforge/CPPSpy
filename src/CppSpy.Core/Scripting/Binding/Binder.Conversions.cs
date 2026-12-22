@@ -133,8 +133,8 @@ public sealed partial class Binder
         }
         if (operand.Type.IsReference && !to.IsReference && IsValueTypeTarget(to))
             return new BoundConversion(operand, ConversionKind.Unbox, to);
-        var explicitOperators = UserConversionCandidates("op_Explicit", operand, to);
-        if (explicitOperators.Count > 0) return UserConversionCall(explicitOperators, operand, span);
+        foreach (string name in new[] { "op_Explicit", "op_Implicit" })
+            if (UserConversionCandidates(name, operand, to) is { Count: > 0 } operators) return UserConversionCall(operators, operand, span);
         Error("CS0030", span, $"cannot convert from {operand.Type.Name} to {to.Name}");
         return null;
     }
