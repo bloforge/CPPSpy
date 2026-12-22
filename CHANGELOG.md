@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- APKs that keep their native library outside `lib/arm64-v8a`, such as mod menus and loaders with a `payload.zip` in `assets`, now open. Before, CPPSpy said the package had no native libraries.
+
 ## 1.7.6 - 2026-12-22
 
 - New C# scripts can use everything they inherit, such as `transform`, `gameObject`, `enabled`, `GetComponent<T>()` and `Destroy(...)` in a MonoBehaviour. Before, the checker reported these names as errors in a new script.
