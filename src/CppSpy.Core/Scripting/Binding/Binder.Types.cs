@@ -56,6 +56,11 @@ public sealed partial class Binder
 
     private CsType? ResolveNamed(NamedType named)
     {
+        if (AtCursor(named.Name))
+        {
+            FoundType(named);
+            return null;
+        }
         int arity = named.TypeArguments.Count;
         if (named.Qualifier is NamedType { TypeArguments.Count: > 0 } generic) return ResolveNestedOfInstance(generic, named);
         string? qualifier = QualifierText(named.Qualifier);

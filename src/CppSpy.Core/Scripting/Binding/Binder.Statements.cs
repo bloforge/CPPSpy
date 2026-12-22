@@ -184,6 +184,7 @@ public sealed partial class Binder
         }
         if (expression is not (AssignmentExpression or InvocationExpression or PrefixExpression { Operator: "++" or "--" } or PostfixExpression or ObjectCreationExpression))
         {
+            if (_cursor is not null) BindValue(expression);
             Error("CS0201", statement.Span, "only assignments, calls, increments, decrements and object creation can be used as a statement");
             return;
         }

@@ -322,6 +322,7 @@ public sealed partial class Binder
         bool wrapperSeen = false;
         foreach (var method in _declared)
         {
+            if (IsAwayFromCursor(method.Span)) continue;
             if (method.Mode != HookMode.Replace && method.Target is NewMethodTarget)
             {
                 Error("SC0004", method.Span, "prefix and postfix need a method of the game class");

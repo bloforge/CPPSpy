@@ -121,6 +121,11 @@ public sealed partial class Binder
 
     private NameResult? BindName(NameExpression name)
     {
+        if (AtCursor(name.Name))
+        {
+            FoundName();
+            return null;
+        }
         if (FindLocal(name.Name) is { } local) return new NameResult(new BoundVariableAccess(local), null, null);
         if (name.TypeArguments.Count == 0 && BindImplicitMember(name.Name, name.Span) is { } member) return member;
         if (PredefinedType(name.Name, name.Span, report: false) is { } predefined) return new NameResult(null, predefined, null);
@@ -196,6 +201,7 @@ public sealed partial class Binder
     {
         if (member.Target is BaseExpression)
         {
+            if (AtCursor(member.Name)) FoundBaseMember();
             Unsupported(member.Span, "base members are only supported in method calls");
             return null;
         }
@@ -205,6 +211,11 @@ public sealed partial class Binder
 
     private NameResult? MemberOf(NameResult target, MemberAccessExpression member)
     {
+        if (AtCursor(member.Name))
+        {
+            FoundMember(target);
+            return null;
+        }
         if (target.Namespace is { } ns)
         {
             string full = ScriptSymbols.Qualify(ns, member.Name);
