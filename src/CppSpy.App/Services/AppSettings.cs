@@ -29,6 +29,21 @@ public sealed class AppSettings
     public string? StarColor { get; set; }
     public string? Accent { get; set; }
     public string CodeScheme { get; set; } = "Default";
+    public string? CodeFont { get; set; }
+    public string? InterfaceFont { get; set; }
+    public int Corners { get; set; } = 2;
+    public string Density { get; set; } = "Normal";
+    public bool GlassButtons { get; set; } = true;
+    public string CursorStyle { get; set; } = CursorShapes.Windows;
+    public string? CursorFile { get; set; }
+    public int CursorSize { get; set; } = 32;
+    public string? CursorColor { get; set; }
+    public bool ClickRipple { get; set; }
+    public string HoverEffect { get; set; } = HoverMotion.Fade;
+    public bool PressEffect { get; set; } = true;
+    public bool TabFade { get; set; } = true;
+    public int MotionSpeed { get; set; } = 140;
+    public int VideoSpeed { get; set; } = 100;
     public bool FirstRunDone { get; set; }
     public int Rating { get; set; }
     public bool CheckForAnnouncements { get; set; } = true;
