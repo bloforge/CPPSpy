@@ -19,6 +19,7 @@
 - Generated names mark the getters and setters of their own class. Before, the marks were put on unrelated methods.
 - The script editor suggests names while you type: members after a dot, locals, types, namespaces and keywords. Ctrl+Space opens the list, Enter or Tab inserts. The names come from the open game.
 - The script editor shows the parameters of a method while you type a call, with the current one marked. Ctrl+Shift+Space shows them again.
+- Script errors and warnings are underlined at their place, and the mouse shows the message. F8 goes to the next one. Before, errors were only listed with a line number.
 
 ## 1.7.2 - 2026-12-22
 
