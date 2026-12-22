@@ -13,7 +13,7 @@ public static class ScriptCompiler
     {
         if (ArchGate.Refusal(image, "scripts") is { } refusal) return Result<CompiledScript>.Fail(refusal);
         options ??= new ScriptCompileOptions();
-        var tree = SyntaxTree.Parse(source);
+        var tree = SyntaxTree.Parse(options.Recovered is { } recovered ? ScriptChanges.Reduce(source, recovered) : source);
         var diagnostics = new List<Diagnostic>(tree.Diagnostics);
         if (diagnostics.Any(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error))
             return Result<CompiledScript>.Ok(new CompiledScript([], diagnostics, source, []));

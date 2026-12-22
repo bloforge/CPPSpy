@@ -10,4 +10,6 @@ public sealed record ScriptCompileOptions
     public EmitOptions Emit { get; init; } = new();
 
     public ulong DataBase { get; init; }
+
+    public string? Recovered { get; init; }
 }
