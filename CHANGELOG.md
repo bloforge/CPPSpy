@@ -5,6 +5,7 @@
 - Edit script checks only the methods you changed against the recovered C#: an unchanged class shows "no changes", and an edited class shows only the errors of the changed methods and parse errors. Before, every recovered method that did not compile back was listed, often over 1000 errors.
 - Applying an edited class hooks only the methods whose body changed, and errors in methods you did not change no longer stop it. Before, any error anywhere in the class refused the whole apply.
 - Methods with the same name and the same number of parameters are told apart when an edited class is compared with the recovered C#, so putting one back removes only its own hook. Before, they were keyed by parameter count and could be mixed up.
+- Hook files store only the changed methods of a class script, so untouched methods that do not compile on a new build no longer stop Load Hooks.
 
 ## 1.7.1 - 2026-12-21
 
