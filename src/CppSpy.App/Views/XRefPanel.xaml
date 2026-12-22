@@ -21,7 +21,7 @@
         </DockPanel>
 
         <TextBlock x:Name="ToHeader" Grid.Row="1" Margin="8,2" Text="Referenced from (0)"/>
-        <ListView x:Name="ToList" Grid.Row="2" BorderThickness="0,1,0,0" FontFamily="{StaticResource MonoFont}"
+        <ListView x:Name="ToList" Grid.Row="2" BorderThickness="0,1,0,0" FontFamily="{DynamicResource MonoFont}"
                   MouseDoubleClick="OnRowDoubleClick" KeyDown="OnRowKeyDown">
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">
@@ -42,7 +42,7 @@
 
         <DockPanel Grid.Row="4">
             <TextBlock x:Name="FromHeader" DockPanel.Dock="Top" Margin="8,2" Text="References (0)"/>
-            <ListView x:Name="FromList" BorderThickness="0,1,0,0" FontFamily="{StaticResource MonoFont}"
+            <ListView x:Name="FromList" BorderThickness="0,1,0,0" FontFamily="{DynamicResource MonoFont}"
                       MouseDoubleClick="OnRowDoubleClick" KeyDown="OnRowKeyDown">
                 <ListView.ItemContainerStyle>
                     <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">

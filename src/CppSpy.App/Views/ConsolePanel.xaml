@@ -8,11 +8,11 @@
                        Text="C# console  -  Image, Fn(name), Disasm(fn), XRefsTo(addr), Pseudo(fn), FindStrings(text), Print(x)"/>
         </DockPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,2,0,0">
-            <TextBlock Text="&gt;" Margin="8,0,6,0" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}"/>
-            <TextBox x:Name="Input" BorderThickness="0,1,0,0" FontFamily="{StaticResource MonoFont}"
+            <TextBlock Text="&gt;" Margin="8,0,6,0" VerticalAlignment="Center" FontFamily="{DynamicResource MonoFont}"/>
+            <TextBox x:Name="Input" BorderThickness="0,1,0,0" FontFamily="{DynamicResource MonoFont}"
                      AcceptsReturn="False" PreviewKeyDown="OnInputKeyDown"/>
         </DockPanel>
-        <TextBox x:Name="Output" IsReadOnly="True" BorderThickness="0,1,0,0" FontFamily="{StaticResource MonoFont}"
+        <TextBox x:Name="Output" IsReadOnly="True" BorderThickness="0,1,0,0" FontFamily="{DynamicResource MonoFont}"
                  TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
     </DockPanel>
 </UserControl>

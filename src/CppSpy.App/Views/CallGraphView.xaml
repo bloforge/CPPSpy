@@ -5,7 +5,7 @@
         <TextBlock x:Name="CountText" DockPanel.Dock="Top" Margin="10,8,10,8" TextWrapping="Wrap" FontWeight="SemiBold"/>
         <DataGrid x:Name="Grid" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
                   GridLinesVisibility="None" SelectionMode="Single" BorderThickness="0"
-                  FontFamily="{StaticResource MonoFont}" MouseDoubleClick="OnDoubleClick">
+                  FontFamily="{DynamicResource MonoFont}" MouseDoubleClick="OnDoubleClick">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Relation" Binding="{Binding Relation}" Width="110"/>
                 <DataGridTextColumn Header="Level" Binding="{Binding Level}" Width="60"/>

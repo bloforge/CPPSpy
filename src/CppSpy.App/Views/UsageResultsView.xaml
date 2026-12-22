@@ -7,7 +7,7 @@
                    Foreground="{DynamicResource ThemeMutedTextBrush}"/>
         <DataGrid x:Name="Grid" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
                   GridLinesVisibility="None" SelectionMode="Single" BorderThickness="0"
-                  FontFamily="{StaticResource MonoFont}" MouseDoubleClick="OnDoubleClick">
+                  FontFamily="{DynamicResource MonoFont}" MouseDoubleClick="OnDoubleClick">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Use" Binding="{Binding Kind}" Width="90"/>
                 <DataGridTextColumn Header="Address" Binding="{Binding Address}" Width="120"/>

@@ -21,7 +21,7 @@
                 </Grid>
                 <TextBox x:Name="Notes" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="120"
                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                         FontFamily="{StaticResource MonoFont}" FontSize="12" Padding="8,6"
+                         FontFamily="{DynamicResource MonoFont}" FontSize="12" Padding="8,6"
                          Foreground="{DynamicResource ThemeTextBrush}" Background="{DynamicResource ThemeFieldBrush}" BorderBrush="{DynamicResource ThemeFieldBorderBrush}"/>
             </DockPanel>
         </Border>

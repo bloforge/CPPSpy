@@ -4,7 +4,7 @@
     <UserControl.Resources>
         <Style x:Key="Key" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
-            <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+            <Setter Property="FontFamily" Value="{DynamicResource MonoFont}"/>
             <Setter Property="FontSize" Value="11"/>
         </Style>
         <Style x:Key="KeyLabel" TargetType="TextBlock">
@@ -49,7 +49,7 @@
             </UniformGrid>
 
             <Border x:Name="RecoveryPanel" Visibility="Collapsed" Margin="0,0,0,28" Padding="16,14" BorderThickness="3,0,0,0"
-                    BorderBrush="{DynamicResource ThemeAccentBrush}" Background="{DynamicResource ThemeControlBrush}" CornerRadius="2">
+                    BorderBrush="{DynamicResource ThemeAccentBrush}" Background="{DynamicResource ThemeControlBrush}" CornerRadius="{DynamicResource ControlCornerRadius}">
                 <StackPanel>
                     <TextBlock Text="CPPSpy did not close cleanly last time" FontWeight="SemiBold" FontSize="14"/>
                     <TextBlock x:Name="RecoveryName" TextWrapping="Wrap" Margin="0,4,0,10" Foreground="{DynamicResource ThemeMutedTextBrush}"/>

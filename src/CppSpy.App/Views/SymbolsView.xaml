@@ -10,7 +10,7 @@
             <TabItem x:Name="ImportsTab" Header="Imports">
                 <DataGrid x:Name="ImportsGrid" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
                           GridLinesVisibility="None" SelectionMode="Single" BorderThickness="0"
-                          FontFamily="{StaticResource MonoFont}" MouseDoubleClick="OnRowDoubleClick">
+                          FontFamily="{DynamicResource MonoFont}" MouseDoubleClick="OnRowDoubleClick">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="300"/>
                         <DataGridTextColumn Header="Library" Binding="{Binding Library}" Width="140"/>
@@ -23,7 +23,7 @@
             <TabItem x:Name="ExportsTab" Header="Exports">
                 <DataGrid x:Name="ExportsGrid" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
                           GridLinesVisibility="None" SelectionMode="Single" BorderThickness="0"
-                          FontFamily="{StaticResource MonoFont}" MouseDoubleClick="OnRowDoubleClick">
+                          FontFamily="{DynamicResource MonoFont}" MouseDoubleClick="OnRowDoubleClick">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="300"/>
                         <DataGridTextColumn Header="Address" Binding="{Binding Address}" Width="100"/>

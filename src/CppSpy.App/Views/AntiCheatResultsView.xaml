@@ -11,7 +11,7 @@
                    Text="Checks that quit/exit the app, look for a known mod/cheat tool, a debugger, root or an emulator, verify the app's own signature, throttle a speed-hack, or alert a Discord/Telegram webhook - regardless of how the containing class or method is named. A lead to review, not proof of anything. Double-click a row to open that method."/>
         <DataGrid x:Name="Grid" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
                   GridLinesVisibility="None" SelectionMode="Single" BorderThickness="0"
-                  FontFamily="{StaticResource MonoFont}" MouseDoubleClick="OnDoubleClick">
+                  FontFamily="{DynamicResource MonoFont}" MouseDoubleClick="OnDoubleClick">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Signal" Binding="{Binding Signal}" Width="140"/>
                 <DataGridTextColumn Header="Type" Binding="{Binding TypeName}" Width="260"/>

@@ -7,11 +7,11 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <TextBlock x:Name="Header" Grid.Row="0" Margin="8,4" FontFamily="{StaticResource MonoFont}"
+        <TextBlock x:Name="Header" Grid.Row="0" Margin="8,4" FontFamily="{DynamicResource MonoFont}"
                    Foreground="{DynamicResource ThemeMutedTextBrush}"/>
 
         <ListView x:Name="List" Grid.Row="1"
-                  FontFamily="{StaticResource MonoFont}"
+                  FontFamily="{DynamicResource MonoFont}"
                   BorderThickness="0"
                   VirtualizingPanel.IsVirtualizing="True"
                   VirtualizingPanel.VirtualizationMode="Recycling"

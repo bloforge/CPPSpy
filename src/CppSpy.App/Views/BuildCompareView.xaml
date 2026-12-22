@@ -19,7 +19,7 @@
             </Grid.RowDefinitions>
             <DataGrid x:Name="ChangeGrid" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
                       GridLinesVisibility="None" SelectionMode="Single" BorderThickness="0"
-                      FontFamily="{StaticResource MonoFont}" MouseDoubleClick="OnDoubleClick" SelectionChanged="OnSelectionChanged">
+                      FontFamily="{DynamicResource MonoFont}" MouseDoubleClick="OnDoubleClick" SelectionChanged="OnSelectionChanged">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Change" Binding="{Binding Kind}" Width="90"/>
                     <DataGridTextColumn Header="Kind" Binding="{Binding Member}" Width="80"/>
@@ -32,7 +32,7 @@
             <DockPanel Grid.Row="2">
                 <TextBlock x:Name="CodeStatus" DockPanel.Dock="Top" Margin="10,4,10,4" TextWrapping="Wrap"/>
                 <DataGrid x:Name="DiffGrid" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column" CanUserSortColumns="False"
-                          GridLinesVisibility="None" BorderThickness="0" FontFamily="{StaticResource MonoFont}">
+                          GridLinesVisibility="None" BorderThickness="0" FontFamily="{DynamicResource MonoFont}">
                     <DataGrid.RowStyle>
                         <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
                             <Setter Property="MinHeight" Value="18"/>
