@@ -65,4 +65,12 @@ public class ScriptRestoreTests
         Assert.Contains("        public void Jump()\n        {\n        }\n    }\n}", restored, StringComparison.Ordinal);
         Assert.Contains("Missing();", restored, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Full_saved_text_restores_to_itself()
+    {
+        string edited = Recovered.Replace("Missing();", "Hits++;", StringComparison.Ordinal);
+
+        Assert.Equal(edited, ScriptRestore.Restore(edited, Recovered));
+    }
 }
