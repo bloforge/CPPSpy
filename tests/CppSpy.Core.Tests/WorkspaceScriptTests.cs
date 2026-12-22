@@ -174,6 +174,24 @@ public sealed class WorkspaceScriptTests : IDisposable
     }
 
     [Fact]
+    public void AClassScriptHookStoresTheChangedMethodWithoutTheBlankLinesOfTheOthers()
+    {
+        var program = Program();
+        using var workspace = Open(program);
+        const string recovered = "namespace Game\n{\n    public partial class Player\n    {\n        void Tick()\n        {\n        }\n\n        void Other()\n        {\n        }\n    }\n}\n";
+        string edited = recovered.Replace("void Other()\n        {\n", "void Other()\n        {\n            int x = 1;\n");
+
+        var applied = workspace.ApplyClassScript("Player", edited, recovered);
+
+        Assert.True(applied.IsOk, applied.Error);
+        string input = Assert.Single(workspace.Hooks()).Input;
+        Assert.DoesNotContain("Tick", input);
+        var lines = input.Split('\n');
+        Assert.DoesNotContain(lines.Zip(lines.Skip(1)), pair => string.IsNullOrWhiteSpace(pair.First) && string.IsNullOrWhiteSpace(pair.Second));
+        Assert.Contains("int x = 1;", input);
+    }
+
+    [Fact]
     public void ApplyClassScriptWithTheRecoveredTextHooksNothing()
     {
         var program = Program();

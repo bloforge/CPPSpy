@@ -661,7 +661,7 @@ public sealed class Workspace : IDisposable
     public Result<List<HookRecord>> ApplyClassScript(string name, string source, string recovered)
     {
         if (Il2Cpp is not { } program) return Result<List<HookRecord>>.Fail("no il2cpp metadata loaded");
-        string reduced = ScriptChanges.Reduce(source, recovered);
+        string reduced = Squeeze(ScriptChanges.Reduce(source, recovered));
         var compiled = ScriptCompiler.Compile(program, Image, reduced);
         if (!compiled.IsOk) return Result<List<HookRecord>>.Fail(compiled.Error!);
         if (compiled.Value!.Diagnostics.FirstOrDefault(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error) is { } error) return Result<List<HookRecord>>.Fail(error.Message);
@@ -677,6 +677,15 @@ public sealed class Workspace : IDisposable
         var reverted = RevertedClassHooks(program, unchanged);
         if (requests.Count == 0 && unchanged.Count == 0) return Result<List<HookRecord>>.Fail("no method changed from the recovered source");
         return ApplyScriptRequests(requests, reverted);
+    }
+
+    private static string Squeeze(string text)
+    {
+        var lines = new List<string>();
+        foreach (string line in text.Split('\n'))
+            if (!string.IsNullOrWhiteSpace(line)) lines.Add(line.TrimEnd('\r'));
+            else if (lines.Count > 0 && lines[^1].Length > 0) lines.Add("");
+        return string.Join("\n", lines);
     }
 
     private HashSet<string> RevertedClassHooks(Il2CppProgram program, IReadOnlySet<string> unchanged)
