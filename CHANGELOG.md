@@ -3,6 +3,7 @@
 ## Unreleased
 
 - C# hooks and scripts can use any text. Before, a script that used a string the game does not already contain was refused with "string literal not found in the binary".
+- Compiled C# fills in the game's string, class and method references before it uses them, as the game's own code does. Before, a hook could read a reference the game had not filled in yet, which could crash the game. The function that fills them in was found in four sample games. Nothing has been run on a device.
 
 ## 1.7.2 - 2026-12-22
 
