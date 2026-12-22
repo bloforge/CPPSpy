@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using CppSpy.Core.Assets;
 using CppSpy.Core.Il2Cpp;
+using CppSpy.Core.Packages;
 
 namespace CppSpy.Core.Scripting.Apk;
 
@@ -23,6 +24,7 @@ public static class ApkSaver
         {
             Directory.CreateDirectory(folder);
             var files = Files(sourceApk, changes);
+            if (files.IsOk) files = IntoContainers(sourceApk, files.Value!);
             if (!files.IsOk) return Result<long>.Fail(files.Error!);
             var planned = Plan(sourceApk, files.Value!, folder);
             if (!planned.IsOk) return Result<long>.Fail(planned.Error!);
@@ -79,6 +81,32 @@ public static class ApkSaver
         if (changes.Assets is not null)
             foreach (var (name, data) in changes.Assets) files[name] = data;
         return Result<Dictionary<string, byte[]>>.Ok(files);
+    }
+
+    private static Result<Dictionary<string, byte[]>> IntoContainers(string sourceApk, Dictionary<string, byte[]> files)
+    {
+        var opened = ApkArchive.Open(sourceApk);
+        if (!opened.IsOk) return Result<Dictionary<string, byte[]>>.Fail(opened.Error!);
+        using var archive = opened.Value!;
+        var direct = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        var nested = new Dictionary<string, Dictionary<string, byte[]>>(StringComparer.Ordinal);
+        foreach (var (name, data) in files)
+        {
+            if (archive.ContainerOf(name) is not var (container, inner)) { direct[name] = data; continue; }
+            if (!container.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                return Result<Dictionary<string, byte[]>>.Fail($"{inner} is inside {container}, and only files inside a nested .zip can be saved; extract {container} and open it on its own");
+            if (!nested.TryGetValue(container, out var inside)) nested[container] = inside = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+            inside[inner] = data;
+        }
+        foreach (var (container, inside) in nested)
+        {
+            var original = archive.Read(container);
+            if (!original.IsOk) return Result<Dictionary<string, byte[]>>.Fail(original.Error!);
+            var rewritten = NestedZip.Replace(original.Value!, inside);
+            if (!rewritten.IsOk) return Result<Dictionary<string, byte[]>>.Fail(rewritten.Error!);
+            direct[container] = rewritten.Value!;
+        }
+        return Result<Dictionary<string, byte[]>>.Ok(direct);
     }
 
     private static Result<Planned> Plan(string sourceApk, Dictionary<string, byte[]> files, string folder)

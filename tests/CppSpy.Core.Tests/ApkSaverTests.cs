@@ -202,4 +202,35 @@ public class ApkSaverTests : IDisposable
         Assert.False(status.V3);
         Assert.False(status.Complete);
     }
+
+    private string Wrapped(string container) => Write("wrapped.apk", ApkTestPackage.Build(
+        ("AndroidManifest.xml", ApkTestPackage.Bytes(300, 1), false),
+        (container, ApkTestPackage.Build(
+            ("libmenu.so", ApkTestPackage.Bytes(5000, 2), true),
+            ("menu.js", ApkTestPackage.Bytes(900, 3), true),
+            ("sound.pcm", ApkTestPackage.Bytes(700, 4), false)), true)));
+
+    [Fact]
+    public void Save_replaces_a_library_inside_a_nested_zip()
+    {
+        byte[] library = ApkTestPackage.Bytes(6000, 5);
+        string output = Save(Wrapped("assets/payload.zip"), new ApkChanges(library, LibraryEntry: "assets/payload.zip/libmenu.so"));
+
+        Assert.Equal(new[] { "AndroidManifest.xml", "assets/payload.zip" }, ApkTestPackage.Entries(File.ReadAllBytes(output)).Select(entry => entry.Name).Where(name => !name.StartsWith("META-INF/", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+        string payload = Write("payload.zip", ApkTestPackage.ReadEntry(output, "assets/payload.zip"));
+        Assert.Equal(library, ApkTestPackage.ReadEntry(payload, "libmenu.so"));
+        Assert.Equal(ApkTestPackage.Bytes(900, 3), ApkTestPackage.ReadEntry(payload, "menu.js"));
+        Assert.Equal(0, ApkTestPackage.Entries(File.ReadAllBytes(payload)).Single(entry => entry.Name == "sound.pcm").Method);
+    }
+
+    [Fact]
+    public void Save_refuses_a_library_inside_a_nested_apk()
+    {
+        string output = Path.Combine(_folder, "out.apk");
+        var saved = ApkSaver.Save(Wrapped("config.apk"), output, new ApkChanges(ApkTestPackage.Bytes(6000, 5), LibraryEntry: "config.apk/libmenu.so"), _key);
+
+        Assert.False(saved.IsOk);
+        Assert.Contains("config.apk", saved.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(output));
+    }
 }
