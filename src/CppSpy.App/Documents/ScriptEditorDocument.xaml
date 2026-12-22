@@ -34,7 +34,10 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-                <TextBlock x:Name="Status" TextWrapping="Wrap"/>
+                <DockPanel>
+                    <TextBlock x:Name="Position" DockPanel.Dock="Right" Margin="12,0,0,0" Foreground="{DynamicResource ThemeMutedTextBrush}"/>
+                    <TextBlock x:Name="Status" TextWrapping="Wrap"/>
+                </DockPanel>
             </StackPanel>
         </Border>
         <ae:TextEditor x:Name="Editor" ShowLineNumbers="True" FontFamily="{StaticResource MonoFont}" FontSize="13"

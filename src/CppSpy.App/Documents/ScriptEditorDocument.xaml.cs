@@ -54,6 +54,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         Editor.TextArea.LeftMargins.Add(_changed);
         _folding = FoldingManager.Install(Editor.TextArea);
         SearchPanel.Install(Editor);
+        InstallCompletion();
         Loaded += (_, _) => { ThemeBus.Changed -= ApplyTheme; ThemeBus.Changed += ApplyTheme; ApplyTheme(); };
         Unloaded += (_, _) => ThemeBus.Changed -= ApplyTheme;
         Loaded += (_, _) => { CodeFontBus.Changed -= ApplyFont; CodeFontBus.Changed += ApplyFont; };
@@ -222,10 +223,13 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
     private void OnEditorKeyDown(object sender, KeyEventArgs e)
     {
         bool control = Keyboard.Modifiers == ModifierKeys.Control;
-        if (e.Key == Keys.S && control) Handle(e, () => _ = ApplyAsync());
+        if (HandlePopupKey(e)) e.Handled = true;
+        else if (e.Key == Keys.S && control) Handle(e, () => _ = ApplyAsync());
         else if (e.Key == Keys.G && control) Handle(e, GoToLine);
         else if (e.Key == Keys.Oem2 && control) Handle(e, ToggleComment);
         else if (e.Key == Keys.F8) Handle(e, GoToNextError);
+        else if (e.Key == Keys.Space && control) Handle(e, () => _ = CompleteAsync());
+        else if (e.Key == Keys.Space && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) Handle(e, () => _ = ShowSignaturesAsync());
     }
 
     private static void Handle(KeyEventArgs e, Action action)
