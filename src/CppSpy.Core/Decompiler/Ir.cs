@@ -154,14 +154,14 @@ public sealed record StackAddr(long Offset) : Expr { public override int Bits =>
 public sealed record Intrinsic(string Name, List<Expr> Args, int Width = 64) : Expr
 {
     public override int Bits => Width;
-    public bool Equals(Intrinsic? other) => other is not null && Name == other.Name && Width == other.Width && Args.SequenceEqual(other.Args);
+    public bool Equals(Intrinsic? other) => ReferenceEquals(this, other) || (other is not null && Name == other.Name && Width == other.Width && Args.SequenceEqual(other.Args));
     public override int GetHashCode() => HashCode.Combine(Name, Args.Count, Width);
 }
 
 public sealed record Pack(List<Expr> Lanes) : Expr
 {
     public override int Bits => 32 * Lanes.Count;
-    public bool Equals(Pack? other) => other is not null && Lanes.SequenceEqual(other.Lanes);
+    public bool Equals(Pack? other) => ReferenceEquals(this, other) || (other is not null && Lanes.SequenceEqual(other.Lanes));
     public override int GetHashCode() => HashCode.Combine(Lanes.Count, Lanes.Count > 0 ? Lanes[0] : null);
 }
 
@@ -198,27 +198,27 @@ public sealed record AddrOf(Expr Inner) : Expr { public override int Bits => 64;
 public sealed record NewValue(CsType Type, int MethodIndex, int GenericIndex, List<Expr> Args) : Expr
 {
     public override int Bits => 64;
-    public bool Equals(NewValue? other) => other is not null && Type.Equals(other.Type) && MethodIndex == other.MethodIndex && GenericIndex == other.GenericIndex && Args.SequenceEqual(other.Args);
+    public bool Equals(NewValue? other) => ReferenceEquals(this, other) || (other is not null && Type.Equals(other.Type) && MethodIndex == other.MethodIndex && GenericIndex == other.GenericIndex && Args.SequenceEqual(other.Args));
     public override int GetHashCode() => HashCode.Combine(Type, MethodIndex, Args.Count);
 }
 public sealed record CallExpr(CallTarget Target, List<Expr> Args, int Width = 64) : Expr
 {
     public override int Bits => Width;
-    public bool Equals(CallExpr? other) => other is not null && Width == other.Width && Target.Equals(other.Target) && Args.SequenceEqual(other.Args);
+    public bool Equals(CallExpr? other) => ReferenceEquals(this, other) || (other is not null && Width == other.Width && Target.Equals(other.Target) && Args.SequenceEqual(other.Args));
     public override int GetHashCode() => HashCode.Combine(Target, Args.Count, Width);
 }
 
 public sealed record NewWithCtor(int TypeIndex, int MethodIndex, List<Expr> Args) : Expr
 {
     public override int Bits => 64;
-    public bool Equals(NewWithCtor? other) => other is not null && TypeIndex == other.TypeIndex && MethodIndex == other.MethodIndex && Args.SequenceEqual(other.Args);
+    public bool Equals(NewWithCtor? other) => ReferenceEquals(this, other) || (other is not null && TypeIndex == other.TypeIndex && MethodIndex == other.MethodIndex && Args.SequenceEqual(other.Args));
     public override int GetHashCode() => HashCode.Combine(TypeIndex, MethodIndex, Args.Count);
 }
 
 public sealed record MakeStruct(CsType Type, List<Expr> Parts) : Expr
 {
     public override int Bits => 64;
-    public bool Equals(MakeStruct? other) => other is not null && Type.Equals(other.Type) && Parts.SequenceEqual(other.Parts);
+    public bool Equals(MakeStruct? other) => ReferenceEquals(this, other) || (other is not null && Type.Equals(other.Type) && Parts.SequenceEqual(other.Parts));
     public override int GetHashCode() => HashCode.Combine(Type, Parts.Count);
 }
 
@@ -467,58 +467,257 @@ public static class ExprUtil
     public static Expr Map(Expr expression, Func<Expr, Expr> mapper)
     {
         DecompileBudget.Check();
-        Expr result = expression switch
+        return mapper(IsLeaf(expression) ? expression : MapChildren(expression, mapper));
+    }
+
+    private static bool IsLeaf(Expr expression) => expression is VarRef or Const or StackAddr or ClassOf or StringLit or Undef or FConst or StaticFieldAccess;
+
+    private static bool Same(Expr left, Expr right) => ReferenceEquals(left, right);
+
+    private static Expr MapChildren(Expr expression, Func<Expr, Expr> mapper)
+    {
+        switch (expression)
         {
-            Bin binary => binary with { A = Map(binary.A, mapper), B = Map(binary.B, mapper) },
-            Un unary => unary with { A = Map(unary.A, mapper) },
-            Trunc truncate => truncate with { A = Map(truncate.A, mapper) },
-            Ext extend => extend with { A = Map(extend.A, mapper) },
-            FBin floatBinary => floatBinary with { A = Map(floatBinary.A, mapper), B = Map(floatBinary.B, mapper) },
-            FUn floatUnary => floatUnary with { A = Map(floatUnary.A, mapper) },
-            Cvt convert => convert with { A = Map(convert.A, mapper) },
-            Load load => load with { Addr = Map(load.Addr, mapper) },
-            FlagsSub flagsSub => flagsSub with { A = Map(flagsSub.A, mapper), B = Map(flagsSub.B, mapper) },
-            FlagsAdd flagsAdd => flagsAdd with { A = Map(flagsAdd.A, mapper), B = Map(flagsAdd.B, mapper) },
-            FlagsTest flagsTest => flagsTest with { A = Map(flagsTest.A, mapper), B = Map(flagsTest.B, mapper) },
-            FlagsFloat flagsFloat => flagsFloat with { A = Map(flagsFloat.A, mapper), B = Map(flagsFloat.B, mapper) },
-            FlagsSelect flagsSelect => flagsSelect with { Cond = Map(flagsSelect.Cond, mapper), IfTrue = Map(flagsSelect.IfTrue, mapper), IfFalse = Map(flagsSelect.IfFalse, mapper) },
-            CcOf conditionOf => conditionOf with { Flags = Map(conditionOf.Flags, mapper) },
-            Cmp compare => compare with { A = Map(compare.A, mapper), B = Map(compare.B, mapper) },
-            BoolAnd boolAnd => boolAnd with { A = Map(boolAnd.A, mapper), B = Map(boolAnd.B, mapper) },
-            BoolOr boolOr => boolOr with { A = Map(boolOr.A, mapper), B = Map(boolOr.B, mapper) },
-            BoolNot boolNot => boolNot with { A = Map(boolNot.A, mapper) },
-            Select selectNode => selectNode with { Cond = Map(selectNode.Cond, mapper), IfTrue = Map(selectNode.IfTrue, mapper), IfFalse = Map(selectNode.IfFalse, mapper) },
-            Intrinsic intrinsic => intrinsic with { Args = intrinsic.Args.Select(a => Map(a, mapper)).ToList() },
-            Pack pack => pack with { Lanes = pack.Lanes.Select(a => Map(a, mapper)).ToList() },
-            Lane lane => lane with { Vec = Map(lane.Vec, mapper) },
-            FieldAccess fieldAccess => fieldAccess with { Object = Map(fieldAccess.Object, mapper) },
-            ArrayElem arrayElement => arrayElement with { Array = Map(arrayElement.Array, mapper), Index = Map(arrayElement.Index, mapper) },
-            ArrayLength arrayLength => arrayLength with { Array = Map(arrayLength.Array, mapper) },
-            StringLength stringLength => stringLength with { Str = Map(stringLength.Str, mapper) },
-            StringChar stringChar => stringChar with { Str = Map(stringChar.Str, mapper), Index = Map(stringChar.Index, mapper) },
-            NewArray newArray => newArray with { Length = Map(newArray.Length, mapper) },
-            IsInstOf isInstance => isInstance with { Obj = Map(isInstance.Obj, mapper) },
-            BoxOf boxOf => boxOf with { Value = Map(boxOf.Value, mapper) },
-            UnboxOf unboxOf => unboxOf with { Obj = Map(unboxOf.Obj, mapper) },
-            NewWithCtor newWithConstructor => newWithConstructor with { Args = newWithConstructor.Args.Select(a => Map(a, mapper)).ToList() },
-            NewValue newValue => newValue with { Args = newValue.Args.Select(a => Map(a, mapper)).ToList() },
-            AddrOf addressOf => addressOf with { Inner = Map(addressOf.Inner, mapper) },
-            MakeStruct makeStruct => makeStruct with { Parts = makeStruct.Parts.Select(a => Map(a, mapper)).ToList() },
-            ObjectInit objectInit => objectInit with { Created = Map(objectInit.Created, mapper), Members = objectInit.Members.Select(m => m with { Value = Map(m.Value, mapper) }).ToList() },
-            StructPart structPart => structPart with { Struct = Map(structPart.Struct, mapper) },
-            InterfaceInvokeData interfaceData => interfaceData with { Obj = Map(interfaceData.Obj, mapper) },
-            VirtualInvokeData virtualData => virtualData with { Obj = Map(virtualData.Obj, mapper) },
-            BoxedData boxedData => boxedData with { Obj = Map(boxedData.Obj, mapper) },
-            UnboxValue unboxValue => unboxValue with { Obj = Map(unboxValue.Obj, mapper) },
-            CallExpr callExpression => callExpression with { Target = callExpression.Target is IndirectTarget it ? it with { Address = Map(it.Address, mapper) } : callExpression.Target, Args = callExpression.Args.Select(a => Map(a, mapper)).ToList() },
-            _ => expression,
-        };
-        return mapper(result);
+            case Bin binary:
+                {
+                    Expr left = Map(binary.A, mapper), right = Map(binary.B, mapper);
+                    return Same(left, binary.A) && Same(right, binary.B) ? binary : binary with { A = left, B = right };
+                }
+            case Load load:
+                {
+                    Expr child = Map(load.Addr, mapper);
+                    return Same(child, load.Addr) ? load : load with { Addr = child };
+                }
+            case Trunc truncate:
+                {
+                    Expr child = Map(truncate.A, mapper);
+                    return Same(child, truncate.A) ? truncate : truncate with { A = child };
+                }
+            case Ext extend:
+                {
+                    Expr child = Map(extend.A, mapper);
+                    return Same(child, extend.A) ? extend : extend with { A = child };
+                }
+            case Cmp compare:
+                {
+                    Expr left = Map(compare.A, mapper), right = Map(compare.B, mapper);
+                    return Same(left, compare.A) && Same(right, compare.B) ? compare : compare with { A = left, B = right };
+                }
+            case FieldAccess fieldAccess:
+                {
+                    Expr child = Map(fieldAccess.Object, mapper);
+                    return Same(child, fieldAccess.Object) ? fieldAccess : fieldAccess with { Object = child };
+                }
+            case CallExpr callExpression:
+                {
+                    var target = callExpression.Target;
+                    if (target is IndirectTarget indirect)
+                    {
+                        var address = Map(indirect.Address, mapper);
+                        if (!Same(address, indirect.Address)) target = indirect with { Address = address };
+                    }
+                    var arguments = MapList(callExpression.Args, mapper);
+                    bool same = ReferenceEquals(target, callExpression.Target) && ReferenceEquals(arguments, callExpression.Args);
+                    return same ? callExpression : callExpression with { Target = target, Args = arguments };
+                }
+            case Un unary:
+                {
+                    Expr child = Map(unary.A, mapper);
+                    return Same(child, unary.A) ? unary : unary with { A = child };
+                }
+            case FBin floatBinary:
+                {
+                    Expr left = Map(floatBinary.A, mapper), right = Map(floatBinary.B, mapper);
+                    return Same(left, floatBinary.A) && Same(right, floatBinary.B) ? floatBinary : floatBinary with { A = left, B = right };
+                }
+            case FUn floatUnary:
+                {
+                    Expr child = Map(floatUnary.A, mapper);
+                    return Same(child, floatUnary.A) ? floatUnary : floatUnary with { A = child };
+                }
+            case Cvt convert:
+                {
+                    Expr child = Map(convert.A, mapper);
+                    return Same(child, convert.A) ? convert : convert with { A = child };
+                }
+            case FlagsSub flagsSub:
+                {
+                    Expr left = Map(flagsSub.A, mapper), right = Map(flagsSub.B, mapper);
+                    return Same(left, flagsSub.A) && Same(right, flagsSub.B) ? flagsSub : flagsSub with { A = left, B = right };
+                }
+            case FlagsAdd flagsAdd:
+                {
+                    Expr left = Map(flagsAdd.A, mapper), right = Map(flagsAdd.B, mapper);
+                    return Same(left, flagsAdd.A) && Same(right, flagsAdd.B) ? flagsAdd : flagsAdd with { A = left, B = right };
+                }
+            case FlagsTest flagsTest:
+                {
+                    Expr left = Map(flagsTest.A, mapper), right = Map(flagsTest.B, mapper);
+                    return Same(left, flagsTest.A) && Same(right, flagsTest.B) ? flagsTest : flagsTest with { A = left, B = right };
+                }
+            case FlagsFloat flagsFloat:
+                {
+                    Expr left = Map(flagsFloat.A, mapper), right = Map(flagsFloat.B, mapper);
+                    return Same(left, flagsFloat.A) && Same(right, flagsFloat.B) ? flagsFloat : flagsFloat with { A = left, B = right };
+                }
+            case FlagsSelect flagsSelect:
+                {
+                    Expr condition = Map(flagsSelect.Cond, mapper), whenTrue = Map(flagsSelect.IfTrue, mapper), whenFalse = Map(flagsSelect.IfFalse, mapper);
+                    return Same(condition, flagsSelect.Cond) && Same(whenTrue, flagsSelect.IfTrue) && Same(whenFalse, flagsSelect.IfFalse) ? flagsSelect : flagsSelect with { Cond = condition, IfTrue = whenTrue, IfFalse = whenFalse };
+                }
+            case CcOf conditionOf:
+                {
+                    Expr child = Map(conditionOf.Flags, mapper);
+                    return Same(child, conditionOf.Flags) ? conditionOf : conditionOf with { Flags = child };
+                }
+            case BoolAnd boolAnd:
+                {
+                    Expr left = Map(boolAnd.A, mapper), right = Map(boolAnd.B, mapper);
+                    return Same(left, boolAnd.A) && Same(right, boolAnd.B) ? boolAnd : boolAnd with { A = left, B = right };
+                }
+            case BoolOr boolOr:
+                {
+                    Expr left = Map(boolOr.A, mapper), right = Map(boolOr.B, mapper);
+                    return Same(left, boolOr.A) && Same(right, boolOr.B) ? boolOr : boolOr with { A = left, B = right };
+                }
+            case BoolNot boolNot:
+                {
+                    Expr child = Map(boolNot.A, mapper);
+                    return Same(child, boolNot.A) ? boolNot : boolNot with { A = child };
+                }
+            case Select selectNode:
+                {
+                    Expr condition = Map(selectNode.Cond, mapper), whenTrue = Map(selectNode.IfTrue, mapper), whenFalse = Map(selectNode.IfFalse, mapper);
+                    return Same(condition, selectNode.Cond) && Same(whenTrue, selectNode.IfTrue) && Same(whenFalse, selectNode.IfFalse) ? selectNode : selectNode with { Cond = condition, IfTrue = whenTrue, IfFalse = whenFalse };
+                }
+            case Intrinsic intrinsic:
+                {
+                    var items = MapList(intrinsic.Args, mapper);
+                    return ReferenceEquals(items, intrinsic.Args) ? intrinsic : intrinsic with { Args = items };
+                }
+            case Pack pack:
+                {
+                    var items = MapList(pack.Lanes, mapper);
+                    return ReferenceEquals(items, pack.Lanes) ? pack : pack with { Lanes = items };
+                }
+            case Lane lane:
+                {
+                    Expr child = Map(lane.Vec, mapper);
+                    return Same(child, lane.Vec) ? lane : lane with { Vec = child };
+                }
+            case ArrayElem arrayElement:
+                {
+                    Expr array = Map(arrayElement.Array, mapper), index = Map(arrayElement.Index, mapper);
+                    return Same(array, arrayElement.Array) && Same(index, arrayElement.Index) ? arrayElement : arrayElement with { Array = array, Index = index };
+                }
+            case ArrayLength arrayLength:
+                {
+                    Expr child = Map(arrayLength.Array, mapper);
+                    return Same(child, arrayLength.Array) ? arrayLength : arrayLength with { Array = child };
+                }
+            case StringLength stringLength:
+                {
+                    Expr child = Map(stringLength.Str, mapper);
+                    return Same(child, stringLength.Str) ? stringLength : stringLength with { Str = child };
+                }
+            case StringChar stringChar:
+                {
+                    Expr text = Map(stringChar.Str, mapper), index = Map(stringChar.Index, mapper);
+                    return Same(text, stringChar.Str) && Same(index, stringChar.Index) ? stringChar : stringChar with { Str = text, Index = index };
+                }
+            case NewArray newArray:
+                {
+                    Expr child = Map(newArray.Length, mapper);
+                    return Same(child, newArray.Length) ? newArray : newArray with { Length = child };
+                }
+            case IsInstOf isInstance:
+                {
+                    Expr child = Map(isInstance.Obj, mapper);
+                    return Same(child, isInstance.Obj) ? isInstance : isInstance with { Obj = child };
+                }
+            case BoxOf boxOf:
+                {
+                    Expr child = Map(boxOf.Value, mapper);
+                    return Same(child, boxOf.Value) ? boxOf : boxOf with { Value = child };
+                }
+            case UnboxOf unboxOf:
+                {
+                    Expr child = Map(unboxOf.Obj, mapper);
+                    return Same(child, unboxOf.Obj) ? unboxOf : unboxOf with { Obj = child };
+                }
+            case NewWithCtor newWithConstructor:
+                {
+                    var items = MapList(newWithConstructor.Args, mapper);
+                    return ReferenceEquals(items, newWithConstructor.Args) ? newWithConstructor : newWithConstructor with { Args = items };
+                }
+            case NewValue newValue:
+                {
+                    var items = MapList(newValue.Args, mapper);
+                    return ReferenceEquals(items, newValue.Args) ? newValue : newValue with { Args = items };
+                }
+            case AddrOf addressOf:
+                {
+                    Expr child = Map(addressOf.Inner, mapper);
+                    return Same(child, addressOf.Inner) ? addressOf : addressOf with { Inner = child };
+                }
+            case MakeStruct makeStruct:
+                {
+                    var items = MapList(makeStruct.Parts, mapper);
+                    return ReferenceEquals(items, makeStruct.Parts) ? makeStruct : makeStruct with { Parts = items };
+                }
+            case ObjectInit objectInit:
+                {
+                    var created = Map(objectInit.Created, mapper);
+                    var members = objectInit.Members.Select(member => member with { Value = Map(member.Value, mapper) }).ToList();
+                    bool same = Same(created, objectInit.Created) && members.Zip(objectInit.Members).All(pair => Same(pair.First.Value, pair.Second.Value));
+                    return same ? objectInit : objectInit with { Created = created, Members = members };
+                }
+            case StructPart structPart:
+                {
+                    Expr child = Map(structPart.Struct, mapper);
+                    return Same(child, structPart.Struct) ? structPart : structPart with { Struct = child };
+                }
+            case InterfaceInvokeData interfaceData:
+                {
+                    Expr child = Map(interfaceData.Obj, mapper);
+                    return Same(child, interfaceData.Obj) ? interfaceData : interfaceData with { Obj = child };
+                }
+            case VirtualInvokeData virtualData:
+                {
+                    Expr child = Map(virtualData.Obj, mapper);
+                    return Same(child, virtualData.Obj) ? virtualData : virtualData with { Obj = child };
+                }
+            case BoxedData boxedData:
+                {
+                    Expr child = Map(boxedData.Obj, mapper);
+                    return Same(child, boxedData.Obj) ? boxedData : boxedData with { Obj = child };
+                }
+            case UnboxValue unboxValue:
+                {
+                    Expr child = Map(unboxValue.Obj, mapper);
+                    return Same(child, unboxValue.Obj) ? unboxValue : unboxValue with { Obj = child };
+                }
+            default: return expression;
+        }
+    }
+
+    private static List<Expr> MapList(List<Expr> items, Func<Expr, Expr> mapper)
+    {
+        List<Expr>? mapped = null;
+        for (int i = 0; i < items.Count; i++)
+        {
+            var item = Map(items[i], mapper);
+            if (mapped is null && Same(item, items[i])) continue;
+            mapped ??= items.Take(i).ToList();
+            mapped.Add(item);
+        }
+        return mapped ?? items;
     }
 
     public static void Visit(Expr expression, Action<Expr> visitor)
     {
         DecompileBudget.Check();
+        if (IsLeaf(expression)) { visitor(expression); return; }
         switch (expression)
         {
             case Bin binary: Visit(binary.A, visitor); Visit(binary.B, visitor); break;
