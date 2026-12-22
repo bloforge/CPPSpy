@@ -133,5 +133,16 @@ public class ScriptChangesTests
         Assert.DoesNotContain("Score", reduced);
     }
 
+    [Fact]
+    public void ReducingBlanksUnchangedFieldsPropertiesAndNestedTypes()
+    {
+        string recovered = "namespace Game { public class Player { public int hp = 3; public int Hp { get { return hp; } } public class Inner { public void Run() { int a = 1; } public void Stop() { } } public enum Kind { A, B } } }";
+        string source = recovered.Replace("int a = 1;", "int a = 2;");
+
+        string reduced = ScriptChanges.Reduce(source, recovered);
+
+        Assert.Equal("namespaceGame{publicclassPlayer{publicclassInner{publicvoidRun(){inta=2;}}}}", Compact(reduced));
+    }
+
     private static string Compact(string text) => new(text.Where(character => !char.IsWhiteSpace(character)).ToArray());
 }
