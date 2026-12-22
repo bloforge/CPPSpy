@@ -9,6 +9,8 @@ internal sealed class ScriptRuntimeFixture
     public const ulong ExportCode = 0x1200;
     public const ulong HelperCode = 0x1300;
     public const ulong VirtualCode = 0x1400;
+    public const ulong RunCode = 0x2000;
+    public const ulong Initializer = 0x2400;
     public const ulong Slots = 0x4000;
     public const ulong TypesTable = 0x5000;
     public const ulong FieldOffsetsTable = 0x5800;
@@ -53,6 +55,7 @@ internal sealed class ScriptRuntimeFixture
             ArmWords.Ret,
             ArmWords.Ret,
             ArmWords.LdrX(20, 8, 8));
+        ReplaceRunCode(initializations: 5);
         AddBlock(Et.Class, 0);
         AddBlock(Et.Class, 1);
         AddBlock(Et.I4, 0);
@@ -168,7 +171,7 @@ internal sealed class ScriptRuntimeFixture
             TypeIndex = definition.DeclaringType,
             Name = Meta.GetString(definition.NameIndex),
             Def = definition,
-            Address = i == MethodRun ? 0x2000UL : 0UL,
+            Address = i == MethodRun ? RunCode : 0UL,
         }).ToArray();
         Program = new Il2CppProgram
         {
@@ -206,6 +209,19 @@ internal sealed class ScriptRuntimeFixture
     public void Put32(ulong address, uint value) => BitConverter.TryWriteBytes(_raw.AsSpan((int)address, 4), value);
 
     public void Put64(ulong address, ulong value) => BitConverter.TryWriteBytes(_raw.AsSpan((int)address, 8), value);
+
+    public void ReplaceRunCode(int initializations)
+    {
+        for (int i = 0; i < 64; i++) Put32(RunCode + (ulong)i * 4, 0);
+        ulong at = RunCode;
+        for (int i = 0; i < initializations; i++, at += 12)
+        {
+            Put32(at, 0xD0000000u);
+            Put32(at + 4, 0x91000000u);
+            Put32(at + 8, 0x94000000u | (uint)((Initializer - at - 8) / 4));
+        }
+        Put32(at, ArmWords.Ret);
+    }
 
     public void ReplaceVirtualCode(params uint[] words)
     {

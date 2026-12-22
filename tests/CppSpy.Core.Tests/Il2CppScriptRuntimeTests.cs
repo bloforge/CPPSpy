@@ -39,6 +39,24 @@ public class Il2CppScriptRuntimeTests
     }
 
     [Fact]
+    public void MetadataInitializerIsTheFunctionThatMethodsCallWithTheirSlots()
+    {
+        Assert.Equal(ScriptRuntimeFixture.Initializer, Fixture().Runtime().MetadataInitializer);
+    }
+
+    [Fact]
+    public void SlotsAreNotUsedWhenTheirInitializerIsUnknown()
+    {
+        var fixture = Fixture();
+        fixture.ReplaceRunCode(initializations: 2);
+        var runtime = fixture.Runtime();
+
+        Assert.Null(runtime.MetadataInitializer);
+        Assert.Contains("the function that fills it was not found", runtime.MethodInfoSlot(ScriptRuntimeFixture.MethodRun).Error, StringComparison.Ordinal);
+        Assert.False(runtime.StringLiteralSlot("hello").IsOk);
+    }
+
+    [Fact]
     public void MethodInfoSlotFailsWhenTheGameNeverReferencesTheMethod()
     {
         var runtime = Fixture().Runtime();

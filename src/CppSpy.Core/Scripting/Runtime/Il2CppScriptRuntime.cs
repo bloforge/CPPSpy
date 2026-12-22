@@ -58,6 +58,7 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
     private readonly Lazy<int?> _vtableStart;
     private readonly Lazy<Dictionary<string, int>> _literalIndices;
     private readonly Lazy<Dictionary<string, int>> _typeIndexes;
+    private readonly Lazy<ulong?> _initializer;
 
     public Il2CppScriptRuntime(Il2CppProgram program, BinaryImage image)
     {
@@ -73,9 +74,12 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
         _vtableStart = new(() => ClassLayoutProbe.VtableStart(image));
         _literalIndices = new(BuildLiteralIndices);
         _typeIndexes = new(BuildTypeIndexes);
+        _initializer = new(() => program.Meta.Version < 27 ? null : MetadataInitProbe.Find(program, _usages.Value.Values.ToHashSet()));
     }
 
     public Il2CppProgram Program { get; }
+
+    public ulong? MetadataInitializer => _initializer.Value;
 
     public Result<ulong> MethodAddress(int methodIndex)
     {
@@ -98,7 +102,7 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
     public Result<ulong> TypeInfoSlot(TypeRef type)
     {
         string key = Program.TypeTable.Name(type, full: true);
-        return _typeInfoSlots.Value.TryGetValue(key, out ulong address)
+        return _typeInfoSlots.Value.TryGetValue(key, out ulong address) && MetadataInitializer is not null
             ? Result<ulong>.Ok(address)
             : Result<ulong>.Fail("type info slot not found");
     }
@@ -332,7 +336,9 @@ public sealed class Il2CppScriptRuntime : IScriptRuntime
     private bool IsMethod(int methodIndex) => methodIndex >= 0 && methodIndex < Program.Methods.Length;
 
     private Result<ulong> UsageSlot(Il2CppProgram.UsageKind kind, int index, string missing) =>
-        _usages.Value.TryGetValue((kind, index), out ulong address) ? Result<ulong>.Ok(address) : Result<ulong>.Fail(missing);
+        !_usages.Value.TryGetValue((kind, index), out ulong address) ? Result<ulong>.Fail(missing)
+        : MetadataInitializer is null ? Result<ulong>.Fail(missing + ": the function that fills it was not found in this build")
+        : Result<ulong>.Ok(address);
 
     private Dictionary<(Il2CppProgram.UsageKind Kind, int Index), ulong> BuildUsages()
     {
