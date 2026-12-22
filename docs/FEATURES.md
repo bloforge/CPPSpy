@@ -105,6 +105,7 @@ The Call, Jump and Data toggles in the panel header hide references of that kind
 - Add a comment to an instruction with `;`. Comments are saved by address.
 - Add a note to a type, script, method, field or property from its right-click menu in the sidebar (**Note...**). Notes are saved in the project by name and listed in a **Notes** group at the top of the Types tab. An empty note removes it.
 - Bookmarks are saved with a label. They show in the Binary tab.
+- **Package files** in the Binary tab lists every file in the open package, including files inside nested zips up to 256 MB. Click a text file to read it, up to 16 MB. Very long lines are broken up to keep scrolling fast. Right-click a file to save an exact copy.
 
 Renames, comments, bookmarks, and patches are kept in memory until you save a project.
 
