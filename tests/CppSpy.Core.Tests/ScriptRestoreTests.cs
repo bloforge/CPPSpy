@@ -55,4 +55,14 @@ public class ScriptRestoreTests
         Assert.Equal(edited, restored);
         Assert.Contains("return bonus;", restored, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void New_method_is_inserted_before_the_class_closes()
+    {
+        string edited = Recovered.Replace("            return bonus;\n        }\n    }", "            return bonus;\n        }\n\n        public void Jump()\n        {\n        }\n    }", StringComparison.Ordinal);
+        string restored = ScriptRestore.Restore(ScriptChanges.Reduce(edited, Recovered), Recovered);
+
+        Assert.Contains("        public void Jump()\n        {\n        }\n    }\n}", restored, StringComparison.Ordinal);
+        Assert.Contains("Missing();", restored, StringComparison.Ordinal);
+    }
 }
