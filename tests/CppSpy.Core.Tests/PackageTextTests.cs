@@ -1,0 +1,34 @@
+using CppSpy.Core.Packages;
+
+namespace CppSpy.Core.Tests;
+
+public class PackageTextTests
+{
+    [Fact]
+    public void Text_is_read_without_its_byte_order_mark() =>
+        Assert.Equal("let a = \"é\";\r\n", PackageText.Decode([0xEF, 0xBB, 0xBF, .. "let a = \"é\";\r\n"u8]).Unwrap());
+
+    [Fact]
+    public void Bytes_that_are_not_text_are_refused()
+    {
+        Assert.False(PackageText.Decode([1, 0, 2]).IsOk);
+        Assert.False(PackageText.Decode([0xFF, 0xFE, 0x41]).IsOk);
+    }
+
+    [Fact]
+    public void A_file_over_the_limit_is_refused() => Assert.False(PackageText.Decode(new byte[PackageText.MaxBytes + 1]).IsOk);
+
+    [Fact]
+    public void A_very_long_line_is_broken_up()
+    {
+        string text = PackageText.BreakLongLines(new string('a', 9000) + "\nb");
+        Assert.Equal([4000, 4000, 1000, 1], text.Split('\n').Select(line => line.Length));
+    }
+
+    [Fact]
+    public void A_line_is_not_broken_inside_a_surrogate_pair()
+    {
+        string text = PackageText.BreakLongLines(new string('a', 3999) + "😀b");
+        Assert.Equal(new string('a', 3999) + "😀\nb", text);
+    }
+}
