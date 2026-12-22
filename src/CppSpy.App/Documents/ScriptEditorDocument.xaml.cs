@@ -3,11 +3,13 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using CppSpy.App.Controls;
 using CppSpy.App.Services;
 using CppSpy.Core;
 using CppSpy.Core.Scripting.Patching;
 using CppSpy.Core.Scripting.Syntax;
 using ICSharpCode.AvalonEdit.Highlighting;
+using Keys = System.Windows.Input.Key;
 
 namespace CppSpy.App.Documents;
 
@@ -20,7 +22,9 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
     private string _recovered = "";
     private string? _baseline;
     private bool _errors;
+    private const string ChangedText = "the text changed while it compiled, apply it again";
     private bool _applying;
+    private readonly DiagnosticUnderline _underline;
 
     public ScriptEditorDocument(Workspace workspace, ScriptEdit edit)
     {
@@ -32,6 +36,9 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         _timer.Tick += (_, _) => { _timer.Stop(); _ = CheckAsync(); };
         Editor.TextChanged += (_, _) => { _timer.Stop(); _timer.Start(); };
         Editor.PreviewKeyDown += OnEditorKeyDown;
+        _underline = new DiagnosticUnderline(Editor.TextArea.TextView, Editor.Document);
+        Editor.TextArea.TextView.BackgroundRenderers.Add(_underline);
+        Editor.TextArea.TextView.MouseMove += OnEditorMouseMove;
         Loaded += (_, _) => { ThemeBus.Changed -= ApplyTheme; ThemeBus.Changed += ApplyTheme; ApplyTheme(); };
         Unloaded += (_, _) => ThemeBus.Changed -= ApplyTheme;
         ApplyTheme();
@@ -62,6 +69,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         Editor.ScrollToHome();
         await BaselineAsync();
         if (generation != _checkGeneration) return;
+        _timer.Stop();
         await CheckAsync();
     }
 
@@ -75,9 +83,11 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
             return;
         }
         var report = await CompileAsync(text);
-        if (generation != _checkGeneration) return;
+        if (IsStale(generation)) return;
         ShowReport(text, report);
     }
+
+    private bool IsStale(int generation) => generation != _checkGeneration || _timer.IsEnabled;
 
     private Task<Result<CompiledScript>> CompileAsync(string text)
     {
@@ -90,6 +100,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
     private void ShowUnchanged()
     {
         Diagnostics.Items.Clear();
+        _underline.Show([]);
         Diagnostics.Visibility = Visibility.Collapsed;
         _errors = false;
         SetStatus("no changes", failed: false);
@@ -98,6 +109,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
     private void ShowReport(string text, Result<CompiledScript> report)
     {
         Diagnostics.Items.Clear();
+        _underline.Show([]);
         if (!report.IsOk)
         {
             _errors = true;
@@ -112,8 +124,10 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         }
         var source = new SourceText(text);
         var items = report.Value!.Diagnostics.OrderBy(diagnostic => diagnostic.Span.Start)
-            .Select(diagnostic => new DiagnosticItem(diagnostic.Span is { Start: 0, Length: 0 } ? 0 : source.LineColumn(diagnostic.Span.Start).Line, diagnostic.Severity, diagnostic.Message))
+            .Select(diagnostic => new DiagnosticItem(VisibleSpan.Of(text, diagnostic.Span), source, diagnostic.Severity, diagnostic.Message))
             .ToList();
+        _underline.Show(items.Where(item => item.Span is not null)
+            .Select(item => new DiagnosticMark { StartOffset = item.Span!.Value.Start, Length = item.Span.Value.Length, IsError = item.IsError, Message = item.Message }));
         foreach (var item in items) Diagnostics.Items.Add(item);
         Diagnostics.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         int errors = items.Count(item => item.Severity == DiagnosticSeverity.Error);
@@ -140,15 +154,16 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
 
     private async Task CompileAndApplyAsync()
     {
+        _timer.Stop();
         string text = Editor.Text;
         int generation = ++_checkGeneration;
         var baseline = await BaselineAsync();
-        if (generation != _checkGeneration) return;
+        if (IsStale(generation)) { SetStatus(ChangedText, failed: true); return; }
         if (!baseline.IsOk) { SetStatus(baseline.Error!, failed: true); return; }
         if (text != _baseline)
         {
             var report = await CompileAsync(text);
-            if (generation != _checkGeneration) return;
+            if (IsStale(generation)) { SetStatus(ChangedText, failed: true); return; }
             ShowReport(text, report);
             if (_errors || !report.IsOk) return;
         }
@@ -177,18 +192,32 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
 
     private void OnEditorKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != System.Windows.Input.Key.S || Keyboard.Modifiers != ModifierKeys.Control) return;
+        bool control = Keyboard.Modifiers == ModifierKeys.Control;
+        if (e.Key == Keys.S && control) Handle(e, () => _ = ApplyAsync());
+    }
+
+    private static void Handle(KeyEventArgs e, Action action)
+    {
         e.Handled = true;
-        _ = ApplyAsync();
+        action();
+    }
+
+    private void OnEditorMouseMove(object sender, MouseEventArgs e)
+    {
+        var position = Editor.GetPositionFromPoint(e.GetPosition(Editor));
+        Editor.TextArea.TextView.ToolTip = position is { } place ? _underline.MessageAt(Editor.Document.GetOffset(place.Location)) : null;
+    }
+
+    private void MoveTo(int offset)
+    {
+        Editor.CaretOffset = offset;
+        Editor.ScrollTo(Editor.TextArea.Caret.Line, Editor.TextArea.Caret.Column);
+        Editor.Focus();
     }
 
     private void OnDiagnosticSelected(object sender, SelectionChangedEventArgs e)
     {
-        if (Diagnostics.SelectedItem is not DiagnosticItem { Line: > 0 } item || item.Line > Editor.Document.LineCount) return;
-        var line = Editor.Document.GetLineByNumber(item.Line);
-        Editor.CaretOffset = line.Offset;
-        Editor.ScrollTo(item.Line, 0);
-        Editor.Focus();
+        if (Diagnostics.SelectedItem is DiagnosticItem { Span: { } span } && span.End <= Editor.Document.TextLength) MoveTo(span.Start);
     }
 
     private void SetStatus(string text, bool failed)
@@ -217,12 +246,10 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         Editor.TextArea.TextView.Redraw();
     }
 
-    private sealed record DiagnosticItem(int Line, DiagnosticSeverity Severity, string Message)
+    private sealed record DiagnosticItem(TextSpan? Span, SourceText Source, DiagnosticSeverity Severity, string Message)
     {
-        public override string ToString()
-        {
-            string text = Severity == DiagnosticSeverity.Warning ? $"warning: {Message}" : Message;
-            return Line > 0 ? $"line {Line}: {text}" : text;
-        }
+        public bool IsError => Severity == DiagnosticSeverity.Error;
+
+        public string Place => Span is { } span ? $"line {Source.LineColumn(span.Start).Line}" : "";
     }
 }
