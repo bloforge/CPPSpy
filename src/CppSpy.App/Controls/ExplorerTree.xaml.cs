@@ -136,12 +136,12 @@ public partial class ExplorerTree : UserControl
         return list;
     }
 
-    private List<ExplorerNode> SelectedScriptNodes()
+    private List<ExplorerNode> SelectedTypeNodes()
     {
         IEnumerable<ExplorerNodeVm> selected = _multi.Count > 0 ? _multi : _menuNode is { } current ? new[] { current } : Array.Empty<ExplorerNodeVm>();
         var nodes = new List<ExplorerNode>();
         foreach (var viewModel in selected)
-            if (viewModel.Model is { Tag: ScriptTag } model) nodes.Add(model);
+            if (viewModel.Model is { Tag: ScriptTag or TypeTag } model) nodes.Add(model);
         return nodes;
     }
 
@@ -157,11 +157,11 @@ public partial class ExplorerTree : UserControl
     {
         if (!_menuFromMouse) _menuNode = Current;
         _menuFromMouse = false;
-        var scripts = SelectedScriptNodes();
-        var visibility = scripts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var types = SelectedTypeNodes();
+        var visibility = types.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ExportSelectedItem.Visibility = visibility;
         ExportSeparator.Visibility = visibility;
-        if (scripts.Count > 0) ExportSelectedItem.Header = $"Export Selected Script{(scripts.Count == 1 ? "" : "s")} ({scripts.Count})...";
+        if (types.Count > 0) ExportSelectedItem.Header = types.Count == 1 ? "Export As..." : $"Export {types.Count} As...";
         var tag = TagOf(_menuNode);
         bool managedMethod = tag is MethodTag or Function { Il2CppMethod: >= 0 };
         FindUsagesItem.Visibility = tag is MethodTag or FieldTag or TypeTag or ScriptTag or LiteralTag or PropertyTag or EventTag ? Visibility.Visible : Visibility.Collapsed;
@@ -252,8 +252,8 @@ public partial class ExplorerTree : UserControl
 
     private void OnMenuExportSelected(object sender, RoutedEventArgs e)
     {
-        var scripts = SelectedScriptNodes();
-        if (scripts.Count > 0) ExportScriptsRequested?.Invoke(scripts);
+        var types = SelectedTypeNodes();
+        if (types.Count > 0) ExportScriptsRequested?.Invoke(types);
     }
 
     private void OnMenuOpen(object sender, RoutedEventArgs e)

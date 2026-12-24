@@ -54,7 +54,7 @@
             <MenuItem x:Name="EditScriptItem" Header="Edit script..." Click="OnMenuEditScript"/>
             <MenuItem x:Name="DeleteScriptItem" Header="Delete script" Click="OnMenuDeleteScript"/>
                     <Separator/>
-                    <MenuItem x:Name="ExportSelectedItem" Header="Export Selected Scripts..." Click="OnMenuExportSelected"/>
+                    <MenuItem x:Name="ExportSelectedItem" Header="Export As..." Click="OnMenuExportSelected"/>
                     <Separator x:Name="ExportSeparator"/>
                     <MenuItem Header="Expand all (this level)" Click="OnMenuExpand"/>
                     <MenuItem Header="Collapse all" Click="OnMenuCollapseAll"/>
