@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Classes in the Types tab can be exported like scripts: select several with Shift-click or Ctrl-click, right-click and choose Export As.... Before, only scripts in the Scripts tab could be exported this way.
+
 ## 1.7.7 - 2026-12-22
 
 - APKs that keep their native library outside `lib/arm64-v8a`, such as mod menus and loaders with a `payload.zip` in `assets`, now open. Before, CPPSpy said the package had no native libraries.
