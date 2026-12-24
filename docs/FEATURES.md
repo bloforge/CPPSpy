@@ -17,8 +17,8 @@ The sidebar has a filter box (Ctrl+L). Alt+1 to Alt+5 switch between Functions, 
 
 | Tab | What it shows | Needs metadata |
 |---|---|---|
-| Types | Every IL2CPP type, grouped by assembly and namespace, with its members. Opens a type view. | Yes |
-| Scripts | The top-level types of each assembly as `.cs` files. Compiler-generated types are left out. Opens a script view. Right-click to export the selected scripts. | Yes |
+| Types | Every IL2CPP type, grouped by assembly and namespace, with its members. Opens a type view. Shift-click or Ctrl-click to select several classes, then right-click and choose Export As... | Yes |
+| Scripts | The top-level types of each assembly as `.cs` files. Compiler-generated types are left out. Opens a script view. Shift-click or Ctrl-click to select several, then right-click and choose Export As... | Yes |
 | Functions | All functions found in the file. Groups: Managed methods, Generic instantiations, Runtime and exported functions (or Named functions), Unnamed functions, and Imports (PLT stubs). | Only for the managed groups |
 | Strings | Managed string literals from the metadata, and the strings found in the binary. | Only for the literals |
 | Binary | Sections, Segments, Imports, Exports, Libraries, JNI entries and signature strings, Bookmarks, and Patches. | No |
