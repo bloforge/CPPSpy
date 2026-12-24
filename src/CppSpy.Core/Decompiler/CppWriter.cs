@@ -12,6 +12,8 @@ public sealed class CppWriter
 
     public Func<int, IReadOnlyDictionary<string, string>>? ParameterRenames { get; init; }
 
+    public bool Offsets { get; init; } = true;
+
     public CppWriter(Il2CppProgram program, MethodDecompiler decompiler)
     {
         _p = program;
@@ -84,6 +86,7 @@ public sealed class CppWriter
             string fieldName = _p.FieldDisplayName(fieldIndex);
             _sb.Ref(CppNames.FieldName(fieldName), RefKind.Field, fieldIndex);
             string rawName = _p.Meta.GetString(field.NameIndex);
+            if (!Offsets) offset = -1;
             string comment = fieldName != rawName ? $"was {rawName}" + (offset >= 0 ? $", 0x{offset:X}" : "") : offset >= 0 ? $"0x{offset:X}" : "";
             _sb.Line(comment.Length > 0 ? $";   // {comment}" : ";");
             hasInstanceFields = true;
@@ -109,8 +112,10 @@ public sealed class CppWriter
                 _sb.Write(" ");
                 string staticName = _p.FieldDisplayName(staticField.FieldIndex);
                 _sb.Ref(CppNames.FieldName(staticName), RefKind.Field, staticField.FieldIndex);
-                string suffix = staticName != staticField.Name ? $"was {staticField.Name}, offset 0x{staticField.Offset:X}" : $"offset 0x{staticField.Offset:X}";
-                _sb.Line($";   // {suffix}");
+                string was = staticName != staticField.Name ? $"was {staticField.Name}" : "";
+                string at = Offsets ? $"offset 0x{staticField.Offset:X}" : "";
+                string suffix = string.Join(", ", new[] { was, at }.Where(part => part.Length > 0));
+                _sb.Line(suffix.Length > 0 ? $";   // {suffix}" : ";");
             }
             _sb.Unindent();
             _sb.Line("};");
@@ -154,8 +159,7 @@ public sealed class CppWriter
     {
         var signature = _m.Sig(methodInfo.Index);
         _sb.AnchorMethod(methodInfo.Index);
-        if (methodInfo.Address != 0) _sb.Line($"// RVA: 0x{methodInfo.Address - _p.Image.BaseAddr:X}  VA: 0x{methodInfo.Address:X}");
-        else _sb.Line("// RVA: -1 (no native code)");
+        if (Offsets) _sb.Line(methodInfo.Address != 0 ? $"// RVA: 0x{methodInfo.Address - _p.Image.BaseAddr:X}  VA: 0x{methodInfo.Address:X}" : "// RVA: -1 (no native code)");
 
         if (methodInfo.Name == ".cctor" || signature.Return.Code == Et.Void) _sb.Write("void");
         else CppNames.WriteType(_sb, _p, signature.Return);
