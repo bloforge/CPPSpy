@@ -225,7 +225,7 @@ All exports ask where to write. Nothing is written without a save dialog or a fo
 |---|---|---|
 | C# dump | `dump.cs` | All types and members from the metadata, with offsets. |
 | il2cpp.h (C Structs) | `il2cpp.h` | Each type as a C struct with its fields at their offsets, plus a static-fields struct. |
-| All Scripts or selected scripts | One `.cs` per script in a `c#` folder and one `.cpp` in a `cpp` folder | Recovered C# and C++, with or without method bodies. |
+| All Scripts, or selected scripts and classes | One `.cs` per type in a `c#` folder, one `.cpp` in a `cpp` folder, or both | Recovered C#, C++ or both, with or without method bodies, and with or without offsets. |
 | Unity Scripts (Assets) | `Assets/CppSpy/Generated/`, one `.cs` per script | Recovered C# sorted into namespace folders, with an assembly definition and a syntax report. Code that could not be recovered becomes `throw new NotSupportedException(...)` so the files parse. |
 | Dummy DLLs, Normal DLLs | One `.dll` per assembly | Types and members for other tools, without or with recovered method code. |
 | String literals | `string-literals.csv` | Every string literal in the metadata. |
