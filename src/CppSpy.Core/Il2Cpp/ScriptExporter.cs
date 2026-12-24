@@ -10,15 +10,16 @@ public static class ScriptExporter
     private static readonly UTF8Encoding Utf8NoBom = new(false);
 
     public static Result<ScriptExportResult> ExportScripts(Il2CppProgram program, MethodDecompiler decompiler, IReadOnlyList<int> typeDefs, string destFolder,
-        bool includeBodies, IProgress<string>? progress = null, CancellationToken ct = default)
+        ScriptExportOptions export, IProgress<string>? progress = null, CancellationToken ct = default)
     {
         if (typeDefs.Count == 0) return Result<ScriptExportResult>.Fail("no scripts to export");
+        if (!export.CSharp && !export.Cpp) return Result<ScriptExportResult>.Fail("choose c# or c++");
         string csharpFolder = Path.Combine(destFolder, "c#");
         string cppFolder = Path.Combine(destFolder, "cpp");
         try
         {
-            Directory.CreateDirectory(csharpFolder);
-            Directory.CreateDirectory(cppFolder);
+            if (export.CSharp) Directory.CreateDirectory(csharpFolder);
+            if (export.Cpp) Directory.CreateDirectory(cppFolder);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -36,11 +37,11 @@ public static class ScriptExporter
                 workerDecompiler.Renames = decompiler.Renames;
                 var options = new CSharpOptions
                 {
-                    Annotations = true,
+                    Annotations = export.IncludeOffsets,
                     ShowAccessorMethods = true,
-                    BodyWriter = includeBodies ? (method, builder, writer) => workerDecompiler.WriteBody(method, builder, writer) : null,
+                    BodyWriter = export.IncludeBodies ? (method, builder, writer) => workerDecompiler.WriteBody(method, builder, writer) : null,
                 };
-                return (CSharp: new CSharpWriter(program, options), Cpp: new CppWriter(program, workerDecompiler), Decompiler: workerDecompiler);
+                return (CSharp: new CSharpWriter(program, options), Cpp: new CppWriter(program, workerDecompiler) { Offsets = export.IncludeOffsets }, Decompiler: workerDecompiler);
             }, (writers, i) =>
             {
                 int typeDef = typeDefs[i];
@@ -48,11 +49,8 @@ public static class ScriptExporter
                 writers.Decompiler.BeginDocument(TimeSpan.FromMinutes(2), maxBytes: 256 * 1024, ct);
                 try
                 {
-                    var csharpSource = writers.CSharp.WriteType(typeDef);
-                    File.WriteAllText(Path.Combine(csharpFolder, baseName + ".cs"), csharpSource.Text, Utf8NoBom);
-
-                    var cppSource = writers.Cpp.WriteType(typeDef, includeBodies);
-                    File.WriteAllText(Path.Combine(cppFolder, baseName + ".cpp"), cppSource.Text, Utf8NoBom);
+                    if (export.CSharp) File.WriteAllText(Path.Combine(csharpFolder, baseName + ".cs"), writers.CSharp.WriteType(typeDef).Text, Utf8NoBom);
+                    if (export.Cpp) File.WriteAllText(Path.Combine(cppFolder, baseName + ".cpp"), writers.Cpp.WriteType(typeDef, export.IncludeBodies).Text, Utf8NoBom);
                     return null;
                 }
                 catch (Exception caughtException) when (caughtException is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException
@@ -65,7 +63,7 @@ public static class ScriptExporter
             {
                 if (error is null) exported++;
                 else errors.Add(error);
-                if ((i + 1) % 25 == 0) progress?.Report($"Exporting scripts... {i + 1:N0} / {typeDefs.Count:N0}");
+                if ((i + 1) % 25 == 0) progress?.Report($"Exporting types... {i + 1:N0} / {typeDefs.Count:N0}");
             }, ct);
         return Result<ScriptExportResult>.Ok(new ScriptExportResult(exported, errors));
     }

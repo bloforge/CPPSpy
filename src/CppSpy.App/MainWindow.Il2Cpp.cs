@@ -330,7 +330,8 @@ public partial class MainWindow
 
     private async Task ExportSelectedScriptsAsync(IReadOnlyList<ExplorerNode> nodes)
     {
-        var typeDefs = nodes.Select(n => n.Tag).OfType<ScriptTag>().Select(t => t.TypeDef).Distinct().ToList();
+        var typeDefs = nodes.Select(n => n.Tag switch { ScriptTag script => script.TypeDef, TypeTag type => type.TypeDef, _ => -1 })
+            .Where(typeDef => typeDef >= 0).Distinct().ToList();
         if (typeDefs.Count > 0) await ExportScriptTypeDefsAsync(typeDefs);
     }
 
@@ -340,11 +341,11 @@ public partial class MainWindow
         var choice = ExportScriptsDialog.Ask(this, typeDefs.Count, _settings.LastFolder);
         if (choice is not { } exportChoice) return;
         var workspace = _ws;
-        SetBusy(true, "Exporting scripts...");
+        SetBusy(true, "Exporting types...");
         var progress = new Progress<string>(status => StatusState.Text = status);
         try
         {
-            var exportResult = await Task.Run(() => ScriptExporter.ExportScripts(program, decompiler, typeDefs, exportChoice.Folder, exportChoice.IncludeBodies, progress));
+            var exportResult = await Task.Run(() => ScriptExporter.ExportScripts(program, decompiler, typeDefs, exportChoice.Folder, exportChoice.Options, progress));
             if (workspace != _ws) return;
             if (!exportResult.IsOk)
             {
@@ -354,13 +355,13 @@ public partial class MainWindow
             }
             _settings.LastFolder = exportChoice.Folder;
             var result = exportResult.Value!;
-            string message = $"Exported {result.Count:N0} script{(result.Count == 1 ? "" : "s")} to {PathDisplay.Mask(exportChoice.Folder)}";
+            string message = $"Exported {result.Count:N0} type{(result.Count == 1 ? "" : "s")} to {PathDisplay.Mask(exportChoice.Folder)}";
             if (result.Errors.Count > 0) message += $" ({result.Errors.Count} failed)";
             SetBusy(false, message);
             if (result.Errors.Count > 0)
             {
                 string more = result.Errors.Count > 20 ? $"\n... and {result.Errors.Count - 20} more" : "";
-                MessageBox.Show(this, string.Join("\n", result.Errors.Take(20)) + more, "Some scripts could not be exported", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, string.Join("\n", result.Errors.Take(20)) + more, "Some types could not be exported", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
