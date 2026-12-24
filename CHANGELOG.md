@@ -4,6 +4,7 @@
 
 - Classes in the Types tab can be exported like scripts: select several with Shift-click or Ctrl-click, right-click and choose Export As.... Before, only scripts in the Scripts tab could be exported this way.
 - The export dialog has an Export as list with C#, C++, or C# and C++. Before, it always wrote both.
+- The export dialog has an Include offsets option. Turned off, the files have no addresses, field offsets, tokens or section labels. Before, they were always written.
 
 ## 1.7.7 - 2026-12-22
 
