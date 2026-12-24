@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.8 - 2026-12-24
 
 - Classes in the Types tab can be exported like scripts: select several with Shift-click or Ctrl-click, right-click and choose Export As.... Before, only scripts in the Scripts tab could be exported this way.
 - The export dialog has an Export as list with C#, C++, or C# and C++. Before, it always wrote both.
