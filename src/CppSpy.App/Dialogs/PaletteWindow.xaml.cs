@@ -21,7 +21,9 @@ public partial class PaletteWindow : Window
     private readonly bool _showAllWhenEmpty;
     private readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(110) };
     private bool _closing;
+    private bool _acceptWhenShown;
     private int _generation;
+    private int _shown;
 
     public PaletteWindow(Window owner, string placeholder, Func<string, IReadOnlyList<PaletteItem>> query, Action<PaletteItem> invoke, bool showAllWhenEmpty = false)
     {
@@ -57,9 +59,13 @@ public partial class PaletteWindow : Window
 
     private void Show(IReadOnlyList<PaletteItem> items)
     {
+        _shown = _generation;
         Results.ItemsSource = items;
         Results.Visibility = items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (items.Count > 0) Results.SelectedIndex = 0;
+        if (!_acceptWhenShown) return;
+        _acceptWhenShown = false;
+        Accept();
     }
 
     private void OnKeyDown(object sender, KeyEventArgs e)
@@ -82,6 +88,12 @@ public partial class PaletteWindow : Window
 
     private void Accept()
     {
+        if (_debounce.IsEnabled || _shown != _generation)
+        {
+            _acceptWhenShown = true;
+            if (_debounce.IsEnabled) { _debounce.Stop(); Refresh(); }
+            return;
+        }
         if (Results.SelectedItem is not PaletteItem item) return;
         CloseOnce();
         _invoke(item);
