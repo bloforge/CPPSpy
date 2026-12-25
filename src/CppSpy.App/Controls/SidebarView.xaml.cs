@@ -275,6 +275,13 @@ public partial class SidebarView : UserControl
         _populated.Remove(tab);
         tree.EmptyMessage = $"no matches for “{query}”";
         tree.SetRoots(results);
-        Summary.Text = results.Count == 0 ? "no matches" : $"{results.Count:N0} match(es)" + (results.Count >= 500 ? " (showing the first ones)" : "");
+        Summary.Text = results.Count == 0 ? "no matches" : $"{results.Count:N0} match(es)" + (results.Count >= ResultLimit(tab) ? " (showing the first ones)" : "");
     }
+
+    private static int ResultLimit(SidebarTab tab) => tab switch
+    {
+        SidebarTab.Functions or SidebarTab.Strings => 1000,
+        SidebarTab.Hooks or SidebarTab.Secrets => int.MaxValue,
+        _ => 500,
+    };
 }
