@@ -65,8 +65,9 @@ public static class AssetTexts
         var obj = row.Object;
         if (obj.ClassId == AssetSearch.TextAssetClassId)
         {
-            if (file.TextAssetBytes(obj) is { IsOk: true } bytes)
-                Add(texts, row, "", Encoding.UTF8.GetString(bytes.Value!));
+            if (file.TextAssetBytes(obj) is not { IsOk: true } bytes) return texts;
+            if (TextAssetContent.IsText(bytes.Value!)) Add(texts, row, "", Encoding.UTF8.GetString(bytes.Value!));
+            else foreach (var text in RawStrings.Find(bytes.Value!, file.BigEndian)) Add(texts, row, "", text);
             return texts;
         }
         if (obj.ClassId == AssetSearch.MonoBehaviourClassId && program is not null
