@@ -18,6 +18,9 @@ internal sealed partial class MethodEmitter
         }
         if (operand.IsFloat) EmitFloatMath(math.Op, operand.Size == 4);
         else EmitIntegerMath(math.Op, operand);
+        if (!math.Checked) return;
+        _code.Emit($"cmp {Asm.Reg(0, operand.Wide)}, #0");
+        _code.Branch("b.lt ", ThrowLabel("OverflowException"));
     }
 
     private void EmitFloatMath(MathOp op, bool single)

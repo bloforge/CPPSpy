@@ -72,4 +72,20 @@ public class CodeGeneratorMathTests
         Assert.Contains("cmp x0, #0", text);
         Assert.Contains("cneg x0, x0, lt", text);
     }
+
+    [Fact]
+    public void Checked_int_abs_throws_on_the_minimum_value()
+    {
+        var a = Var(1, "a", CsTypes.Int, VariableKind.Parameter, 0);
+        var method = Method("M", CsTypes.Int, [a], [], new BoundReturn(new BoundMath(MathOp.Abs, [Read(a)], CsTypes.Int, true)));
+        var text = string.Join("\n", Listing(Compile(method)));
+        Assert.Contains("b.lt", text);
+    }
+
+    [Fact]
+    public void Unchecked_int_abs_has_no_overflow_branch()
+    {
+        var a = Var(1, "a", CsTypes.Int, VariableKind.Parameter, 0);
+        Assert.DoesNotContain("b.lt", Emitted(MathOp.Abs, CsTypes.Int, CsTypes.Int, a));
+    }
 }
