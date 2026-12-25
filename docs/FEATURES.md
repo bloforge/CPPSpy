@@ -257,7 +257,7 @@ Right-click a method, field, type, property, event or string literal in the side
 
 ## Command line
 
-`CppSpy.exe dump <file> --out <folder>` opens a library or package and writes dumps without showing the window. `--formats` picks from `cs`, `header`, `dlls` and `strings`, `--metadata` names a `global-metadata.dat`, and `--force` replaces files that exist. The exit code is 0 for success, 1 for a failure and 2 for wrong arguments. In `cmd`, use `start /wait` to wait for it.
+`CppSpy.exe dump <file> --out <folder>` opens a library or package and writes dumps without showing the window. `--formats` picks from `cs`, `header`, `dlls` and `strings`, `--metadata` names a `global-metadata.dat`, and `--force` replaces files that exist. The exit code is 0 for success, 1 for a failure and 2 for wrong arguments. `<command> --help` prints the help, and an option given twice is refused. In `cmd`, use `start /wait` to wait for it.
 
 Give `dump` a folder instead of a file to dump every `.apk`, `.aab`, `.xapk` and `.so` in it, each into `--out\<file name>`. A failed file does not stop the rest, and it prints how many were dumped. `--metadata` cannot be used with a folder.
 
