@@ -136,7 +136,6 @@ public sealed class CppWriter
         _sb.Line();
         _sb.Line("{");
         _sb.Indent();
-        var consts = _dec.Environment.Model;
         var typeDefinition = _p.Meta.Types[typeDef];
         var constants = new Constants(_p);
         var underlyingType = new TypeRef { Code = constants.UnderlyingCode(typeDef) };
@@ -150,7 +149,6 @@ public sealed class CppWriter
             _sb.Ref(CppNames.TypeBase(_p, typeDef) + "_" + CppNames.Ident(member), RefKind.Field, fieldIndex);
             _sb.Line($" = {value},");
         }
-        _ = consts;
         _sb.Unindent();
         _sb.Line("};");
     }
