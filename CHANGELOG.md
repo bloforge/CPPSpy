@@ -55,6 +55,7 @@
 - The script editor has Ctrl+D to duplicate lines, Ctrl+Shift+K to delete lines and Alt+Up and Alt+Down to move lines.
 - Typing `(`, `[` or `{` in the script editor adds the closing bracket. Typing it again steps over it, Backspace removes an empty pair, and Enter between braces opens a block.
 - Hovering a name in the script editor shows its type or its method overloads.
+- New script fixes: add a missing break in a switch case, create a new value when a type is used as a value, use return for a break outside a loop, and `== 0` or `== null` for `!` on a number or object. Before, `!health` offered no working fix.
 
 ## 1.7.8 - 2026-12-24
 
