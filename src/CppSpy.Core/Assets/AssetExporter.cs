@@ -45,7 +45,8 @@ public static class AssetExporter
             case "Texture2D" or "Cubemap" or "Texture2DArray" or "CubemapArray" or "Texture3D":
                 return Wrap(TextureExporter.Png(row, streams), ".png");
             case "TextAsset":
-                return Wrap(row.Serialized.TextAssetBytes(row.Object), ".bytes");
+                var textBytes = row.Serialized.TextAssetBytes(row.Object);
+                return textBytes.IsOk ? Wrap(textBytes, TextAssetContent.Extension(textBytes.Value!)) : Result<Output>.Fail(textBytes.Error!);
             case "Mesh":
                 var mesh = MeshReader.Read(row.Serialized, row.Object, streams);
                 return mesh.IsOk ? Text(Result<string>.Ok(MeshObj.Write(mesh.Value!)), ".obj") : Result<Output>.Fail(mesh.Error!);
