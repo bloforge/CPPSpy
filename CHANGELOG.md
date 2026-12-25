@@ -58,6 +58,7 @@
 - New script fixes: add a missing break in a switch case, create a new value when a type is used as a value, use return for a break outside a loop, and `== 0` or `== null` for `!` on a number or object. Before, `!health` offered no working fix.
 - Constants stored into a struct field inside a class or struct, such as a Color field, are split into its float fields. Before, the store was left as one long hex value.
 - Integer bit patterns used where a float or double is expected print as float literals. Before, they printed as hex integers.
+- NaN checks print `double.IsNaN` for doubles, and one check when both sides are the same value or one side is a constant. A negated check gets brackets. Before, doubles got `float.IsNaN` and a negated two-sided check could read wrongly.
 
 ## 1.7.8 - 2026-12-24
 
