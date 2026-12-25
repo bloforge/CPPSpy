@@ -33,6 +33,7 @@
 - Shift+Up and Shift+Down extend the sidebar selection, Escape clears it, and Ctrl+C copies the selected names.
 - Copy name and Copy address copy every selected item, one per line.
 - Enter in the sidebar filter opens the first match, and Down selects the first item.
+- The note that only the first results are shown uses each tab's real result limit.
 
 ## 1.7.8 - 2026-12-24
 
