@@ -52,6 +52,7 @@
 - Completion in the script editor also matches the first letter of each word, so `gc` finds GetComponent.
 - The script editor outlines the bracket that matches the one next to the cursor, skipping brackets in strings and comments.
 - The script editor shades every use of the name under the cursor, and Ctrl+Shift+Up and Ctrl+Shift+Down jump between them.
+- The script editor has Ctrl+D to duplicate lines, Ctrl+Shift+K to delete lines and Alt+Up and Alt+Down to move lines.
 
 ## 1.7.8 - 2026-12-24
 
