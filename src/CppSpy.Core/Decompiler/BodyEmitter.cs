@@ -948,6 +948,7 @@ public sealed partial class BodyEmitter
             _ => PrecPrimary,
         },
         FBin floatBinary => floatBinary.Op is FOp.Mul or FOp.Div ? PrecMul : floatBinary.Op is FOp.Add or FOp.Sub ? PrecAdd : PrecPrimary,
+        Cmp { Cc: Cc.Vs } nanCheck => IsSingleNaNCheck(nanCheck) ? PrecPrimary : PrecCondOr,
         Cmp compare => compare.Cc is Cc.Eq or Cc.Ne ? PrecEq : PrecRel,
         BoolAnd => PrecCondAnd,
         BoolOr => PrecCondOr,
@@ -1405,9 +1406,18 @@ public sealed partial class BodyEmitter
         WriteExpr(conversion.A, PrecUnary);
     }
 
+    private static bool IsSingleNaNCheck(Cmp compare) => Simplify.Fold(compare.B) is FConst || Simplify.Fold(compare.B).Equals(Simplify.Fold(compare.A));
+
     private void WriteCmp(Cmp compare)
     {
-        if (compare.Cc == Cc.Vs) { _sb.Write("float.IsNaN("); WriteExpr(compare.A, 0); _sb.Write(") || float.IsNaN("); WriteExpr(compare.B, 0); _sb.Write(")"); return; }
+        if (compare.Cc == Cc.Vs)
+        {
+            string isNaN = compare.Width == 64 ? "double.IsNaN(" : "float.IsNaN(";
+            _sb.Write(isNaN); WriteExpr(compare.A, 0); _sb.Write(")");
+            if (IsSingleNaNCheck(compare)) return;
+            _sb.Write(" || " + isNaN); WriteExpr(compare.B, 0); _sb.Write(")");
+            return;
+        }
         bool unsigned = compare.Cc is Cc.Hs or Cc.Lo or Cc.Hi or Cc.Ls;
         string op = compare.Cc switch
         {
