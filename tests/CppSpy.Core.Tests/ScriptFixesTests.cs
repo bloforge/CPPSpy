@@ -80,6 +80,8 @@ public class ScriptFixesTests
     [InlineData("int a = 1; int a = 2;", "change the a you already have", "int a = 1; a = 2;")]
     [InlineData("return 3;", "return without a value", "return;")]
     [InlineData("if (health) { }", "check that it is not 0: != 0", "if (health != 0) { }")]
+    [InlineData("if (!health) { }", "check that it is 0: == 0", "if (health == 0) { }")]
+    [InlineData("if (!body) { }", "check that it is empty: == null", "if (body == null) { }")]
     [InlineData("health = speed;", "treat it as int", "health = (int)speed;")]
     public void A_fix_is_offered_by_name(string broken, string title, string repaired)
     {

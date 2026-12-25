@@ -36,7 +36,13 @@ internal static class TypeFixes
         ScriptFix Replace(string title, string code, bool sure = false) => new(title, value, code, sure);
         if (context.TokensIn(value).FirstOrDefault(token => FixContext.IsMark(token, "=")) is { Text: not null } assign)
             yield return new ScriptFix("use == to compare", new TextSpan(assign.Start, 1), "==", IsSure: true);
-        if (to == "bool")
+        if (to == "bool" && context.TokenBefore(value.Start) is { } not && FixContext.IsMark(not, "!"))
+        {
+            var whole = new TextSpan(not.Start, value.End - not.Start);
+            yield return new ScriptFix("check that it is empty: == null", whole, $"{wrapped} == null");
+            yield return new ScriptFix("check that it is 0: == 0", whole, $"{wrapped} == 0");
+        }
+        else if (to == "bool")
         {
             yield return Replace("check that it is not empty: != null", $"{wrapped} != null");
             yield return Replace("check that it is not 0: != 0", $"{wrapped} != 0");
