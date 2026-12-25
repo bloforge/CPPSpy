@@ -49,6 +49,7 @@
 - When a package has `libil2cpp.so` for both arm64-v8a and x86_64, the arm64 one opens without asking. Before, you had to pick.
 - A loose `libil2cpp.so` in an extracted `config.*` split folder finds `global-metadata.dat` in the sibling base folder.
 - Opening a 32-bit library says to open the arm64-v8a one.
+- Completion in the script editor also matches the first letter of each word, so `gc` finds GetComponent.
 
 ## 1.7.8 - 2026-12-24
 
