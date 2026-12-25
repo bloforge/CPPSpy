@@ -146,7 +146,7 @@ public partial class SidebarView : UserControl
             SidebarTab.Strings => "Filter strings",
             SidebarTab.Secrets => "Filter findings",
             SidebarTab.Hooks => "Filter hooks",
-            _ => "Filter (Ctrl+L)",
+            _ => "Filter sections, imports, exports",
         };
         if (!_built) return;
         _ = Populate(tab);
@@ -258,12 +258,13 @@ public partial class SidebarView : UserControl
         if (tab == SidebarTab.Secrets) await EnsureSecretsAsync();
         var secretsCache = _secretsCache;
         var hooks = tab == SidebarTab.Hooks ? workspace.Hooks() : new List<HookRecord>();
+        var bookmarks = tab == SidebarTab.Binary ? workspace.Project.Bookmarks() : null;
         IReadOnlyList<ExplorerNode> results = await Task.Run(() => tab switch
         {
             SidebarTab.Types when workspace.Il2Cpp is { } program => ExplorerBuilder.SearchTypes(program, query),
             SidebarTab.Scripts when workspace.Il2Cpp is { } scriptsProgram => ExplorerBuilder.SearchScripts(scriptsProgram, query),
             SidebarTab.Strings => ExplorerBuilder.SearchStrings(workspace.Image, query),
-            SidebarTab.Binary => ExplorerBuilder.SearchFunctions(workspace.Image, query, 500),
+            SidebarTab.Binary => NodeFilter.Leaves(Roots(workspace, tab, null, bookmarks, null, null), query, 500),
             SidebarTab.Hooks => ExplorerBuilder.Hooks(hooks, query),
             SidebarTab.Secrets when secretsCache is not null => ExplorerBuilder.SearchSecrets(workspace.Image, secretsCache, query),
             SidebarTab.Secrets => Array.Empty<ExplorerNode>(),
