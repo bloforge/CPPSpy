@@ -125,6 +125,13 @@ public class CommandLineTests
     }
 
     [Fact]
+    public void OptionGivenTwiceFails()
+    {
+        Assert.Equal("--out given twice", Parse("dump", "lib.so", "--out", "a", "--out", "b").Error);
+        Assert.Equal("--metadata given twice", Parse("info", "lib.so", "--metadata", "a.dat", "--metadata", "b.dat").Error);
+    }
+
+    [Fact]
     public void HelpAfterACommandShowsHelp()
     {
         Assert.Equal(CliMode.Help, Parse("dump", "--help").Value!.Mode);

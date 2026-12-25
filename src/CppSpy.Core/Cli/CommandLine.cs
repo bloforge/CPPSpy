@@ -81,6 +81,7 @@ public static class CommandLine
             if (arg is "--metadata" or "--out" or "--formats")
             {
                 if (i + 1 >= args.Count || args[i + 1].StartsWith("--", StringComparison.Ordinal)) return Result<CliRequest>.Fail($"missing value for {arg}");
+                if ((arg == "--metadata" ? metadata : arg == "--out" ? output : formats) is not null) return Result<CliRequest>.Fail($"{arg} given twice");
                 string value = args[++i];
                 switch (arg)
                 {
@@ -170,6 +171,7 @@ public static class CommandLine
             if (options.Contains(arg, StringComparer.Ordinal))
             {
                 if (i + 1 >= args.Count || args[i + 1].StartsWith("--", StringComparison.Ordinal)) return Result<(List<string>, Dictionary<string, string>)>.Fail($"missing value for {arg}");
+                if (values.ContainsKey(arg)) return Result<(List<string>, Dictionary<string, string>)>.Fail($"{arg} given twice");
                 values[arg] = args[++i];
                 continue;
             }
