@@ -14,7 +14,7 @@ public static class AssetCategory
 
     public static string Of(string typeName) => typeName switch
     {
-        "Texture2D" or "Texture2DArray" or "Texture3D" or "Cubemap" or "Sprite" or "RenderTexture" => Pictures,
+        "Texture2D" or "Texture2DArray" or "Texture3D" or "Cubemap" or "CubemapArray" or "Sprite" or "RenderTexture" => Pictures,
         "AudioClip" => Sounds,
         "Mesh" => Models,
         "TextAsset" => "text",

@@ -10,6 +10,7 @@ public class AssetQueryTests
     [Theory]
     [InlineData("Texture2D", "pictures")]
     [InlineData("Sprite", "pictures")]
+    [InlineData("CubemapArray", "pictures")]
     [InlineData("AudioClip", "sounds")]
     [InlineData("Mesh", "models")]
     [InlineData("TextAsset", "text")]
