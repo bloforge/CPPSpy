@@ -30,13 +30,26 @@ public static class ManifestXml
         if (!opened.IsOk) return Result<byte[]>.Fail(opened.Error!);
         using var archive = opened.Value!;
         var names = archive.FileNames();
-        string? entry = names.Contains(ManifestEntry) ? ManifestEntry : names.Contains(BundleManifestEntry) ? BundleManifestEntry : null;
+        string? entry = names.Contains(ManifestEntry) ? ManifestEntry : names.Contains(BundleManifestEntry) ? BundleManifestEntry : SplitManifest(archive, names);
         if (entry is null) return Result<byte[]>.Fail($"no {ManifestEntry} in {PathDisplay.Mask(archivePath)}");
         var read = archive.Read(entry);
         if (!read.IsOk) return Result<byte[]>.Fail(read.Error!);
         var bytes = read.Value!;
         if (!bytes.AsSpan().StartsWith(BinaryXmlStart)) return Result<byte[]>.Fail($"{entry} is not binary xml, so it cannot be shown");
         return Result<byte[]>.Ok(bytes);
+    }
+
+    private static string? SplitManifest(ApkArchive archive, IReadOnlyList<string> names)
+    {
+        var splits = names.Where(name => name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) && !name.Contains('/'))
+            .OrderBy(name => name.Equals("base.apk", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenBy(name => name, StringComparer.Ordinal);
+        foreach (var split in splits)
+        {
+            string entry = split + "/" + ManifestEntry;
+            if (archive.EntryLength(entry) is not null) return entry;
+        }
+        return null;
     }
 
     private static Result<string> Write(AxmlDocument document)
