@@ -111,6 +111,7 @@ public sealed class Structurer
         }
         Cleanup(result);
         LoopGuards.Run(result);
+        GotoChains.Collapse(result);
         RemoveUnusedLabels(result);
         return result;
     }
