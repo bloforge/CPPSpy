@@ -7,11 +7,30 @@ namespace CppSpy.Core.Scripting.Completion;
 public static class ScriptCompletion
 {
     private const string Marker = "cppspy__cursor";
+    private const int MaxInfo = 4;
     private static readonly string[] Endings = { ";", "();", " cppspy__name;" };
 
     public static CompletionList At(Il2CppProgram program, string text, int offset) => At(new ScriptSymbols(program), text, offset);
 
     public static SignatureList? SignaturesAt(Il2CppProgram program, string text, int offset) => SignaturesAt(new ScriptSymbols(program), text, offset);
+
+    public static string? InfoAt(Il2CppProgram program, string text, int offset) => InfoAt(new ScriptSymbols(program), text, offset);
+
+    internal static string? InfoAt(ScriptSymbols symbols, string text, int offset)
+    {
+        offset = Math.Clamp(offset, 0, text.Length);
+        int start = offset, end = offset;
+        while (start > 0 && IsNamePart(text[start - 1])) start--;
+        while (end < text.Length && IsNamePart(text[end])) end++;
+        if (start == end || char.IsDigit(text[start]) || CursorContext.At(text, end) is not { } cursor || cursor.Start != start) return null;
+        string name = text[start..end];
+        var details = (Find(symbols, text, start, end, cursor.AfterNew, null) ?? Array.Empty<CompletionItem>())
+            .Where(item => item.Text == name && item.Kind != CompletionKind.Keyword)
+            .Select(item => item.Detail).Distinct(StringComparer.Ordinal).Take(MaxInfo).ToList();
+        return details.Count == 0 ? null : string.Join("\n", details);
+    }
+
+    private static bool IsNamePart(char character) => char.IsLetterOrDigit(character) || character == '_';
 
     internal static CompletionList At(ScriptSymbols symbols, string text, int offset)
     {

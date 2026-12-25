@@ -187,4 +187,31 @@ public class ScriptCompletionTests
         Assert.Null(SignaturesAt(InMethod("Heal(1); |")));
         Assert.Null(SignaturesAt(InMethod("if (|")));
     }
+
+    private static string? InfoAt(string source)
+    {
+        int offset = source.IndexOf('|');
+        return ScriptCompletion.InfoAt(Fixture().Symbols(), source.Remove(offset, 1), offset);
+    }
+
+    [Fact]
+    public void Hovering_a_method_shows_each_overload()
+    {
+        Assert.Equal("void Heal(int amount)\nvoid Heal(int amount, string reason)", InfoAt(InMethod("other.He|al(1);")));
+    }
+
+    [Fact]
+    public void Hovering_a_field_or_local_shows_its_type()
+    {
+        Assert.Contains("int", InfoAt(InMethod("int a = other.hea|lth;")));
+        Assert.Contains("Player", InfoAt(InMethod("oth|er.Heal(1);")));
+    }
+
+    [Fact]
+    public void Hovering_text_keywords_or_numbers_shows_nothing()
+    {
+        Assert.Null(InfoAt(InMethod("string s = \"hea|lth\";")));
+        Assert.Null(InfoAt(InMethod("ret|urn;")));
+        Assert.Null(InfoAt(InMethod("int a = 12|3;")));
+    }
 }
