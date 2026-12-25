@@ -186,7 +186,7 @@ public static class CommandLine
         var chosen = new List<string>();
         foreach (string raw in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            if (!DumpFormats.All.Contains(raw, StringComparer.Ordinal)) return Result<IReadOnlyList<string>>.Fail($"unknown format {raw}");
+            if (!DumpFormats.All.Contains(raw, StringComparer.Ordinal)) return Result<IReadOnlyList<string>>.Fail($"unknown format {raw}; use {string.Join(", ", DumpFormats.All)}");
             if (!chosen.Contains(raw, StringComparer.Ordinal)) chosen.Add(raw);
         }
         if (chosen.Count == 0) return Result<IReadOnlyList<string>>.Fail("no formats given");

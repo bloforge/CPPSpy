@@ -63,7 +63,7 @@ public class CommandLineTests
         var result = Parse("dump", "lib.so", "--out", "out", "--formats", "cs,pdf");
 
         Assert.False(result.IsOk);
-        Assert.Equal("unknown format pdf", result.Error);
+        Assert.Equal("unknown format pdf; use cs, header, dlls, strings", result.Error);
     }
 
     [Fact]
