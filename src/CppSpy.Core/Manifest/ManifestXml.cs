@@ -37,6 +37,7 @@ public static class ManifestXml
         var read = archive.Read(entry);
         if (!read.IsOk) return Result<byte[]>.Fail(read.Error!);
         var bytes = read.Value!;
+        if (!IsBinary(bytes) && entry == BundleManifestEntry) return Result<byte[]>.Fail("the aab manifest is protobuf, so it cannot be shown");
         if (!IsBinary(bytes)) return Result<byte[]>.Fail($"{entry} is not binary xml, so it cannot be shown");
         return Result<byte[]>.Ok(bytes);
     }

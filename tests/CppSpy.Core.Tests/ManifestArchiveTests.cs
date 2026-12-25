@@ -42,6 +42,14 @@ public class ManifestArchiveTests
     }
 
     [Fact]
+    public void SaysThatAnAabManifestIsProtobuf()
+    {
+        string path = WriteTemp(Zip(("base/manifest/AndroidManifest.xml", [0x0A, 0x02, 0x08, 0x01])));
+
+        Assert.Equal("the aab manifest is protobuf, so it cannot be shown", ManifestXml.ReadBinary(path).Error);
+    }
+
+    [Fact]
     public void SaysWhenNoApkInsideHasAManifest()
     {
         string path = WriteTemp(Zip(("base.apk", Zip(("classes.dex", [1, 2, 3])))));
