@@ -12,6 +12,7 @@
 - Exporting pseudo C alone from a function view offers a `.cpp` file. Before, it offered `.cs`.
 - Exporting from a function or script view while it is still decompiling says to wait. Before, it wrote an empty file.
 - C# scripts compile `Math`, `MathF` and `Mathf` Abs, Min, Max, Sqrt, Floor, Ceiling or Ceil, Round and Truncate straight to ARM64 instructions, and `Mathf.Min` and `Mathf.Max` give the same results as Unity for NaN and -0. Before, they were calls into the game, which failed when the game had stripped those methods.
+- C# scripts compile `Mathf.RoundToInt`, `FloorToInt`, `CeilToInt`, `Clamp`, `Clamp01`, `Lerp` and `LerpUnclamped` as instructions.
 
 ## 1.7.8 - 2026-12-24
 
