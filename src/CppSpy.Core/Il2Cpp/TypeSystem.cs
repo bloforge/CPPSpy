@@ -264,6 +264,11 @@ public sealed class TypeTable
     public string DefinitionName(int typeDef, bool full, bool withGenericParams)
     {
         var chain = Chain(typeDef);
+        if (chain.Count == 1 && (!withGenericParams || chain[0].OwnCount == 0))
+        {
+            string name = DisplayOverride?.Invoke(chain[0].TypeDef) ?? chain[0].Name;
+            return full && RootNamespace(chain[0].TypeDef) is { Length: > 0 } root ? root + "." + name : name;
+        }
         var builder = new StringBuilder();
         if (full && RootNamespace(chain[0].TypeDef) is { Length: > 0 } ns) builder.Append(ns).Append('.');
         for (int i = 0; i < chain.Count; i++)
