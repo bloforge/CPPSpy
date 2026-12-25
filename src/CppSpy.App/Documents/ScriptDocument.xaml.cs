@@ -185,6 +185,11 @@ public partial class ScriptDocument : UserControl, IDocumentView
             MessageBox.Show(Window.GetWindow(this), "switch on C# or C++ first", "Nothing to export", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
+        if (parts.RemoveAll(part => part.Text.Length == 0) > 0 && parts.Count == 0)
+        {
+            MessageBox.Show(Window.GetWindow(this), "wait for decompiling to finish", "Nothing to export", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
 
         bool cppOnly = parts.Count == 1 && parts[0].Title.StartsWith("C++", StringComparison.Ordinal);
         string ext = cppOnly ? "cpp" : "cs";
