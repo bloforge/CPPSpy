@@ -8,6 +8,7 @@
 - `find` prints the offset of instance fields.
 - `save-apk` names the replacement file it cannot read, and reads the replacements before it creates the signing key.
 - The type and script views stop decompiling when a newer render starts.
+- The C++ view no longer prints offsets for fields of generic type definitions.
 
 ## 1.7.8 - 2026-12-24
 
