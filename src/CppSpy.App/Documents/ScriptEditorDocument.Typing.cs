@@ -43,4 +43,15 @@ public partial class ScriptEditorDocument
     }
 
     private TextAnchor? CloserAt(int offset) => _closers.FirstOrDefault(anchor => !anchor.IsDeleted && anchor.Offset == offset && offset < Editor.Document.TextLength);
+
+    private bool RemovePair()
+    {
+        int caret = Editor.CaretOffset;
+        if (Editor.SelectionLength > 0 || caret == 0 || CloserAt(caret) is not { } closer) return false;
+        int open = OpenBrackets.IndexOf(Editor.Document.GetCharAt(caret - 1));
+        if (open < 0 || CloseBrackets[open] != Editor.Document.GetCharAt(caret)) return false;
+        _closers.Remove(closer);
+        Editor.Document.Remove(caret - 1, 2);
+        return true;
+    }
 }
