@@ -27,6 +27,32 @@ public static class Il2CppLocator
             yield return Path.Combine(current, "assets", "bin", "Data", "Managed", "Metadata", "global-metadata.dat");
             yield return Path.Combine(current, "global-metadata.dat");
         }
+        foreach (var sibling in SplitSiblings(dir)) yield return Path.Combine(sibling, "assets", "bin", "Data", "Managed", "Metadata", "global-metadata.dat");
+    }
+
+    private static List<string> SplitSiblings(string dir)
+    {
+        string? current = dir;
+        for (int up = 0; up < 4 && current is not null; up++, current = Path.GetDirectoryName(current))
+        {
+            string name = Path.GetFileName(current);
+            if (!name.StartsWith("config.", StringComparison.OrdinalIgnoreCase) && !name.StartsWith("split_config.", StringComparison.OrdinalIgnoreCase)) continue;
+            if (Path.GetDirectoryName(current) is not { } parent) return [];
+            try
+            {
+                return Directory.EnumerateDirectories(parent)
+                    .Where(sibling => !string.Equals(sibling, current, StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(sibling => Path.GetFileName(sibling).Equals("base", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                    .ThenBy(sibling => sibling, StringComparer.Ordinal)
+                    .Take(64)
+                    .ToList();
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return [];
+            }
+        }
+        return [];
     }
 
     public static string? FindMetadata(string binaryPath) =>
