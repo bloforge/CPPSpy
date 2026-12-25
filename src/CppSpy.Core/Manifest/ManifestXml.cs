@@ -11,6 +11,8 @@ public static class ManifestXml
     public const string BundleManifestEntry = "base/manifest/AndroidManifest.xml";
     private static readonly byte[] BinaryXmlStart = [0x03, 0x00, 0x08, 0x00];
 
+    public static bool IsBinary(ReadOnlySpan<byte> data) => data.StartsWith(BinaryXmlStart);
+
     public static Result<string> Format(byte[] axml)
     {
         var decoded = AxmlDecoder.Decode(axml);
@@ -35,7 +37,7 @@ public static class ManifestXml
         var read = archive.Read(entry);
         if (!read.IsOk) return Result<byte[]>.Fail(read.Error!);
         var bytes = read.Value!;
-        if (!bytes.AsSpan().StartsWith(BinaryXmlStart)) return Result<byte[]>.Fail($"{entry} is not binary xml, so it cannot be shown");
+        if (!IsBinary(bytes)) return Result<byte[]>.Fail($"{entry} is not binary xml, so it cannot be shown");
         return Result<byte[]>.Ok(bytes);
     }
 

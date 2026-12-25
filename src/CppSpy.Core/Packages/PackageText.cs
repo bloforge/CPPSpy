@@ -1,4 +1,5 @@
 using System.Text;
+using CppSpy.Core.Manifest;
 
 namespace CppSpy.Core.Packages;
 
@@ -11,6 +12,7 @@ public static class PackageText
     public static Result<string> Decode(byte[] data)
     {
         if (data.Length > MaxBytes) return Result<string>.Fail($"the file is too large to show ({data.Length:N0} bytes)");
+        if (ManifestXml.IsBinary(data)) return ManifestXml.Format(data);
         if (data.AsSpan().Contains((byte)0)) return Result<string>.Fail("the file is not text");
         var bytes = data.AsSpan();
         if (bytes.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[Encoding.UTF8.Preamble.Length..];

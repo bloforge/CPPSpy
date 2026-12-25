@@ -1,4 +1,5 @@
 using CppSpy.Core.Packages;
+using static CppSpy.Core.Tests.AxmlTestBuilder;
 
 namespace CppSpy.Core.Tests;
 
@@ -13,6 +14,14 @@ public class PackageTextTests
     {
         Assert.False(PackageText.Decode([1, 0, 2]).IsOk);
         Assert.False(PackageText.Decode([0xFF, 0xFE, 0x41]).IsOk);
+    }
+
+    [Fact]
+    public void Compiled_xml_is_shown_as_xml()
+    {
+        var layout = Build(Pool(false, "LinearLayout"), ElementStart(NoIndex, 0), ElementEnd(NoIndex, 0));
+
+        Assert.Contains("<LinearLayout />", PackageText.Decode(layout).Unwrap());
     }
 
     [Fact]
