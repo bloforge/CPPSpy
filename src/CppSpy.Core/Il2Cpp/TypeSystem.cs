@@ -202,7 +202,16 @@ public sealed class TypeTable
 
     public readonly record struct Level(int TypeDef, string Name, int ParamStart, int OwnCount);
 
-    public List<Level> Chain(int typeDef)
+    private Level[]?[]? _chains;
+
+    public IReadOnlyList<Level> Chain(int typeDef)
+    {
+        if (typeDef < 0 || typeDef >= _md.Types.Length) return BuildChain(typeDef);
+        var chains = _chains ??= new Level[]?[_md.Types.Length];
+        return chains[typeDef] ??= BuildChain(typeDef).ToArray();
+    }
+
+    private List<Level> BuildChain(int typeDef)
     {
         var chain = new List<Level>();
         int cur = typeDef, guard = 0;
