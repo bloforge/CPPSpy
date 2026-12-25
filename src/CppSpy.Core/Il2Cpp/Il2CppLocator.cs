@@ -65,7 +65,7 @@ public sealed class ApkArchive : IDisposable
         try { return Result<ApkArchive>.Ok(new ApkArchive(ZipFile.OpenRead(path), path)); }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            return Result<ApkArchive>.Fail($"failed to open '{path}' as an archive: {exception.Message}");
+            return Result<ApkArchive>.Fail($"failed to open {PathDisplay.Mask(path)} as an archive: {exception.Message}");
         }
     }
 
