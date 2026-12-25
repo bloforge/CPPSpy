@@ -75,6 +75,8 @@ public partial class PaletteWindow : Window
             case Key.Escape: CloseOnce(); e.Handled = true; break;
             case Key.Down: Move(1); e.Handled = true; break;
             case Key.Up: Move(-1); e.Handled = true; break;
+            case Key.PageDown: Move(10); e.Handled = true; break;
+            case Key.PageUp: Move(-10); e.Handled = true; break;
             case Key.Enter: Accept(); e.Handled = true; break;
         }
     }
