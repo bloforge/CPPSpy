@@ -21,6 +21,7 @@ public partial class ScriptEditorDocument
         _closers.Remove(closer);
         Editor.CaretOffset++;
         e.Handled = true;
+        if (_signatures.IsOpen) _ = ShowSignaturesAsync();
     }
 
     private void CloseBracket(char typed)
