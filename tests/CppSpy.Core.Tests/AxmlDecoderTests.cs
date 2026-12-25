@@ -70,6 +70,22 @@ public class AxmlDecoderTests
     }
 
     [Fact]
+    public void DimensionAndFractionValuesShowTheirUnits()
+    {
+        var bytes = Build(
+            Pool(false, "a", "b", "c", "node"),
+            ElementStart(NoIndex, 3,
+                new Attr(NoIndex, 0, NoIndex, 0x05, 0x1001),
+                new Attr(NoIndex, 1, NoIndex, 0x05, 0x0C02),
+                new Attr(NoIndex, 2, NoIndex, 0x06, 0x40000030)),
+            ElementEnd(NoIndex, 3));
+
+        var root = AxmlDecoder.Decode(bytes).Value!.Root;
+
+        Assert.Equal(new[] { "16dp", "12sp", "50%" }, root.Attributes.Select(a => a.Value));
+    }
+
+    [Fact]
     public void ReadsUtf8StringPools()
     {
         var bytes = Build(

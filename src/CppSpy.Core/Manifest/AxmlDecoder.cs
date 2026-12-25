@@ -142,12 +142,20 @@ internal static class AxmlDecoder
         0x02 => "?0x" + data.ToString("x8", CultureInfo.InvariantCulture),
         0x03 => Str(strings, data),
         0x04 => BitConverter.Int32BitsToSingle((int)data).ToString("R", CultureInfo.InvariantCulture),
+        0x05 => Complex(data, 1) + (data & 0xF) switch { 0 => "px", 1 => "dp", 2 => "sp", 3 => "pt", 4 => "in", 5 => "mm", _ => string.Empty },
+        0x06 => Complex(data, 100) + ((data & 0xF) == 1 ? "%p" : "%"),
         0x10 => ((int)data).ToString(CultureInfo.InvariantCulture),
         0x12 => data != 0 ? "true" : "false",
         0x1C or 0x1E => "#" + data.ToString("x8", CultureInfo.InvariantCulture),
         0x1D or 0x1F => "#" + (data & 0xFFFFFF).ToString("x6", CultureInfo.InvariantCulture),
         _ => "0x" + data.ToString("x8", CultureInfo.InvariantCulture),
     };
+
+    private static string Complex(uint data, float multiplier)
+    {
+        float scale = ((data >> 4) & 3) switch { 0 => 1f / (1 << 8), 1 => 1f / (1 << 15), 2 => 1f / (1 << 23), _ => 1f / (1L << 31) };
+        return ((int)(data & 0xFFFFFF00) * scale * multiplier).ToString(CultureInfo.InvariantCulture);
+    }
 
     private static string[] ReadStrings(byte[] data, long pos, long size, long headerSize)
     {
