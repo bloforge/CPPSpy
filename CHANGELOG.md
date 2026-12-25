@@ -47,6 +47,7 @@
 - The manifest summary shows whether the app is debuggable.
 - Compiled xml files under Package files, such as layouts and nested manifests, open as xml. Before, they were refused as not text.
 - When a package has `libil2cpp.so` for both arm64-v8a and x86_64, the arm64 one opens without asking. Before, you had to pick.
+- A loose `libil2cpp.so` in an extracted `config.*` split folder finds `global-metadata.dat` in the sibling base folder.
 
 ## 1.7.8 - 2026-12-24
 
