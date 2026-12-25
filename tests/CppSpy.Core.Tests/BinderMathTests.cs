@@ -97,4 +97,22 @@ public class BinderMathTests
         Assert.Empty(script.Diagnostics);
         Assert.Equal(CsTypeKind.Float, Assert.IsType<BoundMath>(ReturnValue(script)).Type.Kind);
     }
+
+    [Fact]
+    public void Mathf_lerp_clamps_its_fraction()
+    {
+        var script = Bind("public float F(float a, float b, float t) { return Mathf.Lerp(a, b, t); }");
+        Assert.Empty(script.Diagnostics);
+        var math = Assert.IsType<BoundMath>(ReturnValue(script));
+        Assert.Equal(MathOp.Lerp, math.Op);
+        Assert.Equal(MathOp.Clamp, Assert.IsType<BoundMath>(math.Arguments[2]).Op);
+    }
+
+    [Fact]
+    public void Mathf_lerp_unclamped_keeps_its_fraction()
+    {
+        var script = Bind("public float F(float a, float b, float t) { return Mathf.LerpUnclamped(a, b, t); }");
+        Assert.Empty(script.Diagnostics);
+        Assert.IsType<BoundVariableAccess>(Assert.IsType<BoundMath>(ReturnValue(script)).Arguments[2]);
+    }
 }

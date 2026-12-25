@@ -9,7 +9,7 @@ public sealed partial class Binder
         handled = false;
         if (member.TypeArguments.Count > 0 || MathClass(member.Target) is not { } owner || MathOpFor(owner, member.Name) is not { } op) return null;
         bool unit = member.Name == "Clamp01";
-        int count = op switch { MathOp.Min or MathOp.Max => 2, MathOp.Clamp when !unit => 3, _ => 1 };
+        int count = op switch { MathOp.Min or MathOp.Max => 2, MathOp.Clamp when !unit => 3, MathOp.Lerp => 3, _ => 1 };
         if (invocation.Arguments.Count != count || invocation.Arguments.Any(argument => argument.Name is not null || argument.RefKind != RefKind.None)) return null;
         if (BindArguments(invocation.Arguments) is not { } args)
         {
@@ -25,6 +25,7 @@ public sealed partial class Binder
             converted.Add(value);
         }
         handled = true;
+        if (member.Name == "Lerp") converted[2] = new BoundMath(MathOp.Clamp, [converted[2], new BoundLiteral(type, 0f), new BoundLiteral(type, 1f)], type);
         var result = op is MathOp.RoundToInt or MathOp.FloorToInt or MathOp.CeilToInt ? CsTypes.Int : type;
         return new BoundMath(op, converted, result, owner == "Math" && op == MathOp.Abs && type.IsIntegral);
     }
@@ -52,6 +53,7 @@ public sealed partial class Binder
         ("Mathf", "FloorToInt") => MathOp.FloorToInt,
         ("Mathf", "CeilToInt") => MathOp.CeilToInt,
         ("Mathf", "Clamp" or "Clamp01") => MathOp.Clamp,
+        ("Mathf", "Lerp" or "LerpUnclamped") => MathOp.Lerp,
         _ => null,
     };
 
