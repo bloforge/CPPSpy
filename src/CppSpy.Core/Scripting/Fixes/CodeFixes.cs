@@ -16,6 +16,7 @@ internal static class CodeFixes
         "CS1501" => Arguments(context),
         "CS0201" => SyntaxFixes.Statements(context),
         "CS0163" => [new ScriptFix("add a break so it stops here", new TextSpan(context.Span.End, 0), " break;", IsSure: true)],
+        "CS0119" => [new ScriptFix($"create a new {context.Marked}", context.Span, $"new {context.Marked}()")],
         "SC0001" => Supported(context),
         _ => [],
     };
