@@ -18,6 +18,7 @@
 - Type names are built with much less memory. Each type's chain of outer types is kept after the first use, and simple names skip the string builder. In a test, 1.6 million names allocated 152 MB instead of 659 MB.
 - Attaching global-metadata.dat no longer keeps a second copy of the whole file in memory.
 - CubemapArray objects are listed under pictures in the asset browser. Before, they were under other.
+- Binary TextAssets preview as a hex dump with their size. Before, they showed as garbled text.
 
 ## 1.7.8 - 2026-12-24
 
