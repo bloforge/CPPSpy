@@ -93,17 +93,15 @@ public partial class ExplorerTree : UserControl
             int anchorIndex = flatNodes.IndexOf(_anchor), clickedIndex = flatNodes.IndexOf(viewModel);
             if (anchorIndex < 0 || clickedIndex < 0) return;
             ClearMulti();
-            foreach (var node in flatNodes.Skip(Math.Min(anchorIndex, clickedIndex)).Take(Math.Abs(clickedIndex - anchorIndex) + 1))
-            {
-                node.IsMultiSelected = true;
-                _multi.Add(node);
-            }
+            SelectRange(flatNodes, anchorIndex, clickedIndex);
+            e.Handled = true;
         }
         else if (modifiers.HasFlag(ModifierKeys.Control))
         {
             if (viewModel.IsMultiSelected) { viewModel.IsMultiSelected = false; _multi.Remove(viewModel); }
             else { viewModel.IsMultiSelected = true; _multi.Add(viewModel); }
             _anchor = viewModel;
+            e.Handled = true;
         }
         else
         {
@@ -116,6 +114,16 @@ public partial class ExplorerTree : UserControl
     {
         _menuNode = e.OriginalSource is DependencyObject dependencyObject && FindItem(dependencyObject) is { DataContext: ExplorerNodeVm viewModel } ? viewModel : null;
         _menuFromMouse = true;
+    }
+
+    private void SelectRange(List<ExplorerNodeVm> flatNodes, int from, int to)
+    {
+        ClearMulti();
+        foreach (var node in flatNodes.Skip(Math.Min(from, to)).Take(Math.Abs(to - from) + 1))
+        {
+            node.IsMultiSelected = true;
+            _multi.Add(node);
+        }
     }
 
     private void ClearMulti()
