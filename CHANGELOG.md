@@ -29,6 +29,7 @@
 - The Scripts filter matches full names such as `Game.Player.PlayerHealth`, and names typed with `.cs`.
 - The Types filter matches fields by `Type.field`, as it already did for methods.
 - The Strings filter gives unused room to whichever kind still has matches. Before, managed literals stopped at half the limit even when no binary strings matched.
+- Ctrl-click and Shift-click in sidebar trees no longer open a preview of each clicked item.
 
 ## 1.7.8 - 2026-12-24
 
