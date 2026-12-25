@@ -60,6 +60,7 @@
 - Integer bit patterns used where a float or double is expected print as float literals. Before, they printed as hex integers.
 - NaN checks print `double.IsNaN` for doubles, and one check when both sides are the same value or one side is a constant. A negated check gets brackets. Before, doubles got `float.IsNaN` and a negated two-sided check could read wrongly.
 - Integer to float conversions add a `(uint)` or `(int)` cast when the source value has the other sign.
+- Converting a float to its bits and straight back is no longer shown.
 
 ## 1.7.8 - 2026-12-24
 
