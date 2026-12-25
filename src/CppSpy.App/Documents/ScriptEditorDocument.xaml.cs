@@ -59,6 +59,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         InstallFixes();
         InstallBrackets();
         InstallTyping();
+        InstallInfo();
         Loaded += (_, _) => { ThemeBus.Changed -= ApplyTheme; ThemeBus.Changed += ApplyTheme; ApplyTheme(); };
         Unloaded += (_, _) => ThemeBus.Changed -= ApplyTheme;
         Loaded += (_, _) => { CodeFontBus.Changed -= ApplyFont; CodeFontBus.Changed += ApplyFont; };
