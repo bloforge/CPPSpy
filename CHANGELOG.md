@@ -42,6 +42,7 @@
 - Null and dynamic resource references show as `@null`, `@0x...` and `?0x...`.
 - Manifests that declare a namespace twice can be shown, and a repeated attribute gives a clear message instead of an error.
 - Element prefixes such as `dist:module` are kept in the manifest xml.
+- Show Manifest reads the manifest from `base.apk` inside `.xapk` and `.apks` bundles. Before, it said there was no manifest.
 
 ## 1.7.8 - 2026-12-24
 
