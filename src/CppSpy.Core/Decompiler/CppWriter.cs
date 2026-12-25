@@ -86,7 +86,7 @@ public sealed class CppWriter
             string fieldName = _p.FieldDisplayName(fieldIndex);
             _sb.Ref(CppNames.FieldName(fieldName), RefKind.Field, fieldIndex);
             string rawName = _p.Meta.GetString(field.NameIndex);
-            if (!Offsets) offset = -1;
+            if (!Offsets || typeDefinition.GenericContainerIndex >= 0) offset = -1;
             string comment = fieldName != rawName ? $"was {rawName}" + (offset >= 0 ? $", 0x{offset:X}" : "") : offset >= 0 ? $"0x{offset:X}" : "";
             _sb.Line(comment.Length > 0 ? $";   // {comment}" : ";");
             hasInstanceFields = true;
