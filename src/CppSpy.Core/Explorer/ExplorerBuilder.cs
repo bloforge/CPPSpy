@@ -658,13 +658,19 @@ public static class ExplorerBuilder
         foreach (var function in image.Functions)
         {
             if (function.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) || function.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                function.Addr.ToString("X8").Contains(query, StringComparison.OrdinalIgnoreCase))
+                AddressMatches(function.Addr, query))
             {
                 results.Add(FunctionLeaf(function));
                 if (results.Count >= limit) break;
             }
         }
         return results;
+    }
+
+    internal static bool AddressMatches(ulong address, string query)
+    {
+        if (query.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) query = query[2..];
+        return query.Length > 0 && address.ToString("X8").Contains(query, StringComparison.OrdinalIgnoreCase);
     }
 
     public static IReadOnlyList<ExplorerNode> SearchStrings(BinaryImage image, string query, int limit = 1000)
