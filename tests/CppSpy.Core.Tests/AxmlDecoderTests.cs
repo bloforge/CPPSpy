@@ -55,6 +55,21 @@ public class AxmlDecoderTests
     }
 
     [Fact]
+    public void ColorValuesUseHashNotation()
+    {
+        var bytes = Build(
+            Pool(false, "a", "b", "node"),
+            ElementStart(NoIndex, 2,
+                new Attr(NoIndex, 0, NoIndex, 0x1C, 0x80FF0000),
+                new Attr(NoIndex, 1, NoIndex, 0x1D, 0xFF00FF00)),
+            ElementEnd(NoIndex, 2));
+
+        var root = AxmlDecoder.Decode(bytes).Value!.Root;
+
+        Assert.Equal(new[] { "#80ff0000", "#00ff00" }, root.Attributes.Select(a => a.Value));
+    }
+
+    [Fact]
     public void ReadsUtf8StringPools()
     {
         var bytes = Build(

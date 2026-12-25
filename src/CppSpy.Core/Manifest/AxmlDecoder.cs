@@ -144,6 +144,8 @@ internal static class AxmlDecoder
         0x04 => BitConverter.Int32BitsToSingle((int)data).ToString("R", CultureInfo.InvariantCulture),
         0x10 => ((int)data).ToString(CultureInfo.InvariantCulture),
         0x12 => data != 0 ? "true" : "false",
+        0x1C or 0x1E => "#" + data.ToString("x8", CultureInfo.InvariantCulture),
+        0x1D or 0x1F => "#" + (data & 0xFFFFFF).ToString("x6", CultureInfo.InvariantCulture),
         _ => "0x" + data.ToString("x8", CultureInfo.InvariantCulture),
     };
 
