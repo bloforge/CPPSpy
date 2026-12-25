@@ -196,7 +196,7 @@ HDR ASTC blocks, 3D textures from Unity 6 and meshes from before Unity 2018 are 
 
 ## Android manifest
 
-**File > Show Android Manifest** shows the package, versions, permissions and components of an APK, with the whole manifest as XML below them. **Save XML** writes the XML to a file.
+**File > Show Android Manifest** shows the package, versions, permissions and components of an APK, with the whole manifest as XML below them. **Save XML** writes the XML to a file. Colours, sizes and resource references are shown readably, stripped attribute names are restored from the resource map, and the manifest of an `.xapk` or `.apks` is read from its `base.apk`. The summary says whether the app is debuggable.
 
 ## Anti-cheat scan
 
