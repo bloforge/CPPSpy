@@ -160,8 +160,16 @@ public sealed class Il2CppProgram
         Def = metadata.Types[typeIndex],
     };
 
+    internal static void AddAt<T>(Dictionary<ulong, List<T>> map, HashSet<(ulong, int)> seen, ulong address, int key, T item)
+    {
+        if (!seen.Add((address, key))) return;
+        if (!map.TryGetValue(address, out var list)) map[address] = list = new List<T>();
+        list.Add(item);
+    }
+
     private void ResolveMethodPointers()
     {
+        var seen = new HashSet<(ulong, int)>();
         foreach (var imageInfo in Images)
         {
             if (imageInfo.Module is not { } mod) continue;
@@ -177,10 +185,7 @@ public sealed class Il2CppProgram
                     if (!Rd.TryPtr(mod.MethodPointers + (rid - 1) * 8, out ulong addr) || addr == 0 || !Rd.IsExecutable(addr)) continue;
                     Methods[methodIndex].Address = addr;
                     MethodByAddress.TryAdd(addr, methodIndex);
-                    if (!MethodsByAddress.TryGetValue(addr, out var methodsAtAddress))
-                        MethodsByAddress[addr] = methodsAtAddress = new List<int>();
-                    if (!methodsAtAddress.Contains(methodIndex))
-                        methodsAtAddress.Add(methodIndex);
+                    AddAt(MethodsByAddress, seen, addr, methodIndex, methodIndex);
                 }
             }
         }
