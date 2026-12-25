@@ -10,6 +10,7 @@
 - The type and script views stop decompiling when a newer render starts.
 - The C++ view no longer prints offsets for fields of generic type definitions.
 - Exporting pseudo C alone from a function view offers a `.cpp` file. Before, it offered `.cs`.
+- Exporting from a function or script view while it is still decompiling says to wait. Before, it wrote an empty file.
 
 ## 1.7.8 - 2026-12-24
 
