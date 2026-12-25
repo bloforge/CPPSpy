@@ -51,6 +51,7 @@
 - Opening a 32-bit library says to open the arm64-v8a one.
 - Completion in the script editor also matches the first letter of each word, so `gc` finds GetComponent.
 - The script editor outlines the bracket that matches the one next to the cursor, skipping brackets in strings and comments.
+- The script editor shades every use of the name under the cursor, and Ctrl+Shift+Up and Ctrl+Shift+Down jump between them.
 
 ## 1.7.8 - 2026-12-24
 
