@@ -687,21 +687,29 @@ public static class ExplorerBuilder
     public static IReadOnlyList<ExplorerNode> SearchStrings(BinaryImage image, string query, int limit = 1000)
     {
         query = query.Trim();
-        var results = new List<ExplorerNode>();
-        if (query.Length == 0) return results;
+        var literals = new List<ExplorerNode>();
+        var strings = new List<ExplorerNode>();
+        if (query.Length == 0) return literals;
         var program = image.Il2Cpp;
         if (program is not null)
-            for (int i = 0; i < program.Meta.StringLiterals.Length && results.Count < limit / 2; i++)
+            for (int i = 0; i < program.Meta.StringLiterals.Length && literals.Count < limit; i++)
             {
                 string literalText = program.Meta.GetStringLiteral(i);
                 if (literalText.Contains(query, StringComparison.OrdinalIgnoreCase))
-                    results.Add(new ExplorerNode { Kind = NodeKind.Literal, Title = Preview(literalText), Tag = new LiteralTag(i) });
+                    literals.Add(new ExplorerNode { Kind = NodeKind.Literal, Title = Preview(literalText), Tag = new LiteralTag(i) });
             }
         foreach (var detectedString in image.Strings)
         {
-            if (results.Count >= limit) break;
-            if (detectedString.Text.Contains(query, StringComparison.OrdinalIgnoreCase)) results.Add(StringLeaf(detectedString));
+            if (strings.Count >= limit) break;
+            if (detectedString.Text.Contains(query, StringComparison.OrdinalIgnoreCase)) strings.Add(StringLeaf(detectedString));
         }
-        return results;
+        return Share(literals, strings, limit);
+    }
+
+    internal static IReadOnlyList<ExplorerNode> Share(IReadOnlyList<ExplorerNode> first, IReadOnlyList<ExplorerNode> second, int limit)
+    {
+        int firstCount = Math.Min(first.Count, Math.Max(limit / 2, limit - second.Count));
+        int secondCount = Math.Min(second.Count, limit - firstCount);
+        return [.. first.Take(firstCount), .. second.Take(secondCount)];
     }
 }
