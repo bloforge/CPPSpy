@@ -73,6 +73,9 @@ internal sealed partial class MethodEmitter
             case BoundBinary binary:
                 EmitBinary(binary);
                 break;
+            case BoundMath math:
+                EmitMath(math);
+                break;
             case BoundConditional conditional:
                 EmitConditional(conditional);
                 break;
