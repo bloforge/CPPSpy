@@ -27,6 +27,7 @@
 - The Binary tab filter searches sections, segments, imports, exports, libraries, JNI entries, bookmarks, patches and package files. Before, it listed matching functions.
 - The Functions filter accepts addresses written with `0x`.
 - The Scripts filter matches full names such as `Game.Player.PlayerHealth`, and names typed with `.cs`.
+- The Types filter matches fields by `Type.field`, as it already did for methods.
 
 ## 1.7.8 - 2026-12-24
 
