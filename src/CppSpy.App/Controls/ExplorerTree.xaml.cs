@@ -59,6 +59,31 @@ public partial class ExplorerTree : UserControl
 
     public void Clear() => SetRoots(Array.Empty<ExplorerNode>());
 
+    public void FocusSelection()
+    {
+        if ((Current ?? _roots.FirstOrDefault()) is not { } target) { Tree.Focus(); return; }
+        target.IsSelected = true;
+        FocusItem(target);
+    }
+
+    public void OpenFirst()
+    {
+        if (_roots.FirstOrDefault() is not { } target) return;
+        target.IsSelected = true;
+        FocusItem(target);
+        if (target.Model is { Tag: not null } model) NodeActivated?.Invoke(model, false);
+    }
+
+    private void FocusItem(ExplorerNodeVm target)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (ContainerFor(Tree, target) is not { } item) { Tree.Focus(); return; }
+            item.BringIntoView();
+            item.Focus();
+        }, System.Windows.Threading.DispatcherPriority.Background);
+    }
+
     private ExplorerNodeVm? Current => Tree.SelectedItem as ExplorerNodeVm;
 
     public ExplorerNode? SelectedNode => Current?.Model;
@@ -179,12 +204,7 @@ public partial class ExplorerTree : UserControl
         _quiet = true;
         try { target.IsSelected = true; }
         finally { _quiet = false; }
-        Dispatcher.BeginInvoke(() =>
-        {
-            if (ContainerFor(Tree, target) is not { } item) return;
-            item.BringIntoView();
-            item.Focus();
-        }, System.Windows.Threading.DispatcherPriority.Background);
+        FocusItem(target);
     }
 
     private static TreeViewItem? ContainerFor(DependencyObject parent, ExplorerNodeVm node)

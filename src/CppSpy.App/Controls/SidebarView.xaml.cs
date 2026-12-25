@@ -235,7 +235,19 @@ public partial class SidebarView : UserControl
     private void OnFilterKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape) { Filter.Clear(); e.Handled = true; }
-        else if (e.Key == Key.Down) { TreeFor(Current).Focus(); e.Handled = true; }
+        else if (e.Key == Key.Down) { TreeFor(Current).FocusSelection(); e.Handled = true; }
+        else if (e.Key == Key.Enter) { _ = OpenFirstAsync(); e.Handled = true; }
+    }
+
+    private async Task OpenFirstAsync()
+    {
+        if (_debounce.IsEnabled)
+        {
+            _debounce.Stop();
+            await ApplyFilterAsync();
+        }
+        if (string.IsNullOrWhiteSpace(Filter.Text)) TreeFor(Current).FocusSelection();
+        else TreeFor(Current).OpenFirst();
     }
 
     private async Task ApplyFilterAsync()
