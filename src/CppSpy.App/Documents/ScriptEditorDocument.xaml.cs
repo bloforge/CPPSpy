@@ -243,6 +243,9 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         else if (e.Key == Keys.Oem2 && control) Handle(e, ToggleComment);
         else if (e.Key == Keys.OemPeriod && control) Handle(e, () => ShowFixesAt(Editor.CaretOffset));
         else if (e.Key == Keys.F8) Handle(e, GoToNextError);
+        else if (e.Key == Keys.D && control) Handle(e, DuplicateLines);
+        else if (e.Key == Keys.K && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) Handle(e, DeleteLines);
+        else if (e.Key == Keys.System && Keyboard.Modifiers == ModifierKeys.Alt && e.SystemKey is Keys.Up or Keys.Down) Handle(e, () => MoveLines(e.SystemKey == Keys.Up));
         else if (e.Key == Keys.Space && control) Handle(e, () => _ = CompleteAsync());
         else if (e.Key == Keys.Space && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) Handle(e, () => _ = ShowSignaturesAsync());
     }
@@ -290,9 +293,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
     private void ToggleComment()
     {
         var document = Editor.Document;
-        var first = document.GetLineByOffset(Editor.SelectionStart);
-        var last = document.GetLineByOffset(Editor.SelectionStart + Editor.SelectionLength);
-        if (last.LineNumber > first.LineNumber && last.Offset == Editor.SelectionStart + Editor.SelectionLength) last = last.PreviousLine;
+        var (first, last) = SelectedLines();
         var lines = Enumerable.Range(first.LineNumber, last.LineNumber - first.LineNumber + 1).Select(document.GetLineByNumber).ToList();
         var toggled = LineComments.Toggle(lines.Select(line => document.GetText(line)).ToList());
         document.BeginUpdate();
