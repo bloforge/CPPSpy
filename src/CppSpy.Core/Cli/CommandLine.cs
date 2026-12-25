@@ -55,6 +55,7 @@ public static class CommandLine
         if (args.Count == 0) return Result<CliRequest>.Ok(new CliRequest(CliMode.Gui));
         if (args[0] is "--help" or "-h" or "help") return Result<CliRequest>.Ok(new CliRequest(CliMode.Help));
         if (args[0] is "--version" or "-v") return Result<CliRequest>.Ok(new CliRequest(CliMode.Version));
+        if (args.Skip(1).Any(arg => arg is "--help" or "-h")) return Result<CliRequest>.Ok(new CliRequest(CliMode.Help));
         if (args[0] == "dump") return ParseDump(args.Skip(1).ToList());
         if (args[0] == "info") return ParseInfo(args.Skip(1).ToList());
         if (args[0] == "find") return ParseFind(args.Skip(1).ToList());

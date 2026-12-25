@@ -123,4 +123,11 @@ public class CommandLineTests
 
         Assert.Equal("unknown command --bogus", result.Error);
     }
+
+    [Fact]
+    public void HelpAfterACommandShowsHelp()
+    {
+        Assert.Equal(CliMode.Help, Parse("dump", "--help").Value!.Mode);
+        Assert.Equal(CliMode.Help, Parse("find", "lib.so", "-h").Value!.Mode);
+    }
 }
