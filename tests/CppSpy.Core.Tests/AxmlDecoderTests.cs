@@ -228,6 +228,17 @@ public class AxmlDecoderTests
     }
 
     [Fact]
+    public void FormatRefusesARepeatedAttribute()
+    {
+        var bytes = Build(
+            Pool(false, "manifest", "package", "a", "b"),
+            ElementStart(NoIndex, 0, new Attr(NoIndex, 1, 2, 0, 0), new Attr(NoIndex, 1, 3, 0, 0)),
+            ElementEnd(NoIndex, 0));
+
+        Assert.Equal("manifest repeats an attribute, so it cannot be shown as xml", ManifestXml.Format(bytes).Error);
+    }
+
+    [Fact]
     public void FormatEscapesAttributeValues()
     {
         var bytes = Build(

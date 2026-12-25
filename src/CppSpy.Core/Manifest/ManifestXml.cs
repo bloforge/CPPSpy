@@ -63,6 +63,10 @@ public static class ManifestXml
         {
             return Result<string>.Fail("manifest has characters that XML cannot hold");
         }
+        catch (XmlException)
+        {
+            return Result<string>.Fail("manifest repeats an attribute, so it cannot be shown as xml");
+        }
     }
 
     private static void WriteElement(XmlWriter writer, AxmlElement element, IReadOnlyList<AxmlNamespace>? namespaces)
