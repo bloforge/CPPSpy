@@ -15,6 +15,8 @@ public sealed class NameUseHighlight : IBackgroundRenderer
 
     public KnownLayer Layer => KnownLayer.Selection;
 
+    public IReadOnlyList<(int Start, int Length)> Uses => _uses;
+
     public void Show(IReadOnlyList<(int Start, int Length)> uses)
     {
         if (_uses.Count == 0 && uses.Count == 0) return;

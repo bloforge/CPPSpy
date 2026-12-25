@@ -248,6 +248,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         else if (e.Key == Keys.OemPeriod && control) Handle(e, () => ShowFixesAt(Editor.CaretOffset));
         else if (e.Key == Keys.F8) Handle(e, GoToNextError);
         else if (e.Key == Keys.D && control) Handle(e, DuplicateLines);
+        else if (e.Key is Keys.Up or Keys.Down && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) Handle(e, () => GoToUse(e.Key == Keys.Down));
         else if (e.Key == Keys.K && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) Handle(e, DeleteLines);
         else if (e.Key == Keys.System && Keyboard.Modifiers == ModifierKeys.Alt && e.SystemKey is Keys.Up or Keys.Down) Handle(e, () => MoveLines(e.SystemKey == Keys.Up));
         else if (e.Key == Keys.Space && control) Handle(e, () => _ = CompleteAsync());

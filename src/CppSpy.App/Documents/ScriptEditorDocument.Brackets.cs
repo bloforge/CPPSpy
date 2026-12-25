@@ -29,4 +29,14 @@ public partial class ScriptEditorDocument
         _brackets?.Show(pair);
         _uses?.Show(uses);
     }
+
+    private void GoToUse(bool next)
+    {
+        if (_uses is not { Uses: { Count: > 1 } uses }) return;
+        int caret = Editor.CaretOffset;
+        int current = uses.ToList().FindIndex(use => use.Start <= caret && caret <= use.Start + use.Length);
+        if (current < 0) return;
+        var (start, length) = uses[(current + (next ? 1 : uses.Count - 1)) % uses.Count];
+        MoveTo(start + Math.Min(caret - uses[current].Start, length));
+    }
 }
