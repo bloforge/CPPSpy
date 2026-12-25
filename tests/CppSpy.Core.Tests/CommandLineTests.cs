@@ -121,7 +121,7 @@ public class CommandLineTests
     {
         var result = Parse("--bogus", "a.apk");
 
-        Assert.Equal("unknown command --bogus", result.Error);
+        Assert.Equal("unknown command --bogus; run CppSpy.exe --help", result.Error);
     }
 
     [Fact]

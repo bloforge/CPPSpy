@@ -63,7 +63,7 @@ public static class CommandLine
         if (args[0] == "compile-script") return ParseCompileScript(args.Skip(1).ToList());
         if (args[0] == "save-apk") return ParseSaveApk(args.Skip(1).ToList());
         if (args.Count == 1 && !args[0].StartsWith('-')) return Result<CliRequest>.Ok(new CliRequest(CliMode.Gui));
-        return Result<CliRequest>.Fail($"unknown command {args[0]}");
+        return Result<CliRequest>.Fail($"unknown command {args[0]}; run CppSpy.exe --help");
     }
 
     private static Result<CliRequest> ParseDump(IReadOnlyList<string> args)
