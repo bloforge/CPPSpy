@@ -15,4 +15,6 @@ public enum MathOp
     CeilToInt,
     Clamp,
     Lerp,
+    SelectMin,
+    SelectMax,
 }

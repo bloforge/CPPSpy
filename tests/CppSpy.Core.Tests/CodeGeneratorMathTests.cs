@@ -122,4 +122,18 @@ public class CodeGeneratorMathTests
         Assert.Contains("fmul s0, s0, s3", text);
         Assert.Contains("fadd s0, s1, s0", text);
     }
+
+    [Theory]
+    [InlineData(MathOp.SelectMin, "fcsel s0, s1, s0, mi")]
+    [InlineData(MathOp.SelectMax, "fcsel s0, s1, s0, gt")]
+    public void Unity_min_and_max_select_like_the_ternary(MathOp op, string expected)
+    {
+        var a = Var(1, "a", CsTypes.Float, VariableKind.Parameter, 0);
+        var b = Var(2, "b", CsTypes.Float, VariableKind.Parameter, 1);
+        var text = Emitted(op, CsTypes.Float, CsTypes.Float, a, b);
+        Assert.Contains("fcmp s1, s0", text);
+        Assert.Contains(expected, text);
+        Assert.DoesNotContain("fmin", text);
+        Assert.DoesNotContain("fmax", text);
+    }
 }

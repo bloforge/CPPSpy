@@ -46,6 +46,14 @@ internal sealed partial class MethodEmitter
             case MathOp.Abs: _code.Emit($"fabs {s0}, {s0}"); break;
             case MathOp.Min: _code.Emit($"fmin {s0}, {s1}, {s0}"); break;
             case MathOp.Max: _code.Emit($"fmax {s0}, {s1}, {s0}"); break;
+            case MathOp.SelectMin:
+                _code.Emit($"fcmp {s1}, {s0}");
+                _code.Emit($"fcsel {s0}, {s1}, {s0}, mi");
+                break;
+            case MathOp.SelectMax:
+                _code.Emit($"fcmp {s1}, {s0}");
+                _code.Emit($"fcsel {s0}, {s1}, {s0}, gt");
+                break;
             case MathOp.Sqrt: _code.Emit($"fsqrt {s0}, {s0}"); break;
             case MathOp.Floor: _code.Emit($"frintm {s0}, {s0}"); break;
             case MathOp.Ceiling: _code.Emit($"frintp {s0}, {s0}"); break;
@@ -79,11 +87,11 @@ internal sealed partial class MethodEmitter
                 _code.Emit($"cmp {r0}, #0");
                 _code.Emit($"cneg {r0}, {r0}, lt");
                 break;
-            case MathOp.Min:
+            case MathOp.Min or MathOp.SelectMin:
                 _code.Emit($"cmp {r1}, {r0}");
                 _code.Emit($"csel {r0}, {r1}, {r0}, {(type.Signed ? "lt" : "lo")}");
                 break;
-            case MathOp.Max:
+            case MathOp.Max or MathOp.SelectMax:
                 _code.Emit($"cmp {r1}, {r0}");
                 _code.Emit($"csel {r0}, {r1}, {r0}, {(type.Signed ? "gt" : "hi")}");
                 break;
