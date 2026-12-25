@@ -263,7 +263,7 @@ public static partial class Il2CppLowering
                 var layout = context.Model.Layout(typeReference);
                 int start = (int)terms.Constant;
                 if (FieldPath(context, layout, start, store.Bytes, new List<FieldSlot>()) is not null) continue;
-                var stores = SplitConstant(store, bits, layout, start, f => f.Offset == start ? store.Address : new Bin(BinOp.Add, store.Address, new Const(f.Offset - start), 64), block);
+                var stores = SplitConstant(store, bits, LeafLayout(layout, context.Model.Layout), start, f => f.Offset == start ? store.Address : new Bin(BinOp.Add, store.Address, new Const(f.Offset - start), 64), block);
                 if (stores is null) continue;
                 block.Stmts.RemoveAt(i);
                 block.Stmts.InsertRange(i, stores);
@@ -272,6 +272,22 @@ public static partial class Il2CppLowering
             }
         }
         return changed;
+    }
+
+    internal static TypeLayout LeafLayout(TypeLayout layout, Func<TypeRef, TypeLayout> layoutOf, int depth = 0)
+    {
+        var flat = new TypeLayout { TypeDef = layout.TypeDef, IsValueType = layout.IsValueType, IsEnum = layout.IsEnum, Size = layout.Size };
+        foreach (var field in layout.Instance)
+        {
+            if (depth < 4 && field.Type is { IsValueType: true, TypeDef: >= 0 } && !field.Type.IsPrimitive && layoutOf(field.Type) is { IsEnum: false } inner && inner.Instance.Count > 0)
+            {
+                foreach (var leaf in LeafLayout(inner, layoutOf, depth + 1).Instance)
+                    flat.Instance.Add(new FieldSlot { FieldIndex = leaf.FieldIndex, Owner = leaf.Owner, Name = leaf.Name, Type = leaf.Type, Offset = field.Offset + leaf.Offset, Size = leaf.Size, IsFloat = leaf.IsFloat });
+                continue;
+            }
+            flat.Instance.Add(field);
+        }
+        return flat;
     }
 
     internal static List<Stmt>? SplitConstant(StoreStmt store, ulong bits, TypeLayout layout, int start, Func<FieldSlot, Expr> addressOf, Block block)
