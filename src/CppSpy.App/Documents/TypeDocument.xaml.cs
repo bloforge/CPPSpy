@@ -106,7 +106,7 @@ public partial class TypeDocument : UserControl, IDocumentView
             ParameterRenames = _ws.VariableRenamesFor,
         };
         int generation = ++_generation;
-        if (showBodies) Code.ShowMessage($"Decompiling {Title}...");
+        if (showBodies) Code.ShowMessage($"decompiling {Title}...");
         try
         {
             var doc = await Task.Run(() =>
