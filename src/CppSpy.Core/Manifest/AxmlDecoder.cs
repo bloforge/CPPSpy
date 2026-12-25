@@ -12,6 +12,10 @@ internal sealed class AxmlElement(string name)
 {
     public string Name { get; } = name;
 
+    public string Prefix { get; init; } = string.Empty;
+
+    public string Namespace { get; init; } = string.Empty;
+
     public List<AxmlAttribute> Attributes { get; } = [];
 
     public List<AxmlElement> Children { get; } = [];
@@ -116,7 +120,12 @@ internal static class AxmlDecoder
     private static AxmlElement StartElement(byte[] data, long pos, long size, string[] strings, uint[] resourceIds, List<AxmlNamespace> namespaces)
     {
         Need(size >= NodeHeaderSize + 20, "element chunk is too small");
-        var element = new AxmlElement(Str(strings, U32(data, pos + 20)));
+        string elementUri = Str(strings, U32(data, pos + 16));
+        var element = new AxmlElement(Str(strings, U32(data, pos + 20)))
+        {
+            Namespace = elementUri,
+            Prefix = PrefixOf(elementUri, namespaces),
+        };
         long attributeStart = U16(data, pos + 24);
         long attributeSize = U16(data, pos + 26);
         long attributeCount = U16(data, pos + 28);
@@ -133,12 +142,15 @@ internal static class AxmlDecoder
             byte dataType = data[at + 15];
             uint value = U32(data, at + 16);
             string uri = ns == NoIndex ? string.Empty : Str(strings, ns);
-            string prefix = uri.Length == 0 ? string.Empty : namespaces.LastOrDefault(n => n.Uri == uri)?.Prefix ?? string.Empty;
+            string prefix = PrefixOf(uri, namespaces);
             string text = raw != NoIndex ? Str(strings, raw) : Typed(dataType, value, strings);
             element.Attributes.Add(new AxmlAttribute(prefix, uri, AttributeName(strings, resourceIds, nameIndex), text));
         }
         return element;
     }
+
+    private static string PrefixOf(string uri, List<AxmlNamespace> namespaces) =>
+        uri.Length == 0 ? string.Empty : namespaces.LastOrDefault(n => n.Uri == uri)?.Prefix ?? string.Empty;
 
     private static string AttributeName(string[] strings, uint[] resourceIds, uint index)
     {

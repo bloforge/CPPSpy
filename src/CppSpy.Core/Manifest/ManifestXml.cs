@@ -71,7 +71,8 @@ public static class ManifestXml
 
     private static void WriteElement(XmlWriter writer, AxmlElement element, IReadOnlyList<AxmlNamespace>? namespaces)
     {
-        writer.WriteStartElement(element.Name);
+        if (element.Prefix.Length == 0) writer.WriteStartElement(element.Name);
+        else writer.WriteStartElement(element.Prefix, element.Name, element.Namespace);
         if (namespaces is not null)
             foreach (var declared in namespaces.DistinctBy(n => n.Prefix, StringComparer.Ordinal))
             {

@@ -239,6 +239,25 @@ public class AxmlDecoderTests
     }
 
     [Fact]
+    public void FormatKeepsTheElementPrefix()
+    {
+        const string distUri = "http://schemas.android.com/apk/distribution";
+        var bytes = Build(
+            Pool(false, "dist", distUri, "manifest", "module"),
+            NamespaceStart(0, 1),
+            ElementStart(NoIndex, 2),
+            ElementStart(1, 3),
+            ElementEnd(1, 3),
+            ElementEnd(NoIndex, 2));
+
+        var result = ManifestXml.Format(bytes);
+
+        Assert.True(result.IsOk, result.Error);
+        Assert.Contains("<dist:module />", result.Value);
+        Assert.NotNull(XDocument.Parse(result.Value!).Root!.Element(XName.Get("module", distUri)));
+    }
+
+    [Fact]
     public void FormatEscapesAttributeValues()
     {
         var bytes = Build(
