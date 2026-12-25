@@ -107,7 +107,6 @@ public sealed class CppWriter
             foreach (var staticField in statics.OrderBy(s => s.Offset))
             {
                 _sb.AnchorField(staticField.FieldIndex);
-                _sb.Write("");
                 CppNames.WriteType(_sb, _p, staticField.Type);
                 _sb.Write(" ");
                 string staticName = _p.FieldDisplayName(staticField.FieldIndex);
