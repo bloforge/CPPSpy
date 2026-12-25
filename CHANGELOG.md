@@ -26,6 +26,7 @@
 - Font objects with an embedded font file show its type and size in the preview. Before, they showed a raw value or hex dump.
 - The Binary tab filter searches sections, segments, imports, exports, libraries, JNI entries, bookmarks, patches and package files. Before, it listed matching functions.
 - The Functions filter accepts addresses written with `0x`.
+- The Scripts filter matches full names such as `Game.Player.PlayerHealth`, and names typed with `.cs`.
 
 ## 1.7.8 - 2026-12-24
 
