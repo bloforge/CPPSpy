@@ -465,11 +465,14 @@ public partial class MainWindow
                 return items;
             }
             if (query.Length < 2) return items;
+            if (query.StartsWith("0x", StringComparison.OrdinalIgnoreCase) && ulong.TryParse(query.AsSpan(2), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out var address))
+                items.Add(new PaletteItem($"go to 0x{address:X}", "address", NodeStyle.For(NodeKind.Function), address));
             foreach (var node in SearchPool.Rank(pool.Value, query, 120))
                 items.Add(new PaletteItem(node.Title, node.Detail, NodeStyle.For(node.Kind), node));
             return items;
         }, item =>
         {
+            if (item.Tag is ulong address) { NavigateTo(address); return; }
             if (item.Tag is not ExplorerNode selectedNode) return;
             RememberPick(selectedNode);
             ActivateNode(selectedNode, false);
