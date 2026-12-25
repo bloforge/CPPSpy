@@ -43,6 +43,7 @@ public static class ElfLoader
     {
         if (raw.Length < 64 || raw[0] != 0x7F || raw[1] != 'E' || raw[2] != 'L' || raw[3] != 'F')
             return Result<BinaryImage>.Fail($"{path} is not an ELF file");
+        if (raw[4] == 1) return Result<BinaryImage>.Fail("this is a 32-bit library; open the arm64-v8a one instead");
         if (raw[4] != 2) return Result<BinaryImage>.Fail("only 64-bit ELF files are supported");
         if (raw[5] != 1) return Result<BinaryImage>.Fail("only little-endian ELF files are supported");
         ushort machine = U16(raw, 0x12);

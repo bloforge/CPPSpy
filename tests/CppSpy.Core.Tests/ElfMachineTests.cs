@@ -66,6 +66,17 @@ public class ElfMachineTests
     }
 
     [Fact]
+    public void A32BitLibraryPointsToTheArm64One()
+    {
+        var raw = new byte[64];
+        "\u007fELF"u8.CopyTo(raw);
+        raw[4] = 1;
+        raw[5] = 1;
+
+        Assert.Equal("this is a 32-bit library; open the arm64-v8a one instead", ElfLoader.Load(raw, "lib.so").Error);
+    }
+
+    [Fact]
     public void OtherMachinesAreRefused()
     {
         var loaded = ElfLoader.Load(MakeElf(3, 8), "lib.so");
