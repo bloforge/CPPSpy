@@ -141,6 +141,11 @@ public partial class FunctionDocument : UserControl, IDocumentView
             MessageBox.Show(Window.GetWindow(this), "switch on a text view (C#, C++ or Pseudo C) first", "Nothing to export", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
+        if (parts.RemoveAll(part => part.Text.Length == 0) > 0 && parts.Count == 0)
+        {
+            MessageBox.Show(Window.GetWindow(this), "wait for decompiling to finish", "Nothing to export", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
 
         bool cppOnly = parts.TrueForAll(part => !part.Title.StartsWith("C#", StringComparison.Ordinal));
         string ext = cppOnly ? "cpp" : "cs";
