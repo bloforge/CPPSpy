@@ -40,6 +40,7 @@
 - Manifests with stripped attribute names get the android names back from the resource map, such as versionCode, name and exported, so the summary fills in. Before, those attributes had empty names and the xml could not be shown.
 - Binary xml nodes are read after their declared header size, as Android does. Before, a manifest with a larger node header was misread.
 - Null and dynamic resource references show as `@null`, `@0x...` and `?0x...`.
+- Manifests that declare a namespace twice can be shown, and a repeated attribute gives a clear message instead of an error.
 
 ## 1.7.8 - 2026-12-24
 
