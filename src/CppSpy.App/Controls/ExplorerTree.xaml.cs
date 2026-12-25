@@ -271,7 +271,7 @@ public partial class ExplorerTree : UserControl
 
     private void OnMenuCopyName(object sender, RoutedEventArgs e)
     {
-        if (_menuNode is { } node) CopyText(node.Title);
+        CopyNames(_menuNode);
     }
 
     private void OnMenuCopyAddress(object sender, RoutedEventArgs e)
@@ -302,6 +302,12 @@ public partial class ExplorerTree : UserControl
         if (!node.IsExpanded) return;
         foreach (var child in node.Children) Collapse(child);
         node.IsExpanded = false;
+    }
+
+    private void CopyNames(ExplorerNodeVm? fallback)
+    {
+        if (_multi.Count > 0) CopyText(string.Join(Environment.NewLine, _multi.Select(node => node.Title)));
+        else if (fallback is not null) CopyText(fallback.Title);
     }
 
     private static void CopyText(string text)
