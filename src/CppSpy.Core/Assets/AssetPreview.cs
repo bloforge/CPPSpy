@@ -24,6 +24,7 @@ public static class AssetPreview
             "MonoBehaviour" => DescribeBehaviour(row, program),
             "Texture2D" or "Cubemap" => DescribeTexture(row),
             "AudioClip" => DescribeSound(file, obj),
+            "Font" => DescribeFont(file, obj),
             _ => DescribeUnknown(file, obj),
         };
     }
@@ -90,6 +91,15 @@ public static class AssetPreview
         string length = clip.Length.ToString("0.##", CultureInfo.InvariantCulture);
         return $"name: {clip.Name}\nlength: {length} seconds\nchannels: {clip.Channels}\nfrequency: {clip.Frequency:N0} Hz\ndata: {clip.Size:N0} bytes" +
                (clip.Source.Length > 0 ? $" in {clip.Source}" : "");
+    }
+
+    private static string DescribeFont(SerializedFile file, SerializedObject obj)
+    {
+        var bytes = file.ObjectBytes(obj);
+        if (!bytes.IsOk) return bytes.Error!;
+        var font = FontFile.Extract(bytes.Value!);
+        if (!font.IsOk) return DescribeUnknown(file, obj);
+        return $"name: {file.ObjectName(obj)}\nembedded font: {FontFile.Extension(font.Value!)[1..]}, {font.Value!.Length:N0} bytes";
     }
 
     private static string DescribeScript(MonoScriptInfo? script) =>
