@@ -104,20 +104,42 @@ public sealed class MethodDecompiler
     {
         var typeDef = Program.Meta.Types[method.TypeIndex];
         string prefix = "<" + method.Name + ">d__";
+        var candidates = new List<(int Type, string Kind)>();
         for (int i = 0; i < typeDef.NestedTypeCount; i++)
         {
             int idx = typeDef.NestedTypesStart + i;
             if (idx < 0 || idx >= Program.Meta.NestedTypes.Length) break;
             int nested = Program.Meta.NestedTypes[idx];
             if (nested < 0 || nested >= Program.Types.Length || !Program.Types[nested].RawName.StartsWith(prefix, StringComparison.Ordinal)) continue;
-            if (StateMachineKind(nested) is not { } kind) continue;
-            var moveNext = Program.TypeMethods(nested)
-                .Where(m => m >= 0 && m < Program.Methods.Length)
-                .Select(m => Program.Methods[m])
-                .FirstOrDefault(m => m.Name == "MoveNext" || m.Name.EndsWith(".MoveNext", StringComparison.Ordinal));
-            return new StateMachine(kind, Program.Types[nested].RawName, moveNext is { Address: not 0 } ? moveNext : null);
+            if (StateMachineKind(nested) is { } machineKind) candidates.Add((nested, machineKind));
         }
-        return null;
+        if (candidates.Count == 0) return null;
+        int best = 0;
+        if (candidates.Count > 1)
+        {
+            var parameters = Environment.Model.Sig(method.Index).Params.Select(p => p.Name).ToList();
+            var fields = candidates.Select(c => (IReadOnlyCollection<string>)Environment.Model.Layout(c.Type).Instance.Select(f => f.Name).ToHashSet(StringComparer.Ordinal)).ToList();
+            best = BestStateMachine(fields, parameters);
+        }
+        var (machineType, kind) = candidates[best];
+        var moveNext = Program.TypeMethods(machineType)
+            .Where(m => m >= 0 && m < Program.Methods.Length)
+            .Select(m => Program.Methods[m])
+            .FirstOrDefault(m => m.Name == "MoveNext" || m.Name.EndsWith(".MoveNext", StringComparison.Ordinal));
+        return new StateMachine(kind, Program.Types[machineType].RawName, moveNext is { Address: not 0 } ? moveNext : null);
+    }
+
+    internal static int BestStateMachine(IReadOnlyList<IReadOnlyCollection<string>> candidateFields, IReadOnlyList<string> parameters)
+    {
+        int best = 0, bestCount = -1;
+        for (int i = 0; i < candidateFields.Count; i++)
+        {
+            var captured = candidateFields[i].Where(name => !name.StartsWith('<')).ToList();
+            if (captured.Count <= bestCount || !captured.All(parameters.Contains)) continue;
+            best = i;
+            bestCount = captured.Count;
+        }
+        return best;
     }
 
     private string? StateMachineKind(int typeIndex)
