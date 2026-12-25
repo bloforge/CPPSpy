@@ -59,4 +59,13 @@ public class BinderMathTests
         var script = Bind("public float F(double a) { return Mathf.Sqrt(a); }");
         Assert.DoesNotContain(script.Methods.SelectMany(method => method.Body.Statements), statement => statement is BoundReturn { Value: BoundMath });
     }
+
+    [Theory]
+    [InlineData("Math", true)]
+    [InlineData("Mathf", false)]
+    public void Only_math_abs_on_ints_checks_overflow(string owner, bool expected)
+    {
+        var script = Bind($"public int F(int a) {{ return {owner}.Abs(a); }}");
+        Assert.Equal(expected, Assert.IsType<BoundMath>(ReturnValue(script)).Checked);
+    }
 }

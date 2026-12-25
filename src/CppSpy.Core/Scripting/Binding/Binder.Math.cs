@@ -24,7 +24,7 @@ public sealed partial class Binder
         }
         handled = true;
         var result = op is MathOp.RoundToInt or MathOp.FloorToInt or MathOp.CeilToInt ? CsTypes.Int : type;
-        return new BoundMath(op, converted, result);
+        return new BoundMath(op, converted, result, owner == "Math" && op == MathOp.Abs && type.IsIntegral);
     }
 
     private string? MathClass(Expression target) => target switch
