@@ -85,6 +85,7 @@ public partial class TypeDocument : UserControl, IDocumentView
     }
 
     private int _generation;
+    private CancellationTokenSource? _cancel;
 
     private void Render() => _ = RenderAsync();
 
@@ -106,19 +107,22 @@ public partial class TypeDocument : UserControl, IDocumentView
             ParameterRenames = _ws.VariableRenamesFor,
         };
         int generation = ++_generation;
+        _cancel?.Cancel();
+        var cancel = _cancel = new CancellationTokenSource();
+        var token = cancel.Token;
         if (showBodies) Code.ShowMessage($"decompiling {Title}...");
         try
         {
             var doc = await Task.Run(() =>
             {
-                if (showBodies) decompiler?.BeginDocument(TimeSpan.FromSeconds(6));
+                if (showBodies) decompiler?.BeginDocument(TimeSpan.FromSeconds(6), cancellationToken: token);
                 try
                 {
                     if (showBodies) decompiler?.Prepare(TypeDef);
                     return cpp ? new CppWriter(program, decompiler!) { ParameterRenames = _ws.VariableRenamesFor }.WriteType(TypeDef, includeBodies: showBodies) : new CSharpWriter(program, csharp).WriteType(TypeDef);
                 }
                 finally { if (showBodies) decompiler?.EndDocument(); }
-            });
+            }, token);
             if (generation != _generation) return;
             _loading = true;
             try
@@ -132,6 +136,9 @@ public partial class TypeDocument : UserControl, IDocumentView
                 if (_pendingField is { } field) { _pendingField = null; ScrollToField(field); }
             }
             finally { _loading = false; }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException or NullReferenceException)
         {
