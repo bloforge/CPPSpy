@@ -71,6 +71,39 @@ public class AxmlDecoderTests
     }
 
     [Fact]
+    public void NodesWithALargerHeaderAreReadAfterTheHeader()
+    {
+        var element = Chunk(0x0102, 24, writer =>
+        {
+            writer.Write(0u);
+            writer.Write(NoIndex);
+            writer.Write(0xDEADBEEFDEADBEEF);
+            writer.Write(NoIndex);
+            writer.Write(0u);
+            writer.Write((ushort)20);
+            writer.Write((ushort)20);
+            writer.Write((ushort)1);
+            writer.Write((ushort)0);
+            writer.Write((ushort)0);
+            writer.Write((ushort)0);
+            writer.Write(NoIndex);
+            writer.Write(1u);
+            writer.Write(2u);
+            writer.Write((ushort)8);
+            writer.Write((byte)0);
+            writer.Write((byte)0x03);
+            writer.Write(2u);
+        });
+        var bytes = Build(Pool(false, "manifest", "package", "com.example.game"), element, ElementEnd(NoIndex, 0));
+
+        var result = AxmlDecoder.Decode(bytes);
+
+        Assert.True(result.IsOk, result.Error);
+        Assert.Equal("manifest", result.Value!.Root.Name);
+        Assert.Equal(new[] { ("package", "com.example.game") }, result.Value.Root.Attributes.Select(a => (a.Name, a.Value)));
+    }
+
+    [Fact]
     public void ColorValuesUseHashNotation()
     {
         var bytes = Build(

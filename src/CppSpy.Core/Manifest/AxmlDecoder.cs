@@ -84,12 +84,12 @@ internal static class AxmlDecoder
                     resourceIds = ReadResourceIds(data, pos, size, headerSize);
                     break;
                 case StartNamespaceChunk:
-                    Need(size >= NodeHeaderSize + 8, "namespace chunk is too small");
-                    namespaces.Add(new AxmlNamespace(Str(strings, U32(data, pos + 16)), Str(strings, U32(data, pos + 20))));
+                    Need(headerSize >= NodeHeaderSize && size >= headerSize + 8, "namespace chunk is too small");
+                    namespaces.Add(new AxmlNamespace(Str(strings, U32(data, pos + headerSize)), Str(strings, U32(data, pos + headerSize + 4))));
                     break;
                 case StartElementChunk:
                     if (stack.Count >= MaxDepth) throw new FormatError("manifest is nested too deeply");
-                    var element = StartElement(data, pos, size, strings, resourceIds, namespaces);
+                    var element = StartElement(data, pos, size, headerSize, strings, resourceIds, namespaces);
                     if (stack.Count == 0)
                     {
                         if (root is not null) throw new FormatError("manifest has more than one root element");
@@ -106,8 +106,8 @@ internal static class AxmlDecoder
                     stack.Pop();
                     break;
                 case CDataChunk:
-                    Need(size >= NodeHeaderSize + 8, "text chunk is too small");
-                    if (stack.Count > 0) stack.Peek().Text += Str(strings, U32(data, pos + 16));
+                    Need(headerSize >= NodeHeaderSize && size >= headerSize + 8, "text chunk is too small");
+                    if (stack.Count > 0) stack.Peek().Text += Str(strings, U32(data, pos + headerSize));
                     break;
             }
             pos += size;
@@ -117,21 +117,22 @@ internal static class AxmlDecoder
         return new AxmlDocument(namespaces, root);
     }
 
-    private static AxmlElement StartElement(byte[] data, long pos, long size, string[] strings, uint[] resourceIds, List<AxmlNamespace> namespaces)
+    private static AxmlElement StartElement(byte[] data, long pos, long size, long headerSize, string[] strings, uint[] resourceIds, List<AxmlNamespace> namespaces)
     {
-        Need(size >= NodeHeaderSize + 20, "element chunk is too small");
-        string elementUri = Str(strings, U32(data, pos + 16));
-        var element = new AxmlElement(Str(strings, U32(data, pos + 20)))
+        Need(headerSize >= NodeHeaderSize && size >= headerSize + 20, "element chunk is too small");
+        long ext = pos + headerSize;
+        string elementUri = Str(strings, U32(data, ext));
+        var element = new AxmlElement(Str(strings, U32(data, ext + 4)))
         {
             Namespace = elementUri,
             Prefix = PrefixOf(elementUri, namespaces),
         };
-        long attributeStart = U16(data, pos + 24);
-        long attributeSize = U16(data, pos + 26);
-        long attributeCount = U16(data, pos + 28);
+        long attributeStart = U16(data, ext + 8);
+        long attributeSize = U16(data, ext + 10);
+        long attributeCount = U16(data, ext + 12);
         if (attributeCount == 0) return element;
         Need(attributeSize >= MinAttributeSize, "attribute size is out of range");
-        long first = pos + NodeHeaderSize + attributeStart;
+        long first = ext + attributeStart;
         Need(first >= pos && attributeStart >= 0 && first + attributeCount * attributeSize <= pos + size, "attribute list is out of range");
         for (long i = 0; i < attributeCount; i++)
         {
