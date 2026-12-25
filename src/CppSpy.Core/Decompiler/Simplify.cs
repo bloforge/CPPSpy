@@ -516,6 +516,7 @@ public static class Simplify
     {
         if (convert.Kind == CvtKind.BitsToFloat && convert.A is Const bitsConstant)
             return convert.ToBits == 64 ? new FConst(BitConverter.Int64BitsToDouble(bitsConstant.Value), true) : new FConst(BitConverter.Int32BitsToSingle((int)bitsConstant.Value), false);
+        if (convert.Kind is CvtKind.BitsToFloat or CvtKind.FloatToBits && convert.A is Cvt { Kind: CvtKind.BitsToFloat or CvtKind.FloatToBits } inner && inner.Kind != convert.Kind && inner.FromBits == convert.ToBits && inner.ToBits == convert.FromBits) return inner.A;
         if (convert.Kind == CvtKind.FloatToFloat && convert.A is FConst floatConstant) return new FConst(floatConstant.Value, convert.ToBits == 64);
         if (convert.Kind == CvtKind.SIntToFloat && convert.A is Const signedConstant)
         {
