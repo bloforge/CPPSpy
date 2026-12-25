@@ -45,6 +45,7 @@
 - Show Manifest reads the manifest from `base.apk` inside `.xapk` and `.apks` bundles. Before, it said there was no manifest.
 - An `.aab` manifest says it is protobuf instead of "not binary xml".
 - The manifest summary shows whether the app is debuggable.
+- Compiled xml files under Package files, such as layouts and nested manifests, open as xml. Before, they were refused as not text.
 
 ## 1.7.8 - 2026-12-24
 
