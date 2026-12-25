@@ -10,18 +10,20 @@ public sealed class ProgramIndex
     private readonly System.Collections.Concurrent.ConcurrentDictionary<int, string> _typeFull = new();
     private readonly Lazy<int[]> _fieldOwner;
     private readonly Lazy<HashSet<int>> _accessors;
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<int, TypeKind> _kinds = new();
+    private readonly byte[] _kinds;
 
     public ProgramIndex(Il2CppProgram program)
     {
         _p = program;
+        _kinds = new byte[program.Types.Length];
         _fieldOwner = new Lazy<int[]>(BuildFieldOwners, LazyThreadSafetyMode.ExecutionAndPublication);
         _accessors = new Lazy<HashSet<int>>(BuildAccessors, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     public TypeKind KindOf(int typeDef)
     {
-        if (_kinds.TryGetValue(typeDef, out var kind)) return kind;
+        if (_kinds[typeDef] != 0) return (TypeKind)(_kinds[typeDef] - 1);
+        TypeKind kind;
         var typeInfo = _p.Types[typeDef];
         if (typeInfo.IsInterface) kind = TypeKind.Interface;
         else if (typeInfo.IsEnum) kind = TypeKind.Enum;
@@ -29,7 +31,8 @@ public sealed class ProgramIndex
         else if (typeInfo.Def.ParentIndex >= 0 && IsSystem(_p.TypeTable.Get(typeInfo.Def.ParentIndex), "MulticastDelegate")) kind = TypeKind.Delegate;
         else if (typeInfo.IsAbstract && typeInfo.IsSealed) kind = TypeKind.StaticClass;
         else kind = TypeKind.Class;
-        return _kinds[typeDef] = kind;
+        _kinds[typeDef] = (byte)(kind + 1);
+        return kind;
     }
 
     private bool IsSystem(TypeRef type, string name) =>
