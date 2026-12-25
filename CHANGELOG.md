@@ -7,6 +7,7 @@
 - Unknown `--formats` and `--kind` values and unknown commands say which values are valid.
 - `find` prints the offset of instance fields.
 - `save-apk` names the replacement file it cannot read, and reads the replacements before it creates the signing key.
+- The type and script views stop decompiling when a newer render starts.
 
 ## 1.7.8 - 2026-12-24
 
