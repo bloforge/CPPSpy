@@ -157,7 +157,7 @@ public static class CommandLine
         if (positional.Count > 2) return Result<CliRequest>.Fail($"unexpected argument {positional[2]}");
         if (NamePattern.Parse(positional[1]) is { IsOk: false } bad) return Result<CliRequest>.Fail(bad.Error!);
         string? kind = values.GetValueOrDefault("--kind");
-        if (kind is not null && !FindRunner.Kinds.Contains(kind, StringComparer.Ordinal)) return Result<CliRequest>.Fail($"unknown kind {kind}");
+        if (kind is not null && !FindRunner.Kinds.Contains(kind, StringComparer.Ordinal)) return Result<CliRequest>.Fail($"unknown kind {kind}; use {string.Join(", ", FindRunner.Kinds)}");
         return Result<CliRequest>.Ok(new CliRequest(CliMode.Find, Find: new FindOptions(positional[0], values.GetValueOrDefault("--metadata"), positional[1], kind)));
     }
 

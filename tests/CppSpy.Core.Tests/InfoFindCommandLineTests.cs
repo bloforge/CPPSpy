@@ -46,7 +46,7 @@ public class InfoFindCommandLineTests
     public void FindWithoutInputFails() => Assert.Equal("missing input file", Parse("find", "--kind", "type").Error);
 
     [Fact]
-    public void FindWithAnUnknownKindFails() => Assert.Equal("unknown kind property", Parse("find", "lib.so", "Player", "--kind", "property").Error);
+    public void FindWithAnUnknownKindFails() => Assert.Equal("unknown kind property; use type, method, field, string", Parse("find", "lib.so", "Player", "--kind", "property").Error);
 
     [Fact]
     public void FindWithAMissingKindValueFails() => Assert.Equal("missing value for --kind", Parse("find", "lib.so", "Player", "--kind").Error);
