@@ -207,7 +207,7 @@ public partial class FunctionDocument : UserControl, IDocumentView
         int generation = ++_csGen;
         var managed = ManagedMethod;
         var function = Function;
-        _cs.ShowMessage("Decompiling...");
+        _cs.ShowMessage("decompiling...");
         var options = _ws.CSharpOptions;
         try
         {
@@ -245,7 +245,7 @@ public partial class FunctionDocument : UserControl, IDocumentView
         int generation = ++_cppGen;
         var managed = ManagedMethod;
         var function = Function;
-        _cpp.ShowMessage("Decompiling...");
+        _cpp.ShowMessage("decompiling...");
         try
         {
             var doc = await Task.Run(() =>
@@ -279,7 +279,7 @@ public partial class FunctionDocument : UserControl, IDocumentView
         int generation = ++_pseudoGen;
         var image = _ws.Image;
         var function = Function;
-        _pseudo.ShowMessage("Decompiling...");
+        _pseudo.ShowMessage("decompiling...");
         try
         {
             string text = await Task.Run(() => PseudoTextOf(image, function));
