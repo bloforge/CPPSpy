@@ -95,8 +95,8 @@ public partial class ScriptDocument : UserControl, IDocumentView
     {
         if (_ws.Il2Cpp is not { } program || _ws.Decompiler is not { } decompiler) return;
         int generation = ++_generation;
-        _cs.ShowMessage($"Decompiling {Title}...");
-        _cpp.ShowMessage($"Decompiling {Title}...");
+        _cs.ShowMessage($"decompiling {Title}...");
+        _cpp.ShowMessage($"decompiling {Title}...");
         Info.Text = "decompiling...";
         var options = _ws.CSharpOptions;
         var started = DateTime.UtcNow;
