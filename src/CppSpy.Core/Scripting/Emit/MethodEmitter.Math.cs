@@ -54,6 +54,11 @@ internal sealed partial class MethodEmitter
             case MathOp.RoundToInt: _code.Emit($"fcvtns w0, {s0}"); break;
             case MathOp.FloorToInt: _code.Emit($"fcvtms w0, {s0}"); break;
             case MathOp.CeilToInt: _code.Emit($"fcvtps w0, {s0}"); break;
+            case MathOp.Lerp:
+                _code.Emit($"fsub {s0}, {Asm.Fp(2, single)}, {s1}");
+                _code.Emit($"fmul {s0}, {s0}, {Asm.Fp(3, single)}");
+                _code.Emit($"fadd {s0}, {s1}, {s0}");
+                break;
             case MathOp.Clamp:
                 string s2 = Asm.Fp(2, single), s3 = Asm.Fp(3, single);
                 _code.Emit($"fcmp {s1}, {s3}");

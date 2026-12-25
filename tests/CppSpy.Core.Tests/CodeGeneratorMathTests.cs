@@ -110,4 +110,16 @@ public class CodeGeneratorMathTests
         Assert.Contains("csel w0, w3, w1, gt", text);
         Assert.Contains("csel w0, w2, w0, lt", text);
     }
+
+    [Fact]
+    public void Float_lerp_adds_the_scaled_difference()
+    {
+        var a = Var(1, "a", CsTypes.Float, VariableKind.Parameter, 0);
+        var b = Var(2, "b", CsTypes.Float, VariableKind.Parameter, 1);
+        var t = Var(3, "t", CsTypes.Float, VariableKind.Parameter, 2);
+        var text = Emitted(MathOp.Lerp, CsTypes.Float, CsTypes.Float, a, b, t);
+        Assert.Contains("fsub s0, s2, s1", text);
+        Assert.Contains("fmul s0, s0, s3", text);
+        Assert.Contains("fadd s0, s1, s0", text);
+    }
 }

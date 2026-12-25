@@ -14,4 +14,5 @@ public enum MathOp
     FloorToInt,
     CeilToInt,
     Clamp,
+    Lerp,
 }
