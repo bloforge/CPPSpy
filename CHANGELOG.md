@@ -31,6 +31,7 @@
 - The Strings filter gives unused room to whichever kind still has matches. Before, managed literals stopped at half the limit even when no binary strings matched.
 - Ctrl-click and Shift-click in sidebar trees no longer open a preview of each clicked item.
 - Shift+Up and Shift+Down extend the sidebar selection, Escape clears it, and Ctrl+C copies the selected names.
+- Copy name and Copy address copy every selected item, one per line.
 
 ## 1.7.8 - 2026-12-24
 
