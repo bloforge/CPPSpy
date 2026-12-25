@@ -35,6 +35,7 @@ public class ManifestSummaryTests
             "version name: 1.2.3\n" +
             "min sdk: 21\n" +
             "target sdk: not set\n" +
+            "debuggable: not set\n" +
             "permissions: 1\n" +
             "  android.permission.INTERNET\n" +
             "components: 2\n" +
@@ -54,6 +55,7 @@ public class ManifestSummaryTests
             "version name: not set\n" +
             "min sdk: not set\n" +
             "target sdk: not set\n" +
+            "debuggable: not set\n" +
             "permissions: 0\n" +
             "components: 0\n",
             result.Value);

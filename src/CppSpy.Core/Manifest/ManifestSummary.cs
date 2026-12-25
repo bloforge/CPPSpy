@@ -24,6 +24,7 @@ public static class ManifestSummary
         Line(builder, "version name: " + (Android(root, "versionName") ?? "not set"));
         Line(builder, "min sdk: " + ((sdk is null ? null : Android(sdk, "minSdkVersion")) ?? "not set"));
         Line(builder, "target sdk: " + ((sdk is null ? null : Android(sdk, "targetSdkVersion")) ?? "not set"));
+        Line(builder, "debuggable: " + ((application is null ? null : Android(application, "debuggable")) ?? "not set"));
 
         var permissions = root.Children.Where(child => child.Name == "uses-permission").Select(child => Android(child, "name") ?? "(no name)").ToList();
         Line(builder, "permissions: " + permissions.Count);
