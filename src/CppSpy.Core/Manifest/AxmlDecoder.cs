@@ -196,8 +196,9 @@ internal static class AxmlDecoder
     private static string Typed(byte dataType, uint data, string[] strings) => dataType switch
     {
         0x00 => string.Empty,
-        0x01 => "@0x" + data.ToString("x8", CultureInfo.InvariantCulture),
-        0x02 => "?0x" + data.ToString("x8", CultureInfo.InvariantCulture),
+        0x01 or 0x07 when data == 0 => "@null",
+        0x01 or 0x07 => "@0x" + data.ToString("x8", CultureInfo.InvariantCulture),
+        0x02 or 0x08 => "?0x" + data.ToString("x8", CultureInfo.InvariantCulture),
         0x03 => Str(strings, data),
         0x04 => BitConverter.Int32BitsToSingle((int)data).ToString("R", CultureInfo.InvariantCulture),
         0x05 => Complex(data, 1) + (data & 0xF) switch { 0 => "px", 1 => "dp", 2 => "sp", 3 => "pt", 4 => "in", 5 => "mm", _ => string.Empty },

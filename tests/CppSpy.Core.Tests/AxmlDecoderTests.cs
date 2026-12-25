@@ -55,6 +55,22 @@ public class AxmlDecoderTests
     }
 
     [Fact]
+    public void DynamicAndNullReferencesUseTheAndroidFormats()
+    {
+        var bytes = Build(
+            Pool(false, "a", "b", "c", "node"),
+            ElementStart(NoIndex, 3,
+                new Attr(NoIndex, 0, NoIndex, 0x01, 0),
+                new Attr(NoIndex, 1, NoIndex, 0x07, 0x7F020003),
+                new Attr(NoIndex, 2, NoIndex, 0x08, 0x7F030004)),
+            ElementEnd(NoIndex, 3));
+
+        var root = AxmlDecoder.Decode(bytes).Value!.Root;
+
+        Assert.Equal(new[] { "@null", "@0x7f020003", "?0x7f030004" }, root.Attributes.Select(a => a.Value));
+    }
+
+    [Fact]
     public void ColorValuesUseHashNotation()
     {
         var bytes = Build(
