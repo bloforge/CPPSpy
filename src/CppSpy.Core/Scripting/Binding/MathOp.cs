@@ -13,4 +13,5 @@ public enum MathOp
     RoundToInt,
     FloorToInt,
     CeilToInt,
+    Clamp,
 }

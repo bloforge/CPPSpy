@@ -7,7 +7,8 @@ internal sealed partial class MethodEmitter
     private void EmitMath(BoundMath math)
     {
         var operand = Scalar.Of(math.Arguments[0].Type);
-        EmitExpression(math.Arguments[0]);
+        if (math.Arguments.Count == 3) EmitMathOperands(math.Arguments, operand);
+        else EmitExpression(math.Arguments[0]);
         if (math.Arguments.Count == 2)
         {
             int left = _frame.Temp();
@@ -21,6 +22,20 @@ internal sealed partial class MethodEmitter
         if (!math.Checked) return;
         _code.Emit($"cmp {Asm.Reg(0, operand.Wide)}, #0");
         _code.Branch("b.lt ", ThrowLabel("OverflowException"));
+    }
+
+    private void EmitMathOperands(IReadOnlyList<BoundExpression> arguments, Scalar operand)
+    {
+        var slots = new List<int>();
+        foreach (var argument in arguments)
+        {
+            EmitExpression(argument);
+            int slot = _frame.Temp();
+            StoreSlot(slot, operand, 0);
+            slots.Add(slot);
+        }
+        for (int i = 0; i < slots.Count; i++) LoadSlot(slots[i], operand, i + 1);
+        foreach (int slot in slots) _frame.Release(slot);
     }
 
     private void EmitFloatMath(MathOp op, bool single)
@@ -39,6 +54,13 @@ internal sealed partial class MethodEmitter
             case MathOp.RoundToInt: _code.Emit($"fcvtns w0, {s0}"); break;
             case MathOp.FloorToInt: _code.Emit($"fcvtms w0, {s0}"); break;
             case MathOp.CeilToInt: _code.Emit($"fcvtps w0, {s0}"); break;
+            case MathOp.Clamp:
+                string s2 = Asm.Fp(2, single), s3 = Asm.Fp(3, single);
+                _code.Emit($"fcmp {s1}, {s3}");
+                _code.Emit($"fcsel {s0}, {s3}, {s1}, gt");
+                _code.Emit($"fcmp {s1}, {s2}");
+                _code.Emit($"fcsel {s0}, {s2}, {s0}, mi");
+                break;
             default: throw new EmitException($"{op} is not supported on floating point values");
         }
     }
@@ -59,6 +81,13 @@ internal sealed partial class MethodEmitter
             case MathOp.Max:
                 _code.Emit($"cmp {r1}, {r0}");
                 _code.Emit($"csel {r0}, {r1}, {r0}, {(type.Signed ? "gt" : "hi")}");
+                break;
+            case MathOp.Clamp:
+                string r2 = Asm.Reg(2, type.Wide), r3 = Asm.Reg(3, type.Wide);
+                _code.Emit($"cmp {r1}, {r3}");
+                _code.Emit($"csel {r0}, {r3}, {r1}, {(type.Signed ? "gt" : "hi")}");
+                _code.Emit($"cmp {r1}, {r2}");
+                _code.Emit($"csel {r0}, {r2}, {r0}, {(type.Signed ? "lt" : "lo")}");
                 break;
             default: throw new EmitException($"{op} is not supported on whole numbers");
         }

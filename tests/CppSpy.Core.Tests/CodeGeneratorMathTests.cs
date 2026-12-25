@@ -88,4 +88,26 @@ public class CodeGeneratorMathTests
         var a = Var(1, "a", CsTypes.Int, VariableKind.Parameter, 0);
         Assert.DoesNotContain("b.lt", Emitted(MathOp.Abs, CsTypes.Int, CsTypes.Int, a));
     }
+
+    [Fact]
+    public void Float_clamp_compares_against_both_limits()
+    {
+        var v = Var(1, "v", CsTypes.Float, VariableKind.Parameter, 0);
+        var lo = Var(2, "lo", CsTypes.Float, VariableKind.Parameter, 1);
+        var hi = Var(3, "hi", CsTypes.Float, VariableKind.Parameter, 2);
+        var text = Emitted(MathOp.Clamp, CsTypes.Float, CsTypes.Float, v, lo, hi);
+        Assert.Contains("fcsel s0, s3, s1, gt", text);
+        Assert.Contains("fcsel s0, s2, s0, mi", text);
+    }
+
+    [Fact]
+    public void Int_clamp_selects_by_compare()
+    {
+        var v = Var(1, "v", CsTypes.Int, VariableKind.Parameter, 0);
+        var lo = Var(2, "lo", CsTypes.Int, VariableKind.Parameter, 1);
+        var hi = Var(3, "hi", CsTypes.Int, VariableKind.Parameter, 2);
+        var text = Emitted(MathOp.Clamp, CsTypes.Int, CsTypes.Int, v, lo, hi);
+        Assert.Contains("csel w0, w3, w1, gt", text);
+        Assert.Contains("csel w0, w2, w0, lt", text);
+    }
 }
