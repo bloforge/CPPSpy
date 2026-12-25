@@ -371,7 +371,7 @@ public sealed class Workspace : IDisposable
         if (result.IsOk)
         {
             MetadataPath = displayPath;
-            MetadataBytes = (byte[])data.Clone();
+            MetadataBytes = data;
             MetadataRecovery = null;
             _writer = null;
             Project.SetMeta(MetaIl2CppMetadata, displayPath);
