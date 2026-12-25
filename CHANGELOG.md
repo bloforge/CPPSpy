@@ -6,6 +6,7 @@
 - An option given twice on the command line is refused. Before, the last value was used.
 - Unknown `--formats` and `--kind` values and unknown commands say which values are valid.
 - `find` prints the offset of instance fields.
+- `save-apk` names the replacement file it cannot read, and reads the replacements before it creates the signing key.
 
 ## 1.7.8 - 2026-12-24
 
