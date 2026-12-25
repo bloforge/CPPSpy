@@ -240,6 +240,7 @@ public partial class ScriptEditorDocument : UserControl, IDocumentView
         bool control = Keyboard.Modifiers == ModifierKeys.Control;
         if (HandlePopupKey(e)) e.Handled = true;
         else if (e.Key == Keys.Back && Keyboard.Modifiers == ModifierKeys.None && RemovePair()) e.Handled = true;
+        else if (e.Key == Keys.Enter && Keyboard.Modifiers == ModifierKeys.None && OpenBlock()) e.Handled = true;
         else if (e.Key == Keys.S && control) Handle(e, () => _ = ApplyAsync());
         else if (e.Key == Keys.G && control) Handle(e, GoToLine);
         else if (e.Key == Keys.Oem2 && control) Handle(e, ToggleComment);

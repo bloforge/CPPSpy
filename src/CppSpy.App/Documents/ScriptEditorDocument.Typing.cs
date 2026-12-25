@@ -54,4 +54,18 @@ public partial class ScriptEditorDocument
         Editor.Document.Remove(caret - 1, 2);
         return true;
     }
+
+    private bool OpenBlock()
+    {
+        int caret = Editor.CaretOffset;
+        if (Editor.SelectionLength > 0 || caret == 0 || Editor.Document.GetCharAt(caret - 1) != '{' || CloserAt(caret) is null) return false;
+        var document = Editor.Document;
+        var line = document.GetLineByOffset(caret);
+        string indent = TextUtilities.GetLeadingWhitespace(document, line) is { } space ? document.GetText(space) : "";
+        string newline = TextUtilities.GetNewLineFromDocument(document, line.LineNumber);
+        string inner = newline + indent + new string(' ', Editor.Options.IndentationSize);
+        document.Insert(caret, inner + newline + indent);
+        Editor.CaretOffset = caret + inner.Length;
+        return true;
+    }
 }
