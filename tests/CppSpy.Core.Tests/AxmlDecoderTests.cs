@@ -212,6 +212,22 @@ public class AxmlDecoderTests
     }
 
     [Fact]
+    public void FormatDeclaresARepeatedNamespaceOnce()
+    {
+        var bytes = Build(
+            Pool(false, "android", AndroidUri, "manifest"),
+            NamespaceStart(0, 1),
+            NamespaceStart(0, 1),
+            ElementStart(NoIndex, 2),
+            ElementEnd(NoIndex, 2));
+
+        var result = ManifestXml.Format(bytes);
+
+        Assert.True(result.IsOk, result.Error);
+        Assert.Equal(AndroidUri, XDocument.Parse(result.Value!).Root!.Attribute(XNamespace.Xmlns + "android")!.Value);
+    }
+
+    [Fact]
     public void FormatEscapesAttributeValues()
     {
         var bytes = Build(

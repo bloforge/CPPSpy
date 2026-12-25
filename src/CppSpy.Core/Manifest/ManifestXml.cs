@@ -69,7 +69,7 @@ public static class ManifestXml
     {
         writer.WriteStartElement(element.Name);
         if (namespaces is not null)
-            foreach (var declared in namespaces)
+            foreach (var declared in namespaces.DistinctBy(n => n.Prefix, StringComparer.Ordinal))
             {
                 if (declared.Prefix.Length == 0) writer.WriteAttributeString("xmlns", declared.Uri);
                 else writer.WriteAttributeString("xmlns", declared.Prefix, null, declared.Uri);
