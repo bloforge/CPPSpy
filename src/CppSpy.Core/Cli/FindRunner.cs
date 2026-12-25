@@ -68,13 +68,23 @@ public static class FindRunner
         {
             cancellationToken.ThrowIfCancellationRequested();
             string typeName = program.TypeName(typeDef);
+            int indexInType = 0;
             foreach (int fieldIndex in program.TypeFields(typeDef))
             {
                 if (fieldIndex < 0 || fieldIndex >= program.Meta.Fields.Length) break;
                 string name = program.FieldDisplayName(fieldIndex);
-                if (pattern.IsMatch(typeName, name)) lines.Add($"field\t{typeName}.{name}");
+                if (pattern.IsMatch(typeName, name)) lines.Add(FieldLine(program, typeDef, fieldIndex, indexInType, $"field\t{typeName}.{name}"));
+                indexInType++;
             }
         }
+    }
+
+    private static string FieldLine(Il2CppProgram program, int typeDef, int fieldIndex, int indexInType, string line)
+    {
+        if ((program.FieldAttributes(fieldIndex) & 0x50) != 0 || program.Meta.Types[typeDef].GenericContainerIndex >= 0) return line;
+        int offset = program.FieldOffset(typeDef, indexInType);
+        if (offset >= 0 && program.Types[typeDef].IsValueType) offset = Math.Max(0, offset - 0x10);
+        return offset < 0 ? line : $"{line}\t0x{offset:X}";
     }
 
     private static void AddStrings(Il2CppProgram program, NamePattern pattern, List<string> lines, CancellationToken cancellationToken)
