@@ -14,6 +14,7 @@
 - C# scripts compile `Math`, `MathF` and `Mathf` Abs, Min, Max, Sqrt, Floor, Ceiling or Ceil, Round and Truncate straight to ARM64 instructions, and `Mathf.Min` and `Mathf.Max` give the same results as Unity for NaN and -0. Before, they were calls into the game, which failed when the game had stripped those methods.
 - C# scripts compile `Mathf.RoundToInt`, `FloorToInt`, `CeilToInt`, `Clamp`, `Clamp01`, `Lerp` and `LerpUnclamped` as instructions.
 - In a C# script, `Math.Abs` on an int or long throws OverflowException for the smallest value, as in .NET. `Mathf.Abs` does not.
+- Opening a game with many methods that share one address is faster. Before, grouping methods by address took time that grew with the square of their number: 20,000 entries on 4 addresses took 81 ms in a test and now take 1 ms.
 
 ## 1.7.8 - 2026-12-24
 
