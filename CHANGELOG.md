@@ -36,6 +36,7 @@
 - The note that only the first results are shown uses each tab's real result limit.
 - Go to Anything offers go to address for text that starts with `0x`.
 - Enter in Go to Anything and the command palette waits for the results of what was just typed. Before, it could open a result of the previous text. Page Up and Page Down move through the results.
+- The manifest view shows colours as `#aarrggbb`, dimensions with units such as 16dp and 12sp, and fractions as percentages. Before, they were raw hex numbers.
 
 ## 1.7.8 - 2026-12-24
 
