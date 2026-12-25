@@ -334,14 +334,16 @@ public partial class ExplorerTree : UserControl
 
     private void OnMenuCopyAddress(object sender, RoutedEventArgs e)
     {
-        if (_menuNode is not { Model: { } model }) return;
-        string? address = model.Tag switch
-        {
-            Function function => "0x" + function.Addr.ToString("X"),
-            _ => model.Detail,
-        };
-        if (address is not null) CopyText(address);
+        var nodes = _multi.Count > 0 ? _multi : _menuNode is { } node ? new List<ExplorerNodeVm> { node } : new List<ExplorerNodeVm>();
+        var addresses = nodes.Select(viewModel => viewModel.Model is { } model ? AddressOf(model) : null).OfType<string>().ToList();
+        if (addresses.Count > 0) CopyText(string.Join(Environment.NewLine, addresses));
     }
+
+    private static string? AddressOf(ExplorerNode model) => model.Tag switch
+    {
+        Function function => "0x" + function.Addr.ToString("X"),
+        _ => model.Detail,
+    };
 
     private void OnMenuExpand(object sender, RoutedEventArgs e)
     {
