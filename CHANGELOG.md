@@ -5,6 +5,7 @@
 - A command followed by `--help` or `-h` prints the help. Before, it failed with "unknown option --help".
 - An option given twice on the command line is refused. Before, the last value was used.
 - Unknown `--formats` and `--kind` values and unknown commands say which values are valid.
+- `find` prints the offset of instance fields.
 
 ## 1.7.8 - 2026-12-24
 
