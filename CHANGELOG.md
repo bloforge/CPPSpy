@@ -39,6 +39,7 @@
 - The manifest view shows colours as `#aarrggbb`, dimensions with units such as 16dp and 12sp, and fractions as percentages. Before, they were raw hex numbers.
 - Manifests with stripped attribute names get the android names back from the resource map, such as versionCode, name and exported, so the summary fills in. Before, those attributes had empty names and the xml could not be shown.
 - Binary xml nodes are read after their declared header size, as Android does. Before, a manifest with a larger node header was misread.
+- Null and dynamic resource references show as `@null`, `@0x...` and `?0x...`.
 
 ## 1.7.8 - 2026-12-24
 
