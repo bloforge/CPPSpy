@@ -257,7 +257,7 @@ public static partial class Il2CppLowering
         }
         if (store.Bytes is < 2 or > 8) return false;
         var layout = context.Model.Layout(local.Type);
-        var stores = SplitConstant(store, bits, layout, relative, f => new StackAddr(local.Offset + f.Offset), block);
+        var stores = SplitConstant(store, bits, LeafLayout(layout, context.Model.Layout), relative, f => new StackAddr(local.Offset + f.Offset), block);
         if (stores is null) return false;
         block.Stmts.RemoveAt(index);
         block.Stmts.InsertRange(index, stores);
