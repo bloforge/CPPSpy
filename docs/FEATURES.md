@@ -13,7 +13,7 @@ CPPSpy reads arm64-v8a Android `.so` files, and `.apk`, `.aab`, `.xapk`, `.apks`
 
 ## Sidebar tabs
 
-The sidebar has a filter box (Ctrl+L). Alt+1 to Alt+5 switch between Functions, Types, Strings, Binary, and Scripts. The counts show under the list. Long lists are split into pages of 1000.
+The sidebar has a filter box (Ctrl+L). Alt+1 to Alt+5 switch between Functions, Types, Strings, Binary, and Scripts. The counts show under the list. Long lists are split into pages of 1000. Enter in the filter opens the first match and Down moves into the list. Shift+Up and Shift+Down extend the selection, Escape clears it, and Ctrl+C copies the selected names. The Functions filter accepts `0x` addresses, and the Binary filter searches every entry of the Binary tab.
 
 | Tab | What it shows | Needs metadata |
 |---|---|---|
