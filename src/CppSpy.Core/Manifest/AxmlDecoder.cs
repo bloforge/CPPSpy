@@ -30,6 +30,7 @@ internal static class AxmlDecoder
     private const ushort StartElementChunk = 0x0102;
     private const ushort EndElementChunk = 0x0103;
     private const ushort CDataChunk = 0x0104;
+    private const ushort ResourceMapChunk = 0x0180;
     private const uint NoIndex = 0xFFFFFFFF;
     private const uint Utf8Flag = 0x100;
     private const int NodeHeaderSize = 16;
@@ -59,6 +60,7 @@ internal static class AxmlDecoder
         if (pos < 8 || pos > fileSize) throw new FormatError("manifest header is out of range");
 
         string[] strings = [];
+        uint[] resourceIds = [];
         var namespaces = new List<AxmlNamespace>();
         var stack = new Stack<AxmlElement>();
         AxmlElement? root = null;
@@ -74,13 +76,16 @@ internal static class AxmlDecoder
                 case StringPoolChunk:
                     strings = ReadStrings(data, pos, size, headerSize);
                     break;
+                case ResourceMapChunk:
+                    resourceIds = ReadResourceIds(data, pos, size, headerSize);
+                    break;
                 case StartNamespaceChunk:
                     Need(size >= NodeHeaderSize + 8, "namespace chunk is too small");
                     namespaces.Add(new AxmlNamespace(Str(strings, U32(data, pos + 16)), Str(strings, U32(data, pos + 20))));
                     break;
                 case StartElementChunk:
                     if (stack.Count >= MaxDepth) throw new FormatError("manifest is nested too deeply");
-                    var element = StartElement(data, pos, size, strings, namespaces);
+                    var element = StartElement(data, pos, size, strings, resourceIds, namespaces);
                     if (stack.Count == 0)
                     {
                         if (root is not null) throw new FormatError("manifest has more than one root element");
@@ -108,7 +113,7 @@ internal static class AxmlDecoder
         return new AxmlDocument(namespaces, root);
     }
 
-    private static AxmlElement StartElement(byte[] data, long pos, long size, string[] strings, List<AxmlNamespace> namespaces)
+    private static AxmlElement StartElement(byte[] data, long pos, long size, string[] strings, uint[] resourceIds, List<AxmlNamespace> namespaces)
     {
         Need(size >= NodeHeaderSize + 20, "element chunk is too small");
         var element = new AxmlElement(Str(strings, U32(data, pos + 20)));
@@ -130,9 +135,50 @@ internal static class AxmlDecoder
             string uri = ns == NoIndex ? string.Empty : Str(strings, ns);
             string prefix = uri.Length == 0 ? string.Empty : namespaces.LastOrDefault(n => n.Uri == uri)?.Prefix ?? string.Empty;
             string text = raw != NoIndex ? Str(strings, raw) : Typed(dataType, value, strings);
-            element.Attributes.Add(new AxmlAttribute(prefix, uri, Str(strings, nameIndex), text));
+            element.Attributes.Add(new AxmlAttribute(prefix, uri, AttributeName(strings, resourceIds, nameIndex), text));
         }
         return element;
+    }
+
+    private static string AttributeName(string[] strings, uint[] resourceIds, uint index)
+    {
+        string name = Str(strings, index);
+        if (name.Length > 0 || index >= resourceIds.Length) return name;
+        uint id = resourceIds[index];
+        return id switch
+        {
+            0x01010000 => "theme",
+            0x01010001 => "label",
+            0x01010002 => "icon",
+            0x01010003 => "name",
+            0x01010006 => "permission",
+            0x0101000E => "enabled",
+            0x0101000F => "debuggable",
+            0x01010010 => "exported",
+            0x01010011 => "process",
+            0x01010018 => "authorities",
+            0x0101001D => "launchMode",
+            0x0101001E => "screenOrientation",
+            0x0101001F => "configChanges",
+            0x01010024 => "value",
+            0x01010025 => "resource",
+            0x01010026 => "mimeType",
+            0x01010027 => "scheme",
+            0x01010028 => "host",
+            0x0101020C => "minSdkVersion",
+            0x0101021B => "versionCode",
+            0x0101021C => "versionName",
+            0x01010270 => "targetSdkVersion",
+            0x010102B7 => "installLocation",
+            _ => "attr_" + id.ToString("x8", CultureInfo.InvariantCulture),
+        };
+    }
+
+    private static uint[] ReadResourceIds(byte[] data, long pos, long size, long headerSize)
+    {
+        var ids = new uint[(size - headerSize) / 4];
+        for (long i = 0; i < ids.Length; i++) ids[i] = U32(data, pos + headerSize + i * 4);
+        return ids;
     }
 
     private static string Typed(byte dataType, uint data, string[] strings) => dataType switch

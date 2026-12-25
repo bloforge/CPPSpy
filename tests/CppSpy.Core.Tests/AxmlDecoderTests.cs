@@ -112,6 +112,25 @@ public class AxmlDecoderTests
     }
 
     [Fact]
+    public void StrippedAttributeNamesComeFromTheResourceMap()
+    {
+        var bytes = Build(
+            Pool(false, "", "", "android", AndroidUri, "manifest"),
+            Chunk(0x0180, 8, writer =>
+            {
+                writer.Write(0x0101021Bu);
+                writer.Write(0x7F010001u);
+            }),
+            NamespaceStart(2, 3),
+            ElementStart(NoIndex, 4, new Attr(3, 0, NoIndex, 0x10, 7), new Attr(3, 1, NoIndex, 0x10, 1)),
+            ElementEnd(NoIndex, 4));
+
+        var root = AxmlDecoder.Decode(bytes).Value!.Root;
+
+        Assert.Equal(new[] { ("android", "versionCode", "7"), ("android", "attr_7f010001", "1") }, root.Attributes.Select(a => (a.Prefix, a.Name, a.Value)));
+    }
+
+    [Fact]
     public void RejectsInputThatIsNotBinaryXml()
     {
         var result = AxmlDecoder.Decode(new byte[] { 0x02, 0x00, 0x08, 0x00, 0x08, 0x00, 0x00, 0x00 });
