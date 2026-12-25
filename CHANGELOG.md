@@ -44,6 +44,7 @@
 - Element prefixes such as `dist:module` are kept in the manifest xml.
 - Show Manifest reads the manifest from `base.apk` inside `.xapk` and `.apks` bundles. Before, it said there was no manifest.
 - An `.aab` manifest says it is protobuf instead of "not binary xml".
+- The manifest summary shows whether the app is debuggable.
 
 ## 1.7.8 - 2026-12-24
 
