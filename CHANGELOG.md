@@ -41,6 +41,7 @@
 - Binary xml nodes are read after their declared header size, as Android does. Before, a manifest with a larger node header was misread.
 - Null and dynamic resource references show as `@null`, `@0x...` and `?0x...`.
 - Manifests that declare a namespace twice can be shown, and a repeated attribute gives a clear message instead of an error.
+- Element prefixes such as `dist:module` are kept in the manifest xml.
 
 ## 1.7.8 - 2026-12-24
 
