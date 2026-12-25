@@ -54,6 +54,7 @@
 - The script editor shades every use of the name under the cursor, and Ctrl+Shift+Up and Ctrl+Shift+Down jump between them.
 - The script editor has Ctrl+D to duplicate lines, Ctrl+Shift+K to delete lines and Alt+Up and Alt+Down to move lines.
 - Typing `(`, `[` or `{` in the script editor adds the closing bracket. Typing it again steps over it, Backspace removes an empty pair, and Enter between braces opens a block.
+- Hovering a name in the script editor shows its type or its method overloads.
 
 ## 1.7.8 - 2026-12-24
 
