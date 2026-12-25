@@ -713,6 +713,11 @@ public sealed class AssetBrowserDocument : UserControl, IDocumentView, IDisposab
             _status.Text = current.Error!;
             return;
         }
+        if (!TextAssetContent.IsText(current.Value!))
+        {
+            _status.Text = $"{row.Name} holds binary data, not text; use replace from file";
+            return;
+        }
         string? text = MultilineDialog.Ask(Window.GetWindow(this), "Edit text asset", $"Text of {row.Name}:",
             Encoding.UTF8.GetString(current.Value!), "starts from the original text; saved as UTF-8");
         if (text is null) return;
