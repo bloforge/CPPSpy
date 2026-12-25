@@ -17,6 +17,7 @@ internal static class CodeFixes
         "CS0201" => SyntaxFixes.Statements(context),
         "CS0163" => [new ScriptFix("add a break so it stops here", new TextSpan(context.Span.End, 0), " break;", IsSure: true)],
         "CS0119" => [new ScriptFix($"create a new {context.Marked}", context.Span, $"new {context.Marked}()")],
+        "CS0139" => Leave(context),
         "SC0001" => Supported(context),
         _ => [],
     };
@@ -30,6 +31,12 @@ internal static class CodeFixes
         yield return string.IsNullOrWhiteSpace(indent)
             ? new ScriptFix("return a default value at the end", new TextSpan(line, 0), $"{indent}    return default;{context.NewLine}", IsSure: true)
             : new ScriptFix("return a default value at the end", new TextSpan(brace, 0), "return default; ", IsSure: true);
+    }
+
+    private static IEnumerable<ScriptFix> Leave(FixContext context)
+    {
+        if (context.TokenAt(context.Span.Start) is { Text: "break" or "continue" } token)
+            yield return new ScriptFix("use return to leave the method", new TextSpan(token.Start, token.End - token.Start), "return");
     }
 
     private static IEnumerable<ScriptFix> Instance(FixContext context)
