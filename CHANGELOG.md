@@ -34,6 +34,7 @@
 - Copy name and Copy address copy every selected item, one per line.
 - Enter in the sidebar filter opens the first match, and Down selects the first item.
 - The note that only the first results are shown uses each tab's real result limit.
+- Go to Anything offers go to address for text that starts with `0x`.
 
 ## 1.7.8 - 2026-12-24
 
