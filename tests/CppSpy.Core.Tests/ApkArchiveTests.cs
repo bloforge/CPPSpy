@@ -79,7 +79,7 @@ public class ApkArchiveTests
     }
 
     [Fact]
-    public void TwoIl2CppLibrariesNeedAChoice()
+    public void TheArm64Il2CppLibraryIsPickedOverX86()
     {
         byte[] bundle = Zip(
             ("split_config.arm64_v8a.apk", Zip(("lib/arm64-v8a/libil2cpp.so", Il2CppBytes))),
@@ -88,6 +88,18 @@ public class ApkArchiveTests
         using var archive = ApkArchive.Open(path).Value!;
 
         Assert.Equal(2, archive.NativeLibraries().Count);
+        Assert.Equal("split_config.arm64_v8a.apk/lib/arm64-v8a/libil2cpp.so", archive.DefaultLibrary());
+    }
+
+    [Fact]
+    public void TwoArm64Il2CppLibrariesNeedAChoice()
+    {
+        byte[] bundle = Zip(
+            ("lib/arm64-v8a/libil2cpp.so", Il2CppBytes),
+            ("assets/lib/arm64-v8a/libil2cpp.so", Il2CppBytes));
+        string path = WriteTemp(bundle, ".apk");
+        using var archive = ApkArchive.Open(path).Value!;
+
         Assert.Null(archive.DefaultLibrary());
     }
 

@@ -82,6 +82,8 @@ public sealed class ApkArchive : IDisposable
         var libraries = NativeLibraries();
         var il2cpp = libraries.Where(l => l.EndsWith("libil2cpp.so", StringComparison.OrdinalIgnoreCase)).ToList();
         if (il2cpp.Count == 1) return il2cpp[0];
+        var arm64 = il2cpp.Where(l => l.Contains("arm64-v8a/", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (arm64.Count == 1) return arm64[0];
         return il2cpp.Count == 0 && libraries.Count == 1 ? libraries[0] : null;
     }
 
