@@ -81,11 +81,17 @@ public static class ExplorerBuilder
             {
                 var typeInfo = program.Types[typeIndex];
                 if (typeInfo.DeclaringIndex >= 0 || IsCompilerGenerated(typeInfo.Name)) continue;
-                if (typeInfo.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || typeInfo.Namespace.Contains(query, StringComparison.OrdinalIgnoreCase))
-                    hits.Add((priority, typeInfo.Name, typeIndex));
+                if (ScriptMatches(typeInfo.Namespace, typeInfo.Name, query)) hits.Add((priority, typeInfo.Name, typeIndex));
             }
         }
         return hits.OrderBy(h => h.Priority).ThenBy(h => h.Name, Ci).Take(limit).Select(h => ScriptNode(program, h.Type)).ToList();
+    }
+
+    internal static bool ScriptMatches(string ns, string name, string query)
+    {
+        if (name.Contains(query, StringComparison.OrdinalIgnoreCase) || ns.Contains(query, StringComparison.OrdinalIgnoreCase)) return true;
+        if (query.Length > 3 && query.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) && name.Contains(query[..^3], StringComparison.OrdinalIgnoreCase)) return true;
+        return ns.Length > 0 && query.Contains('.') && (ns + "." + name).Contains(query, StringComparison.OrdinalIgnoreCase);
     }
 
     public static IReadOnlyList<ExplorerNode> Types(Il2CppProgram program)
