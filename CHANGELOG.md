@@ -24,6 +24,7 @@
 - Text search of assets lists the readable strings inside binary TextAssets. Before, the whole binary was added as one garbled text.
 - Cubemap objects show the same texture summary as Texture2D in the asset preview. Before, they showed a raw value dump.
 - Font objects with an embedded font file show its type and size in the preview. Before, they showed a raw value or hex dump.
+- The Binary tab filter searches sections, segments, imports, exports, libraries, JNI entries, bookmarks, patches and package files. Before, it listed matching functions.
 
 ## 1.7.8 - 2026-12-24
 
