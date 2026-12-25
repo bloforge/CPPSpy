@@ -24,7 +24,9 @@ public sealed class TypeInfo
     public List<int> Nested { get; } = new();
     public required TypeDef Def { get; init; }
 
-    public string Name => TypeTable.StripArity(RawName);
+    private string? _name;
+
+    public string Name => _name ??= TypeTable.StripArity(RawName);
     public int Arity => TypeTable.Arity(RawName);
     public bool IsInterface => (Def.Flags & 0x20) != 0;
     public bool IsEnum => Def.IsEnum;
