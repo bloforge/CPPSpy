@@ -22,6 +22,7 @@
 - Edit text on a TextAsset that holds binary data is refused with a message. Before, saving the edit replaced invalid bytes and broke the asset.
 - Converting a TextAsset saves it as `.txt`, `.json` or `.xml` when its content is text of that kind, and as `.bytes` only for binary data. Before, every TextAsset was saved as `.bytes`.
 - Text search of assets lists the readable strings inside binary TextAssets. Before, the whole binary was added as one garbled text.
+- Cubemap objects show the same texture summary as Texture2D in the asset preview. Before, they showed a raw value dump.
 
 ## 1.7.8 - 2026-12-24
 
