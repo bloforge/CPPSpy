@@ -25,7 +25,7 @@ public static class ElfLoader
         try { raw = File.ReadAllBytes(path); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return Result<BinaryImage>.Fail($"failed to read '{path}': {exception.Message}");
+            return Result<BinaryImage>.Fail($"failed to read {PathDisplay.Mask(path)}: {exception.Message}");
         }
         return Load(raw, path);
     }
@@ -42,7 +42,7 @@ public static class ElfLoader
     private static Result<BinaryImage> Parse(byte[] raw, string path)
     {
         if (raw.Length < 64 || raw[0] != 0x7F || raw[1] != 'E' || raw[2] != 'L' || raw[3] != 'F')
-            return Result<BinaryImage>.Fail($"{path} is not an ELF file");
+            return Result<BinaryImage>.Fail($"{PathDisplay.Mask(path)} is not an ELF file");
         if (raw[4] == 1) return Result<BinaryImage>.Fail("this is a 32-bit library; open the arm64-v8a one instead");
         if (raw[4] != 2) return Result<BinaryImage>.Fail("only 64-bit ELF files are supported");
         if (raw[5] != 1) return Result<BinaryImage>.Fail("only little-endian ELF files are supported");
@@ -57,7 +57,7 @@ public static class ElfLoader
 
         var warnings = new List<string>();
         var segments = ParseSegments(raw, programHeaderOffset, programHeaderEntrySize, programHeaderCount, warnings);
-        if (!segments.Any(s => s.Type == "LOAD")) return Result<BinaryImage>.Fail($"{path} has no loadable segments");
+        if (!segments.Any(s => s.Type == "LOAD")) return Result<BinaryImage>.Fail($"{PathDisplay.Mask(path)} has no loadable segments");
         var rawSections = Optional(warnings, "section headers", new List<RawSection>(),
             () => ParseSectionHeaders(raw, sectionHeaderOffset, sectionHeaderEntrySize, sectionHeaderCount, warnings));
         if (sectionNameIndex == SHN_XINDEX && rawSections.Count > 0) sectionNameIndex = (int)rawSections[0].Link;
