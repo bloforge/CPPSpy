@@ -8,14 +8,16 @@ public sealed partial class Binder
     {
         handled = false;
         if (member.TypeArguments.Count > 0 || MathClass(member.Target) is not { } owner || MathOpFor(owner, member.Name) is not { } op) return null;
-        bool pair = op is MathOp.Min or MathOp.Max;
-        if (invocation.Arguments.Count != (pair ? 2 : 1) || invocation.Arguments.Any(argument => argument.Name is not null || argument.RefKind != RefKind.None)) return null;
+        bool unit = member.Name == "Clamp01";
+        int count = op switch { MathOp.Min or MathOp.Max => 2, MathOp.Clamp when !unit => 3, _ => 1 };
+        if (invocation.Arguments.Count != count || invocation.Arguments.Any(argument => argument.Name is not null || argument.RefKind != RefKind.None)) return null;
         if (BindArguments(invocation.Arguments) is not { } args)
         {
             handled = true;
             return null;
         }
-        if (MathOperandType(owner, op, args) is not { } type) return null;
+        if (unit) args.AddRange([new BoundLiteral(CsTypes.Float, 0f), new BoundLiteral(CsTypes.Float, 1f)]);
+        if ((unit ? CsTypes.Float : MathOperandType(owner, op, args)) is not { } type || !args.All(arg => FitsMathOperand(arg.Type, type))) return null;
         var converted = new List<BoundExpression>();
         foreach (var arg in args)
         {
@@ -49,28 +51,23 @@ public sealed partial class Binder
         ("Mathf", "RoundToInt") => MathOp.RoundToInt,
         ("Mathf", "FloorToInt") => MathOp.FloorToInt,
         ("Mathf", "CeilToInt") => MathOp.CeilToInt,
+        ("Mathf", "Clamp" or "Clamp01") => MathOp.Clamp,
         _ => null,
     };
 
     private static CsType? MathOperandType(string owner, MathOp op, IReadOnlyList<BoundExpression> args)
     {
-        CsType? type;
-        if (op is MathOp.Abs or MathOp.Min or MathOp.Max)
+        if (op is not (MathOp.Abs or MathOp.Min or MathOp.Max or MathOp.Clamp)) return owner == "Math" ? CsTypes.Double : CsTypes.Float;
+        var promoted = args.Aggregate((CsType?)args[0].Type, (sum, arg) => sum is null ? null : Promote(sum, arg.Type));
+        return (owner, promoted?.Kind) switch
         {
-            var promoted = Promote(args[0].Type, args[^1].Type);
-            type = (owner, promoted?.Kind) switch
-            {
-                ("Math", CsTypeKind.Int or CsTypeKind.Long or CsTypeKind.Float or CsTypeKind.Double) => promoted,
-                ("Mathf", CsTypeKind.Int or CsTypeKind.Float) => promoted,
-                ("Mathf", CsTypeKind.UInt or CsTypeKind.Long or CsTypeKind.ULong) => CsTypes.Float,
-                ("MathF", not CsTypeKind.Double) when promoted is not null => CsTypes.Float,
-                _ => null,
-            };
-        }
-        else type = owner == "Math" ? CsTypes.Double : CsTypes.Float;
-        if (type is null) return null;
-        foreach (var arg in args)
-            if (arg.Type.Kind == CsTypeKind.Enum || Promote(arg.Type, type)?.Kind != type.Kind) return null;
-        return type;
+            ("Math", CsTypeKind.Int or CsTypeKind.Long or CsTypeKind.Float or CsTypeKind.Double) => promoted,
+            ("Mathf", CsTypeKind.Int or CsTypeKind.Float) => promoted,
+            ("Mathf", CsTypeKind.UInt or CsTypeKind.Long or CsTypeKind.ULong) => CsTypes.Float,
+            ("MathF", not CsTypeKind.Double) when promoted is not null => CsTypes.Float,
+            _ => null,
+        };
     }
+
+    private static bool FitsMathOperand(CsType arg, CsType type) => arg.Kind != CsTypeKind.Enum && Promote(arg, type)?.Kind == type.Kind;
 }

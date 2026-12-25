@@ -68,4 +68,33 @@ public class BinderMathTests
         var script = Bind($"public int F(int a) {{ return {owner}.Abs(a); }}");
         Assert.Equal(expected, Assert.IsType<BoundMath>(ReturnValue(script)).Checked);
     }
+
+    [Fact]
+    public void Mathf_clamp_binds_three_operands()
+    {
+        var script = Bind("public int F(int v, int lo, int hi) { return Mathf.Clamp(v, lo, hi); }");
+        Assert.Empty(script.Diagnostics);
+        var math = Assert.IsType<BoundMath>(ReturnValue(script));
+        Assert.Equal(MathOp.Clamp, math.Op);
+        Assert.Equal(3, math.Arguments.Count);
+        Assert.Equal(CsTypeKind.Int, math.Type.Kind);
+    }
+
+    [Fact]
+    public void Mathf_clamp01_clamps_between_zero_and_one()
+    {
+        var script = Bind("public float F(float v) { return Mathf.Clamp01(v); }");
+        Assert.Empty(script.Diagnostics);
+        var math = Assert.IsType<BoundMath>(ReturnValue(script));
+        Assert.Equal(0f, Assert.IsType<BoundLiteral>(math.Arguments[1]).Value);
+        Assert.Equal(1f, Assert.IsType<BoundLiteral>(math.Arguments[2]).Value);
+    }
+
+    [Fact]
+    public void Mathf_clamp01_of_an_int_returns_a_float()
+    {
+        var script = Bind("public float F(int v) { return Mathf.Clamp01(v); }");
+        Assert.Empty(script.Diagnostics);
+        Assert.Equal(CsTypeKind.Float, Assert.IsType<BoundMath>(ReturnValue(script)).Type.Kind);
+    }
 }
