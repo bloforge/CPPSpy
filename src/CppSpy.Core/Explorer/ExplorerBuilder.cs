@@ -620,6 +620,11 @@ public static class ExplorerBuilder
         budget = limit * 3;
         for (int fieldIndex = 0; fieldIndex < metadata.Fields.Length && results.Count < budget; fieldIndex++)
         {
+            if (query.Contains('.'))
+            {
+                if (FieldLeaf(program, fieldIndex) is { } dotted && dotted.Title.Contains(query, StringComparison.OrdinalIgnoreCase)) results.Add(dotted);
+                continue;
+            }
             string name = metadata.GetString(metadata.Fields[fieldIndex].NameIndex);
             if (!name.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
             var field = FieldLeaf(program, fieldIndex);
