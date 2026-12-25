@@ -67,7 +67,9 @@ public partial class ExplorerTree : UserControl
 
     private void OnSelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
-        if (_quiet || e.NewValue is not ExplorerNodeVm { Model: { } model } || model.HasChildren && model.Tag is null) return;
+        if (_quiet || e.NewValue is not ExplorerNodeVm { Model: { } model } viewModel) return;
+        if (_multi.Count == 0) _anchor = viewModel;
+        if (model.HasChildren && model.Tag is null) return;
         NodeActivated?.Invoke(model, true);
     }
 
@@ -155,10 +157,46 @@ public partial class ExplorerTree : UserControl
 
     private void OnKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && _multi.Count > 0) { ClearMulti(); e.Handled = true; return; }
+        if (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control) { CopyNames(Current); e.Handled = true; return; }
+        if (e.Key is Key.Up or Key.Down && Keyboard.Modifiers == ModifierKeys.Shift) { ExtendSelection(e.Key == Key.Down ? 1 : -1); e.Handled = true; return; }
         if (e.Key != Key.Enter || Current is not { Model: { } model }) return;
         if (model.Tag is not null) NodeActivated?.Invoke(model, false);
         else Current.IsExpanded = !Current.IsExpanded;
         e.Handled = true;
+    }
+
+    private void ExtendSelection(int step)
+    {
+        if (Current is not { } current) return;
+        var flatNodes = Flatten();
+        int index = flatNodes.IndexOf(current), next = index + step;
+        if (index < 0 || next < 0 || next >= flatNodes.Count) return;
+        int anchorIndex = _anchor is null ? -1 : flatNodes.IndexOf(_anchor);
+        if (anchorIndex < 0) { _anchor = current; anchorIndex = index; }
+        SelectRange(flatNodes, anchorIndex, next);
+        var target = flatNodes[next];
+        _quiet = true;
+        try { target.IsSelected = true; }
+        finally { _quiet = false; }
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (ContainerFor(Tree, target) is not { } item) return;
+            item.BringIntoView();
+            item.Focus();
+        }, System.Windows.Threading.DispatcherPriority.Background);
+    }
+
+    private static TreeViewItem? ContainerFor(DependencyObject parent, ExplorerNodeVm node)
+    {
+        int count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent);
+        for (int i = 0; i < count; i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+            if (child is TreeViewItem { DataContext: var context } item && ReferenceEquals(context, node)) return item;
+            if (ContainerFor(child, node) is { } found) return found;
+        }
+        return null;
     }
 
     private void OnContextMenuOpened(object sender, RoutedEventArgs e)
