@@ -22,7 +22,7 @@ public static class AssetPreview
             "GameObject" => DescribeGameObject(file, obj),
             "Transform" or "RectTransform" => DescribeTransform(file, obj),
             "MonoBehaviour" => DescribeBehaviour(row, program),
-            "Texture2D" => DescribeTexture(row),
+            "Texture2D" or "Cubemap" => DescribeTexture(row),
             "AudioClip" => DescribeSound(file, obj),
             _ => DescribeUnknown(file, obj),
         };
