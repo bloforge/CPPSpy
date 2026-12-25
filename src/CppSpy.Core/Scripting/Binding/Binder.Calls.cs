@@ -20,7 +20,8 @@ public sealed partial class Binder
                 Error("SC0007", invocation.Span, message);
                 return null;
             case MemberAccessExpression member:
-                return BindMemberCall(member, invocation);
+                var math = BindMath(member, invocation, out bool handled);
+                return handled ? math : BindMemberCall(member, invocation);
             default:
                 Unsupported(invocation.Span, "this kind of call is not supported in scripts yet");
                 return null;
