@@ -196,6 +196,7 @@ public sealed class Il2CppProgram
         if (Reg.GenericMethodPointers == 0) return;
 
         var list = new List<GenericMethodInfo>();
+        var seen = new HashSet<(ulong, int)>();
         foreach (var (specIndex, ptrIndex) in GenericTableEntries())
         {
             if (ptrIndex < 0 || ptrIndex >= Reg.GenericMethodPointersCount) continue;
@@ -212,10 +213,7 @@ public sealed class Il2CppProgram
             };
             list.Add(genericMethod);
             GenericByAddress.TryAdd(addr, genericMethod);
-            if (!GenericMethodsByAddress.TryGetValue(addr, out var variants))
-                GenericMethodsByAddress[addr] = variants = new List<GenericMethodInfo>();
-            if (!variants.Any(existing => existing.SpecIndex == specIndex))
-                variants.Add(genericMethod);
+            AddAt(GenericMethodsByAddress, seen, addr, specIndex, genericMethod);
         }
         GenericMethods = list.ToArray();
     }
