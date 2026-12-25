@@ -15,6 +15,7 @@ public partial class ScriptDocument : UserControl, IDocumentView
     private readonly CodeView _cs = new() { Syntax = "C#" };
     private readonly CodeView _cpp = new() { Syntax = "C++" };
     private int _generation;
+    private CancellationTokenSource? _cancel;
     private bool _loaded;
     private bool _loading;
     private int? _pendingMethod;
@@ -95,6 +96,9 @@ public partial class ScriptDocument : UserControl, IDocumentView
     {
         if (_ws.Il2Cpp is not { } program || _ws.Decompiler is not { } decompiler) return;
         int generation = ++_generation;
+        _cancel?.Cancel();
+        var cancel = _cancel = new CancellationTokenSource();
+        var token = cancel.Token;
         _cs.ShowMessage($"decompiling {Title}...");
         _cpp.ShowMessage($"decompiling {Title}...");
         Info.Text = "decompiling...";
@@ -115,7 +119,7 @@ public partial class ScriptDocument : UserControl, IDocumentView
                         : (method, builder, sourceWriter) => localDecompiler.WriteBody(method, builder, sourceWriter),
                     ParameterRenames = _ws.VariableRenamesFor,
                 });
-                localDecompiler.BeginDocument(TimeSpan.FromSeconds(60), maxBytes: 96 * 1024);
+                localDecompiler.BeginDocument(TimeSpan.FromSeconds(60), maxBytes: 96 * 1024, token);
                 try
                 {
                     localDecompiler.Prepare(TypeDef);
@@ -124,7 +128,7 @@ public partial class ScriptDocument : UserControl, IDocumentView
                     return (cs, cpp);
                 }
                 finally { localDecompiler.EndDocument(); }
-            });
+            }, token);
             if (generation != _generation) return;
             _cs.SetDocument(csDoc);
             _cpp.SetDocument(cppDoc);
@@ -133,6 +137,9 @@ public partial class ScriptDocument : UserControl, IDocumentView
             string image = type.ImageIndex >= 0 ? program.Images[type.ImageIndex].ShortName : "";
             Info.Text = $"{program.TypeName(TypeDef, full: true)} · {image} · {(DateTime.UtcNow - started).TotalSeconds:0.0}s";
             if (_pendingMethod is { } method) { _pendingMethod = null; ScrollToMethod(method); }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException or NullReferenceException)
         {
