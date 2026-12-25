@@ -20,6 +20,7 @@
 - CubemapArray objects are listed under pictures in the asset browser. Before, they were under other.
 - Binary TextAssets preview as a hex dump with their size. Before, they showed as garbled text.
 - Edit text on a TextAsset that holds binary data is refused with a message. Before, saving the edit replaced invalid bytes and broke the asset.
+- Converting a TextAsset saves it as `.txt`, `.json` or `.xml` when its content is text of that kind, and as `.bytes` only for binary data. Before, every TextAsset was saved as `.bytes`.
 
 ## 1.7.8 - 2026-12-24
 
