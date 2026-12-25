@@ -63,6 +63,7 @@ public static class AssetPreview
     private static string DescribeText(Result<byte[]> bytes)
     {
         if (bytes.Value is not { } value) return bytes.Error!;
+        if (!TextAssetContent.IsText(value)) return $"binary data, {value.Length:N0} bytes\n\n" + HexDump(value, MaxHexBytes);
         string text = Encoding.UTF8.GetString(value.AsSpan(0, Math.Min(value.Length, MaxTextChars * 4)));
         return text.Length > MaxTextChars ? text[..MaxTextChars] + "\n... (truncated)" : text;
     }
