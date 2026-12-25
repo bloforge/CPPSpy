@@ -1403,7 +1403,16 @@ public sealed partial class BodyEmitter
         };
         if (conversion.Kind is CvtKind.BitsToFloat or CvtKind.FloatToBits) { _sb.Write(type + "("); WriteExpr(conversion.A, 0); _sb.Write(")"); return; }
         _sb.Write("(" + type + ")");
+        if (SourceCast(conversion, TypeOf(conversion.A)) is { } sourceCast) _sb.Write(sourceCast);
         WriteExpr(conversion.A, PrecUnary);
+    }
+
+    internal static string? SourceCast(Cvt conversion, CsType source)
+    {
+        if (!source.IsInteger || source.Kind == CsKind.Bool) return null;
+        if (conversion.Kind == CvtKind.UIntToFloat && source.Signed) return conversion.FromBits == 64 ? "(ulong)" : "(uint)";
+        if (conversion.Kind == CvtKind.SIntToFloat && !source.Signed && source.Bits >= conversion.FromBits) return conversion.FromBits == 64 ? "(long)" : "(int)";
+        return null;
     }
 
     private static bool IsSingleNaNCheck(Cmp compare) => Simplify.Fold(compare.B) is FConst || Simplify.Fold(compare.B).Equals(Simplify.Fold(compare.A));
