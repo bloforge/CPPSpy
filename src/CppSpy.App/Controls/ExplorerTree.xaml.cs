@@ -110,9 +110,20 @@ public partial class ExplorerTree : UserControl
         return dependencyObject as TreeViewItem;
     }
 
+    private static bool OnExpander(DependencyObject dependencyObject)
+    {
+        while (dependencyObject is not null and not TreeViewItem)
+        {
+            if (dependencyObject is System.Windows.Controls.Primitives.ToggleButton) return true;
+            dependencyObject = System.Windows.Media.VisualTreeHelper.GetParent(dependencyObject);
+        }
+        return false;
+    }
+
     private void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
         if (e.OriginalSource is not DependencyObject dependencyObject || FindItem(dependencyObject) is not { DataContext: ExplorerNodeVm viewModel }) return;
+        if (OnExpander(dependencyObject)) return;
         var modifiers = Keyboard.Modifiers;
         if (modifiers.HasFlag(ModifierKeys.Shift) && _anchor is not null)
         {
