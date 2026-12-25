@@ -282,7 +282,7 @@ public partial class SidebarView : UserControl
             SidebarTab.Secrets => Array.Empty<ExplorerNode>(),
             _ => ExplorerBuilder.SearchFunctions(workspace.Image, query),
         });
-        if (generation != _generation) return;
+        if (generation != _generation || workspace != _ws) return;
 
         _populated.Remove(tab);
         tree.EmptyMessage = $"no matches for “{query}”";
