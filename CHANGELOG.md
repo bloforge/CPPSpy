@@ -19,6 +19,7 @@
 - Attaching global-metadata.dat no longer keeps a second copy of the whole file in memory.
 - CubemapArray objects are listed under pictures in the asset browser. Before, they were under other.
 - Binary TextAssets preview as a hex dump with their size. Before, they showed as garbled text.
+- Edit text on a TextAsset that holds binary data is refused with a message. Before, saving the edit replaced invalid bytes and broke the asset.
 
 ## 1.7.8 - 2026-12-24
 
