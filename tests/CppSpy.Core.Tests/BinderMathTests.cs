@@ -115,4 +115,16 @@ public class BinderMathTests
         Assert.Empty(script.Diagnostics);
         Assert.IsType<BoundVariableAccess>(Assert.IsType<BoundMath>(ReturnValue(script)).Arguments[2]);
     }
+
+    [Theory]
+    [InlineData("Mathf.Min", MathOp.SelectMin)]
+    [InlineData("Mathf.Max", MathOp.SelectMax)]
+    [InlineData("MathF.Min", MathOp.Min)]
+    [InlineData("Math.Max", MathOp.Max)]
+    public void Mathf_min_and_max_keep_unity_semantics(string call, MathOp expected)
+    {
+        var script = Bind($"public float F(float a, float b) {{ return {call}(a, b); }}");
+        Assert.Empty(script.Diagnostics);
+        Assert.Equal(expected, Assert.IsType<BoundMath>(ReturnValue(script)).Op);
+    }
 }

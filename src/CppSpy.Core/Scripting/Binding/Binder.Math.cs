@@ -26,6 +26,7 @@ public sealed partial class Binder
         }
         handled = true;
         if (member.Name == "Lerp") converted[2] = new BoundMath(MathOp.Clamp, [converted[2], new BoundLiteral(type, 0f), new BoundLiteral(type, 1f)], type);
+        if (owner == "Mathf") op = op switch { MathOp.Min => MathOp.SelectMin, MathOp.Max => MathOp.SelectMax, _ => op };
         var result = op is MathOp.RoundToInt or MathOp.FloorToInt or MathOp.CeilToInt ? CsTypes.Int : type;
         return new BoundMath(op, converted, result, owner == "Math" && op == MathOp.Abs && type.IsIntegral);
     }
