@@ -62,6 +62,7 @@
 - Integer to float conversions add a `(uint)` or `(int)` cast when the source value has the other sign.
 - Converting a float to its bits and straight back is no longer shown.
 - An iterator or async method with overloads shows the state machine whose captured fields match its parameters. Before, the first one by name was always used.
+- A goto to a label that only jumps on or returns jumps straight to the final label or returns.
 
 ## 1.7.8 - 2026-12-24
 
