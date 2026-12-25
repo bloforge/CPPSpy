@@ -899,12 +899,19 @@ public sealed partial class BodyEmitter
             return;
         }
         if (expected.Kind == CsKind.Int && expected.Name == "char" && expression is Const charConstant) { _sb.Write("'" + Constants.EscapeString(((char)charConstant.Value).ToString()).Replace("\"", "\\\"") + "'"); return; }
+        if (expected.IsFloating && expression is Const bitsConstant && BitsAsFloat(bitsConstant.Value, expected.Kind == CsKind.Double) is { } bitsFloat) { _sb.Write(FormatFloat(bitsFloat)); return; }
         if (expected.IsInteger && expression is Const integerConstant)
         {
             WriteIntegerConstant(integerConstant, expected);
             return;
         }
         WriteExpr(expression, 2);
+    }
+
+    internal static FConst? BitsAsFloat(long bits, bool isDouble)
+    {
+        if (bits is >= -0xFFFF and <= 0xFFFF) return null;
+        return isDouble ? new FConst(BitConverter.Int64BitsToDouble(bits), true) : new FConst(BitConverter.Int32BitsToSingle((int)bits), false);
     }
 
     private void WriteIntegerConstant(Const constant, CsType type)
