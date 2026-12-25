@@ -142,7 +142,7 @@ public partial class FunctionDocument : UserControl, IDocumentView
             return;
         }
 
-        bool cppOnly = parts.Count == 1 && parts[0].Title.StartsWith("C++", StringComparison.Ordinal);
+        bool cppOnly = parts.TrueForAll(part => !part.Title.StartsWith("C#", StringComparison.Ordinal));
         string ext = cppOnly ? "cpp" : "cs";
         string name = ShortName(Function.DisplayName);
         foreach (char character in Path.GetInvalidFileNameChars()) name = name.Replace(character, '_');
