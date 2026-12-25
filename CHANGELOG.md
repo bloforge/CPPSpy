@@ -16,6 +16,7 @@
 - In a C# script, `Math.Abs` on an int or long throws OverflowException for the smallest value, as in .NET. `Mathf.Abs` does not.
 - Opening a game with many methods that share one address is faster. Before, grouping methods by address took time that grew with the square of their number: 20,000 entries on 4 addresses took 81 ms in a test and now take 1 ms.
 - Type names are built with much less memory. Each type's chain of outer types is kept after the first use, and simple names skip the string builder. In a test, 1.6 million names allocated 152 MB instead of 659 MB.
+- Attaching global-metadata.dat no longer keeps a second copy of the whole file in memory.
 
 ## 1.7.8 - 2026-12-24
 
