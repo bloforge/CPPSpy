@@ -227,7 +227,7 @@ public static class ExplorerBuilder
             if (eventIndex < 0 || eventIndex >= metadata.Events.Length) continue;
             var eventDefinition = metadata.Events[eventIndex];
             int representativeAccessor = eventDefinition.Add >= 0 ? typeDefinition.MethodStart + eventDefinition.Add : eventDefinition.Remove >= 0 ? typeDefinition.MethodStart + eventDefinition.Remove : -1;
-            if (representativeAccessor < 0) continue;
+            if (representativeAccessor < 0 || representativeAccessor >= program.Methods.Length) continue;
             list.Add(new ExplorerNode
             {
                 Kind = NodeKind.Event,
