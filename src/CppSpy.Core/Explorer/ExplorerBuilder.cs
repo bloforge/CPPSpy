@@ -92,8 +92,8 @@ public static class ExplorerBuilder
 
     internal static bool ScriptMatches(string ns, string name, string query)
     {
+        if (query.Length > 3 && query.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) query = query[..^3];
         if (name.Contains(query, StringComparison.OrdinalIgnoreCase) || ns.Contains(query, StringComparison.OrdinalIgnoreCase)) return true;
-        if (query.Length > 3 && query.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) && name.Contains(query[..^3], StringComparison.OrdinalIgnoreCase)) return true;
         return ns.Length > 0 && query.Contains('.') && (ns + "." + name).Contains(query, StringComparison.OrdinalIgnoreCase);
     }
 

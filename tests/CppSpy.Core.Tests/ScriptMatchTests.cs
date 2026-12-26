@@ -10,6 +10,7 @@ public class ScriptMatchTests
     [InlineData("Game.Player", "PlayerHealth", "Game.Player.PlayerHealth")]
     [InlineData("Game.Player", "PlayerHealth", "player.playerh")]
     [InlineData("Game.Player", "PlayerHealth", "PlayerHealth.cs")]
+    [InlineData("Game.Player", "PlayerHealth", "Game.Player.PlayerHealth.cs")]
     public void MatchesNameNamespaceOrFullName(string ns, string name, string query) => Assert.True(ExplorerBuilder.ScriptMatches(ns, name, query));
 
     [Theory]
