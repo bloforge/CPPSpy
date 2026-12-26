@@ -113,18 +113,6 @@ public sealed class Workspace : IDisposable
         return built;
     }
 
-    public void DetachMetadata()
-    {
-        Image.Il2Cpp = null;
-        MetadataRecovery = null;
-        MetadataPath = null;
-        MetadataBytes = null;
-        _writer = null;
-        _decompiler = null;
-        _search?.Dispose();
-        _search = null;
-    }
-
     public static async Task<Result<Workspace>> OpenAsync(string path, WorkspacePrompts prompts, CancellationToken cancellationToken = default, IProgress<string>? progress = null)
     {
         if (path.EndsWith(".cppspy", StringComparison.OrdinalIgnoreCase))
