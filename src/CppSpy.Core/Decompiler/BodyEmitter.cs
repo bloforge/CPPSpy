@@ -1253,8 +1253,7 @@ public sealed partial class BodyEmitter
 
     private void WriteConst(Const constant)
     {
-        long constantValue = constant.Width switch { 32 => (int)constant.Value, 16 => (short)constant.Value, 8 => (sbyte)constant.Value, _ => constant.Value };
-        if (constant.Width == 8 || constant.Width == 16) constantValue = constant.Value;
+        long constantValue = constant.Width == 32 ? (int)constant.Value : constant.Value;
         if (constantValue >= -9999 && constantValue <= 9999) _sb.Write(constantValue.ToString(CultureInfo.InvariantCulture));
         else if (constantValue < 0 && constantValue >= int.MinValue) _sb.Write(constantValue.ToString(CultureInfo.InvariantCulture));
         else _sb.Write("0x" + constantValue.ToString("X", CultureInfo.InvariantCulture) + (constant.Width == 64 && constantValue > int.MaxValue ? "L" : ""));
