@@ -43,4 +43,14 @@ public class BundleBlocksTests
         Assert.True(read.IsOk, read.Error);
         Assert.Equal(whole[1000..41000], read.Value!);
     }
+
+    [Theory]
+    [InlineData(-1, 10)]
+    [InlineData(0, -1)]
+    [InlineData(140, 11)]
+    public void RefusesARangeOutsideTheData(long offset, long count)
+    {
+        var read = Stored(Pattern(100, 1), Pattern(50, 2)).Read(offset, count);
+        Assert.False(read.IsOk);
+    }
 }
