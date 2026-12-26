@@ -15,7 +15,7 @@ public partial class MainWindow
         string? input = InputDialog.Ask(this, "Rename variable", $"New name for {original}", current,
             "Leave empty to restore the original name.",
             text => text.Trim().Length == 0 ? null : VariableRenames.Validate(text.Trim(), others).Error);
-        if (input is null || input.Trim() == current) return;
+        if (input is null || (input.Trim().Length == 0 ? original : input.Trim()) == current) return;
         string before = current == original ? "" : current;
         string after = input.Trim();
         if (!SetVariableName(reference, after, names)) return;
