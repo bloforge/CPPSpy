@@ -21,9 +21,28 @@ public partial class MainWindow
         if (dialog.ShowDialog(this) != true) return;
         var workspace = _ws;
         var progress = new Progress<string>(status => { if (workspace == _ws) StatusState.Text = status; });
+        using var cancel = new CancellationTokenSource();
+        _busyCancel = cancel;
+        CancelBusy.Visibility = Visibility.Visible;
         SetBusy(true, $"opening {Path.GetFileName(dialog.FileName)}...");
+        try
+        {
+            await MatchWithAsync(dialog.FileName, workspace, program, progress, cancel.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            SetBusy(false, "match cancelled");
+        }
+        finally
+        {
+            _busyCancel = null;
+            CancelBusy.Visibility = Visibility.Collapsed;
+        }
+    }
 
-        var opened = await Workspace.OpenAsync(dialog.FileName, Prompts, default, progress);
+    private async Task MatchWithAsync(string fileName, Workspace workspace, Il2CppProgram program, IProgress<string> progress, CancellationToken cancellationToken)
+    {
+        var opened = await Workspace.OpenAsync(fileName, Prompts, cancellationToken, progress);
         if (!opened.IsOk)
         {
             SetBusy(false, "could not open the other build");
@@ -35,7 +54,7 @@ public partial class MainWindow
         if (workspace != _ws || other.Il2Cpp is not { } otherProgram) return;
 
         SetBusy(true, "matching types and methods...");
-        var match = await Task.Run(() => BuildMatcher.Match(otherProgram, program));
+        var match = await Task.Run(() => BuildMatcher.Match(otherProgram, program, cancellationToken), cancellationToken);
         if (workspace != _ws) return;
 
         int withCode = program.Methods.Count(m => m.Address != 0);
