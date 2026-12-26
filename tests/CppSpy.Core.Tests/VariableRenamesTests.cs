@@ -101,4 +101,15 @@ public class VariableRenamesTests
         Assert.Equal("name is a C# keyword", result.Error);
         Assert.Empty(renames.ForMethod(42));
     }
+
+    [Fact]
+    public void RenameBackToOriginalNameRemovesTheEntry()
+    {
+        var renames = new VariableRenames();
+        renames.Rename(42, "text", "playerName", ["text"]);
+        var result = renames.Rename(42, "text", "text", ["text"]);
+        Assert.True(result.IsOk);
+        Assert.Empty(renames.ForMethod(42));
+        Assert.Null(renames.Save());
+    }
 }

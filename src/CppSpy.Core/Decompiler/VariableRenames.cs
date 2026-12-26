@@ -59,7 +59,7 @@ public sealed class VariableRenames
     public Result<string> Rename(int methodIndex, string originalName, string newName, IEnumerable<string> namesInMethod)
     {
         string trimmed = newName.Trim();
-        if (trimmed.Length == 0)
+        if (trimmed.Length == 0 || trimmed == originalName)
         {
             Remove(methodIndex, originalName);
             return Result<string>.Ok(originalName);
