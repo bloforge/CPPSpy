@@ -77,7 +77,7 @@ internal sealed class TreeValueReader
             AssetKind.U32 => _cursor.ReadUInt32(),
             AssetKind.I64 => _cursor.ReadInt64(),
             AssetKind.U64 => _cursor.ReadUInt64(),
-            AssetKind.F32 => BitConverter.Int32BitsToSingle(_cursor.ReadInt32()),
+            AssetKind.F32 => _cursor.ReadSingle(),
             _ => BitConverter.Int64BitsToDouble(_cursor.ReadInt64()),
         };
         Align(HasFlag(node));
