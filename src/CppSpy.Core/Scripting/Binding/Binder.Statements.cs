@@ -195,7 +195,7 @@ public sealed partial class Binder
     {
         if (local.IsConst)
         {
-            Unsupported(local.Span, "const locals are not supported in scripts yet");
+            BindConstLocal(local);
             return;
         }
         CsType? declared = local.Type is null ? null : ResolveType(local.Type);
@@ -208,6 +208,31 @@ public sealed partial class Binder
             DeclareLocal(variable, declarator.Span);
             _body!.Locals.Add(variable);
             output.Add(new BoundLocalDeclaration(variable, initializer));
+        }
+    }
+
+    private void BindConstLocal(LocalDeclaration local)
+    {
+        if (local.Type is null)
+        {
+            Error("CS0822", local.Span, "a const local needs a type instead of var");
+            return;
+        }
+        if (ResolveType(local.Type) is not { } type) return;
+        foreach (var declarator in local.Variables)
+        {
+            if (declarator.Initializer is null)
+            {
+                Error("CS0145", declarator.Span, $"the const local {declarator.Name} needs a value");
+                continue;
+            }
+            if (BindValue(declarator.Initializer, type) is not { } bound || ConvertTo(bound, type, declarator.Initializer.Span) is not { } converted) continue;
+            if (converted is not BoundLiteral literal)
+            {
+                Error("CS0133", declarator.Initializer.Span, $"the value of {declarator.Name} must be a constant");
+                continue;
+            }
+            DeclareLocal(new BoundVariable(NextId(), declarator.Name, type, VariableKind.Local, -1) { Constant = literal }, declarator.Span);
         }
     }
 

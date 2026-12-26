@@ -126,7 +126,7 @@ public sealed partial class Binder
             FoundName();
             return null;
         }
-        if (FindLocal(name.Name) is { } local) return new NameResult(new BoundVariableAccess(local), null, null);
+        if (FindLocal(name.Name) is { } local) return new NameResult(local.Constant ?? (BoundExpression)new BoundVariableAccess(local), null, null);
         if (name.TypeArguments.Count == 0 && BindImplicitMember(name.Name, name.Span) is { } member) return member;
         if (PredefinedType(name.Name, name.Span, report: false) is { } predefined) return new NameResult(null, predefined, null);
         if (FindType(name.Name, name.TypeArguments.Count) is { } definition) return TypeResult(definition, name.Span);
