@@ -53,13 +53,6 @@ internal sealed class VorbisCodebook
         return DecodeSlow(reader);
     }
 
-    public void DecodeVector(VorbisBitReader reader, float[] destination, int offset)
-    {
-        if (Vectors is null) throw new VorbisFormatException("codebook has no vector values");
-        int entry = DecodeEntry(reader);
-        Array.Copy(Vectors, entry * Dimensions, destination, offset, Dimensions);
-    }
-
     private int DecodeSlow(VorbisBitReader reader)
     {
         int node = 0;
