@@ -108,7 +108,7 @@ internal static class ScriptChanges
 
     private static string RefPrefix(RefKind kind) => kind == RefKind.None ? "" : kind.ToString().ToLowerInvariant() + " ";
 
-    private static string Slice(string text, TextSpan span) =>
+    internal static string Slice(string text, TextSpan span) =>
         span.Start >= text.Length ? "" : text.Substring(span.Start, Math.Min(span.Length, text.Length - span.Start));
 
     private static void Blank(char[] text, TextSpan span)

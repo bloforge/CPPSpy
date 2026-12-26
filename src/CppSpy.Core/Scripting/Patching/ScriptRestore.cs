@@ -16,7 +16,7 @@ public static class ScriptRestore
         {
             if (member.Span.Start < insertedEnd) continue;
             if (member is TypeDeclaration && before.ContainsKey(key)) continue;
-            string text = Slice(saved, member.Span).ReplaceLineEndings(newline);
+            string text = ScriptChanges.Slice(saved, member.Span).ReplaceLineEndings(newline);
             if (before.TryGetValue(key, out var old))
             {
                 edits.Add((old.Span.Start, old.Span.Length, text));
@@ -62,9 +62,6 @@ public static class ScriptRestore
         while (start > 0 && text[start - 1] is ' ' or '\t') start--;
         return text[start..offset];
     }
-
-    private static string Slice(string text, TextSpan span) =>
-        span.Start >= text.Length ? "" : text.Substring(span.Start, Math.Min(span.Length, text.Length - span.Start));
 
     private static string Apply(string text, List<(int Start, int Length, string Text)> edits)
     {
