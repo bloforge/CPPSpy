@@ -13,9 +13,6 @@ public readonly record struct TypeDef(
 {
     public bool IsValueType => (Bitfield & 1) != 0;
     public bool IsEnum => (Bitfield & 2) != 0;
-    public bool HasFinalizer => (Bitfield & 4) != 0;
-    public bool HasCctor => (Bitfield & 8) != 0;
-    public bool IsBlittable => (Bitfield & 16) != 0;
 }
 
 public readonly record struct MethodDef(
