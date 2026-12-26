@@ -117,7 +117,7 @@ public sealed class CppWriter
                 string staticName = _p.FieldDisplayName(staticField.FieldIndex);
                 _sb.Ref(CppNames.FieldName(staticName), RefKind.Field, staticField.FieldIndex);
                 string was = staticName != staticField.Name ? $"was {staticField.Name}" : "";
-                string at = Offsets ? $"offset 0x{staticField.Offset:X}" : "";
+                string at = Offsets && staticField.Offset >= 0 && typeDefinition.GenericContainerIndex < 0 ? $"offset 0x{staticField.Offset:X}" : "";
                 string suffix = string.Join(", ", new[] { was, at }.Where(part => part.Length > 0));
                 _sb.Line(suffix.Length > 0 ? $";   // {suffix}" : ";");
             }
