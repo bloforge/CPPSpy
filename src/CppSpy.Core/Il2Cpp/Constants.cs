@@ -186,7 +186,7 @@ public sealed class Constants
         return value switch
         {
             bool boolValue => boolValue ? "true" : "false",
-            char charValue => "'" + EscapeChar(charValue) + "'",
+            char charValue => CharLiteral(charValue),
             string stringValue => "\"" + EscapeString(stringValue) + "\"",
             float floatValue => float.IsNaN(floatValue) ? "float.NaN" : float.IsPositiveInfinity(floatValue) ? "float.PositiveInfinity" : float.IsNegativeInfinity(floatValue) ? "float.NegativeInfinity"
                        : floatValue.ToString("R", CultureInfo.InvariantCulture) + "f",
@@ -284,6 +284,8 @@ public sealed class Constants
         foreach (char c in text) builder.Append(c == '"' ? "\\\"" : EscapeChar(c));
         return builder.ToString();
     }
+
+    internal static string CharLiteral(char c) => "'" + EscapeChar(c) + "'";
 
     private static string EscapeChar(char c) => c switch
     {

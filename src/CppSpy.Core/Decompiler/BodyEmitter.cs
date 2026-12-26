@@ -898,7 +898,7 @@ public sealed partial class BodyEmitter
             _sb.Write(_constants.Format(enumTypeRef, ConvertToUnderlying(enumTypeRef, raw)));
             return;
         }
-        if (expected.Kind == CsKind.Int && expected.Name == "char" && expression is Const charConstant) { _sb.Write("'" + Constants.EscapeString(((char)charConstant.Value).ToString()).Replace("\"", "\\\"") + "'"); return; }
+        if (expected.Kind == CsKind.Int && expected.Name == "char" && expression is Const charConstant) { _sb.Write(Constants.CharLiteral((char)charConstant.Value)); return; }
         if (expected.IsFloating && expression is Const bitsConstant && BitsAsFloat(bitsConstant.Value, expected.Kind == CsKind.Double) is { } bitsFloat) { _sb.Write(FormatFloat(bitsFloat)); return; }
         if (expected.IsInteger && expression is Const integerConstant)
         {
