@@ -537,7 +537,8 @@ public sealed class Workspace : IDisposable
 
     public void RenameFunction(Function function, string? newName)
     {
-        newName = string.IsNullOrWhiteSpace(newName) || newName == function.Name ? null : newName.Trim();
+        newName = newName?.Trim();
+        if (string.IsNullOrEmpty(newName) || newName == function.Name) newName = null;
         Project.SetRename(function.Name, newName);
         function.UserName = newName;
         if (newName is not null) _search?.Add(HitKind.Symbol, function.Addr, newName);
