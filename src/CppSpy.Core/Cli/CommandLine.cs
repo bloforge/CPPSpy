@@ -47,6 +47,8 @@ public static class CommandLine
           --metadata <file>    replacement for assets/bin/Data/Managed/Metadata/global-metadata.dat
         save-apk keeps every other entry, signs the new apk with the cppspy key in %APPDATA%\CPPSpy (v1, v2 and v3), and reads the signatures back before it reports success; the input is never changed
 
+        an option value can also follow an equals sign, such as --out=folder
+
         in cmd, use start /wait CppSpy.exe dump ... to wait for it to finish
         """;
 
@@ -148,6 +150,15 @@ public static class CommandLine
             if (flags is not null && flags.Contains(arg, StringComparer.Ordinal))
             {
                 values[arg] = "";
+                continue;
+            }
+            int equals = arg.StartsWith("--", StringComparison.Ordinal) ? arg.IndexOf('=') : -1;
+            if (equals > 2 && options.Contains(arg[..equals], StringComparer.Ordinal))
+            {
+                string name = arg[..equals];
+                if (equals == arg.Length - 1) return Result<(List<string>, Dictionary<string, string>)>.Fail($"missing value for {name}");
+                if (values.ContainsKey(name)) return Result<(List<string>, Dictionary<string, string>)>.Fail($"{name} given twice");
+                values[name] = arg[(equals + 1)..];
                 continue;
             }
             if (options.Contains(arg, StringComparer.Ordinal))

@@ -137,4 +137,23 @@ public class CommandLineTests
         Assert.Equal(CliMode.Help, Parse("dump", "--help").Value!.Mode);
         Assert.Equal(CliMode.Help, Parse("find", "lib.so", "-h").Value!.Mode);
     }
+
+    [Fact]
+    public void OptionValuesCanFollowAnEqualsSign()
+    {
+        var options = Parse("dump", "game.apk", "--out=out folder", "--formats=cs,dlls", "--metadata=a=b.dat").Value!.Dump!;
+
+        Assert.Equal("out folder", options.Output);
+        Assert.Equal(["cs", "dlls"], options.Formats);
+        Assert.Equal("a=b.dat", options.Metadata);
+    }
+
+    [Fact]
+    public void AnEmptyValueAfterAnEqualsSignFails() => Assert.Equal("missing value for --out", Parse("dump", "game.apk", "--out=").Error);
+
+    [Fact]
+    public void AnOptionGivenWithAndWithoutAnEqualsSignFails() => Assert.Equal("--out given twice", Parse("dump", "game.apk", "--out", "a", "--out=b").Error);
+
+    [Fact]
+    public void AnUnknownOptionWithAnEqualsSignFails() => Assert.Equal("unknown option --fast=1", Parse("dump", "game.apk", "--out", "a", "--fast=1").Error);
 }
