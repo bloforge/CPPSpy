@@ -86,10 +86,29 @@ public static class CppNames
 
     private static void WriteElementName(SourceBuilder builder, Il2CppProgram program, TypeRef elementType)
     {
-        if (Primitive(elementType.Code) is { } primitive) { builder.Write(primitive switch { "int32_t" => "Int32", "float" => "Single", "double" => "Double", "bool" => "Boolean", "uint8_t" => "Byte", "int64_t" => "Int64", "int16_t" => "Int16", "Il2CppChar" => "Char", _ => primitive }); return; }
-        if (elementType.Code == Et.String) { builder.Write("String"); return; }
-        if (elementType.Code == Et.Object) { builder.Write("Object"); return; }
+        if (ElementName(elementType.Code) is { } name) { builder.Write(name); return; }
         if (elementType.TypeDef >= 0) { builder.Ref(TypeBase(program, elementType.TypeDef), RefKind.Type, elementType.TypeDef); return; }
         builder.Write("Object");
     }
+
+    internal static string? ElementName(byte code) => code switch
+    {
+        Et.Boolean => "Boolean",
+        Et.Char => "Char",
+        Et.I1 => "SByte",
+        Et.U1 => "Byte",
+        Et.I2 => "Int16",
+        Et.U2 => "UInt16",
+        Et.I4 => "Int32",
+        Et.U4 => "UInt32",
+        Et.I8 => "Int64",
+        Et.U8 => "UInt64",
+        Et.R4 => "Single",
+        Et.R8 => "Double",
+        Et.I => "IntPtr",
+        Et.U => "UIntPtr",
+        Et.String => "String",
+        Et.Object => "Object",
+        _ => null,
+    };
 }
