@@ -27,6 +27,18 @@ public static class NoteNodes
         };
     }
 
+    public static IReadOnlyList<ExplorerNode> Search(Il2CppProgram program, IReadOnlyDictionary<string, string> notes, string query) =>
+        Items(program, Matching(notes, query.Trim()));
+
+    internal static Dictionary<string, string> Matching(IReadOnlyDictionary<string, string> notes, string query)
+    {
+        var matches = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (query.Length == 0) return matches;
+        foreach (var (key, text) in notes)
+            if (key.Contains(query, StringComparison.OrdinalIgnoreCase) || text.Contains(query, StringComparison.OrdinalIgnoreCase)) matches[key] = text;
+        return matches;
+    }
+
     private static IReadOnlyList<ExplorerNode> Items(Il2CppProgram program, IReadOnlyDictionary<string, string> notes)
     {
         var keys = new HookKeys(program);
