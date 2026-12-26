@@ -127,6 +127,14 @@ public class ScriptFixesTests
     }
 
     [Fact]
+    public void A_method_without_a_body_gets_an_empty_one()
+    {
+        var (fixes, text) = Find("public class Fresh { public void Run(); }");
+
+        Assert.Equal("public class Fresh { public void Run() { } }", fixes[0].ApplyTo(text));
+    }
+
+    [Fact]
     public void A_half_typed_name_is_not_turned_into_a_call() => Assert.Empty(Find(Source("Zeb")).Fixes);
 
     [Fact]

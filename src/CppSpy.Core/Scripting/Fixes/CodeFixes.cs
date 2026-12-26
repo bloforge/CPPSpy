@@ -18,6 +18,7 @@ internal static class CodeFixes
         "CS0163" => [new ScriptFix("add a break so it stops here", new TextSpan(context.Span.End, 0), " break;", IsSure: true)],
         "CS0119" => [new ScriptFix($"create a new {context.Marked}", context.Span, $"new {context.Marked}()")],
         "CS0139" => Leave(context),
+        "CS0501" => Body(context),
         "SC0001" => Supported(context),
         _ => [],
     };
@@ -37,6 +38,13 @@ internal static class CodeFixes
     {
         if (context.TokenAt(context.Span.Start) is { Text: "break" or "continue" } token)
             yield return new ScriptFix("use return to leave the method", new TextSpan(token.Start, token.End - token.Start), "return");
+    }
+
+    private static IEnumerable<ScriptFix> Body(FixContext context)
+    {
+        var end = context.TokensIn(context.Span).LastOrDefault();
+        if (FixContext.IsMark(end, ";"))
+            yield return new ScriptFix("give it an empty body", new TextSpan(end.Start, end.End - end.Start), " { }", IsSure: true) { CanReveal = true };
     }
 
     private static IEnumerable<ScriptFix> Instance(FixContext context)
