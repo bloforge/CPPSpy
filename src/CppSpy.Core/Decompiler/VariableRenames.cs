@@ -19,10 +19,11 @@ public sealed class VariableRenames
             if (stored is null) return renames;
             foreach (var (methodKey, names) in stored)
             {
+                if (names is null) continue;
                 if (!int.TryParse(methodKey, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int methodIndex)) continue;
                 foreach (var (original, renamed) in names)
                 {
-                    if (Validate(renamed, []).IsOk) renames.Put(methodIndex, original, renamed);
+                    if (renamed is not null && Validate(renamed, []).IsOk) renames.Put(methodIndex, original, renamed);
                 }
             }
         }

@@ -112,4 +112,13 @@ public class VariableRenamesTests
         Assert.Empty(renames.ForMethod(42));
         Assert.Null(renames.Save());
     }
+
+    [Fact]
+    public void LoadSkipsNullEntries()
+    {
+        var loaded = VariableRenames.Load("{\"5\":null,\"6\":{\"text\":null,\"flag\":\"ok\"}}");
+        Assert.Empty(loaded.ForMethod(5));
+        Assert.False(loaded.ForMethod(6).ContainsKey("text"));
+        Assert.Equal("ok", loaded.ForMethod(6)["flag"]);
+    }
 }
