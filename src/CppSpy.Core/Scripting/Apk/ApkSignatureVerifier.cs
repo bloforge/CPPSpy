@@ -54,6 +54,7 @@ public static class ApkSignatureVerifier
         if (!tail.AsSpan(8).SequenceEqual(Magic)) return Result<SigningBlock>.Fail("no apk signing block");
         ulong size = BinaryPrimitives.ReadUInt64LittleEndian(tail);
         if (size < 24 || size + 8 > (ulong)cdOffset) return Result<SigningBlock>.Fail("apk signing block is out of range");
+        if (size - 24 > int.MaxValue) return Result<SigningBlock>.Fail("apk signing block is too large");
         long start = cdOffset - (long)size - 8;
         if (BinaryPrimitives.ReadUInt64LittleEndian(ReadAt(file, start, 8)) != size) return Result<SigningBlock>.Fail("apk signing block sizes differ");
         var reader = new SigningReader(ReadAt(file, start + 8, (int)(size - 24)));
