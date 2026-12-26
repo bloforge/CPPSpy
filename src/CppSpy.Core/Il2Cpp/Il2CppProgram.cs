@@ -370,7 +370,7 @@ public sealed class Il2CppProgram
     private ushort TypeAttributes(int typeIndex)
     {
         if (typeIndex < 0 || typeIndex >= TypeTable.Count) return 0;
-        ulong typePointer = Rd.Ptr(Reg.Types + (ulong)typeIndex * 8);
+        if (!Rd.TryPtr(Reg.Types + (ulong)typeIndex * 8, out ulong typePointer) || !Rd.IsMapped(typePointer + 8, 4)) return 0;
         return (ushort)(Rd.U32(typePointer + 8) & 0xFFFF);
     }
 
