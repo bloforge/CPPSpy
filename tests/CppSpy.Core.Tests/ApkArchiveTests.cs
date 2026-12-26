@@ -200,4 +200,15 @@ public class ApkArchiveTests
     }
 
     private static byte[] Elf(ushort machine) => ElfMachineTests.MakeElf(machine, 0x403);
+
+    [Fact]
+    public void CopyToWritesANestedEntry()
+    {
+        using var archive = ApkArchive.Open(WriteTemp(SplitBundle(), ".xapk")).Value!;
+        using var target = new MemoryStream();
+
+        Assert.True(archive.CopyTo("config.arm64_v8a.apk/lib/arm64-v8a/libil2cpp.so", target).IsOk);
+        Assert.Equal(Il2CppBytes, target.ToArray());
+        Assert.False(archive.CopyTo("config.arm64_v8a.apk/lib/missing.so", target).IsOk);
+    }
 }

@@ -227,6 +227,22 @@ public sealed class ApkArchive : IDisposable
 
     public long? EntryLength(string entryName) => Find(entryName)?.Length;
 
+    public Result<bool> CopyTo(string entryName, Stream target)
+    {
+        var entry = Find(entryName);
+        if (entry is null) return Result<bool>.Fail($"'{entryName}' not found in {PathDisplay.Mask(Path)}");
+        try
+        {
+            long start = target.Position;
+            using (var stream = entry.Open()) stream.CopyTo(target);
+            return target.Position - start == entry.Length ? Result<bool>.Ok(true) : Result<bool>.Fail($"'{entryName}' ended early in {PathDisplay.Mask(Path)}");
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException)
+        {
+            return Result<bool>.Fail($"failed to read '{entryName}' from {PathDisplay.Mask(Path)}: {exception.Message}");
+        }
+    }
+
     public Result<byte[]> ReadRange(string entryName, long offset, int count)
     {
         var entry = Find(entryName);
