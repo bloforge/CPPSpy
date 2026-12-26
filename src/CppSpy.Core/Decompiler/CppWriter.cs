@@ -29,13 +29,18 @@ public sealed class CppWriter
         _sb.Line($"// {_p.TypeName(typeDef, full: true)}   ({image})");
         _sb.Line("// C++ in the style of Unity's IL2CPP output, rebuilt from the compiled code and the metadata.");
         _sb.Line();
+        EmitTypeAndNested(typeDef, includeBodies);
+        return _sb.Build();
+    }
+
+    private void EmitTypeAndNested(int typeDef, bool includeBodies)
+    {
         EmitType(typeDef, includeBodies);
-        foreach (int nested in typeInfo.Nested.OrderBy(n => n))
+        foreach (int nested in _p.Types[typeDef].Nested.OrderBy(n => n))
         {
             _sb.Line();
-            EmitType(nested, includeBodies);
+            EmitTypeAndNested(nested, includeBodies);
         }
-        return _sb.Build();
     }
 
     public SourceDoc WriteMethod(int methodIndex, bool includeBodies = true)
