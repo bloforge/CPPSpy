@@ -122,5 +122,7 @@ internal static class CodeFixes
             yield return new ScriptFix($"write {marked[^1]}= 1 instead", new TextSpan(context.Span.End - 2, 2), $" {marked[^1]}= 1", IsSure: true);
         if (message.StartsWith("const locals", StringComparison.Ordinal) && marked.StartsWith("const ", StringComparison.Ordinal))
             yield return new ScriptFix("make it a normal variable", new TextSpan(context.Span.Start, "const ".Length), "", IsSure: true);
+        if (message.StartsWith("decimal", StringComparison.Ordinal) && marked == "decimal")
+            yield return new ScriptFix("use double instead", context.Span, "double", IsSure: true);
     }
 }
