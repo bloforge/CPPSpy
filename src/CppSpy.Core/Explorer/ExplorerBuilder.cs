@@ -611,12 +611,15 @@ public static class ExplorerBuilder
             if (index.TypeFullName(typeIndex).Contains(query, StringComparison.OrdinalIgnoreCase))
                 results.Add(TypeLeaf(program, typeIndex));
 
+        bool hexQuery = query.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
         int budget = limit * 2;
         for (int methodIndex = 0; methodIndex < program.Methods.Length && results.Count < budget; methodIndex++)
         {
             var methodInfo = program.Methods[methodIndex];
             bool hit = methodInfo.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                        (query.Contains('.') && (index.TypeFullName(methodInfo.TypeIndex) + "." + methodInfo.Name).Contains(query, StringComparison.OrdinalIgnoreCase));
+            bool byAddress = hexQuery && methodInfo.Address != 0 && AddressMatches(methodInfo.Address, query);
+            if (byAddress) { results.Add(MethodLeaf(program, methodIndex)); continue; }
             if (!hit || index.IsAccessor(methodIndex) && !methodInfo.Name.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
             results.Add(MethodLeaf(program, methodIndex));
         }
