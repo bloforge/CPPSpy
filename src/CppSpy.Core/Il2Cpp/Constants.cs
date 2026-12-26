@@ -191,7 +191,7 @@ public sealed class Constants
             float floatValue => float.IsNaN(floatValue) ? "float.NaN" : float.IsPositiveInfinity(floatValue) ? "float.PositiveInfinity" : float.IsNegativeInfinity(floatValue) ? "float.NegativeInfinity"
                        : floatValue.ToString("R", CultureInfo.InvariantCulture) + "f",
             double doubleValue => double.IsNaN(doubleValue) ? "double.NaN" : double.IsPositiveInfinity(doubleValue) ? "double.PositiveInfinity" : double.IsNegativeInfinity(doubleValue) ? "double.NegativeInfinity"
-                        : doubleValue.ToString("R", CultureInfo.InvariantCulture),
+                        : DoubleLiteral(doubleValue),
             IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
             _ => value.ToString() ?? "null",
         };
@@ -293,6 +293,12 @@ public sealed class Constants
     private static bool IsPaired(string text, int index) => char.IsHighSurrogate(text[index])
         ? index + 1 < text.Length && char.IsLowSurrogate(text[index + 1])
         : index > 0 && char.IsHighSurrogate(text[index - 1]);
+
+    internal static string DoubleLiteral(double value)
+    {
+        string text = value.ToString("R", CultureInfo.InvariantCulture);
+        return text.Contains('.') || text.Contains('E') ? text : text + ".0";
+    }
 
     internal static string EnumCast(string typeName, string number) => number.StartsWith('-') ? $"({typeName})({number})" : $"({typeName}){number}";
 

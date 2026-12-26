@@ -1269,9 +1269,7 @@ public sealed partial class BodyEmitter
         if (double.IsPositiveInfinity(floatValue)) return floatConstant.IsDouble ? "double.PositiveInfinity" : "float.PositiveInfinity";
         if (double.IsNegativeInfinity(floatValue)) return floatConstant.IsDouble ? "double.NegativeInfinity" : "float.NegativeInfinity";
         if (Constants.FloatLimitName(floatValue, floatConstant.IsDouble) is { } limitName) return limitName;
-        string text = floatConstant.IsDouble ? floatValue.ToString("R", CultureInfo.InvariantCulture) : ((float)floatValue).ToString("R", CultureInfo.InvariantCulture);
-        if (!floatConstant.IsDouble) return text + "f";
-        return text.Contains('.') || text.Contains('E') ? text : text + ".0";
+        return floatConstant.IsDouble ? Constants.DoubleLiteral(floatValue) : ((float)floatValue).ToString("R", CultureInfo.InvariantCulture) + "f";
     }
 
     private void WriteNarrow(Expr inner, int width)
