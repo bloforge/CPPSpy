@@ -68,7 +68,6 @@ public class ScriptFixesTests
     [InlineData("if (alive) break;", "if (alive) return;")]
     [InlineData("decimal d = 1;", "double d = 1;")]
     [InlineData("title = \"C:\\games\";", "title = \"C:\\\\games\";")]
-    [InlineData("Heal(amount: 3);", "Heal(3);")]
     [InlineData("Heal(in health);", "Heal(health);")]
     [InlineData("Int x = 3;", "int x = 3;")]
     public void The_first_fix_repairs_a_common_mistake(string broken, string repaired)

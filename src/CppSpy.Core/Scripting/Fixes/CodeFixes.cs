@@ -133,14 +133,10 @@ internal static class CodeFixes
         if (message.StartsWith("method groups", StringComparison.Ordinal)) yield return new ScriptFix($"call it: {marked}()", new TextSpan(context.Span.End, 0), "()", IsSure: true);
         if (message.StartsWith("post-increment", StringComparison.Ordinal) && marked.Length > 2)
             yield return new ScriptFix($"write {marked[^1]}= 1 instead", new TextSpan(context.Span.End - 2, 2), $" {marked[^1]}= 1", IsSure: true);
-        if (message.StartsWith("const locals", StringComparison.Ordinal) && marked.StartsWith("const ", StringComparison.Ordinal))
-            yield return new ScriptFix("make it a normal variable", new TextSpan(context.Span.Start, "const ".Length), "", IsSure: true);
         if (message.StartsWith("decimal", StringComparison.Ordinal) && marked == "decimal")
             yield return new ScriptFix("use double instead", context.Span, "double", IsSure: true);
         if (message.StartsWith("in arguments", StringComparison.Ordinal) && context.TokenAt(context.Span.Start) is { Text: "in" } keyword)
             yield return new ScriptFix("pass it without in", Through(context, keyword.End), "", IsSure: true);
-        if (message.StartsWith("named arguments", StringComparison.Ordinal) && context.TokensIn(context.Span).FirstOrDefault(token => FixContext.IsMark(token, ":")) is { Text: not null } colon)
-            yield return new ScriptFix($"remove the name {context.Slice(new TextSpan(context.Span.Start, colon.Start - context.Span.Start)).TrimEnd()}:", Through(context, colon.End), "");
     }
 
     private static TextSpan Through(FixContext context, int end)
