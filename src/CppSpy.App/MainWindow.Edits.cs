@@ -57,9 +57,10 @@ public partial class MainWindow
     private void RenameFunction(Function function)
     {
         if (_ws is null) return;
-        string? name = InputDialog.Ask(this, "Rename function", $"New name for {function.Name}", function.UserName ?? function.DisplayName,
+        string current = function.UserName ?? function.DisplayName;
+        string? name = InputDialog.Ask(this, "Rename function", $"New name for {function.Name}", current,
                                        "Leave empty to restore the original name.");
-        if (name is null) return;
+        if (name is null || name.Trim() == current) return;
         ChangeName(function, name);
         StatusState.Text = $"renamed to {function.DisplayName}";
     }
