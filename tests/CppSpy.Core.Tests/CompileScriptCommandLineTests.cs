@@ -45,4 +45,11 @@ public class CompileScriptCommandLineTests
 
         Assert.Equal(["hook.cs:3:16: error unknown-name: name x is not defined", "hook.cs:1:1: warning unsupported: placeholder"], lines);
     }
+
+    [Theory]
+    [InlineData(1, "method", "1 method")]
+    [InlineData(0, "method", "0 methods")]
+    [InlineData(1, "class", "1 class")]
+    [InlineData(3, "class", "3 classes")]
+    public void CountsReadAsPlainWords(int count, string noun, string expected) => Assert.Equal(expected, CompileScriptRunner.Count(count, noun));
 }

@@ -38,9 +38,11 @@ public static class CompileScriptRunner
             (script.HasErrors ? error : output).WriteLine(line);
         }
         if (script.HasErrors) return 1;
-        output.WriteLine($"compiled {script.Methods.Count} methods, {script.Classes.Count} classes");
+        output.WriteLine($"compiled {Count(script.Methods.Count, "method")}, {Count(script.Classes.Count, "class")}");
         return 0;
     }
+
+    internal static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : noun.EndsWith('s') ? $"{count} {noun}es" : $"{count} {noun}s";
 
     internal static IReadOnlyList<string> DiagnosticLines(string name, string source, IReadOnlyList<Diagnostic> diagnostics)
     {
