@@ -17,6 +17,14 @@ public class PackageTextTests
     }
 
     [Fact]
+    public void Utf16_text_with_a_byte_order_mark_is_read()
+    {
+        Assert.Equal("ab\n", PackageText.Decode([0xFF, 0xFE, (byte)'a', 0, (byte)'b', 0, (byte)'\n', 0]).Unwrap());
+        Assert.Equal("ab", PackageText.Decode([0xFE, 0xFF, 0, (byte)'a', 0, (byte)'b']).Unwrap());
+        Assert.False(PackageText.Decode([0xFF, 0xFE, 0x00, 0xD8]).IsOk);
+    }
+
+    [Fact]
     public void Compiled_xml_is_shown_as_xml()
     {
         var layout = Build(Pool(false, "LinearLayout"), ElementStart(NoIndex, 0), ElementEnd(NoIndex, 0));
