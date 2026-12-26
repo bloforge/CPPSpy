@@ -56,6 +56,8 @@ internal sealed class ByteCursor(byte[] data, int start, int end, bool bigEndian
 
     public int ReadInt32() => (int)ReadUInt32();
 
+    public float ReadSingle() => BitConverter.Int32BitsToSingle(ReadInt32());
+
     public ulong ReadUInt64()
     {
         Need(8);
