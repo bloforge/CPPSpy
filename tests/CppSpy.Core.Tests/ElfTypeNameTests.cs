@@ -11,6 +11,9 @@ public class ElfTypeNameTests
     [Theory]
     [InlineData(16u, "PREINIT_ARRAY")]
     [InlineData(19u, "RELR")]
+    [InlineData(0x60000001u, "ANDROID_REL")]
+    [InlineData(0x60000002u, "ANDROID_RELA")]
+    [InlineData(0x6fffff00u, "ANDROID_RELR")]
     [InlineData(0x6ffffffdu, "VERDEF")]
     [InlineData(0x70000000u, "0x70000000")]
     public void SectionTypesHaveNames(uint type, string name) => Assert.Equal(name, ElfLoader.SectionTypeName(type));
