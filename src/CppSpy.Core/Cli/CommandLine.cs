@@ -68,39 +68,16 @@ public static class CommandLine
 
     private static Result<CliRequest> ParseDump(IReadOnlyList<string> args)
     {
-        string? input = null, metadata = null, output = null, formats = null;
-        bool force = false;
-        for (int i = 0; i < args.Count; i++)
-        {
-            string arg = args[i];
-            if (arg == "--force")
-            {
-                force = true;
-                continue;
-            }
-            if (arg is "--metadata" or "--out" or "--formats")
-            {
-                if (i + 1 >= args.Count || args[i + 1].StartsWith("--", StringComparison.Ordinal)) return Result<CliRequest>.Fail($"missing value for {arg}");
-                if ((arg == "--metadata" ? metadata : arg == "--out" ? output : formats) is not null) return Result<CliRequest>.Fail($"{arg} given twice");
-                string value = args[++i];
-                switch (arg)
-                {
-                    case "--metadata": metadata = value; break;
-                    case "--out": output = value; break;
-                    default: formats = value; break;
-                }
-                continue;
-            }
-            if (arg.StartsWith('-')) return Result<CliRequest>.Fail($"unknown option {arg}");
-            if (input is not null) return Result<CliRequest>.Fail($"unexpected argument {arg}");
-            input = arg;
-        }
-
-        if (input is null) return Result<CliRequest>.Fail("missing input file");
-        if (output is null) return Result<CliRequest>.Fail("missing --out folder");
-        var chosen = formats is null ? Result<IReadOnlyList<string>>.Ok(DumpFormats.Default) : ParseFormats(formats);
+        var parsed = ParseInputs(args, ["--metadata", "--out", "--formats"], ["--force"]);
+        if (!parsed.IsOk) return Result<CliRequest>.Fail(parsed.Error!);
+        var (positional, values) = parsed.Value!;
+        if (positional.Count == 0) return Result<CliRequest>.Fail("missing input file");
+        if (positional.Count > 1) return Result<CliRequest>.Fail($"unexpected argument {positional[1]}");
+        if (!values.TryGetValue("--out", out string? output)) return Result<CliRequest>.Fail("missing --out folder");
+        var chosen = values.TryGetValue("--formats", out string? formats) ? ParseFormats(formats) : Result<IReadOnlyList<string>>.Ok(DumpFormats.Default);
         if (!chosen.IsOk) return Result<CliRequest>.Fail(chosen.Error!);
-        return Result<CliRequest>.Ok(new CliRequest(CliMode.Dump, new DumpOptions(input, metadata, output, chosen.Value!, force)));
+        var options = new DumpOptions(positional[0], values.GetValueOrDefault("--metadata"), output, chosen.Value!, values.ContainsKey("--force"));
+        return Result<CliRequest>.Ok(new CliRequest(CliMode.Dump, options));
     }
 
     private static Result<CliRequest> ParseInfo(IReadOnlyList<string> args)
@@ -161,13 +138,18 @@ public static class CommandLine
         return Result<CliRequest>.Ok(new CliRequest(CliMode.Find, Find: new FindOptions(positional[0], values.GetValueOrDefault("--metadata"), positional[1], kind)));
     }
 
-    private static Result<(List<string> Positional, Dictionary<string, string> Values)> ParseInputs(IReadOnlyList<string> args, IReadOnlyList<string> options)
+    private static Result<(List<string> Positional, Dictionary<string, string> Values)> ParseInputs(IReadOnlyList<string> args, IReadOnlyList<string> options, IReadOnlyList<string>? flags = null)
     {
         var positional = new List<string>();
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         for (int i = 0; i < args.Count; i++)
         {
             string arg = args[i];
+            if (flags is not null && flags.Contains(arg, StringComparer.Ordinal))
+            {
+                values[arg] = "";
+                continue;
+            }
             if (options.Contains(arg, StringComparer.Ordinal))
             {
                 if (i + 1 >= args.Count || args[i + 1].StartsWith("--", StringComparison.Ordinal)) return Result<(List<string>, Dictionary<string, string>)>.Fail($"missing value for {arg}");
