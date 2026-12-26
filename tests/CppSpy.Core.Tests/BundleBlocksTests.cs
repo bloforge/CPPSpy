@@ -70,4 +70,11 @@ public class BundleBlocksTests
         Assert.False(read.IsOk);
         Assert.Contains("lz4", read.Error);
     }
+
+    [Fact]
+    public void ReportsAStoredBlockWithMismatchedSizes()
+    {
+        var data = new BundleBlocks(StreamSource.FromBytes("data", new byte[20]), 0, [(16L, 20L, 0u)]);
+        Assert.False(data.Read(0, 4).IsOk);
+    }
 }
