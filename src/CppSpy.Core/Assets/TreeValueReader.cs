@@ -144,7 +144,7 @@ internal sealed class TreeValueReader
         if (pairChildren.Count != 2) throw new AssetFormatException($"map {node.Name} pair does not have a key and a value");
         int count = _cursor.ReadInt32();
         if (count < 0 || count > _cursor.Remaining) throw new AssetFormatException($"map length {count} is larger than the bytes left at {node.Name}");
-        var pairs = new List<AssetValue>(count);
+        var pairs = new List<AssetValue>(Math.Min(count, 1 << 16));
         for (int i = 0; i < count && !_stopped; i++)
         {
             var key = ReadNode(pairChildren[0], depth + 2);
