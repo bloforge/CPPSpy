@@ -1260,7 +1260,7 @@ public sealed partial class BodyEmitter
         else _sb.Write("0x" + constantValue.ToString("X", CultureInfo.InvariantCulture) + (constant.Width == 64 && constantValue > int.MaxValue ? "L" : ""));
     }
 
-    private static string FormatFloat(FConst floatConstant)
+    internal static string FormatFloat(FConst floatConstant)
     {
         double floatValue = floatConstant.Value;
         if (double.IsNaN(floatValue)) return floatConstant.IsDouble ? "double.NaN" : "float.NaN";
@@ -1268,7 +1268,8 @@ public sealed partial class BodyEmitter
         if (double.IsNegativeInfinity(floatValue)) return floatConstant.IsDouble ? "double.NegativeInfinity" : "float.NegativeInfinity";
         if (Constants.FloatLimitName(floatValue, floatConstant.IsDouble) is { } limitName) return limitName;
         string text = floatConstant.IsDouble ? floatValue.ToString("R", CultureInfo.InvariantCulture) : ((float)floatValue).ToString("R", CultureInfo.InvariantCulture);
-        return floatConstant.IsDouble ? text : text + "f";
+        if (!floatConstant.IsDouble) return text + "f";
+        return text.Contains('.') || text.Contains('E') ? text : text + ".0";
     }
 
     private void WriteNarrow(Expr inner, int width)
