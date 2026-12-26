@@ -22,7 +22,7 @@ internal sealed class DerReader
         int start = _at;
         byte tag = NextByte();
         int length = ReadLength();
-        if (length > _data.Length - _at) throw new InvalidDataException("the signature is truncated");
+        if (length < 0 || length > _data.Length - _at) throw new InvalidDataException("the signature is truncated");
         byte[] content = _data.AsSpan(_at, length).ToArray();
         _at += length;
         return new DerNode(tag, content, _data.AsSpan(start, _at - start).ToArray());

@@ -80,6 +80,13 @@ public class ApkSigningPrimitivesTests
     }
 
     [Fact]
+    public void Der_reader_refuses_a_length_with_the_top_bit_set()
+    {
+        byte[] encoded = [0x30, 0x84, 0x80, 0x00, 0x00, 0x00, 0x01];
+        Assert.Throws<InvalidDataException>(() => new DerReader(encoded).Read());
+    }
+
+    [Fact]
     public void Jar_manifest_folds_lines_at_72_bytes_and_reads_them_back()
     {
         string name = new string('a', 100);
