@@ -12,6 +12,8 @@ public sealed class PictureDocument : DockPanel, IDocumentView
     private readonly AssetCatalog _catalog;
     private readonly TextBlock _position = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
     private readonly ContentControl _host = new();
+    private readonly Button _previous;
+    private readonly Button _next;
     private int _index;
     private int _generation;
 
@@ -32,8 +34,10 @@ public sealed class PictureDocument : DockPanel, IDocumentView
         MouseDown += (_, _) => Focus();
         PreviewKeyDown += OnKeyDown;
         var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4) };
-        toolbar.Children.Add(ToolButton("previous", () => Move(-1)));
-        toolbar.Children.Add(ToolButton("next", () => Move(1)));
+        _previous = ToolButton("previous", () => Move(-1));
+        _next = ToolButton("next", () => Move(1));
+        toolbar.Children.Add(_previous);
+        toolbar.Children.Add(_next);
         toolbar.Children.Add(_position);
         DockPanel.SetDock(toolbar, Dock.Top);
         Children.Add(toolbar);
@@ -93,6 +97,8 @@ public sealed class PictureDocument : DockPanel, IDocumentView
         int generation = ++_generation;
         var row = _rows[_index];
         _position.Text = $"{row.Name}    {_index + 1} of {_rows.Count}";
+        _previous.IsEnabled = _index > 0;
+        _next.IsEnabled = _index < _rows.Count - 1;
         var catalog = _catalog;
         var loaded = await Task.Run(() => TexturePicture.Decode(row, catalog.Streams));
         if (generation != _generation) return;
