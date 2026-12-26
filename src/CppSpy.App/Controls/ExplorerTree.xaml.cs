@@ -42,7 +42,7 @@ public partial class ExplorerTree : UserControl
 
     public string EmptyMessage { get; set; } = "nothing to show";
 
-    public void SetRoots(IEnumerable<ExplorerNode> roots)
+    public void SetRoots(IEnumerable<ExplorerNode> roots, string? emptyMessage = null)
     {
         _quiet = true;
         try
@@ -53,7 +53,7 @@ public partial class ExplorerTree : UserControl
         finally { _quiet = false; }
         _multi.Clear();
         _anchor = null;
-        EmptyText.Text = EmptyMessage;
+        EmptyText.Text = emptyMessage ?? EmptyMessage;
         EmptyText.Visibility = _roots.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 

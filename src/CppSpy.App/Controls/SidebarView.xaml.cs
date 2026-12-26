@@ -285,8 +285,7 @@ public partial class SidebarView : UserControl
         if (generation != _generation || workspace != _ws) return;
 
         _populated.Remove(tab);
-        tree.EmptyMessage = $"no matches for “{query}”";
-        tree.SetRoots(results);
+        tree.SetRoots(results, $"no matches for “{query}”");
         Summary.Text = results.Count == 0 ? "no matches" : $"{results.Count:N0} match(es)" + (results.Count >= ResultLimit(tab) ? " (showing the first ones)" : "");
     }
 
