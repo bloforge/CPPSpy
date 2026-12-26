@@ -12,7 +12,7 @@ internal static class CountedLoops
     {
         for (int i = 0; i < list.Count; i++)
         {
-            foreach (var nested in Children(list[i])) Fold(nested, method, typeOf);
+            foreach (var nested in NodeTree.Children(list[i])) Fold(nested, method, typeOf);
             if (list[i] is not IfNode guard || Match(guard, method) is not { } shape) continue;
             var loop = Rewrite(shape, method, typeOf);
             if (shape.At > 0 || guard.Then.Count > 2 || guard.Else is { Count: > 0 })
@@ -187,7 +187,7 @@ internal static class CountedLoops
                 case ReturnNode { Value: { } returned } returnNode: returnNode.Value = Replace(returned); break;
                 case ThrowNode throwNode: throwNode.Value = Replace(throwNode.Value); break;
             }
-            if (element is null) foreach (var nested in Children(node)) Substitute(nested, counter, offset, replacement);
+            if (element is null) foreach (var nested in NodeTree.Children(node)) Substitute(nested, counter, offset, replacement);
         }
     }
 
@@ -197,7 +197,7 @@ internal static class CountedLoops
         {
             if (node is ForNode forNode && Count(forNode.Cond, counter) > 0) return false;
             if (NodeTree.Expressions(node).Any(expression => !OffsetOnly(expression, counter, offset))) return false;
-            if (Children(node).Any(nested => !OffsetOnly(nested, counter, offset))) return false;
+            if (NodeTree.Children(node).Any(nested => !OffsetOnly(nested, counter, offset))) return false;
         }
         return true;
     }
@@ -216,7 +216,7 @@ internal static class CountedLoops
         {
             foreach (var expression in NodeTree.Expressions(node))
                 ExprUtil.Visit(expression, visited => { if (visited is ArrayElem element && IsElement(element, shape)) found++; });
-            foreach (var nested in Children(node)) found += CountElements(nested, shape);
+            foreach (var nested in NodeTree.Children(node)) found += CountElements(nested, shape);
         }
         return found;
     }
@@ -230,10 +230,10 @@ internal static class CountedLoops
                 case LabelNode or GotoNode: return false;
                 case ContinueNode when !nested: return false;
                 case WhileNode or DoWhileNode or ForNode or ForEachNode:
-                    if (Children(node).Any(list => !Plain(list, nested: true))) return false;
+                    if (NodeTree.Children(node).Any(list => !Plain(list, nested: true))) return false;
                     continue;
             }
-            if (Children(node).Any(list => !Plain(list, nested))) return false;
+            if (NodeTree.Children(node).Any(list => !Plain(list, nested))) return false;
         }
         return true;
     }
@@ -247,7 +247,7 @@ internal static class CountedLoops
         {
             if (node is StmtNode { Stmt: var statement } && statement.Defs().Contains(variable)) found++;
             if (node is ForEachNode { Item: var item } && item == variable) found++;
-            foreach (var nested in Children(node)) found += Definitions(nested, variable);
+            foreach (var nested in NodeTree.Children(node)) found += Definitions(nested, variable);
         }
         return found;
     }
@@ -260,7 +260,7 @@ internal static class CountedLoops
             foreach (var expression in NodeTree.Expressions(node)) found += Count(expression, variable);
             if (node is StmtNode { Stmt: var statement } && statement.Defs().Contains(variable)) found++;
             if (node is ForEachNode { Item: var item } && item == variable) found++;
-            foreach (var nested in Children(node)) found += Count(nested, variable);
+            foreach (var nested in NodeTree.Children(node)) found += Count(nested, variable);
         }
         return found;
     }
@@ -270,22 +270,5 @@ internal static class CountedLoops
         int found = 0;
         ExprUtil.Visit(expression, node => { if (node is VarRef { Var: var used } && used == variable) found++; });
         return found;
-    }
-
-    private static IEnumerable<List<Node>> Children(Node node)
-    {
-        switch (node)
-        {
-            case IfNode ifNode: yield return ifNode.Then; if (ifNode.Else is not null) yield return ifNode.Else; break;
-            case WhileNode whileNode: yield return whileNode.Body; break;
-            case DoWhileNode doWhileNode: yield return doWhileNode.Body; break;
-            case ForNode forNode: yield return forNode.Init; yield return forNode.Step; yield return forNode.Body; break;
-            case ForEachNode forEachNode: yield return forEachNode.Body; break;
-            case SwitchNode switchNode:
-                foreach (var switchCase in switchNode.Cases) yield return switchCase.Body;
-                if (switchNode.Default is not null) yield return switchNode.Default;
-                break;
-            case TryNode tryNode: yield return tryNode.Body; yield return tryNode.Handler; break;
-        }
     }
 }
