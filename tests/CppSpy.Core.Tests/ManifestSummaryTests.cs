@@ -91,6 +91,20 @@ public class ManifestSummaryTests
     }
 
     [Fact]
+    public void CountsPermissionsAskedForFromSdk23()
+    {
+        var bytes = Build(
+            Pool(false, "android", AndroidUri, "manifest", "uses-permission-sdk-23", "name", "android.permission.CAMERA"),
+            NamespaceStart(0, 1),
+            ElementStart(NoIndex, 2),
+            ElementStart(NoIndex, 3, new Attr(1, 4, 5, 0, 0)),
+            ElementEnd(NoIndex, 3),
+            ElementEnd(NoIndex, 2));
+
+        Assert.Contains("permissions: 1\n  android.permission.CAMERA\n", ManifestSummary.Describe(bytes).Unwrap());
+    }
+
+    [Fact]
     public void ReportsDecodeFailures()
     {
         var result = ManifestSummary.Describe(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });

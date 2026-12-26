@@ -28,7 +28,7 @@ public static class ManifestSummary
         Line(builder, "application class: " + (application is null || Android(application, "name") is not { } applicationName ? "not set" : FullName(applicationName, package)));
         Line(builder, "launch activity: " + (LaunchActivity(application, package) ?? "not set"));
 
-        var permissions = root.Children.Where(child => child.Name == "uses-permission").Select(child => Android(child, "name") ?? "(no name)").ToList();
+        var permissions = root.Children.Where(child => child.Name is "uses-permission" or "uses-permission-sdk-23").Select(child => Android(child, "name") ?? "(no name)").ToList();
         Line(builder, "permissions: " + permissions.Count);
         foreach (var permission in permissions) Line(builder, "  " + permission);
 
