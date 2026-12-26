@@ -12,7 +12,7 @@ public static class JumpTableResolver
         if (!image.IsArm64) return;
         function.JumpTables.Clear();
         var instructions = function.Instructions;
-        var words = instructions.Select(WordOf).ToArray();
+        var words = instructions.Select(instruction => instruction.Word).ToArray();
         for (int i = 0; i < words.Length; i++)
         {
             if (!A64.IsBr(words[i])) continue;
@@ -163,7 +163,4 @@ public static class JumpTableResolver
         load = new IndexedLoad(A64.Rn(word), (int)((word >> 16) & 0x1F), 1 << sizeBits, signed);
         return true;
     }
-
-    private static uint WordOf(Instruction instruction) =>
-        instruction.Bytes.Length == 4 ? BinaryPrimitives.ReadUInt32LittleEndian(instruction.Bytes) : 0;
 }
