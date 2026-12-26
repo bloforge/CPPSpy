@@ -27,47 +27,19 @@ internal static class Etc2Decoder
         [-3, -5, -7, -9, 2, 4, 6, 8],
     ];
 
-    public static Result<byte[]> Rgb(int width, int height, ReadOnlySpan<byte> data) => Decode(width, height, data, Variant.Rgb);
+    public static Result<byte[]> Rgb(int width, int height, ReadOnlySpan<byte> data) =>
+        BcDecoder.Decode(width, height, data, ColorBlockBytes, (block, tile) => DecodeColor(block, tile, punchThrough: false));
 
-    public static Result<byte[]> Rgba1(int width, int height, ReadOnlySpan<byte> data) => Decode(width, height, data, Variant.Rgba1);
+    public static Result<byte[]> Rgba1(int width, int height, ReadOnlySpan<byte> data) =>
+        BcDecoder.Decode(width, height, data, ColorBlockBytes, (block, tile) => DecodeColor(block, tile, punchThrough: true));
 
-    public static Result<byte[]> Rgba8(int width, int height, ReadOnlySpan<byte> data) => Decode(width, height, data, Variant.Rgba8);
+    public static Result<byte[]> Rgba8(int width, int height, ReadOnlySpan<byte> data) =>
+        BcDecoder.Decode(width, height, data, ColorBlockBytes + AlphaBlockBytes, DecodeRgba8Block);
 
-    private enum Variant
+    private static void DecodeRgba8Block(ReadOnlySpan<byte> block, Span<byte> tile)
     {
-        Rgb,
-        Rgba1,
-        Rgba8,
-    }
-
-    private static Result<byte[]> Decode(int width, int height, ReadOnlySpan<byte> data, Variant variant)
-    {
-        if (width < 1 || height < 1) return Result<byte[]>.Fail("texture size is not valid");
-        int blockBytes = variant == Variant.Rgba8 ? ColorBlockBytes + AlphaBlockBytes : ColorBlockBytes;
-        long blocks = (long)((width + 3) / 4) * ((height + 3) / 4);
-        if (data.Length < blocks * blockBytes) return Result<byte[]>.Fail("texture data is shorter than its size");
-        var rgba = new byte[(long)width * height * 4];
-        Span<byte> tile = stackalloc byte[64];
-        int offset = 0;
-        for (int top = 0; top < height; top += 4)
-        {
-            for (int left = 0; left < width; left += 4)
-            {
-                var block = data.Slice(offset, blockBytes);
-                offset += blockBytes;
-                if (variant == Variant.Rgba8)
-                {
-                    DecodeColor(block.Slice(AlphaBlockBytes), tile, punchThrough: false);
-                    DecodeAlpha(block[..AlphaBlockBytes], tile);
-                }
-                else
-                {
-                    DecodeColor(block, tile, punchThrough: variant == Variant.Rgba1);
-                }
-                EtcDecoder.CopyTile(tile, rgba, width, height, left, top);
-            }
-        }
-        return Result<byte[]>.Ok(rgba);
+        DecodeColor(block.Slice(AlphaBlockBytes), tile, punchThrough: false);
+        DecodeAlpha(block[..AlphaBlockBytes], tile);
     }
 
     private static void DecodeColor(ReadOnlySpan<byte> block, Span<byte> tile, bool punchThrough)
