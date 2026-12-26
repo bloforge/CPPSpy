@@ -180,6 +180,25 @@ public class AxmlDecoderTests
     }
 
     [Fact]
+    public void StrippedApplicationFlagsAreNamed()
+    {
+        var bytes = Build(
+            Pool(false, "", "", "android", AndroidUri, "application"),
+            Chunk(0x0180, 8, writer =>
+            {
+                writer.Write(0x010104EAu);
+                writer.Write(0x01010280u);
+            }),
+            NamespaceStart(2, 3),
+            ElementStart(NoIndex, 4, new Attr(3, 0, NoIndex, 0x12, 1), new Attr(3, 1, NoIndex, 0x12, 0)),
+            ElementEnd(NoIndex, 4));
+
+        var root = AxmlDecoder.Decode(bytes).Value!.Root;
+
+        Assert.Equal(new[] { "extractNativeLibs", "allowBackup" }, root.Attributes.Select(a => a.Name));
+    }
+
+    [Fact]
     public void RejectsInputThatIsNotBinaryXml()
     {
         var result = AxmlDecoder.Decode(new byte[] { 0x02, 0x00, 0x08, 0x00, 0x08, 0x00, 0x00, 0x00 });
