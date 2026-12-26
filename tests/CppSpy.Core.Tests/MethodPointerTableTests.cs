@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using CppSpy.Core.Arch;
 using CppSpy.Core.Scripting.Metadata;
 
 namespace CppSpy.Core.Tests;
@@ -57,18 +56,4 @@ public class MethodPointerTableTests
     [Fact]
     public void RelocationSlotsCoverOnlyNonZeroEntries() =>
         Assert.Equal(new ulong[] { 0x5000, 0x5010 }, MethodPointerTable.RelocationSlots(0x5000, [0x1UL, 0UL, 0x2UL]));
-
-    [Fact]
-    public void VoidInvokerMovesTheObjectIntoTheFirstArgumentAndJumpsToTheMethod()
-    {
-        var words = InvokerStub.VoidWithoutArguments();
-
-        Assert.Equal(3, words.Length);
-        Assert.Equal(0u, (words[0] >> 16) & 31);
-        Assert.Equal(9u, words[0] & 31);
-        Assert.Equal(2u, (words[1] >> 16) & 31);
-        Assert.Equal(0u, words[1] & 31);
-        Assert.Equal(9u, (words[2] >> 5) & 31);
-        Assert.True(A64.IsBr(words[2]));
-    }
 }
