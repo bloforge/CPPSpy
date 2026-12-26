@@ -52,6 +52,17 @@ public class ManifestArchiveTests
     }
 
     [Fact]
+    public void ReadsTheBaseMasterSplitOfAnApksSet()
+    {
+        string path = WriteTemp(Zip(
+            ("toc.pb", [1]),
+            ("splits/base-arm64_v8a.apk", Zip(("AndroidManifest.xml", [0x03, 0x00, 0x08, 0x00, 0, 0, 0, 0]))),
+            ("splits/base-master.apk", Zip(("AndroidManifest.xml", Manifest)))));
+
+        Assert.Equal(Manifest, ManifestXml.ReadBinary(path).Value);
+    }
+
+    [Fact]
     public void SaysThatAnAabManifestIsProtobuf()
     {
         string path = WriteTemp(Zip(("base/manifest/AndroidManifest.xml", [0x0A, 0x02, 0x08, 0x01])));

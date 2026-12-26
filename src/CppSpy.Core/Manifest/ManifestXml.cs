@@ -44,7 +44,7 @@ public static class ManifestXml
 
     private static string? SplitManifest(ApkArchive archive, IReadOnlyList<string> names)
     {
-        var splits = names.Where(name => name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) && !name.Contains('/'))
+        var splits = names.Where(name => name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) && name.Count(c => c == '/') <= 1)
             .OrderBy(SplitRank)
             .ThenBy(name => name, StringComparer.Ordinal);
         foreach (var split in splits)
@@ -55,9 +55,13 @@ public static class ManifestXml
         return null;
     }
 
-    private static int SplitRank(string name) =>
-        name.Equals("base.apk", StringComparison.OrdinalIgnoreCase) ? 0 :
-        name.StartsWith("config.", StringComparison.OrdinalIgnoreCase) || name.StartsWith("split_", StringComparison.OrdinalIgnoreCase) ? 2 : 1;
+    private static int SplitRank(string path)
+    {
+        string name = path[(path.LastIndexOf('/') + 1)..];
+        if (name.Equals("base.apk", StringComparison.OrdinalIgnoreCase) || name.Equals("base-master.apk", StringComparison.OrdinalIgnoreCase)) return 0;
+        return name.StartsWith("config.", StringComparison.OrdinalIgnoreCase) || name.StartsWith("split_", StringComparison.OrdinalIgnoreCase) ||
+               name.StartsWith("base-", StringComparison.OrdinalIgnoreCase) ? 2 : 1;
+    }
 
     private static Result<string> Write(AxmlDocument document)
     {
