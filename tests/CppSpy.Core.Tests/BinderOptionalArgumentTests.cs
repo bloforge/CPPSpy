@@ -63,4 +63,43 @@ public class BinderOptionalArgumentTests
         Assert.Empty(script.Diagnostics);
         Assert.Single(FirstCall(script).Arguments);
     }
+
+    [Fact]
+    public void Named_arguments_go_to_their_parameters()
+    {
+        var script = Bind("namespace Game; public class C { public void F(Player p) { p.Move(run: false, speed: 3f); } }", FixtureWithMove());
+
+        Assert.Empty(script.Diagnostics);
+        var call = FirstCall(script);
+        Assert.Equal(3f, Assert.IsType<BoundLiteral>(call.Arguments[0]).Value);
+        Assert.Equal(false, Assert.IsType<BoundLiteral>(call.Arguments[1]).Value);
+        Assert.IsType<BoundDefault>(call.Arguments[2]);
+    }
+
+    [Fact]
+    public void A_named_argument_can_skip_an_optional_parameter()
+    {
+        var script = Bind("namespace Game; public class C { public void F(Player p) { p.Move(1f, target: p); } }", FixtureWithMove());
+
+        Assert.Empty(script.Diagnostics);
+        var call = FirstCall(script);
+        Assert.Equal(true, Assert.IsType<BoundLiteral>(call.Arguments[1]).Value);
+        Assert.IsNotType<BoundDefault>(call.Arguments[2]);
+    }
+
+    [Fact]
+    public void An_unknown_parameter_name_is_reported()
+    {
+        var script = Bind("namespace Game; public class C { public void F(Player p) { p.Move(1f, fast: true); } }", FixtureWithMove());
+
+        Assert.Contains(script.Diagnostics, d => d.Code == "CS1739" && d.Message.Contains("fast"));
+    }
+
+    [Fact]
+    public void A_positional_argument_after_a_named_one_is_refused()
+    {
+        var script = Bind("namespace Game; public class C { public void F(Player p) { p.Move(run: true, 1f); } }", FixtureWithMove());
+
+        Assert.NotEmpty(script.Diagnostics);
+    }
 }
