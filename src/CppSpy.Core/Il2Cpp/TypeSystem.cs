@@ -95,8 +95,26 @@ public sealed class TypeTable
         finally { _busy[typeIndex] = false; }
     }
 
-    public TypeRef Decode(ulong typePointer)
+    private const int MaxDepth = 32, MaxArgs = 255;
+
+    public TypeRef Decode(ulong typePointer) => Decode(typePointer, 0);
+
+    public TypeRef[] InstArgs(ulong inst) => InstArgs(inst, 0);
+
+    private TypeRef[] InstArgs(ulong inst, int depth)
     {
+        if (!_rd.IsMapped(inst, 16)) return Array.Empty<TypeRef>();
+        uint argc = _rd.U32(inst);
+        ulong argv = _rd.Ptr(inst + 8);
+        if (argc == 0 || argc > MaxArgs || !_rd.IsMapped(argv, (int)argc * 8)) return Array.Empty<TypeRef>();
+        var args = new TypeRef[argc];
+        for (uint i = 0; i < argc; i++) args[i] = Decode(_rd.Ptr(argv + i * 8), depth + 1);
+        return args;
+    }
+
+    private TypeRef Decode(ulong typePointer, int depth)
+    {
+        if (depth > MaxDepth || !_rd.IsMapped(typePointer, 12)) return Unknown;
         ulong data = _rd.Ptr(typePointer);
         uint bits = _rd.U32(typePointer + 8);
         byte code = (byte)((bits >> 16) & 0xFF);
@@ -109,12 +127,9 @@ public sealed class TypeTable
                 return new TypeRef { Code = code, ByRef = byref, Pinned = pinned, TypeDef = (int)data };
             case Et.GenericInst:
                 {
-                    ulong inst = _rd.Ptr(data + 8);
-                    var definition = _md.Version < 27 ? LegacyGenericDefinition(_rd.U64(data)) : Decode(_rd.Ptr(data));
-                    uint argc = _rd.U32(inst);
-                    ulong argv = _rd.Ptr(inst + 8);
-                    var args = new TypeRef[argc];
-                    for (uint i = 0; i < argc; i++) args[i] = Decode(_rd.Ptr(argv + i * 8));
+                    if (!_rd.IsMapped(data, 16)) return Unknown;
+                    var definition = _md.Version < 27 ? LegacyGenericDefinition(_rd.U64(data)) : Decode(_rd.Ptr(data), depth + 1);
+                    var args = InstArgs(_rd.Ptr(data + 8), depth);
                     return new TypeRef
                     {
                         Code = code,
@@ -126,10 +141,11 @@ public sealed class TypeTable
                     };
                 }
             case Et.SzArray or Et.Ptr:
-                return new TypeRef { Code = code, ByRef = byref, Pinned = pinned, Element = Decode(data) };
+                return new TypeRef { Code = code, ByRef = byref, Pinned = pinned, Element = Decode(data, depth + 1) };
             case Et.Array:
                 {
-                    var element = Decode(_rd.Ptr(data));
+                    if (!_rd.IsMapped(data, 9)) return Unknown;
+                    var element = Decode(_rd.Ptr(data), depth + 1);
                     return new TypeRef { Code = code, ByRef = byref, Pinned = pinned, Element = element, Rank = Math.Max(1, (int)_rd.U8(data + 8)) };
                 }
             case Et.Var or Et.MVar:
