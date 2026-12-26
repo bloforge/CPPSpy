@@ -117,6 +117,9 @@ public partial class TypeDocument : UserControl, IDocumentView
             BodyWriter = showBodies ? options.BodyWriter : null,
             ParameterRenames = _ws.VariableRenamesFor,
         };
+        var type = program.Types[TypeDef];
+        string image = type.ImageIndex >= 0 ? program.Images[type.ImageIndex].ShortName : "";
+        Info.Text = $"{program.TypeName(TypeDef, full: true)}   ·   {image}";
         int generation = ++_generation;
         _cancel?.Cancel();
         var cancel = _cancel = new CancellationTokenSource();
@@ -140,9 +143,6 @@ public partial class TypeDocument : UserControl, IDocumentView
             {
                 Code.SetDocument(doc);
                 if (_dialectAnchor is { } dialectAnchor) { _dialectAnchor = null; Code.RestoreAnchor(dialectAnchor); }
-                var type = program.Types[TypeDef];
-                string image = type.ImageIndex >= 0 ? program.Images[type.ImageIndex].ShortName : "";
-                Info.Text = $"{program.TypeName(TypeDef, full: true)}   ·   {image}";
                 if (_pendingMethod is { } method) { _pendingMethod = null; ScrollToMethod(method); }
                 if (_pendingField is { } field) { _pendingField = null; ScrollToField(field); }
             }
