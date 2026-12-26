@@ -202,8 +202,7 @@ public sealed class Il2CppProgram
         foreach (var (specIndex, ptrIndex) in GenericTableEntries())
         {
             if (ptrIndex < 0 || ptrIndex >= Reg.GenericMethodPointersCount) continue;
-            ulong addr = Rd.Ptr(Reg.GenericMethodPointers + (ulong)ptrIndex * 8);
-            if (addr == 0 || !Rd.IsExecutable(addr)) continue;
+            if (!Rd.TryPtr(Reg.GenericMethodPointers + (ulong)ptrIndex * 8, out ulong addr) || addr == 0 || !Rd.IsExecutable(addr)) continue;
             if (ReadSpec(specIndex) is not { } spec || spec.MethodDefIndex < 0 || spec.MethodDefIndex >= Methods.Length) continue;
             var genericMethod = new GenericMethodInfo
             {
