@@ -165,6 +165,7 @@ public sealed class CppWriter
 
         if (methodInfo.Name == ".cctor" || signature.Return.Code == Et.Void) _sb.Write("void");
         else CppNames.WriteType(_sb, _p, signature.Return);
+        if (signature.Return.ByRef && signature.Return.Code != Et.Void) _sb.Write("*");
         _sb.Write(" ");
         _sb.Ref(CppNames.MethodName(_p, methodInfo), RefKind.Method, methodInfo.Index);
         _sb.Write("(");
