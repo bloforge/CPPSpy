@@ -411,9 +411,15 @@ public sealed class Workspace : IDisposable
     public Dictionary<string, string> FieldNameEdits()
     {
         var json = Project.GetMeta(MetaFieldNames);
-        if (string.IsNullOrEmpty(json)) return new();
-        try { return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? new(); }
-        catch (System.Text.Json.JsonException) { return new(); }
+        var edits = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (string.IsNullOrEmpty(json)) return edits;
+        Dictionary<string, string?>? stored;
+        try { stored = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string?>>(json); }
+        catch (System.Text.Json.JsonException) { return edits; }
+        if (stored is null) return edits;
+        foreach (var (key, name) in stored)
+            if (!string.IsNullOrWhiteSpace(name)) edits[key] = name;
+        return edits;
     }
 
     public void SetFieldNames(IReadOnlyList<(int Field, string Key, string? Name)> changes)

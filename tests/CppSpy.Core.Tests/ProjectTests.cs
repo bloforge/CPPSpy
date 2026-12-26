@@ -106,5 +106,17 @@ public sealed class ProjectTests : IDisposable
         Assert.Equal("Update", opened.Renames()["sub_1000"]);
     }
 
+    [Fact]
+    public void Field_name_edits_skip_stored_entries_without_a_name()
+    {
+        var image = ElfLoader.Load(ElfTransactionTests.MakeLibrary(), "libil2cpp.so").Unwrap();
+        using var workspace = Workspace.Attach(image, Project.Create(image).Unwrap());
+        workspace.Project.SetMeta("field_names", "{\"Game.Player.a\":null,\"Game.Player.b\":\"\",\"Game.Player.c\":\"health\"}");
+
+        var edits = workspace.FieldNameEdits();
+
+        Assert.Equal(["Game.Player.c"], edits.Keys);
+    }
+
     private static Project Create() => Project.Create(ElfLoader.Load(ElfTransactionTests.MakeLibrary(), "libil2cpp.so").Unwrap()).Unwrap();
 }
