@@ -181,7 +181,7 @@ public sealed class Constants
             string typeName = _p.TypeTable.Name(type);
             if (member is not null) return typeName + "." + member;
             if (FlagNames(number, EnumFlagMembers(type.TypeDef)) is { } flags) return string.Join(" | ", flags.Select(flag => typeName + "." + flag));
-            return number == 0 ? "default" : $"({typeName}){Convert.ToString(value, CultureInfo.InvariantCulture)}";
+            return number == 0 ? "default" : EnumCast(typeName, Convert.ToString(value, CultureInfo.InvariantCulture) ?? "0");
         }
         return value switch
         {
@@ -293,6 +293,8 @@ public sealed class Constants
     private static bool IsPaired(string text, int index) => char.IsHighSurrogate(text[index])
         ? index + 1 < text.Length && char.IsLowSurrogate(text[index + 1])
         : index > 0 && char.IsHighSurrogate(text[index - 1]);
+
+    internal static string EnumCast(string typeName, string number) => number.StartsWith('-') ? $"({typeName})({number})" : $"({typeName}){number}";
 
     internal static string CharLiteral(char c) => char.IsSurrogate(c) ? $"'\\u{(int)c:X4}'" : "'" + EscapeChar(c) + "'";
 
