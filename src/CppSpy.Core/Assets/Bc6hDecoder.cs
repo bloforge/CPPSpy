@@ -123,17 +123,15 @@ internal static class Bc6hDecoder
             int weight = Bc7Decoder.Weights[indexBits - 2][Bits(block, ref position, count)];
             int first = subset * 2;
             int second = first + 1;
-            int r = Finish(Interpolate(epR[first], epR[second], weight), signed);
-            int g = Finish(Interpolate(epG[first], epG[second], weight), signed);
-            int b = Finish(Interpolate(epB[first], epB[second], weight), signed);
+            int r = Finish(Bc7Decoder.Interpolate(epR[first], epR[second], weight), signed);
+            int g = Finish(Bc7Decoder.Interpolate(epG[first], epG[second], weight), signed);
+            int b = Finish(Bc7Decoder.Interpolate(epB[first], epB[second], weight), signed);
             tile[idx * 4] = ToByte(r, exposure);
             tile[idx * 4 + 1] = ToByte(g, exposure);
             tile[idx * 4 + 2] = ToByte(b, exposure);
             tile[idx * 4 + 3] = 255;
         }
     }
-
-    private static int Interpolate(int first, int second, int weight) => (first * (64 - weight) + second * weight + 32) >> 6;
 
     private static int Unquantize(int value, bool signed, int bits)
     {

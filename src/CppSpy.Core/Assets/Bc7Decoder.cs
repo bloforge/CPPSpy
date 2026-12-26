@@ -206,7 +206,7 @@ internal static class Bc7Decoder
         }
     }
 
-    private static int Interpolate(int first, int second, int weight) => (first * (64 - weight) + second * weight + 32) >> 6;
+    internal static int Interpolate(int first, int second, int weight) => (first * (64 - weight) + second * weight + 32) >> 6;
 
     private static int ExpandBits(int value, int bits)
     {
