@@ -130,7 +130,6 @@ public partial class ExplorerTree : UserControl
             var flatNodes = Flatten();
             int anchorIndex = flatNodes.IndexOf(_anchor), clickedIndex = flatNodes.IndexOf(viewModel);
             if (anchorIndex < 0 || clickedIndex < 0) return;
-            ClearMulti();
             SelectRange(flatNodes, anchorIndex, clickedIndex);
             e.Handled = true;
         }
