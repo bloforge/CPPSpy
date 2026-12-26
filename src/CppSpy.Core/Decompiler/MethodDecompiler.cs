@@ -34,8 +34,6 @@ public sealed class MethodDecompiler
 
     public DecompilerEnvironment Environment => _env.Value;
 
-    public ICollection<int> SlowMethods => _slow.Keys;
-
     public MethodDecompiler Separate() => new(Program, _env);
 
     public void BeginDocument(TimeSpan budget, int maxBytes = 0, CancellationToken cancellationToken = default)
