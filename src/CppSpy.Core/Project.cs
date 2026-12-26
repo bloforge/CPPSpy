@@ -118,7 +118,7 @@ public sealed class Project : IDisposable
             Run("DELETE FROM annotations WHERE addr = $a", ("$a", (long)address));
         else
             Run("INSERT INTO annotations(addr, comment, tag) VALUES($a, $c, NULL) " +
-                "ON CONFLICT(addr) DO UPDATE SET comment = excluded.comment", ("$a", (long)address), ("$c", text));
+                "ON CONFLICT(addr) DO UPDATE SET comment = excluded.comment WHERE comment IS NOT excluded.comment", ("$a", (long)address), ("$c", text));
     }
 
     public Dictionary<ulong, string> Comments()
@@ -136,7 +136,7 @@ public sealed class Project : IDisposable
             Run("DELETE FROM renames WHERE original_name = $o", ("$o", original));
         else
             Run("INSERT INTO renames(original_name, user_name) VALUES($o, $u) " +
-                "ON CONFLICT(original_name) DO UPDATE SET user_name = excluded.user_name", ("$o", original), ("$u", name));
+                "ON CONFLICT(original_name) DO UPDATE SET user_name = excluded.user_name WHERE user_name IS NOT excluded.user_name", ("$o", original), ("$u", name));
     }
 
     public Dictionary<string, string> Renames()
@@ -201,8 +201,7 @@ public sealed class Project : IDisposable
         using var command = _db.CreateCommand();
         command.CommandText = sql;
         foreach (var (name, argumentValue) in args) command.Parameters.AddWithValue(name, argumentValue);
-        command.ExecuteNonQuery();
-        Changed?.Invoke();
+        if (command.ExecuteNonQuery() > 0) Changed?.Invoke();
     }
 
     private List<object?[]> Query(string sql, params (string Name, object Value)[] args)
@@ -225,6 +224,6 @@ public sealed class Project : IDisposable
         Query("SELECT value FROM meta WHERE key = $k", ("$k", key)).FirstOrDefault()?[0] as string;
 
     public void SetMeta(string key, string value) =>
-        Run("INSERT INTO meta(key, value) VALUES($k, $v) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        Run("INSERT INTO meta(key, value) VALUES($k, $v) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE value IS NOT excluded.value",
             ("$k", key), ("$v", value));
 }

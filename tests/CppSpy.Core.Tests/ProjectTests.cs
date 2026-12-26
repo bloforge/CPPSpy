@@ -39,5 +39,25 @@ public sealed class ProjectTests : IDisposable
         Assert.False(project.HasBookmark(0x1004));
     }
 
+    [Fact]
+    public void Changed_is_raised_only_when_something_changes()
+    {
+        using var project = Create();
+        project.SetMeta("notes", "{}");
+        int changes = 0;
+        project.Changed += () => changes++;
+
+        project.SetMeta("notes", "{}");
+        project.SetRename("sub_1000", null);
+        project.SetComment(0x1000, null);
+        project.RemoveBookmark(0x1000);
+        Assert.Equal(0, changes);
+
+        project.SetMeta("notes", "{\"a\":\"b\"}");
+        project.SetRename("sub_1000", "Update");
+        project.SetRename("sub_1000", "Update");
+        Assert.Equal(2, changes);
+    }
+
     private static Project Create() => Project.Create(ElfLoader.Load(ElfTransactionTests.MakeLibrary(), "libil2cpp.so").Unwrap()).Unwrap();
 }
