@@ -20,5 +20,6 @@ public static class NodeFilter
     }
 
     private static bool Matches(ExplorerNode node, string query) =>
-        node.Title.Contains(query, StringComparison.OrdinalIgnoreCase) || node.Detail?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
+        node.Title.Contains(query, StringComparison.OrdinalIgnoreCase) || node.Detail?.Contains(query, StringComparison.OrdinalIgnoreCase) == true ||
+        NodeAddress.Of(node.Tag, null) is { } address && ExplorerBuilder.AddressMatches(address, query);
 }

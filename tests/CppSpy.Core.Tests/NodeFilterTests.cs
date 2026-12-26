@@ -38,6 +38,14 @@ public class NodeFilterTests
     }
 
     [Fact]
+    public void MatchesAddressWithHexPrefix()
+    {
+        var text = new ExplorerNode { Kind = NodeKind.Section, Title = ".text", Detail = "00011000  2000  AX", Tag = new Section(".text", 0x11000, 0, 0x2000, "PROGBITS", "AX") };
+        var data = new ExplorerNode { Kind = NodeKind.Section, Title = ".data", Detail = "00020000  100  WA", Tag = new Section(".data", 0x20000, 0, 0x100, "PROGBITS", "WA") };
+        Assert.Equal([".text"], NodeFilter.Leaves([Group("Sections", text, data)], "0x11000", 10).Select(n => n.Title));
+    }
+
+    [Fact]
     public void EmptyQueryReturnsNothing()
     {
         Assert.Empty(NodeFilter.Leaves([Leaf("a")], "  ", 10));
