@@ -121,4 +121,12 @@ public class VariableRenamesTests
         Assert.False(loaded.ForMethod(6).ContainsKey("text"));
         Assert.Equal("ok", loaded.ForMethod(6)["flag"]);
     }
+
+    [Fact]
+    public void LoadSkipsRenamesToTheOriginalName()
+    {
+        var loaded = VariableRenames.Load("{\"5\":{\"text\":\"text\"}}");
+        Assert.Empty(loaded.ForMethod(5));
+        Assert.Null(loaded.Save());
+    }
 }

@@ -23,7 +23,7 @@ public sealed class VariableRenames
                 if (!int.TryParse(methodKey, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int methodIndex)) continue;
                 foreach (var (original, renamed) in names)
                 {
-                    if (renamed is not null && Validate(renamed, []).IsOk) renames.Put(methodIndex, original, renamed);
+                    if (renamed is not null && renamed != original && Validate(renamed, []).IsOk) renames.Put(methodIndex, original, renamed);
                 }
             }
         }
