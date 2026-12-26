@@ -113,8 +113,6 @@ public sealed class Workspace : IDisposable
         return built;
     }
 
-    public void ResetWriter() => _writer = null;
-
     public void DetachMetadata()
     {
         Image.Il2Cpp = null;
