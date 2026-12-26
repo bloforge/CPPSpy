@@ -67,20 +67,17 @@ public static class CommandLine
         if (args[0] == "compile-script") return ParseCompileScript(args.Skip(1).ToList());
         if (args[0] == "save-apk") return ParseSaveApk(args.Skip(1).ToList());
         if (args.Count == 1 && !args[0].StartsWith('-')) return Result<CliRequest>.Ok(new CliRequest(CliMode.Gui));
-        return Result<CliRequest>.Fail($"unknown command {args[0]}; {Suggest(args[0], Commands)}run CppSpy.exe --help");
+        return Result<CliRequest>.Fail($"unknown command {args[0]}; {(Closest(args[0], Commands) is { } command ? $"did you mean {command}? " : "")}run CppSpy.exe --help");
     }
 
     private static readonly IReadOnlyList<string> Commands = ["dump", "info", "find", "run", "compile-script", "save-apk"];
 
-    private static string Suggest(string typed, IReadOnlyList<string> names)
-    {
-        string? closest = names
+    private static string? Closest(string typed, IEnumerable<string> names) =>
+        names
             .Select(name => (Name: name, Score: NameDistance.Score(typed, name)))
             .Where(item => item.Score is not null)
             .OrderBy(item => item.Score)
             .Select(item => item.Name).FirstOrDefault();
-        return closest is null ? "" : $"did you mean {closest}? ";
-    }
 
     private static Result<CliRequest> ParseDump(IReadOnlyList<string> args)
     {
@@ -182,7 +179,7 @@ public static class CommandLine
                 values[arg] = args[++i];
                 continue;
             }
-            if (arg.StartsWith('-')) return Result<(List<string>, Dictionary<string, string>)>.Fail($"unknown option {arg}");
+            if (arg.StartsWith('-')) return Result<(List<string>, Dictionary<string, string>)>.Fail($"unknown option {arg}{(Closest(arg, options.Concat(flags ?? [])) is { } near ? $"; did you mean {near}?" : "")}");
             positional.Add(arg);
         }
         return Result<(List<string>, Dictionary<string, string>)>.Ok((positional, values));

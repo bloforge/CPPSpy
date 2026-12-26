@@ -163,4 +163,11 @@ public class CommandLineTests
         Assert.Equal("unknown command dumpp; did you mean dump? run CppSpy.exe --help", Parse("dumpp", "game.apk", "--out", "out").Error);
         Assert.Equal("unknown command save-ap; did you mean save-apk? run CppSpy.exe --help", Parse("save-ap", "game.apk").Error);
     }
+
+    [Fact]
+    public void AMistypedOptionSuggestsTheClosestOne()
+    {
+        Assert.Equal("unknown option --froce; did you mean --force?", Parse("dump", "game.apk", "--out", "out", "--froce").Error);
+        Assert.Equal("unknown option --metdata; did you mean --metadata?", Parse("info", "lib.so", "--metdata", "a.dat").Error);
+    }
 }
