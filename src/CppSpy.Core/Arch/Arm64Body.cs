@@ -5,7 +5,6 @@ namespace CppSpy.Core.Arch;
 
 public static class Arm64Body
 {
-    private const uint Nop = 0xD503201F;
     private static readonly string[] Conditions =
         { "eq", "ne", "cs", "cc", "mi", "pl", "vs", "vc", "hi", "ls", "ge", "lt", "gt", "le", "al", "nv" };
 
@@ -81,7 +80,7 @@ public static class Arm64Body
     public static byte[] Pad(byte[] code, int length)
     {
         var output = new byte[length];
-        for (int offset = code.Length; offset + 4 <= length; offset += 4) BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(offset), Nop);
+        for (int offset = code.Length; offset + 4 <= length; offset += 4) BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(offset), A64.Nop);
         code.CopyTo(output, 0);
         return output;
     }
