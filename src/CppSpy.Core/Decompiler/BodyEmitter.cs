@@ -1197,9 +1197,10 @@ public sealed partial class BodyEmitter
                 {
                     int owner = _p.Index.FieldOwner(staticField.FieldIndex);
                     string typeName = owner >= 0 ? CppNames.TypeBase(_p, owner) : "Unknown";
+                    string typeInfo = owner >= 0 ? CppNames.TypeStruct(_p, owner) : "Unknown";
                     _sb.Write($"((");
                     _sb.Ref(typeName + "_StaticFields", RefKind.Type, Math.Max(owner, 0));
-                    _sb.Write($"*)il2cpp_codegen_static_fields_for({typeName}_il2cpp_TypeInfo_var))->");
+                    _sb.Write($"*)il2cpp_codegen_static_fields_for({typeInfo}_il2cpp_TypeInfo_var))->");
                     _sb.Ref(CppNames.FieldName(FieldName(staticField.FieldIndex)), RefKind.Field, staticField.FieldIndex);
                     return true;
                 }
