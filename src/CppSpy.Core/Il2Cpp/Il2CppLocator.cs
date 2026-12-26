@@ -23,7 +23,7 @@ public static class Il2CppLocator
         for (int up = 0; up < 4 && current is not null; up++, current = Path.GetDirectoryName(current))
         {
             yield return Path.Combine(current, "assets", "bin", "Data", "Managed", "Metadata", "global-metadata.dat");
-            yield return Path.Combine(current, "global-metadata.dat");
+            if (up > 0) yield return Path.Combine(current, "global-metadata.dat");
         }
         foreach (var sibling in SplitSiblings(dir)) yield return Path.Combine(sibling, "assets", "bin", "Data", "Managed", "Metadata", "global-metadata.dat");
     }

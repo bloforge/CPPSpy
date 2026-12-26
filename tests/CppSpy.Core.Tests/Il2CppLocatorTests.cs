@@ -31,4 +31,13 @@ public class Il2CppLocatorTests
 
         Assert.Null(Il2CppLocator.FindMetadata(library));
     }
+
+    [Fact]
+    public void EveryCandidatePathIsTriedOnce()
+    {
+        var paths = Il2CppLocator.CandidatePaths(Path.Combine(Path.GetTempPath(), "game", "lib", "arm64-v8a", "libil2cpp.so")).ToList();
+
+        Assert.Equal(paths.Count, paths.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(Path.Combine(Path.GetTempPath(), "game", "lib", "arm64-v8a", "global-metadata.dat"), paths[0]);
+    }
 }
