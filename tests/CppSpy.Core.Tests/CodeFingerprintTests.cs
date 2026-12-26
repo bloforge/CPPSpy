@@ -47,6 +47,19 @@ public class CodeFingerprintTests
     [Fact]
     public void KeepsBranchesInsideTheMethod() => Assert.NotEqual(Hash(0x1000, "", 0x14000001, A64.Nop, Ret), Hash(0x1000, "", 0x14000002, A64.Nop, Ret));
 
+    [Theory]
+    [InlineData(0x18000040u, 4)]
+    [InlineData(0x58000040u, 8)]
+    [InlineData(0x98000040u, 4)]
+    [InlineData(0x9C000040u, 16)]
+    [InlineData(0xD8000040u, 0)]
+    public void ReadsTheSizeOfALiteralLoad(uint word, int size)
+    {
+        var loads = new List<(ulong, int)>();
+        CodeFingerprint.Compute(Code(word), 0x1000, _ => "", (address, bytes) => { loads.Add((address, bytes)); return ""; });
+        Assert.Equal((0x1008ul, size), Assert.Single(loads));
+    }
+
     [Fact]
     public void ReadsTheAddressAndSizeOfAVectorLoad()
     {

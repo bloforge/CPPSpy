@@ -46,7 +46,7 @@ internal static class CodeFingerprint
             {
                 bool isAdr = A64.IsAdr(word);
                 ulong target = isAdr ? A64.AdrTarget(programCounter, word) : A64.LdrLiteralTarget(programCounter, word);
-                hash = Add(Add(hash, word & (isAdr ? 0x9F00001F : 0xFF00001F)), nameOfData(target, isAdr ? 0 : 4));
+                hash = Add(Add(hash, word & (isAdr ? 0x9F00001F : 0xFF00001F)), nameOfData(target, isAdr ? 0 : LiteralSize(word)));
                 live &= ~(1u << destination);
             }
             else
@@ -67,6 +67,13 @@ internal static class CodeFingerprint
         live &= ~(1u << A64.Rd(word));
         if ((word & 0x3A000000) == 0x28000000) live &= ~(1u << (int)(word >> 10 & 0x1F));
         return live;
+    }
+
+    private static int LiteralSize(uint word)
+    {
+        int opc = (int)(word >> 30);
+        if ((word & 0x04000000) != 0) return opc == 3 ? 0 : 4 << opc;
+        return opc switch { 0 or 2 => 4, 1 => 8, _ => 0 };
     }
 
     private static bool IsWriteback(uint word) => (word & 0x3B200400) == 0x38000400 || (word & 0x3A800000) == 0x28800000;
