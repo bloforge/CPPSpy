@@ -44,8 +44,9 @@ public static class PltResolver
 
                 ulong start = address + (ulong)i * 4;
                 if (i > 0 && Word(code, i - 1) == 0xD503245F) start -= 4;
-                int end = j + 1;
-                while (end < words && !A64.IsBr(Word(code, end - 1))) end++;
+                int end = j + 1, limit = Math.Min(words, j + 1 + Window);
+                while (end < limit && !A64.IsBr(Word(code, end - 1))) end++;
+                if (!A64.IsBr(Word(code, end - 1))) break;
                 ulong stubSize = address + (ulong)end * 4 - start;
 
                 import.PltAddr = start;
