@@ -260,13 +260,8 @@ public sealed class ApkArchive : IDisposable
                 skipped += chunk;
             }
             var buffer = new byte[count];
-            int bytesRead = 0;
-            while (bytesRead < count)
-            {
-                int read = stream.Read(buffer, bytesRead, count - bytesRead);
-                if (read <= 0) return Result<byte[]>.Fail($"'{entryName}' ended early in {PathDisplay.Mask(Path)}");
-                bytesRead += read;
-            }
+            if (stream.ReadAtLeast(buffer, count, throwOnEndOfStream: false) < count)
+                return Result<byte[]>.Fail($"'{entryName}' ended early in {PathDisplay.Mask(Path)}");
             return Result<byte[]>.Ok(buffer);
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException)
