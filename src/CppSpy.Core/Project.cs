@@ -23,10 +23,11 @@ public sealed class Project : IDisposable
 
     public static Result<Project> Create(BinaryImage image, string? path = null)
     {
+        SqliteConnection? database = null;
         try
         {
             if (path is not null && File.Exists(path)) File.Delete(path);
-            var database = Connect(path);
+            database = Connect(path);
             Exec(database, Schema);
             var project = new Project(database, path);
             project.SetMeta("binary_path", image.Path);
@@ -37,6 +38,7 @@ public sealed class Project : IDisposable
         }
         catch (Exception exception) when (exception is SqliteException or IOException or UnauthorizedAccessException)
         {
+            database?.Dispose();
             return Result<Project>.Fail($"failed to create project {(path ?? ":memory:")}: {exception.Message}");
         }
     }
