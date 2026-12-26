@@ -291,12 +291,7 @@ public sealed class Il2CppProgram
     private TypeRef[] GenericInstArgs(int instIndex)
     {
         if (instIndex < 0 || instIndex >= Reg.GenericInstsCount) return Array.Empty<TypeRef>();
-        ulong inst = Rd.Ptr(Reg.GenericInsts + (ulong)instIndex * 8);
-        uint argc = Rd.U32(inst);
-        ulong argv = Rd.Ptr(inst + 8);
-        var args = new TypeRef[argc];
-        for (uint i = 0; i < argc; i++) args[i] = TypeTable.Decode(Rd.Ptr(argv + i * 8));
-        return args;
+        return Rd.TryPtr(Reg.GenericInsts + (ulong)instIndex * 8, out ulong inst) ? TypeTable.InstArgs(inst) : Array.Empty<TypeRef>();
     }
 
     private bool? _looksBeeByteObfuscated;
