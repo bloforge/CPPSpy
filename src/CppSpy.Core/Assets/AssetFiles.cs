@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using CppSpy.Core.Il2Cpp;
 
 namespace CppSpy.Core.Assets;
@@ -5,6 +6,7 @@ namespace CppSpy.Core.Assets;
 public static class AssetFiles
 {
     private const long MaxMemoryBytes = 256L << 20;
+    private static readonly Regex SplitSuffix = new(@"\.split\d{1,6}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     public static Result<IReadOnlyList<StreamSource>> FromArchive(string archivePath)
     {
@@ -38,10 +40,7 @@ public static class AssetFiles
 
     public static Result<IReadOnlyList<StreamSource>> FromFile(string path)
     {
-        string? stem = path.EndsWith(".split0", StringComparison.OrdinalIgnoreCase) ? path[..^".split0".Length] : null;
-        var paths = new List<string> { path };
-        if (stem is not null)
-            for (int index = 1; File.Exists($"{stem}.split{index}"); index++) paths.Add($"{stem}.split{index}");
+        var paths = SplitParts(path);
         string folder = Path.GetDirectoryName(path) ?? "";
         string scripts = Path.Combine(folder, "globalgamemanagers.assets");
         if (File.Exists(scripts) && !paths.Contains(scripts, StringComparer.OrdinalIgnoreCase)) paths.Add(scripts);
@@ -54,6 +53,16 @@ public static class AssetFiles
         {
             return Result<IReadOnlyList<StreamSource>>.Fail($"cannot read {Path.GetFileName(path)}: {exception.Message}");
         }
+    }
+
+    internal static List<string> SplitParts(string path)
+    {
+        var split = SplitSuffix.Match(path);
+        if (!split.Success) return [path];
+        string stem = path[..split.Index];
+        var paths = new List<string>();
+        for (int index = 0; File.Exists($"{stem}.split{index}"); index++) paths.Add($"{stem}.split{index}");
+        return paths.Contains(path, StringComparer.OrdinalIgnoreCase) ? paths : [path];
     }
 
     private static Result<byte[]> ReadRange(string archivePath, string entry, long offset, int count)
