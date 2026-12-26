@@ -17,4 +17,8 @@ public sealed record MethodSymbol(
     public string? ScriptType { get; init; }
 
     public int ScriptMethod { get; init; } = -1;
+
+    public IReadOnlyList<string> ParameterNames { get; init; } = [];
+
+    public IReadOnlyList<OptionalValue?> ParameterDefaults { get; init; } = [];
 }
