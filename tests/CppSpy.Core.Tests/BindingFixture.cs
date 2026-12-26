@@ -153,6 +153,14 @@ internal sealed class BindingFixture
         return typeDef;
     }
 
+    public int Enum(string ns, string name, int underlying)
+    {
+        int typeDef = Class(ns, name, -1, valueType: true);
+        _types[typeDef] = _types[typeDef] with { Bitfield = 3u };
+        Field(typeDef, "value__", underlying);
+        return typeDef;
+    }
+
     public int Method(int typeDef, string name, int returnType, bool isStatic = false, bool isVirtual = false, params (string Name, int Type)[] parameters)
     {
         if (_typeMethodStart[typeDef] < 0) _typeMethodStart[typeDef] = _methods.Count;
