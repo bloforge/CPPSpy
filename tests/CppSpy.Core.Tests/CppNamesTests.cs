@@ -31,4 +31,26 @@ public class CppNamesTests
         CppNames.WriteType(builder, program, program.TypeTable.Get(fixture.ClassOf(state)));
         Assert.Equal("uint8_t", builder.Build().Text);
     }
+
+    [Fact]
+    public void LeavesThePointerOffForTypeInfoNames()
+    {
+        var program = new BindingFixture().Build();
+        var builder = new SourceBuilder();
+        CppNames.WriteType(builder, program, new TypeRef { Code = Et.String }, pointerForClasses: false);
+        builder.Write(" ");
+        CppNames.WriteType(builder, program, new TypeRef { Code = Et.SzArray, Element = new TypeRef { Code = Et.I4 } }, pointerForClasses: false);
+        Assert.Equal("String_t Int32U5BU5D_t", builder.Build().Text);
+    }
+
+    [Fact]
+    public void NamesTheEnumStructForTypeInfoNames()
+    {
+        var fixture = new BindingFixture();
+        int state = fixture.Enum("Game", "State", fixture.Int);
+        var program = fixture.Build();
+        var builder = new SourceBuilder();
+        CppNames.WriteType(builder, program, program.TypeTable.Get(fixture.ClassOf(state)), pointerForClasses: false);
+        Assert.Equal("Game_State_t", builder.Build().Text);
+    }
 }

@@ -65,15 +65,15 @@ public static class CppNames
         if (Primitive(type.Code) is { } primitive) { builder.Write(primitive); return; }
         switch (type.Code)
         {
-            case Et.String: builder.Write("String_t*"); return;
-            case Et.Object: builder.Write("RuntimeObject*"); return;
+            case Et.String: builder.Write(pointerForClasses ? "String_t*" : "String_t"); return;
+            case Et.Object: builder.Write(pointerForClasses ? "RuntimeObject*" : "RuntimeObject"); return;
             case Et.SzArray or Et.Array when type.Element is { } elementType:
                 WriteElementName(builder, program, elementType);
-                builder.Write("U5BU5D_t*");
+                builder.Write(pointerForClasses ? "U5BU5D_t*" : "U5BU5D_t");
                 return;
             case Et.Ptr when type.Element is { } pointeeType: WriteType(builder, program, pointeeType); builder.Write("*"); return;
             case Et.ValueType or Et.GenericInst when type.IsValueType && type.TypeDef >= 0:
-                if (program.Types[type.TypeDef].IsEnum) { builder.Write(Primitive(new Constants(program).UnderlyingCode(type.TypeDef)) ?? "int32_t"); return; }
+                if (pointerForClasses && program.Types[type.TypeDef].IsEnum) { builder.Write(Primitive(new Constants(program).UnderlyingCode(type.TypeDef)) ?? "int32_t"); return; }
                 builder.Ref(TypeStruct(program, type.TypeDef), RefKind.Type, type.TypeDef);
                 return;
             case Et.Class or Et.GenericInst when type.TypeDef >= 0:
