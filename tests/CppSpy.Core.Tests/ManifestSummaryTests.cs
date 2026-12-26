@@ -36,6 +36,7 @@ public class ManifestSummaryTests
             "min sdk: 21\n" +
             "target sdk: not set\n" +
             "debuggable: not set\n" +
+            "application class: not set\n" +
             "launch activity: not set\n" +
             "permissions: 1\n" +
             "  android.permission.INTERNET\n" +
@@ -57,6 +58,7 @@ public class ManifestSummaryTests
             "min sdk: not set\n" +
             "target sdk: not set\n" +
             "debuggable: not set\n" +
+            "application class: not set\n" +
             "launch activity: not set\n" +
             "permissions: 0\n" +
             "components: 0\n",
