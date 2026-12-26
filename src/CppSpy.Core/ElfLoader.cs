@@ -734,6 +734,6 @@ public static class ElfLoader
         _ => $"0x{sectionType:X}",
     };
 
-    private static string SectionFlags(ulong flagBits) =>
-        ((flagBits & 2) != 0 ? "A" : "") + ((flagBits & 1) != 0 ? "W" : "") + ((flagBits & 4) != 0 ? "X" : "");
+    internal static string SectionFlags(ulong flagBits) =>
+        ((flagBits & 2) != 0 ? "A" : "") + ((flagBits & 1) != 0 ? "W" : "") + ((flagBits & 4) != 0 ? "X" : "") + ((flagBits & 0x400) != 0 ? "T" : "");
 }

@@ -17,4 +17,10 @@ public class ElfTypeNameTests
     [InlineData(0x6ffffffdu, "VERDEF")]
     [InlineData(0x70000000u, "0x70000000")]
     public void SectionTypesHaveNames(uint type, string name) => Assert.Equal(name, ElfLoader.SectionTypeName(type));
+
+    [Theory]
+    [InlineData(0x6ul, "AX")]
+    [InlineData(0x403ul, "AWT")]
+    [InlineData(0x0ul, "")]
+    public void SectionFlagsUseReadelfLetters(ulong flags, string text) => Assert.Equal(text, ElfLoader.SectionFlags(flags));
 }
