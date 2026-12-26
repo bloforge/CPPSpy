@@ -96,7 +96,25 @@ public partial class App : Application
             stderr.WriteLine(CommandLine.HelpText);
             return 2;
         }
-        var request = parsed.Value!;
+        using var cancel = new CancellationTokenSource();
+        Console.CancelKeyPress += (_, args) =>
+        {
+            args.Cancel = true;
+            cancel.Cancel();
+        };
+        try
+        {
+            return RunRequest(parsed.Value!, stdout, stderr, cancel.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            stderr.WriteLine("cancelled");
+            return 1;
+        }
+    }
+
+    private static int RunRequest(CliRequest request, TextWriter stdout, TextWriter stderr, CancellationToken token)
+    {
         switch (request.Mode)
         {
             case CliMode.Help:
@@ -106,17 +124,17 @@ public partial class App : Application
                 stdout.WriteLine(typeof(App).Assembly.GetName().Version?.ToString(3) ?? "unknown");
                 return 0;
             case CliMode.Info:
-                return Task.Run(() => InfoRunner.RunAsync(request.Info!, stdout, stderr)).GetAwaiter().GetResult();
+                return Task.Run(() => InfoRunner.RunAsync(request.Info!, stdout, stderr, token)).GetAwaiter().GetResult();
             case CliMode.Find:
-                return Task.Run(() => FindRunner.RunAsync(request.Find!, stdout, stderr)).GetAwaiter().GetResult();
+                return Task.Run(() => FindRunner.RunAsync(request.Find!, stdout, stderr, token)).GetAwaiter().GetResult();
             case CliMode.RunScript:
-                return Task.Run(() => RunScriptRunner.RunAsync(request.RunScript!, stdout, stderr)).GetAwaiter().GetResult();
+                return Task.Run(() => RunScriptRunner.RunAsync(request.RunScript!, stdout, stderr, token)).GetAwaiter().GetResult();
             case CliMode.CompileScript:
-                return Task.Run(() => CompileScriptRunner.RunAsync(request.CompileScript!, stdout, stderr)).GetAwaiter().GetResult();
+                return Task.Run(() => CompileScriptRunner.RunAsync(request.CompileScript!, stdout, stderr, token)).GetAwaiter().GetResult();
             case CliMode.SaveApk:
-                return SaveApkRunner.Run(request.SaveApk!, stdout, stderr);
+                return SaveApkRunner.Run(request.SaveApk!, stdout, stderr, token);
             default:
-                return Task.Run(() => DumpRunner.RunAsync(request.Dump!, stdout, stderr)).GetAwaiter().GetResult();
+                return Task.Run(() => DumpRunner.RunAsync(request.Dump!, stdout, stderr, token)).GetAwaiter().GetResult();
         }
     }
 
