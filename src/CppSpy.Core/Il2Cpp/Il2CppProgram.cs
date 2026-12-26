@@ -309,18 +309,15 @@ public sealed class Il2CppProgram
 
     public string TypeName(int typeDef, bool full = true) => TypeTable.DefinitionName(typeDef, full, withGenericParams: true);
 
-    public string MethodSymbol(MethodInfo method)
-    {
-        string namespaceName = Types[method.TypeIndex].Namespace;
-        string type = TypeTable.DefinitionName(method.TypeIndex, full: false, withGenericParams: false);
-        return (namespaceName.Length > 0 ? namespaceName + "." : "") + type + "$$" + method.Name;
-    }
+    public string MethodSymbol(MethodInfo method) => DeclaringName(method) + "$$" + method.Name;
 
-    public string MethodDisplay(MethodInfo method)
+    public string MethodDisplay(MethodInfo method) => DeclaringName(method) + "." + Names.Method(method.Index);
+
+    private string DeclaringName(MethodInfo method)
     {
         string namespaceName = Types[method.TypeIndex].Namespace;
         string type = TypeTable.DefinitionName(method.TypeIndex, full: false, withGenericParams: false);
-        return (namespaceName.Length > 0 ? namespaceName + "." : "") + type + "." + Names.Method(method.Index);
+        return namespaceName.Length > 0 ? namespaceName + "." + type : type;
     }
 
     public string GenericMethodDisplay(GenericMethodInfo g)
