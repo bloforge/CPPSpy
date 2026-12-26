@@ -498,12 +498,12 @@ public static class ElfLoader
         {
             int gnuTableOffset = Checked(gnuHashOffset, 16, raw.Length);
             uint bucketCount = U32(raw, gnuTableOffset), symbolOffset = U32(raw, gnuTableOffset + 4), maskWordCount = U32(raw, gnuTableOffset + 8);
-            ulong bucketsOffset = gnuHashOffset + 16 + maskWordCount * 8;
-            ulong chainOffset = bucketsOffset + bucketCount * 4;
+            ulong bucketsOffset = gnuHashOffset + 16 + (ulong)maskWordCount * 8;
+            ulong chainOffset = bucketsOffset + (ulong)bucketCount * 4;
             uint maxIndex = 0;
             for (uint bucketIndex = 0; bucketIndex < bucketCount; bucketIndex++)
             {
-                uint index = U32(raw, Checked(bucketsOffset + bucketIndex * 4, 4, raw.Length));
+                uint index = U32(raw, Checked(bucketsOffset + (ulong)bucketIndex * 4, 4, raw.Length));
                 if (index > maxIndex) maxIndex = index;
             }
             if (maxIndex < symbolOffset) return symbolOffset;
