@@ -53,16 +53,8 @@ internal static class FloatFormatDecoder
             WriteRgb(rgba, red, green, blue, e);
         });
 
-    private static Result<byte[]> Decode(int width, int height, ReadOnlySpan<byte> data, int bytesPerPixel, float exposure, PixelWriter write)
-    {
-        if (width < 1 || height < 1) return Result<byte[]>.Fail("texture size is not valid");
-        long pixels = (long)width * height;
-        if (pixels > int.MaxValue / 4) return Result<byte[]>.Fail("texture is too large to decode");
-        if (data.Length < pixels * bytesPerPixel) return Result<byte[]>.Fail("texture data is shorter than its size");
-        var rgba = new byte[pixels * 4];
-        for (int i = 0; i < pixels; i++) write(data.Slice(i * bytesPerPixel, bytesPerPixel), rgba.AsSpan(i * 4, 4), exposure);
-        return Result<byte[]>.Ok(rgba);
-    }
+    private static Result<byte[]> Decode(int width, int height, ReadOnlySpan<byte> data, int bytesPerPixel, float exposure, PixelWriter write) =>
+        PackedDecoder.Decode(width, height, data, bytesPerPixel, (pixel, rgba) => write(pixel, rgba, exposure));
 
     private static float ReadHalf(ReadOnlySpan<byte> pixel, int offset) => (float)BinaryPrimitives.ReadHalfLittleEndian(pixel[offset..]);
 
