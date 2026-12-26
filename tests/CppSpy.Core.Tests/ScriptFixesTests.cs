@@ -142,6 +142,16 @@ public class ScriptFixesTests
     }
 
     [Fact]
+    public void An_open_comment_is_closed_on_its_line()
+    {
+        string text = "public class Fresh\n{\n    /* note\n    public void Run() { }\n}\n";
+        var error = SyntaxTree.Parse(text).Diagnostics.First(diagnostic => diagnostic.Code == "SYN004");
+
+        var fix = Assert.Single(Fixes(Symbols()).Find(text, error));
+        Assert.Equal("public class Fresh\n{\n    /* note */\n    public void Run() { }\n}\n", fix.ApplyTo(text));
+    }
+
+    [Fact]
     public void A_half_typed_name_is_not_turned_into_a_call() => Assert.Empty(Find(Source("Zeb")).Fixes);
 
     [Fact]
