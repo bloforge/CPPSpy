@@ -197,11 +197,18 @@ public partial class ExplorerTree : UserControl
     {
         if (e.Key == Key.Escape && _multi.Count > 0) { ClearMulti(); e.Handled = true; return; }
         if (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control) { CopyNames(Current); e.Handled = true; return; }
+        if (e.Key == Key.A && Keyboard.Modifiers == ModifierKeys.Control) { SelectAllVisible(); e.Handled = true; return; }
         if (e.Key is Key.Up or Key.Down && Keyboard.Modifiers == ModifierKeys.Shift) { ExtendSelection(e.Key == Key.Down ? 1 : -1); e.Handled = true; return; }
         if (e.Key != Key.Enter || Current is not { Model: { } model }) return;
         if (model.Tag is not null) NodeActivated?.Invoke(model, false);
         else Current.IsExpanded = !Current.IsExpanded;
         e.Handled = true;
+    }
+
+    private void SelectAllVisible()
+    {
+        var flatNodes = Flatten();
+        if (flatNodes.Count > 0) SelectRange(flatNodes, 0, flatNodes.Count - 1);
     }
 
     private void ExtendSelection(int step)
