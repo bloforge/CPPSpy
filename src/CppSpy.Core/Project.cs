@@ -44,9 +44,10 @@ public sealed class Project : IDisposable
     public static Result<Project> Open(string path)
     {
         if (!File.Exists(path)) return Result<Project>.Fail($"project file not found: {path}");
+        SqliteConnection? database = null;
         try
         {
-            var database = Connect(path);
+            database = Connect(path);
             Exec(database, Schema);
             var project = new Project(database, path);
             if (project.GetMeta("binary_path") is null)
@@ -56,8 +57,9 @@ public sealed class Project : IDisposable
             }
             return Result<Project>.Ok(project);
         }
-        catch (SqliteException exception)
+        catch (Exception exception) when (exception is SqliteException or IOException or UnauthorizedAccessException)
         {
+            database?.Dispose();
             return Result<Project>.Fail($"failed to open project {path}: {exception.Message}");
         }
     }
