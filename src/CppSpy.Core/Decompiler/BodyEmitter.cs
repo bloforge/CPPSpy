@@ -1115,7 +1115,9 @@ public sealed partial class BodyEmitter
         _sb.Line("throw new global::System.NotSupportedException(\"" + Constants.EscapeString("CPPSpy could not reconstruct " + reason) + "\");");
     }
 
-    private static string CppMath(FOp op) => op switch
+    private static string CppMath(FOp op, bool isDouble) => isDouble ? CppMathFloat(op)[..^1] : CppMathFloat(op);
+
+    private static string CppMathFloat(FOp op) => op switch
     {
         FOp.Abs => "fabsf",
         FOp.Sqrt => "sqrtf",
@@ -1263,8 +1265,8 @@ public sealed partial class BodyEmitter
             case AddrOf addrOf: _sb.Write("(&"); WriteExpr(addrOf.Inner, PrecUnary); _sb.Write(")"); return true;
             case NewValue newValue: WriteType(newValue.Type); _sb.Write("("); WriteArgs(newValue.Args); _sb.Write(")"); return true;
             case CallExpr callExpr: WriteCppCall(callExpr); return true;
-            case FUn floatUnary when floatUnary.Op != FOp.Neg: _sb.Write(CppMath(floatUnary.Op) + "("); WriteExpr(floatUnary.A, 0); _sb.Write(")"); return true;
-            case FBin floatBinary when floatBinary.Op is FOp.Max or FOp.Min: _sb.Write(CppMath(floatBinary.Op) + "("); WriteExpr(floatBinary.A, 0); _sb.Write(", "); WriteExpr(floatBinary.B, 0); _sb.Write(")"); return true;
+            case FUn floatUnary when floatUnary.Op != FOp.Neg: _sb.Write(CppMath(floatUnary.Op, floatUnary.IsDouble) + "("); WriteExpr(floatUnary.A, 0); _sb.Write(")"); return true;
+            case FBin floatBinary when floatBinary.Op is FOp.Max or FOp.Min: _sb.Write(CppMath(floatBinary.Op, floatBinary.IsDouble) + "("); WriteExpr(floatBinary.A, 0); _sb.Write(", "); WriteExpr(floatBinary.B, 0); _sb.Write(")"); return true;
         }
         return false;
     }
