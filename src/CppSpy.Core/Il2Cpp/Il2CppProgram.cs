@@ -363,17 +363,12 @@ public sealed class Il2CppProgram
         return Rd.I32(array + (ulong)fieldInTypeIndex * 4);
     }
 
-    public ushort FieldAttributes(int fieldIndex)
-    {
-        int typeIndex = Meta.Fields[fieldIndex].TypeIndex;
-        if (typeIndex < 0 || typeIndex >= TypeTable.Count) return 0;
-        ulong typePointer = Rd.Ptr(Reg.Types + (ulong)typeIndex * 8);
-        return (ushort)(Rd.U32(typePointer + 8) & 0xFFFF);
-    }
+    public ushort FieldAttributes(int fieldIndex) => TypeAttributes(Meta.Fields[fieldIndex].TypeIndex);
 
-    public ushort ParamAttrs(int paramIndex)
+    public ushort ParamAttrs(int paramIndex) => TypeAttributes(Meta.Parameters[paramIndex].TypeIndex);
+
+    private ushort TypeAttributes(int typeIndex)
     {
-        int typeIndex = Meta.Parameters[paramIndex].TypeIndex;
         if (typeIndex < 0 || typeIndex >= TypeTable.Count) return 0;
         ulong typePointer = Rd.Ptr(Reg.Types + (ulong)typeIndex * 8);
         return (ushort)(Rd.U32(typePointer + 8) & 0xFFFF);
