@@ -40,6 +40,7 @@ public static class CommandLine
           --metadata <file>    global-metadata.dat, when the input has none
           --kind <kind>        only search type, method, field or string names
         a pattern is a name with * and ? wildcards, such as get_Is*; a dot matches the full type name and member, such as *Player.Jump
+        find exits 1 when nothing matches
 
         save-apk options:
           --out <file>         the new apk, which must not be the input

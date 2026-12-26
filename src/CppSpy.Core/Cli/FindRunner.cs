@@ -24,8 +24,9 @@ public static class FindRunner
 
         var lines = await Task.Run(() => Lines(program, pattern.Value!, options.Kind, cancellationToken), cancellationToken);
         foreach (string line in lines) output.WriteLine(line);
-        if (lines.Count == 0) error.WriteLine($"no matches for {options.Pattern}");
-        return 0;
+        if (lines.Count > 0) return 0;
+        error.WriteLine($"no matches for {options.Pattern}");
+        return 1;
     }
 
     public static IReadOnlyList<string> Lines(Il2CppProgram program, NamePattern pattern, string? kind = null, CancellationToken cancellationToken = default)
