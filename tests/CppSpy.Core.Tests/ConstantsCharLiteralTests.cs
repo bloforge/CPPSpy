@@ -10,6 +10,7 @@ public class ConstantsCharLiteralTests
     [InlineData('\'', "'\\''")]
     [InlineData('\\', "'\\\\'")]
     [InlineData('\n', "'\\n'")]
+    [InlineData('\uD800', "'\\uD800'")]
     public void CharLiteralsAreValidCSharp(char value, string expected)
     {
         Assert.Equal(expected, Constants.CharLiteral(value));

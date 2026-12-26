@@ -294,7 +294,7 @@ public sealed class Constants
         ? index + 1 < text.Length && char.IsLowSurrogate(text[index + 1])
         : index > 0 && char.IsHighSurrogate(text[index - 1]);
 
-    internal static string CharLiteral(char c) => "'" + EscapeChar(c) + "'";
+    internal static string CharLiteral(char c) => char.IsSurrogate(c) ? $"'\\u{(int)c:X4}'" : "'" + EscapeChar(c) + "'";
 
     private static string EscapeChar(char c) => c switch
     {
