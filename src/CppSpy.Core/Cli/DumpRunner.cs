@@ -10,6 +10,11 @@ public static class DumpRunner
     {
         if (Directory.Exists(options.Input)) return await DumpBatch.RunAsync(options, output, error, cancellationToken);
         string folder = Path.GetFullPath(options.Output);
+        if (File.Exists(folder))
+        {
+            error.WriteLine($"{PathDisplay.Mask(folder)} is a file; --out needs a folder");
+            return 1;
+        }
         if (CheckExisting(options, folder) is { } existing)
         {
             error.WriteLine(existing);
