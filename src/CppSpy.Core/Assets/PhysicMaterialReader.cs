@@ -16,9 +16,9 @@ public static class PhysicMaterialReader
         {
             var cursor = new ByteCursor(data, 0, data.Length, bigEndian);
             string name = cursor.ReadLengthPrefixedString();
-            float dynamic = BitConverter.Int32BitsToSingle(cursor.ReadInt32());
-            float staticFriction = BitConverter.Int32BitsToSingle(cursor.ReadInt32());
-            float bounciness = BitConverter.Int32BitsToSingle(cursor.ReadInt32());
+            float dynamic = cursor.ReadSingle();
+            float staticFriction = cursor.ReadSingle();
+            float bounciness = cursor.ReadSingle();
             int frictionCombine = cursor.ReadInt32();
             int bounceCombine = cursor.ReadInt32();
             if (cursor.Remaining != 0) return Result<Info>.Fail("physic material has bytes after its fields");
