@@ -131,11 +131,12 @@ public sealed class Project : IDisposable
 
     public void SetRename(string original, string? userName)
     {
-        if (string.IsNullOrWhiteSpace(userName) || userName == original)
+        string name = userName?.Trim() ?? "";
+        if (name.Length == 0 || name == original)
             Run("DELETE FROM renames WHERE original_name = $o", ("$o", original));
         else
             Run("INSERT INTO renames(original_name, user_name) VALUES($o, $u) " +
-                "ON CONFLICT(original_name) DO UPDATE SET user_name = excluded.user_name", ("$o", original), ("$u", userName.Trim()));
+                "ON CONFLICT(original_name) DO UPDATE SET user_name = excluded.user_name", ("$o", original), ("$u", name));
     }
 
     public Dictionary<string, string> Renames()

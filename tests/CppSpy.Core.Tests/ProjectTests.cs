@@ -18,4 +18,16 @@ public sealed class ProjectTests : IDisposable
         File.Delete(path);
         Assert.False(File.Exists(path));
     }
+
+    [Fact]
+    public void A_rename_to_the_original_name_with_spaces_is_removed()
+    {
+        using var project = Create();
+        project.SetRename("sub_1000", "Update");
+        project.SetRename("sub_1000", "  sub_1000  ");
+
+        Assert.Empty(project.Renames());
+    }
+
+    private static Project Create() => Project.Create(ElfLoader.Load(ElfTransactionTests.MakeLibrary(), "libil2cpp.so").Unwrap()).Unwrap();
 }
