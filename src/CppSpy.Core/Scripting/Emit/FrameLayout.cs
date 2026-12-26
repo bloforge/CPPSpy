@@ -6,8 +6,6 @@ internal sealed class FrameLayout(int outgoingBytes)
     private readonly Stack<int> _free = new();
     private int _count;
 
-    public int OutgoingBytes => outgoingBytes;
-
     public int SlotCount => _count;
 
     public int Variable(int id)
