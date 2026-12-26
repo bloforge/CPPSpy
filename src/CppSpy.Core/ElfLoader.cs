@@ -686,7 +686,7 @@ public static class ElfLoader
     private static uint U32(byte[] bytes, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset));
     private static ulong U64(byte[] bytes, int offset) => BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(offset));
 
-    private static string SegmentTypeName(uint segmentType) => segmentType switch
+    internal static string SegmentTypeName(uint segmentType) => segmentType switch
     {
         0 => "NULL",
         1 => "LOAD",
@@ -699,6 +699,7 @@ public static class ElfLoader
         0x6474e550 => "GNU_EH_FRAME",
         0x6474e551 => "GNU_STACK",
         0x6474e552 => "GNU_RELRO",
+        0x6474e553 => "GNU_PROPERTY",
         0x70000001 => "ARM_EXIDX",
         _ => $"0x{segmentType:X}",
     };
