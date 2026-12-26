@@ -50,14 +50,13 @@ public sealed class Project : IDisposable
         try
         {
             database = Connect(path);
-            Exec(database, Schema);
-            var project = new Project(database, path);
-            if (project.GetMeta("binary_path") is null)
+            if (!HasMeta(database))
             {
                 database.Dispose();
                 return Result<Project>.Fail($"{path} is not a CPPSpy project (missing metadata)");
             }
-            return Result<Project>.Ok(project);
+            Exec(database, Schema);
+            return Result<Project>.Ok(new Project(database, path));
         }
         catch (Exception exception) when (exception is SqliteException or IOException or UnauthorizedAccessException)
         {
@@ -187,6 +186,15 @@ public sealed class Project : IDisposable
         }.ToString());
         connection.Open();
         return connection;
+    }
+
+    private static bool HasMeta(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'";
+        if (command.ExecuteScalar() is null) return false;
+        command.CommandText = "SELECT 1 FROM meta WHERE key = 'binary_path'";
+        return command.ExecuteScalar() is not null;
     }
 
     private static void Exec(SqliteConnection connection, string sql)

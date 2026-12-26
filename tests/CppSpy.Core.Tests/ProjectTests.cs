@@ -72,5 +72,39 @@ public sealed class ProjectTests : IDisposable
         Assert.Equal("final", notes["Game.Boss"]);
     }
 
+    [Fact]
+    public void Opening_another_database_fails_and_leaves_it_unchanged()
+    {
+        string path = Path.Combine(_folder, "other.db");
+        using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "CREATE TABLE items (id INTEGER)";
+            command.ExecuteNonQuery();
+        }
+        byte[] before = File.ReadAllBytes(path);
+
+        var opened = Project.Open(path);
+
+        Assert.False(opened.IsOk);
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void A_saved_project_opens_again()
+    {
+        string path = Path.Combine(_folder, "game.cppspy");
+        using (var project = Create())
+        {
+            project.SetRename("sub_1000", "Update");
+            Assert.True(project.SaveAs(path).IsOk);
+        }
+
+        using var opened = Project.Open(path).Unwrap();
+
+        Assert.Equal("Update", opened.Renames()["sub_1000"]);
+    }
+
     private static Project Create() => Project.Create(ElfLoader.Load(ElfTransactionTests.MakeLibrary(), "libil2cpp.so").Unwrap()).Unwrap();
 }
