@@ -232,37 +232,31 @@ public sealed partial class Binder
         var result = new List<BoundExpression>();
         foreach (var argument in arguments)
         {
-            if (argument.Name is not null)
-            {
-                Unsupported(argument.Span, "named arguments are not supported in scripts yet");
-                return null;
-            }
-            if (argument.RefKind == RefKind.Out && argument.Value is DeclarationExpression or NameExpression { Name: "_" })
-            {
-                if (PendingOut(argument.Value) is not { } pending) return null;
-                result.Add(pending);
-                continue;
-            }
-            if (argument.RefKind is RefKind.Ref or RefKind.Out)
-            {
-                if (BindValue(argument.Value) is not { } read) return null;
-                if (ToLValue(read, argument.Span) is not { Storage: { } place })
-                {
-                    Unsupported(argument.Span, "ref and out need a variable or a field in scripts yet");
-                    return null;
-                }
-                result.Add(new RefArgument(place));
-                continue;
-            }
-            if (argument.RefKind != RefKind.None)
-            {
-                Unsupported(argument.Span, "in arguments are not supported in scripts yet");
-                return null;
-            }
-            if (BindValue(argument.Value) is not { } value) return null;
-            result.Add(value);
+            if (BindArgument(argument) is not { } bound) return null;
+            result.Add(argument.Name is null ? bound : new NamedArgument(argument.Name, bound));
         }
         return result;
+    }
+
+    private BoundExpression? BindArgument(Argument argument)
+    {
+        if (argument.RefKind == RefKind.Out && argument.Value is DeclarationExpression or NameExpression { Name: "_" }) return PendingOut(argument.Value);
+        if (argument.RefKind is RefKind.Ref or RefKind.Out)
+        {
+            if (BindValue(argument.Value) is not { } read) return null;
+            if (ToLValue(read, argument.Span) is not { Storage: { } place })
+            {
+                Unsupported(argument.Span, "ref and out need a variable or a field in scripts yet");
+                return null;
+            }
+            return new RefArgument(place);
+        }
+        if (argument.RefKind != RefKind.None)
+        {
+            Unsupported(argument.Span, "in arguments are not supported in scripts yet");
+            return null;
+        }
+        return BindValue(argument.Value);
     }
 
     private MethodSymbol? Resolve(IReadOnlyList<MethodSymbol> candidates, IReadOnlyList<BoundExpression> args, TextSpan span, string name, out BoundExpression[] converted)
@@ -336,8 +330,19 @@ public sealed partial class Binder
         if (args.Count > count) return null;
         var values = new BoundExpression?[count];
         var positions = new int[args.Count];
+        bool named = false;
         for (int i = 0; i < args.Count; i++)
         {
+            if (args[i] is NamedArgument argument)
+            {
+                named = true;
+                int at = IndexOfParameter(candidate, argument.Name);
+                if (at < 0 || values[at] is not null) return null;
+                values[at] = argument.Value;
+                positions[i] = at;
+                continue;
+            }
+            if (named) return null;
             values[i] = args[i];
             positions[i] = i;
         }
@@ -351,6 +356,13 @@ public sealed partial class Binder
             filled++;
         }
         return new Arranged(values!, positions, filled);
+    }
+
+    private static int IndexOfParameter(MethodSymbol candidate, string name)
+    {
+        for (int i = 0; i < candidate.ParameterNames.Count; i++)
+            if (candidate.ParameterNames[i] == name) return i;
+        return -1;
     }
 
     private bool Better(Applicable a, Applicable b)
@@ -391,6 +403,8 @@ public sealed partial class Binder
         return type with { Ref = value };
     }
 
+    private sealed record NamedArgument(string Name, BoundExpression Value) : BoundExpression(Value.Type);
+
     private sealed record RefArgument(BoundExpression Place) : BoundExpression(Place.Type);
 
     private sealed record OutDeclaration(CsType? Declared, string Name, TextSpan Span) : BoundExpression(CsTypes.Null);
@@ -414,6 +428,16 @@ public sealed partial class Binder
 
     private void ReportNoOverload(IReadOnlyList<MethodSymbol> candidates, IReadOnlyList<BoundExpression> args, TextSpan span, string name)
     {
+        if (args.OfType<NamedArgument>().FirstOrDefault(argument => candidates.All(candidate => IndexOfParameter(candidate, argument.Name) < 0)) is { } unknown)
+        {
+            Error("CS1739", span, $"{name} has no parameter named {unknown.Name}");
+            return;
+        }
+        if (args.Any(argument => argument is NamedArgument))
+        {
+            Error("CS1503", span, $"no overload of {name} matches these arguments");
+            return;
+        }
         var sameArity = candidates.Where(c => c.ParameterTypes.Count == args.Count).ToList();
         if (sameArity.Count == 0)
         {
