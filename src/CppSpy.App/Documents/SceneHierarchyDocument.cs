@@ -73,6 +73,8 @@ public sealed class SceneHierarchyDocument : UserControl, IDocumentView
         _tree.SelectedItemChanged += (_, e) => SelectedChanged(e.NewValue);
         _components.MouseDoubleClick += (_, _) => JumpTo(_components.SelectedItem);
         _referrers.MouseDoubleClick += (_, _) => JumpTo(_referrers.SelectedItem);
+        _components.KeyDown += OnListKeyDown;
+        _referrers.KeyDown += OnListKeyDown;
         _ = LoadAsync();
     }
 
@@ -201,6 +203,13 @@ public sealed class SceneHierarchyDocument : UserControl, IDocumentView
         var button = new Button { Content = $"open {target.File} tree", Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         button.Click += (_, _) => _openFile(target);
         return button;
+    }
+
+    private void OnListKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Enter || sender is not ListBox list) return;
+        JumpTo(list.SelectedItem);
+        e.Handled = true;
     }
 
     private void JumpTo(object? selected)
