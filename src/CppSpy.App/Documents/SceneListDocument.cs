@@ -29,6 +29,12 @@ public sealed class SceneListDocument : UserControl, IDocumentView
         }
         _status.Text = scenes.Count == 0 ? "no scenes in build settings" : $"{scenes.Count:N0} scene(s) in build settings, double-click to open the hierarchy";
         _list.MouseDoubleClick += (_, _) => OpenSelected();
+        _list.KeyDown += (_, e) =>
+        {
+            if (e.Key != System.Windows.Input.Key.Enter) return;
+            OpenSelected();
+            e.Handled = true;
+        };
     }
 
     public string Key { get; }
