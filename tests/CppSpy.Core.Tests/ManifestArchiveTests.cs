@@ -42,6 +42,16 @@ public class ManifestArchiveTests
     }
 
     [Fact]
+    public void ThePackageApkOfAnXapkIsReadBeforeItsConfigSplits()
+    {
+        string path = WriteTemp(Zip(
+            ("config.arm64_v8a.apk", Zip(("AndroidManifest.xml", [0x03, 0x00, 0x08, 0x00, 0, 0, 0, 0]))),
+            ("net.example.game.apk", Zip(("AndroidManifest.xml", Manifest)))));
+
+        Assert.Equal(Manifest, ManifestXml.ReadBinary(path).Value);
+    }
+
+    [Fact]
     public void SaysThatAnAabManifestIsProtobuf()
     {
         string path = WriteTemp(Zip(("base/manifest/AndroidManifest.xml", [0x0A, 0x02, 0x08, 0x01])));
