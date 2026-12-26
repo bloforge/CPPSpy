@@ -47,7 +47,7 @@ internal static class CodeFingerprint
                 bool isAdr = A64.IsAdr(word);
                 ulong target = isAdr ? A64.AdrTarget(programCounter, word) : A64.LdrLiteralTarget(programCounter, word);
                 hash = Add(Add(hash, word & (isAdr ? 0x9F00001F : 0xFF00001F)), nameOfData(target, isAdr ? 0 : LiteralSize(word)));
-                live &= ~(1u << destination);
+                if (isAdr || ((word & 0x04000000) == 0 && word >> 30 != 3)) live &= ~(1u << destination);
             }
             else
             {
