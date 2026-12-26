@@ -21,6 +21,7 @@ internal sealed class BindingFixture
     private readonly List<FieldDef> _fields = new();
     private readonly List<PropertyDef> _properties = new();
     private readonly List<FieldDefault> _defaults = new();
+    private readonly List<ParamDefault> _parameterDefaults = new();
     private readonly List<byte> _defaultBytes = new();
     private readonly List<GenericContainerDef> _containers = new();
     private readonly List<GenericParamDef> _genericParams = new();
@@ -175,6 +176,15 @@ internal sealed class BindingFixture
         return index;
     }
 
+    public void ParameterDefault(int method, int position, params byte[] value)
+    {
+        int index = _methods[method].ParameterStart + position;
+        var parameter = _parameters[index];
+        _parameters[index] = parameter with { TypeIndex = Typed(parameter.TypeIndex, _entries[parameter.TypeIndex].Attrs | 0x1000) };
+        _parameterDefaults.Add(new ParamDefault(index, parameter.TypeIndex, value.Length == 0 ? -1 : _defaultBytes.Count));
+        _defaultBytes.AddRange(value);
+    }
+
     public int Field(int typeDef, string name, int type, bool isStatic = false, bool isConstant = false)
     {
         if (_typeFieldStart[typeDef] < 0) _typeFieldStart[typeDef] = _fields.Count;
@@ -283,7 +293,7 @@ internal sealed class BindingFixture
             Images = [new ImageDef(imageName, 0, 0, (uint)_types.Count, 0, 0, -1, 0, 0, 0)],
             Assemblies = Array.Empty<AssemblyDef>(),
             FieldDefaults = _defaults.ToArray(),
-            ParamDefaults = Array.Empty<ParamDefault>(),
+            ParamDefaults = _parameterDefaults.ToArray(),
             StringLiterals = Array.Empty<StringLiteralDef>(),
             FieldRefs = Array.Empty<FieldRef>(),
         };
