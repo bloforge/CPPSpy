@@ -544,7 +544,7 @@ public sealed class Workspace : IDisposable
         if (newName is not null) _search?.Add(HitKind.Symbol, function.Addr, newName);
     }
 
-    public bool IsBookmarked(ulong address) => Project.Bookmarks().Any(b => b.Addr == address);
+    public bool IsBookmarked(ulong address) => Project.HasBookmark(address);
 
     public bool ToggleBookmark(ulong address, string label)
     {

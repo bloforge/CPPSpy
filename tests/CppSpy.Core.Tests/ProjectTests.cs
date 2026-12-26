@@ -29,5 +29,15 @@ public sealed class ProjectTests : IDisposable
         Assert.Empty(project.Renames());
     }
 
+    [Fact]
+    public void HasBookmark_finds_only_the_bookmarked_address()
+    {
+        using var project = Create();
+        project.SetBookmark(0x1000, "start");
+
+        Assert.True(project.HasBookmark(0x1000));
+        Assert.False(project.HasBookmark(0x1004));
+    }
+
     private static Project Create() => Project.Create(ElfLoader.Load(ElfTransactionTests.MakeLibrary(), "libil2cpp.so").Unwrap()).Unwrap();
 }

@@ -151,6 +151,8 @@ public sealed class Project : IDisposable
             "ON CONFLICT(addr) DO UPDATE SET label = excluded.label, color = excluded.color",
             ("$a", (long)address), ("$l", label), ("$c", color));
 
+    public bool HasBookmark(ulong address) => Query("SELECT 1 FROM bookmarks WHERE addr = $a", ("$a", (long)address)).Count > 0;
+
     public void RemoveBookmark(ulong address) => Run("DELETE FROM bookmarks WHERE addr = $a", ("$a", (long)address));
 
     public List<Bookmark> Bookmarks() =>
