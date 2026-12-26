@@ -18,7 +18,7 @@ public static class ExplorerBuilder
             .Select(image =>
             {
                 var types = Enumerable.Range(image.FirstType, image.TypeCount)
-                    .Where(t => t < program.Types.Length && program.Types[t].DeclaringIndex < 0 && !IsCompilerGenerated(program.Types[t].Name))
+                    .Where(t => IsScript(program, t))
                     .OrderBy(t => program.Types[t].Name, Ci)
                     .ToList();
                 return new ExplorerNode
@@ -36,11 +36,14 @@ public static class ExplorerBuilder
             .ToList();
     }
 
+    private static bool IsScript(Il2CppProgram program, int typeDef) =>
+        typeDef < program.Types.Length && program.Types[typeDef].DeclaringIndex < 0 && !IsCompilerGenerated(program.Types[typeDef].Name);
+
     private static bool IsCompilerGenerated(string name) => name.StartsWith('<') || name.Contains("<>");
 
     public static IReadOnlyList<int> AllScriptTypeDefs(Il2CppProgram program) =>
         program.Images.SelectMany(im => Enumerable.Range(im.FirstType, im.TypeCount))
-            .Where(t => t < program.Types.Length && program.Types[t].DeclaringIndex < 0 && !IsCompilerGenerated(program.Types[t].Name))
+            .Where(t => IsScript(program, t))
             .ToList();
 
     private static IReadOnlyList<ExplorerNode> ScriptList(Il2CppProgram program, List<int> types)
@@ -80,7 +83,7 @@ public static class ExplorerBuilder
             for (int typeIndex = image.FirstType; typeIndex < image.FirstType + image.TypeCount && typeIndex < program.Types.Length; typeIndex++)
             {
                 var typeInfo = program.Types[typeIndex];
-                if (typeInfo.DeclaringIndex >= 0 || IsCompilerGenerated(typeInfo.Name)) continue;
+                if (!IsScript(program, typeIndex)) continue;
                 if (ScriptMatches(typeInfo.Namespace, typeInfo.Name, query)) hits.Add((priority, typeInfo.Name, typeIndex));
             }
         }
