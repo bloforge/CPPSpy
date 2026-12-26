@@ -281,9 +281,18 @@ public sealed class Constants
     public static string EscapeString(string text)
     {
         var builder = new StringBuilder(text.Length + 8);
-        foreach (char c in text) builder.Append(c == '"' ? "\\\"" : EscapeChar(c));
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = text[i];
+            if (char.IsSurrogate(c) && !IsPaired(text, i)) builder.Append($"\\u{(int)c:X4}");
+            else builder.Append(c == '"' ? "\\\"" : EscapeChar(c));
+        }
         return builder.ToString();
     }
+
+    private static bool IsPaired(string text, int index) => char.IsHighSurrogate(text[index])
+        ? index + 1 < text.Length && char.IsLowSurrogate(text[index + 1])
+        : index > 0 && char.IsHighSurrogate(text[index - 1]);
 
     internal static string CharLiteral(char c) => "'" + EscapeChar(c) + "'";
 
