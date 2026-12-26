@@ -53,4 +53,11 @@ public class BundleBlocksTests
         var read = Stored(Pattern(100, 1), Pattern(50, 2)).Read(offset, count);
         Assert.False(read.IsOk);
     }
+
+    [Fact]
+    public void RefusesABlockThatRunsPastTheFile()
+    {
+        var source = StreamSource.FromBytes("data", new byte[10]);
+        Assert.Throws<AssetFormatException>(() => new BundleBlocks(source, 4, [(10L, 10L, 0u)]));
+    }
 }
