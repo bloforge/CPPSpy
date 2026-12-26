@@ -25,6 +25,7 @@ public static class ManifestSummary
         Line(builder, "min sdk: " + ((sdk is null ? null : Android(sdk, "minSdkVersion")) ?? "not set"));
         Line(builder, "target sdk: " + ((sdk is null ? null : Android(sdk, "targetSdkVersion")) ?? "not set"));
         Line(builder, "debuggable: " + ((application is null ? null : Android(application, "debuggable")) ?? "not set"));
+        Line(builder, "launch activity: " + (LaunchActivity(application, package) ?? "not set"));
 
         var permissions = root.Children.Where(child => child.Name == "uses-permission").Select(child => Android(child, "name") ?? "(no name)").ToList();
         Line(builder, "permissions: " + permissions.Count);
@@ -34,13 +35,25 @@ public static class ManifestSummary
         Line(builder, "components: " + components.Count);
         foreach (var component in components)
         {
-            string name = Android(component, "name") ?? "(no name)";
-            if (name.StartsWith('.') && package is not null) name = package + name;
+            string name = FullName(Android(component, "name") ?? "(no name)", package);
             string exported = Android(component, "exported") ?? "not set";
             Line(builder, $"  {component.Name} {name} exported: {exported}");
         }
         return builder.ToString();
     }
+
+    private static string? LaunchActivity(AxmlElement? application, string? package)
+    {
+        var launcher = application?.Children.FirstOrDefault(child => child.Name is "activity" or "activity-alias" && child.Children.Any(IsLauncherFilter));
+        return launcher is null ? null : FullName(Android(launcher, "name") ?? "(no name)", package);
+    }
+
+    private static bool IsLauncherFilter(AxmlElement filter) =>
+        filter.Name == "intent-filter" &&
+        filter.Children.Any(child => child.Name == "action" && Android(child, "name") == "android.intent.action.MAIN") &&
+        filter.Children.Any(child => child.Name == "category" && Android(child, "name") == "android.intent.category.LAUNCHER");
+
+    private static string FullName(string name, string? package) => name.StartsWith('.') && package is not null ? package + name : name;
 
     private static void Line(StringBuilder builder, string text) => builder.Append(text).Append('\n');
 

@@ -36,6 +36,7 @@ public class ManifestSummaryTests
             "min sdk: 21\n" +
             "target sdk: not set\n" +
             "debuggable: not set\n" +
+            "launch activity: not set\n" +
             "permissions: 1\n" +
             "  android.permission.INTERNET\n" +
             "components: 2\n" +
@@ -56,9 +57,35 @@ public class ManifestSummaryTests
             "min sdk: not set\n" +
             "target sdk: not set\n" +
             "debuggable: not set\n" +
+            "launch activity: not set\n" +
             "permissions: 0\n" +
             "components: 0\n",
             result.Value);
+    }
+
+    [Fact]
+    public void NamesTheActivityWithTheLauncherFilter()
+    {
+        var bytes = Build(
+            Pool(false, "android", AndroidUri, "manifest", "package", "com.example.game", "application", "activity", "name", ".Other",
+                ".Main", "intent-filter", "action", "android.intent.action.MAIN", "category", "android.intent.category.LAUNCHER"),
+            NamespaceStart(0, 1),
+            ElementStart(NoIndex, 2, new Attr(NoIndex, 3, 4, 0, 0)),
+            ElementStart(NoIndex, 5),
+            ElementStart(NoIndex, 6, new Attr(1, 7, 8, 0, 0)),
+            ElementEnd(NoIndex, 6),
+            ElementStart(NoIndex, 6, new Attr(1, 7, 9, 0, 0)),
+            ElementStart(NoIndex, 10),
+            ElementStart(NoIndex, 11, new Attr(1, 7, 12, 0, 0)),
+            ElementEnd(NoIndex, 11),
+            ElementStart(NoIndex, 13, new Attr(1, 7, 14, 0, 0)),
+            ElementEnd(NoIndex, 13),
+            ElementEnd(NoIndex, 10),
+            ElementEnd(NoIndex, 6),
+            ElementEnd(NoIndex, 5),
+            ElementEnd(NoIndex, 2));
+
+        Assert.Contains("launch activity: com.example.game.Main\n", ManifestSummary.Describe(bytes).Unwrap());
     }
 
     [Fact]
