@@ -123,6 +123,8 @@ public sealed partial class ScriptSymbols
         var classArgs = declaring.Args;
         var parameters = new List<CsType>();
         var byRef = new List<bool>();
+        var names = new List<string>();
+        var defaults = new List<OptionalValue?>();
         for (int k = 0; k < definition.ParameterCount; k++)
         {
             var parameter = meta.Parameters[definition.ParameterStart + k];
@@ -132,6 +134,8 @@ public sealed partial class ScriptSymbols
             if (Describe(substituted) is not { } described) return null;
             parameters.Add(described);
             byRef.Add(substituted.ByRef);
+            names.Add(meta.GetString(parameter.NameIndex));
+            defaults.Add(substituted.ByRef ? null : DefaultOf(definition.ParameterStart + k, type));
         }
         var returnType = TypeAt(definition.ReturnType);
         if (returnType is null || Describe(Substitute(returnType, classArgs, methodArgs)) is not { } ret) return null;
@@ -151,7 +155,20 @@ public sealed partial class ScriptSymbols
             ret,
             parameters,
             byRef,
-            instance);
+            instance)
+        {
+            ParameterNames = names,
+            ParameterDefaults = defaults,
+        };
+    }
+
+    private OptionalValue? DefaultOf(int parameterIndex, TypeRef type)
+    {
+        _constants ??= new Constants(Program);
+        if ((Program.ParamAttrs(parameterIndex) & 0x1000) == 0 || !_constants.TryParamDefault(parameterIndex, out var stored)) return null;
+        var value = _constants.Read(type, stored.DataIndex);
+        if (value is null && stored.DataIndex >= 0) return null;
+        return new OptionalValue(value);
     }
 
     private bool IsGenericMethodDefinition(MethodDef definition)
