@@ -159,7 +159,7 @@ public sealed class ApkArchive : IDisposable
     }
 
     private IEnumerable<string> ContainerNames() =>
-        _zip.Entries.Select(e => e.FullName).Where(IsContainerName).ToList();
+        _zip.Entries.Select(e => e.FullName).Where(IsContainerName).OrderBy(name => HasSuffix(name, ".obb")).ToList();
 
     private ZipArchiveEntry? Find(string entryName) =>
         _zip.GetEntry(entryName) ?? (ContainerOf(entryName) is var (container, inner) ? OpenContainer(container)?.GetEntry(inner) : null);

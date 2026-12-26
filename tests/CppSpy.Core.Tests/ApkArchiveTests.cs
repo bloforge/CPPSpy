@@ -220,4 +220,14 @@ public class ApkArchiveTests
 
         Assert.Equal(new[] { "config.arm64_v8a.apk/lib/arm64-v8a/libil2cpp.so" }, archive.NativeLibraries());
     }
+
+    [Fact]
+    public void MetadataInAnApkIsFoundBeforeAnObb()
+    {
+        const string metadata = "assets/bin/Data/Managed/Metadata/global-metadata.dat";
+        byte[] bundle = Zip(("main.1.com.example.obb", Zip((metadata, MetadataBytes))), ("base.apk", Zip((metadata, MetadataBytes))));
+        using var archive = ApkArchive.Open(WriteTemp(bundle, ".xapk")).Value!;
+
+        Assert.Equal("base.apk/" + metadata, archive.MetadataEntry());
+    }
 }
