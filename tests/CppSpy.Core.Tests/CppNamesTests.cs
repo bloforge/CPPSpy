@@ -20,4 +20,15 @@ public class CppNamesTests
         CppNames.WriteType(builder, program, new TypeRef { Code = Et.SzArray, Element = new TypeRef { Code = element } });
         Assert.Equal(expected, builder.Build().Text);
     }
+
+    [Fact]
+    public void WritesEnumAsItsUnderlyingType()
+    {
+        var fixture = new BindingFixture();
+        int state = fixture.Enum("Game", "State", fixture.Byte);
+        var program = fixture.Build();
+        var builder = new SourceBuilder();
+        CppNames.WriteType(builder, program, program.TypeTable.Get(fixture.ClassOf(state)));
+        Assert.Equal("uint8_t", builder.Build().Text);
+    }
 }

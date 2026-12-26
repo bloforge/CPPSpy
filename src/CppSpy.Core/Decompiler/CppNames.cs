@@ -73,7 +73,7 @@ public static class CppNames
                 return;
             case Et.Ptr when type.Element is { } pointeeType: WriteType(builder, program, pointeeType); builder.Write("*"); return;
             case Et.ValueType or Et.GenericInst when type.IsValueType && type.TypeDef >= 0:
-                if (program.Types[type.TypeDef].IsEnum) { builder.Write("int32_t"); return; }
+                if (program.Types[type.TypeDef].IsEnum) { builder.Write(Primitive(new Constants(program).UnderlyingCode(type.TypeDef)) ?? "int32_t"); return; }
                 builder.Ref(TypeStruct(program, type.TypeDef), RefKind.Type, type.TypeDef);
                 return;
             case Et.Class or Et.GenericInst when type.TypeDef >= 0:
