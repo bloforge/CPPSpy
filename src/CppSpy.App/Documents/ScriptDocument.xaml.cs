@@ -164,6 +164,9 @@ public partial class ScriptDocument : UserControl, IDocumentView
     {
         if (_loading || Outline.SelectedItem is not OutlineItem { MethodIndex: >= 0 } item) return;
         ScrollToMethod(item.MethodIndex);
+        _loading = true;
+        Outline.SelectedIndex = 0;
+        _loading = false;
     }
 
     private void OnExportClick(object sender, RoutedEventArgs e)
