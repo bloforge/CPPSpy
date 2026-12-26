@@ -451,8 +451,11 @@ public sealed class Il2CppProgram
     private static string Escape(string text)
     {
         var builder = new StringBuilder();
-        foreach (char c in text.Length > 80 ? text[..80] : text)
-            builder.Append(c switch { '\n' => "\\n", '\r' => "\\r", '\t' => "\\t", '"' => "\\\"", '\\' => "\\\\", < ' ' => "?", _ => c.ToString() });
+        foreach (char c in text.AsSpan(0, Math.Min(text.Length, 80)))
+        {
+            if (c switch { '\n' => "\\n", '\r' => "\\r", '\t' => "\\t", '"' => "\\\"", '\\' => "\\\\", < ' ' => "?", _ => null } is { } escaped) builder.Append(escaped);
+            else builder.Append(c);
+        }
         if (text.Length > 80) builder.Append("...");
         return builder.ToString();
     }
