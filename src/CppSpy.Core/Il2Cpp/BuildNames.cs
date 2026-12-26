@@ -30,6 +30,7 @@ internal sealed class BuildNames
         if (type.Element is { } element) builder.Append('[').Append(Type(element)).Append(']');
         if (type.TypeDef >= 0) builder.Append(':').Append(_type(type.TypeDef));
         foreach (var argument in type.Args) builder.Append('<').Append(Type(argument)).Append('>');
+        if (type.GenericParam >= 0 && type.GenericParam < _program.Meta.GenericParams.Length) builder.Append('!').Append(_program.Meta.GenericParams[type.GenericParam].Num);
         return builder.ToString();
     }
 
