@@ -19,11 +19,23 @@ public sealed class PtrReader
     public bool IsMapped(ulong addr, int len = 1) =>
         _img.VaddrToOffset(addr) is { } off && off + (ulong)len <= (ulong)_raw.Length && _img.VaddrToOffset(addr + (ulong)len - 1) is not null;
 
+    private (ulong Start, ulong End)[]? _executable;
+
     public bool IsExecutable(ulong addr)
     {
-        foreach (var section in _img.Sections)
-            if (section.IsExec && section.IsAlloc && addr >= section.Addr && addr < section.Addr + section.Size) return true;
-        return _img.Segments.Any(segment => segment.Type == "LOAD" && segment.IsExec && addr >= segment.Addr && addr < segment.Addr + segment.MemSize);
+        foreach (var (start, end) in _executable ??= ExecutableRanges(_img))
+            if (addr >= start && addr < end) return true;
+        return false;
+    }
+
+    private static (ulong Start, ulong End)[] ExecutableRanges(BinaryImage image)
+    {
+        var ranges = new List<(ulong Start, ulong End)>();
+        foreach (var section in image.Sections)
+            if (section.IsExec && section.IsAlloc) ranges.Add((section.Addr, section.Addr + section.Size));
+        foreach (var segment in image.Segments)
+            if (segment.Type == "LOAD" && segment.IsExec) ranges.Add((segment.Addr, segment.Addr + segment.MemSize));
+        return ranges.ToArray();
     }
 
     private int Off(ulong addr, int len)
