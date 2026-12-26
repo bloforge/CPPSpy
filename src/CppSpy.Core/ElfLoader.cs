@@ -232,8 +232,34 @@ public static class ElfLoader
                 added++;
             }
         }
-        if (!sections.Any(s => s.Name == ".eh_frame") && segments.FirstOrDefault(s => s.Type == "GNU_EH_FRAME") is { FileSize: > 0 } ehFrameSegment)
-            sections.Add(new Section(".eh_frame", ehFrameSegment.Addr, ehFrameSegment.Offset, ehFrameSegment.FileSize, "PROGBITS", "A"));
+        if (!sections.Any(s => s.Name == ".eh_frame") && segments.FirstOrDefault(s => s.Type == "GNU_EH_FRAME") is { FileSize: > 0 } headerSegment)
+        {
+            if (!sections.Any(s => s.Name == ".eh_frame_hdr"))
+                sections.Add(new Section(".eh_frame_hdr", headerSegment.Addr, headerSegment.Offset, headerSegment.FileSize, "PROGBITS", "A"));
+            if (EhFrameFromHeader(raw, headerSegment, segments) is { } ehFrame) sections.Add(ehFrame);
+        }
+    }
+
+    private static Section? EhFrameFromHeader(byte[] raw, Segment header, List<Segment> segments)
+    {
+        if (header.FileSize < 8 || header.Offset > (ulong)raw.Length - 8 || raw[(int)header.Offset] != 1) return null;
+        byte encoding = raw[(int)header.Offset + 1];
+        int field = (int)header.Offset + 4;
+        long? pointer = (encoding & 0x0F) switch
+        {
+            0x03 => U32(raw, field),
+            0x0B => (int)U32(raw, field),
+            0x04 or 0x0C when field + 8 <= raw.Length => (long)U64(raw, field),
+            _ => null,
+        };
+        if (pointer is null || (encoding & 0x70) is not (0x00 or 0x10)) return null;
+        ulong address = unchecked((ulong)pointer.Value + ((encoding & 0x70) == 0x10 ? header.Addr + 4 : 0));
+        var segment = segments.FirstOrDefault(s => s.Type == "LOAD" && address >= s.Addr && address < s.Addr + s.FileSize);
+        if (segment is null) return null;
+        ulong end = segment.Addr + segment.FileSize, offset = segment.Offset + (address - segment.Addr);
+        if (header.Addr > address && header.Addr < end) end = header.Addr;
+        if (offset >= (ulong)raw.Length) return null;
+        return new Section(".eh_frame", address, offset, Math.Min(end - address, (ulong)raw.Length - offset), "PROGBITS", "A");
     }
 
     private static List<(ulong Addr, ulong Size)> Gaps(Segment segment, List<Section> known)

@@ -41,4 +41,38 @@ public class MissingSectionsTests
 
     [Fact]
     public void PlainDataIsNotEncrypted() => Assert.False(EncryptedData.Looks(new byte[1 << 21]));
+
+    private static List<Section> FromFrameHeader(byte version)
+    {
+        var raw = new byte[0x200];
+        raw[0x100] = version;
+        raw[0x101] = 0x1B;
+        raw[0x102] = 0x03;
+        raw[0x103] = 0x3B;
+        raw[0x104] = 0x3C;
+        var segments = new List<Segment>
+        {
+            new("LOAD", 0x10000, 0, 0x200, 0x200, "R--"),
+            new("GNU_EH_FRAME", 0x10100, 0x100, 0x20, 0x20, "R--"),
+        };
+        var sections = new List<Section>();
+        ElfLoader.AddMissingSections(raw, sections, segments);
+        return sections;
+    }
+
+    [Fact]
+    public void FindsTheFrameTableThroughItsHeader()
+    {
+        var sections = FromFrameHeader(1);
+        Assert.Contains(sections, s => s is { Name: ".eh_frame_hdr", Addr: 0x10100, Size: 0x20 });
+        Assert.Contains(sections, s => s is { Name: ".eh_frame", Addr: 0x10140, Offset: 0x140, Size: 0xC0 });
+    }
+
+    [Fact]
+    public void UnknownFrameHeaderIsNotReadAsTheFrameTable()
+    {
+        var sections = FromFrameHeader(2);
+        Assert.Contains(sections, s => s.Name == ".eh_frame_hdr");
+        Assert.DoesNotContain(sections, s => s.Name == ".eh_frame");
+    }
 }
