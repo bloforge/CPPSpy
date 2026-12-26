@@ -268,27 +268,30 @@ public sealed partial class Binder
     private MethodSymbol? Resolve(IReadOnlyList<MethodSymbol> candidates, IReadOnlyList<BoundExpression> args, TextSpan span, string name, out BoundExpression[] converted)
     {
         converted = Array.Empty<BoundExpression>();
-        var viable = new List<(MethodSymbol Method, int[] Ranks)>();
+        var viable = new List<Applicable>();
         foreach (var candidate in candidates)
         {
-            if (candidate.ParameterTypes.Count != args.Count) continue;
+            if (Arrange(candidate, args) is not { } arranged) continue;
             var ranks = new int[args.Count];
             bool applicable = true;
             for (int i = 0; i < args.Count && applicable; i++)
             {
-                if (args[i] is RefArgument reference)
+                int at = arranged.Positions[i];
+                var parameter = candidate.ParameterTypes[at];
+                var arg = arranged.Values[at];
+                if (arg is RefArgument reference)
                 {
-                    applicable = candidate.ParameterByRef[i] && SameType(reference.Type, ByValue(candidate.ParameterTypes[i]));
+                    applicable = candidate.ParameterByRef[at] && SameType(reference.Type, ByValue(parameter));
                 }
-                else if (args[i] is OutDeclaration pending)
+                else if (arg is OutDeclaration pending)
                 {
-                    applicable = candidate.ParameterByRef[i] && (pending.Declared is null || SameType(pending.Declared, ByValue(candidate.ParameterTypes[i])));
+                    applicable = candidate.ParameterByRef[at] && (pending.Declared is null || SameType(pending.Declared, ByValue(parameter)));
                 }
-                else if (candidate.ParameterByRef[i]) applicable = false;
-                else if (ImplicitRank(args[i], candidate.ParameterTypes[i]) is { } rank) ranks[i] = rank;
+                else if (candidate.ParameterByRef[at]) applicable = false;
+                else if (ImplicitRank(arg, parameter) is { } rank) ranks[i] = rank;
                 else applicable = false;
             }
-            if (applicable) viable.Add((candidate, ranks));
+            if (applicable) viable.Add(new Applicable(candidate, ranks, arranged));
         }
         if (viable.Count == 0)
         {
@@ -302,27 +305,55 @@ public sealed partial class Binder
             return null;
         }
         var chosen = best[0].Method;
-        var values = new BoundExpression[args.Count];
-        for (int i = 0; i < args.Count; i++)
+        var arguments = best[0].Arguments.Values;
+        var values = new BoundExpression[arguments.Length];
+        for (int i = 0; i < arguments.Length; i++)
         {
-            if (args[i] is RefArgument reference)
+            if (arguments[i] is RefArgument reference)
             {
                 values[i] = reference.Place;
                 continue;
             }
-            if (args[i] is OutDeclaration pending)
+            if (arguments[i] is OutDeclaration pending)
             {
                 values[i] = DeclareOutVariable(pending, chosen.ParameterTypes[i]);
                 continue;
             }
-            if (ConvertTo(args[i], chosen.ParameterTypes[i], span) is not { } value) return null;
+            if (ConvertTo(arguments[i], chosen.ParameterTypes[i], span) is not { } value) return null;
             values[i] = value;
         }
         converted = values;
         return chosen;
     }
 
-    private bool Better((MethodSymbol Method, int[] Ranks) a, (MethodSymbol Method, int[] Ranks) b)
+    private sealed record Arranged(BoundExpression[] Values, int[] Positions, int Filled);
+
+    private sealed record Applicable(MethodSymbol Method, int[] Ranks, Arranged Arguments);
+
+    private static Arranged? Arrange(MethodSymbol candidate, IReadOnlyList<BoundExpression> args)
+    {
+        int count = candidate.ParameterTypes.Count;
+        if (args.Count > count) return null;
+        var values = new BoundExpression?[count];
+        var positions = new int[args.Count];
+        for (int i = 0; i < args.Count; i++)
+        {
+            values[i] = args[i];
+            positions[i] = i;
+        }
+        int filled = 0;
+        for (int i = 0; i < count; i++)
+        {
+            if (values[i] is not null) continue;
+            if (i >= candidate.ParameterDefaults.Count || candidate.ParameterDefaults[i] is not { } optional) return null;
+            var type = candidate.ParameterTypes[i];
+            values[i] = optional.Value is null ? new BoundDefault(type) : new BoundLiteral(type, optional.Value);
+            filled++;
+        }
+        return new Arranged(values!, positions, filled);
+    }
+
+    private bool Better(Applicable a, Applicable b)
     {
         bool strictly = false;
         for (int i = 0; i < a.Ranks.Length; i++)
@@ -333,14 +364,14 @@ public sealed partial class Binder
                 strictly = true;
                 continue;
             }
-            var pa = a.Method.ParameterTypes[i];
-            var pb = b.Method.ParameterTypes[i];
+            var pa = a.Method.ParameterTypes[a.Arguments.Positions[i]];
+            var pb = b.Method.ParameterTypes[b.Arguments.Positions[i]];
             if (SameType(pa, pb)) continue;
             bool aToB = ImplicitRank(pa, pb) is not null, bToA = ImplicitRank(pb, pa) is not null;
             if (aToB && !bToA) strictly = true;
             else if (bToA && !aToB) return false;
         }
-        return strictly;
+        return strictly || (a.Arguments.Filled == 0 && b.Arguments.Filled > 0);
     }
 
     private static CsType ByValue(CsType type)
