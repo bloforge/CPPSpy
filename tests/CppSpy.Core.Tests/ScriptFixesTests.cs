@@ -68,6 +68,7 @@ public class ScriptFixesTests
     [InlineData("decimal d = 1;", "double d = 1;")]
     [InlineData("Heal(amount: 3);", "Heal(3);")]
     [InlineData("Heal(in health);", "Heal(health);")]
+    [InlineData("Int x = 3;", "int x = 3;")]
     public void The_first_fix_repairs_a_common_mistake(string broken, string repaired)
     {
         var (fixes, text) = Find(Source(broken));
