@@ -1145,12 +1145,13 @@ public sealed partial class BodyEmitter
                     var signature = _m.Sig(methodIndex);
                     if (callExpr.Target is VirtualTarget virtualTarget)
                     {
-                        _sb.Write(virtualTarget.Interface ? "InterfaceInvoker<" : "VirtualInvoker<");
-                        _sb.Write(">::Invoke(");
+                        WriteInvokerName(virtualTarget.Interface, signature);
+                        _sb.Write("::Invoke(");
                         _sb.Write(method.Def.Slot.ToString(CultureInfo.InvariantCulture));
                         _sb.Write(" /* ");
                         _sb.Ref(_p.MethodDisplay(method), RefKind.Method, methodIndex);
                         _sb.Write(" */");
+                        if (virtualTarget.Interface) { _sb.Write(", "); _sb.Ref(CppNames.TypeStruct(_p, method.TypeIndex), RefKind.Type, method.TypeIndex); _sb.Write("_il2cpp_TypeInfo_var"); }
                         foreach (var argument in callExpr.Args) { _sb.Write(", "); WriteExpr(argument, 2); }
                         _sb.Write(")");
                         return;
@@ -1178,6 +1179,24 @@ public sealed partial class BodyEmitter
                 _sb.Write(")");
                 return;
         }
+    }
+
+    private void WriteInvokerName(bool isInterface, MethodSig signature)
+    {
+        bool isVoid = signature.Return.Code == Et.Void;
+        _sb.Write((isInterface ? "Interface" : "Virtual") + (isVoid ? "Action" : "Func") + "Invoker" + signature.Params.Length.ToString(CultureInfo.InvariantCulture));
+        if (isVoid && signature.Params.Length == 0) return;
+        _sb.Write("<");
+        bool first = true;
+        if (!isVoid) { CppNames.WriteType(_sb, _p, signature.Return); first = false; }
+        foreach (var parameter in signature.Params)
+        {
+            if (!first) _sb.Write(", ");
+            first = false;
+            CppNames.WriteType(_sb, _p, parameter.Type);
+            if (parameter.ByRef) _sb.Write("*");
+        }
+        _sb.Write(">");
     }
 
     private bool WriteExprCpp(Expr expression)
