@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+
 namespace CppSpy.Core;
 
 public sealed record Section(
@@ -35,6 +37,8 @@ public sealed record DetectedString(ulong Addr, ulong Offset, string Text, Strin
 public sealed record Instruction(ulong Addr, byte[] Bytes, string Mnemonic, string OpStr)
 {
     public string Comment { get; set; } = "";
+
+    public uint Word => Bytes.Length == 4 ? BinaryPrimitives.ReadUInt32LittleEndian(Bytes) : 0;
 }
 
 public enum EdgeKind { Fallthrough, Unconditional, ConditionalTrue, ConditionalFalse, Indirect }

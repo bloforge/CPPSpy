@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using CppSpy.Core.Arch;
 
 namespace CppSpy.Core.Analysis;
@@ -11,7 +10,7 @@ public static class BasicBlockBuilder
         var instructions = function.Instructions;
         if (instructions.Count == 0) return function.BasicBlocks;
 
-        var words = instructions.Select(WordOf).ToArray();
+        var words = instructions.Select(instruction => instruction.Word).ToArray();
         var leaders = new HashSet<ulong> { instructions[0].Addr };
         for (int i = 0; i < instructions.Count; i++)
         {
@@ -80,7 +79,4 @@ public static class BasicBlockBuilder
 
     private static bool EndsBlock(uint word) =>
         A64.IsB(word) || A64.IsBCond(word) || A64.IsCbzCbnz(word) || A64.IsTbzTbnz(word) || A64.IsBr(word) || A64.IsRet(word);
-
-    private static uint WordOf(Instruction instruction) =>
-        instruction.Bytes.Length == 4 ? BinaryPrimitives.ReadUInt32LittleEndian(instruction.Bytes) : 0;
 }
