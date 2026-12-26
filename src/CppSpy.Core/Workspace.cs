@@ -226,8 +226,16 @@ public sealed class Workspace : IDisposable
     {
         if (ArchivePath is { } archivePath && string.Equals(Path.GetFullPath(archivePath), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
             return Result<bool>.Fail($"cannot write over {PathDisplay.Mask(path)}, which is open in cppspy");
-        var data = ReadPackageFile(name);
-        return data.IsOk ? WriteExport(path, stream => stream.Write(data.Value!)) : Result<bool>.Fail(data.Error!);
+        if (ArchivePath is null) return Result<bool>.Fail("no package is open");
+        var opened = ApkArchive.Open(ArchivePath);
+        if (!opened.IsOk) return Result<bool>.Fail(opened.Error!);
+        using var archive = opened.Value!;
+        if (archive.EntryLength(name) is null) return Result<bool>.Fail($"'{name}' not found in {PathDisplay.Mask(ArchivePath)}");
+        return WriteExport(path, stream =>
+        {
+            var copied = archive.CopyTo(name, stream);
+            if (!copied.IsOk) throw new IOException(copied.Error);
+        });
     }
 
     private static Project? TryOpenSibling(string siblingPath, BinaryImage image, WorkspacePrompts prompts)
