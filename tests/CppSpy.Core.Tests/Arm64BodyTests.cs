@@ -136,4 +136,10 @@ public class Arm64BodyTests
         Assert.StartsWith("ldr d31, loc_1008", text);
         Assert.Equal(code, Arm64Body.Assemble(text, 0x1000).Value!);
     }
+
+    [Fact]
+    public void RawWordAcceptsAnySpacing()
+    {
+        Assert.Equal(new[] { 0x12345678u, Ret }, Assembled(".inst\t0x12345678\n.INST   0xD65F03C0 // raw", 0x1000));
+    }
 }

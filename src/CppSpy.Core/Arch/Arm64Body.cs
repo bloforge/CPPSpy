@@ -171,10 +171,10 @@ public static class Arm64Body
 
     private static Result<uint> EncodeWord(string body, ulong pc, IReadOnlyDictionary<string, ulong> names)
     {
-        if (body.StartsWith(".inst ", StringComparison.Ordinal))
-            return TryParseWord(body, out uint raw) ? Result<uint>.Ok(raw) : Result<uint>.Fail($"bad word in '{body}', write .inst 0x followed by 8 hex digits");
         int space = body.IndexOfAny(new[] { ' ', '\t' });
         string mnemonic = (space < 0 ? body : body[..space]).ToLowerInvariant();
+        if (mnemonic == ".inst")
+            return TryParseWord(space < 0 ? "" : body[(space + 1)..], out uint raw) ? Result<uint>.Ok(raw) : Result<uint>.Fail($"bad word in '{body}', write .inst 0x followed by 8 hex digits");
         var operands = SplitOperands(space < 0 ? "" : body[(space + 1)..]);
         bool literal = mnemonic is ("ldr" or "ldrsw") && operands.Count == 2 && !operands[1].StartsWith('[');
         if (operands.Count > 0 && (literal || IsBranchOperand(mnemonic)))
@@ -263,9 +263,9 @@ public static class Arm64Body
         return operands;
     }
 
-    private static bool TryParseWord(string line, out uint word)
+    private static bool TryParseWord(string operand, out uint word)
     {
-        string value = line[6..].Trim();
+        string value = operand.Trim();
         word = 0;
         return value.StartsWith("0x", StringComparison.OrdinalIgnoreCase) &&
                uint.TryParse(value[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out word);
