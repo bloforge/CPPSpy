@@ -50,6 +50,7 @@ public static class DumpRunner
         var prompts = new WorkspacePrompts(_ => null, _ => false, PickLibrary);
         log.WriteLine($"opening {PathDisplay.Mask(input)}");
         var opened = await Workspace.OpenAsync(input, prompts, cancellationToken, progress);
+        cancellationToken.ThrowIfCancellationRequested();
         if (!opened.IsOk)
         {
             error.WriteLine(opened.Error == "cancelled" ? "no libil2cpp.so found in the input" : opened.Error);
