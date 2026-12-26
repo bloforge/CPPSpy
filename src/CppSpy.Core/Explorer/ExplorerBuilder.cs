@@ -211,8 +211,9 @@ public static class ExplorerBuilder
             var property = metadata.Properties[propertyIndex];
             int representativeMethod = property.Get >= 0 ? typeDefinition.MethodStart + property.Get : property.Set >= 0 ? typeDefinition.MethodStart + property.Set : -1;
             if (representativeMethod < 0 || representativeMethod >= program.Methods.Length) continue;
-            var typeRef = property.Get >= 0 ? program.Methods[representativeMethod].Def.ReturnType
-                : program.Methods[representativeMethod].Def.ParameterCount > 0 ? metadata.Parameters[program.Methods[representativeMethod].Def.ParameterStart + program.Methods[representativeMethod].Def.ParameterCount - 1].TypeIndex : program.Methods[representativeMethod].Def.ReturnType;
+            var accessor = program.Methods[representativeMethod].Def;
+            int valueParameter = accessor.ParameterStart + accessor.ParameterCount - 1;
+            var typeRef = property.Get < 0 && accessor.ParameterCount > 0 && valueParameter < metadata.Parameters.Length ? metadata.Parameters[valueParameter].TypeIndex : accessor.ReturnType;
             list.Add(new ExplorerNode
             {
                 Kind = NodeKind.Property,
