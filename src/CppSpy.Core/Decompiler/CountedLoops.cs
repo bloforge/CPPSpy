@@ -196,7 +196,7 @@ internal static class CountedLoops
         foreach (var node in nodes)
         {
             if (node is ForNode forNode && Count(forNode.Cond, counter) > 0) return false;
-            if (Expressions(node).Any(expression => !OffsetOnly(expression, counter, offset))) return false;
+            if (NodeTree.Expressions(node).Any(expression => !OffsetOnly(expression, counter, offset))) return false;
             if (Children(node).Any(nested => !OffsetOnly(nested, counter, offset))) return false;
         }
         return true;
@@ -214,7 +214,7 @@ internal static class CountedLoops
         int found = 0;
         foreach (var node in nodes)
         {
-            foreach (var expression in Expressions(node))
+            foreach (var expression in NodeTree.Expressions(node))
                 ExprUtil.Visit(expression, visited => { if (visited is ArrayElem element && IsElement(element, shape)) found++; });
             foreach (var nested in Children(node)) found += CountElements(nested, shape);
         }
@@ -257,7 +257,7 @@ internal static class CountedLoops
         int found = 0;
         foreach (var node in nodes)
         {
-            foreach (var expression in Expressions(node)) found += Count(expression, variable);
+            foreach (var expression in NodeTree.Expressions(node)) found += Count(expression, variable);
             if (node is StmtNode { Stmt: var statement } && statement.Defs().Contains(variable)) found++;
             if (node is ForEachNode { Item: var item } && item == variable) found++;
             foreach (var nested in Children(node)) found += Count(nested, variable);
@@ -270,22 +270,6 @@ internal static class CountedLoops
         int found = 0;
         ExprUtil.Visit(expression, node => { if (node is VarRef { Var: var used } && used == variable) found++; });
         return found;
-    }
-
-    private static IEnumerable<Expr> Expressions(Node node)
-    {
-        switch (node)
-        {
-            case StmtNode stmtNode: foreach (var operand in stmtNode.Stmt.Operands()) yield return operand; break;
-            case IfNode ifNode: yield return ifNode.Cond; break;
-            case WhileNode { Cond: { } whileCond }: yield return whileCond; break;
-            case DoWhileNode doWhileNode: yield return doWhileNode.Cond; break;
-            case ForNode forNode: yield return forNode.Cond; break;
-            case ForEachNode forEachNode: yield return forEachNode.Collection; break;
-            case SwitchNode switchNode: yield return switchNode.Value; break;
-            case ReturnNode { Value: { } returned }: yield return returned; break;
-            case ThrowNode throwNode: yield return throwNode.Value; break;
-        }
     }
 
     private static IEnumerable<List<Node>> Children(Node node)
