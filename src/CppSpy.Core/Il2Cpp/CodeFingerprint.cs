@@ -60,6 +60,7 @@ internal static class CodeFingerprint
 
     private static uint AfterWrite(uint word, uint live)
     {
+        if (IsWriteback(word)) live &= ~(1u << A64.Rn(word));
         bool isMemory = (word & 0x0A000000) == 0x08000000;
         bool isVector = (word & 0x04000000) != 0, isStore = (word & 0x00C00000) == 0;
         if (isMemory && (isVector || isStore)) return live;
@@ -67,6 +68,8 @@ internal static class CodeFingerprint
         if ((word & 0x3A000000) == 0x28000000) live &= ~(1u << (int)(word >> 10 & 0x1F));
         return live;
     }
+
+    private static bool IsWriteback(uint word) => (word & 0x3B200400) == 0x38000400 || (word & 0x3A800000) == 0x28800000;
 
     private static ulong Add(ulong hash, uint word)
     {

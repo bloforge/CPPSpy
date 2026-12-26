@@ -41,6 +41,10 @@ public class CodeFingerprintTests
         Assert.Equal(Hash(0x1000, "d", 0xD0000008, 0x39000108, 0xF9400900, Ret), Hash(0x1000, "d", 0xD0000008, 0x39000508, 0xF9400D00, Ret));
 
     [Fact]
+    public void DropsThePageOnceTheBaseIsWrittenBack() =>
+        Assert.NotEqual(Hash(0x1000, "d", 0xD0000008, 0xF8408509, 0xF9400900, Ret), Hash(0x1000, "d", 0xD0000008, 0xF8408509, 0xF9400D00, Ret));
+
+    [Fact]
     public void KeepsBranchesInsideTheMethod() => Assert.NotEqual(Hash(0x1000, "", 0x14000001, A64.Nop, Ret), Hash(0x1000, "", 0x14000002, A64.Nop, Ret));
 
     [Fact]
