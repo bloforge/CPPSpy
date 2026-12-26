@@ -67,8 +67,8 @@ public static class MaterialReader
         var textures = ReadTexEnvs(cursor);
         List<(string Name, int Value)> ints = [];
         if (AtLeast(version, 2021, 1)) ints = ReadNamed(cursor, NamedIntSize, c => c.ReadInt32());
-        var floats = ReadNamed(cursor, NamedFloatSize, c => BitConverter.Int32BitsToSingle(c.ReadInt32()));
-        var colors = ReadNamed(cursor, NamedColorSize, c => new Vector4(ReadFloat(c), ReadFloat(c), ReadFloat(c), ReadFloat(c)));
+        var floats = ReadNamed(cursor, NamedFloatSize, c => c.ReadSingle());
+        var colors = ReadNamed(cursor, NamedColorSize, c => new Vector4(c.ReadSingle(), c.ReadSingle(), c.ReadSingle(), c.ReadSingle()));
         return new Info(name, shader, keywords, renderQueue, textures, ints, floats, colors);
     }
 
@@ -83,8 +83,8 @@ public static class MaterialReader
         {
             string name = cursor.ReadLengthPrefixedString();
             var texture = ReadPointer(cursor);
-            var scale = new Vector2(ReadFloat(cursor), ReadFloat(cursor));
-            var offset = new Vector2(ReadFloat(cursor), ReadFloat(cursor));
+            var scale = new Vector2(cursor.ReadSingle(), cursor.ReadSingle());
+            var offset = new Vector2(cursor.ReadSingle(), cursor.ReadSingle());
             textures.Add(new TexEnv(name, texture, scale, offset));
         }
         return textures;
@@ -128,8 +128,6 @@ public static class MaterialReader
         int fileId = cursor.ReadInt32();
         return new ObjectPointer(fileId, cursor.ReadInt64());
     }
-
-    private static float ReadFloat(ByteCursor cursor) => BitConverter.Int32BitsToSingle(cursor.ReadInt32());
 
     private static int CheckedCount(ByteCursor cursor, int minimumRecordSize)
     {
