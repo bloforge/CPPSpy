@@ -4,7 +4,7 @@ namespace CppSpy.Core.Assets;
 
 internal static class PackedDecoder
 {
-    private delegate void PixelWriter(ReadOnlySpan<byte> pixel, Span<byte> rgba);
+    internal delegate void PixelWriter(ReadOnlySpan<byte> pixel, Span<byte> rgba);
 
     public static Result<byte[]> Rgb565(int width, int height, ReadOnlySpan<byte> data) => Decode(width, height, data, 2, WriteRgb565);
 
@@ -14,7 +14,7 @@ internal static class PackedDecoder
 
     public static Result<byte[]> RgbaHalf(int width, int height, ReadOnlySpan<byte> data) => Decode(width, height, data, 8, WriteRgbaHalf);
 
-    private static Result<byte[]> Decode(int width, int height, ReadOnlySpan<byte> data, int bytesPerPixel, PixelWriter write)
+    internal static Result<byte[]> Decode(int width, int height, ReadOnlySpan<byte> data, int bytesPerPixel, PixelWriter write)
     {
         if (width < 1 || height < 1) return Result<byte[]>.Fail("texture size is not valid");
         long pixels = (long)width * height;
