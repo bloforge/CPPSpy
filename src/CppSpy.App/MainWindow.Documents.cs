@@ -364,7 +364,7 @@ public partial class MainWindow
                 break;
             case DetectedString detected: OpenHex((long)detected.Offset, preview); break;
             case Section { HasFileData: true } section: OpenHex((long)section.Offset, preview); break;
-            case Segment segment: OpenHex((long)segment.Offset, preview); break;
+            case Segment { FileSize: > 0 } segment: OpenHex((long)segment.Offset, preview); break;
             case Bookmark bookmark: NavigateTo(bookmark.Addr); break;
             case JniEntry jni: NavigateTo(jni.Addr); break;
             case PackageFile file: _ = OpenPackageFileAsync(file, preview); break;
