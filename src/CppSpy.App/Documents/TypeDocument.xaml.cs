@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using CppSpy.App.Services;
 using CppSpy.Core;
 using CppSpy.Core.Decompiler;
@@ -82,6 +83,14 @@ public partial class TypeDocument : UserControl, IDocumentView
         if (!IsLoaded || _loading) return;
         _dialectAnchor = Code.CaptureAnchor();
         Render();
+    }
+
+    private void OnDialectUnchecked(object sender, RoutedEventArgs e)
+    {
+        if (_loading || CsBtn.IsChecked == true || CppBtn.IsChecked == true) return;
+        _loading = true;
+        ((ToggleButton)sender).IsChecked = true;
+        _loading = false;
     }
 
     private int _generation;
