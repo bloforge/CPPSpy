@@ -707,7 +707,7 @@ public static class ElfLoader
     private static string SegmentFlags(uint flagBits) =>
         $"{((flagBits & 4) != 0 ? 'R' : '-')}{((flagBits & 2) != 0 ? 'W' : '-')}{((flagBits & 1) != 0 ? 'X' : '-')}";
 
-    private static string SectionTypeName(uint sectionType) => sectionType switch
+    internal static string SectionTypeName(uint sectionType) => sectionType switch
     {
         0 => "NULL",
         1 => "PROGBITS",
@@ -722,7 +722,10 @@ public static class ElfLoader
         11 => "DYNSYM",
         14 => "INIT_ARRAY",
         15 => "FINI_ARRAY",
+        16 => "PREINIT_ARRAY",
+        19 => "RELR",
         0x6ffffff6 => "GNU_HASH",
+        0x6ffffffd => "VERDEF",
         0x6ffffffe => "VERNEED",
         0x6fffffff => "VERSYM",
         _ => $"0x{sectionType:X}",
