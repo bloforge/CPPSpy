@@ -60,4 +60,14 @@ public class BundleBlocksTests
         var source = StreamSource.FromBytes("data", new byte[10]);
         Assert.Throws<AssetFormatException>(() => new BundleBlocks(source, 4, [(10L, 10L, 0u)]));
     }
+
+    [Fact]
+    public void ReportsABrokenLz4BlockAsAFailure()
+    {
+        var file = new byte[] { 0xF0, 0x01, 0x02 };
+        var data = new BundleBlocks(StreamSource.FromBytes("data", file), 0, [(64L, 3L, 2u)]);
+        var read = data.Read(0, 8);
+        Assert.False(read.IsOk);
+        Assert.Contains("lz4", read.Error);
+    }
 }
