@@ -438,7 +438,7 @@ public sealed partial class Binder
             Error("CS1503", span, $"no overload of {name} matches these arguments");
             return;
         }
-        var sameArity = candidates.Where(c => c.ParameterTypes.Count == args.Count).ToList();
+        var sameArity = candidates.Where(c => Arrange(c, args) is not null).ToList();
         if (sameArity.Count == 0)
         {
             Error("CS1501", span, $"no overload of {name} takes {args.Count} arguments");
