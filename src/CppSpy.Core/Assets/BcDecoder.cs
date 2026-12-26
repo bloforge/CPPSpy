@@ -97,7 +97,7 @@ internal static class BcDecoder
         }
     }
 
-    private static void Bc4Values(ReadOnlySpan<byte> block, Span<byte> values)
+    internal static void Bc4Values(ReadOnlySpan<byte> block, Span<byte> values)
     {
         Span<int> levels = stackalloc int[8];
         int a0 = block[0];

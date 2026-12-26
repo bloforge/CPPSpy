@@ -51,28 +51,9 @@ internal static class DxtDecoder
 
     private static void DecodeAlpha(ReadOnlySpan<byte> block, Span<byte> tile)
     {
-        int a0 = block[0];
-        int a1 = block[1];
-        Span<int> levels = stackalloc int[8];
-        levels[0] = a0;
-        levels[1] = a1;
-        if (a0 > a1)
-        {
-            for (int k = 2; k < 8; k++) levels[k] = ((8 - k) * a0 + (k - 1) * a1) / 7;
-        }
-        else
-        {
-            for (int k = 2; k < 6; k++) levels[k] = ((6 - k) * a0 + (k - 1) * a1) / 5;
-            levels[6] = 0;
-            levels[7] = 255;
-        }
-        ulong bits = 0;
-        for (int i = 0; i < 6; i++) bits |= (ulong)block[2 + i] << (8 * i);
-        for (int i = 0; i < 16; i++)
-        {
-            int index = (int)(bits >> (3 * i) & 7);
-            tile[i * 4 + 3] = (byte)levels[index];
-        }
+        Span<byte> alpha = stackalloc byte[16];
+        BcDecoder.Bc4Values(block, alpha);
+        for (int i = 0; i < 16; i++) tile[i * 4 + 3] = alpha[i];
     }
 
     private static void Expand565(int value, Span<int> rgb)
