@@ -29,4 +29,18 @@ public class BundleBlocksTests
         Assert.Equal(first[90..].Concat(second[..10]), read.Value!);
         Assert.Equal(150, data.Length);
     }
+
+    [Fact]
+    public void ReadsARangeAcrossLz4Blocks()
+    {
+        var parts = Enumerable.Range(0, 12).Select(i => Pattern(4096, i)).ToArray();
+        var packed = parts.Select(part => Lz4Encoder.Compress(part)).ToArray();
+        var file = packed.SelectMany(part => part).ToArray();
+        var blocks = packed.Select(part => (4096L, (long)part.Length, 2u)).ToList();
+        var data = new BundleBlocks(StreamSource.FromBytes("data", file), 0, blocks);
+        var whole = parts.SelectMany(part => part).ToArray();
+        var read = data.Read(1000, 40000);
+        Assert.True(read.IsOk, read.Error);
+        Assert.Equal(whole[1000..41000], read.Value!);
+    }
 }
