@@ -59,5 +59,18 @@ public sealed class ProjectTests : IDisposable
         Assert.Equal(2, changes);
     }
 
+    [Fact]
+    public void Notes_skip_stored_entries_without_text()
+    {
+        var image = ElfLoader.Load(ElfTransactionTests.MakeLibrary(), "libil2cpp.so").Unwrap();
+        using var workspace = Workspace.Attach(image, Project.Create(image).Unwrap());
+        workspace.Project.SetMeta("notes", "{\"Game.Player\":null,\"Game.Enemy\":\"  \",\"Game.Boss\":\"final\"}");
+
+        var notes = workspace.Notes();
+
+        Assert.Equal(["Game.Boss"], notes.Keys);
+        Assert.Equal("final", notes["Game.Boss"]);
+    }
+
     private static Project Create() => Project.Create(ElfLoader.Load(ElfTransactionTests.MakeLibrary(), "libil2cpp.so").Unwrap()).Unwrap();
 }

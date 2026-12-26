@@ -591,9 +591,15 @@ public sealed class Workspace : IDisposable
     public Dictionary<string, string> Notes()
     {
         var json = Project.GetMeta(MetaNotes);
-        if (string.IsNullOrEmpty(json)) return new(StringComparer.Ordinal);
-        try { return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? new(StringComparer.Ordinal); }
-        catch (System.Text.Json.JsonException) { return new(StringComparer.Ordinal); }
+        var notes = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (string.IsNullOrEmpty(json)) return notes;
+        Dictionary<string, string?>? stored;
+        try { stored = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string?>>(json); }
+        catch (System.Text.Json.JsonException) { return notes; }
+        if (stored is null) return notes;
+        foreach (var (key, text) in stored)
+            if (NoteText.Clean(text) is { } clean) notes[key] = clean;
+        return notes;
     }
 
     public void SetNote(string key, string? text)
