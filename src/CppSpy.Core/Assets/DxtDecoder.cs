@@ -2,37 +2,16 @@ namespace CppSpy.Core.Assets;
 
 internal static class DxtDecoder
 {
-    public static Result<byte[]> Dxt1(int width, int height, ReadOnlySpan<byte> data) => Decode(width, height, data, 8, alpha: false);
+    public static Result<byte[]> Dxt1(int width, int height, ReadOnlySpan<byte> data) =>
+        BcDecoder.Decode(width, height, data, 8, (block, tile) => DecodeColour(block, tile, fourColours: false));
 
-    public static Result<byte[]> Dxt5(int width, int height, ReadOnlySpan<byte> data) => Decode(width, height, data, 16, alpha: true);
+    public static Result<byte[]> Dxt5(int width, int height, ReadOnlySpan<byte> data) =>
+        BcDecoder.Decode(width, height, data, 16, DecodeDxt5Block);
 
-    private static Result<byte[]> Decode(int width, int height, ReadOnlySpan<byte> data, int blockBytes, bool alpha)
+    private static void DecodeDxt5Block(ReadOnlySpan<byte> block, Span<byte> tile)
     {
-        if (width < 1 || height < 1) return Result<byte[]>.Fail("texture size is not valid");
-        long blocks = (long)((width + 3) / 4) * ((height + 3) / 4);
-        if (data.Length < blocks * blockBytes) return Result<byte[]>.Fail("texture data is shorter than its size");
-        var rgba = new byte[(long)width * height * 4];
-        Span<byte> tile = stackalloc byte[64];
-        int offset = 0;
-        for (int top = 0; top < height; top += 4)
-        {
-            for (int left = 0; left < width; left += 4)
-            {
-                var block = data.Slice(offset, blockBytes);
-                offset += blockBytes;
-                if (alpha)
-                {
-                    DecodeColour(block.Slice(8), tile, fourColours: true);
-                    DecodeAlpha(block[..8], tile);
-                }
-                else
-                {
-                    DecodeColour(block, tile, fourColours: false);
-                }
-                EtcDecoder.CopyTile(tile, rgba, width, height, left, top);
-            }
-        }
-        return Result<byte[]>.Ok(rgba);
+        DecodeColour(block.Slice(8), tile, fourColours: true);
+        DecodeAlpha(block[..8], tile);
     }
 
     private static void DecodeColour(ReadOnlySpan<byte> block, Span<byte> tile, bool fourColours)
