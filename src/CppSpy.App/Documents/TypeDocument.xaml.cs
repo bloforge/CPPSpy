@@ -47,8 +47,10 @@ public partial class TypeDocument : UserControl, IDocumentView
 
     public void SetDialect(bool cpp)
     {
+        _loading = true;
         CsBtn.IsChecked = !cpp;
         CppBtn.IsChecked = cpp;
+        _loading = false;
         _showCpp = cpp;
         Render();
     }
