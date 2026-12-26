@@ -70,8 +70,7 @@ public sealed class Workspace : IDisposable
     public void SaveTabs(IEnumerable<TabKey> tabs)
     {
         if (Project.FilePath is null) return;
-        string encoded = TabKey.Encode(tabs);
-        if (encoded != Project.GetMeta(MetaOpenTabs)) Project.SetMeta(MetaOpenTabs, encoded);
+        Project.SetMeta(MetaOpenTabs, TabKey.Encode(tabs));
     }
 
     public ScriptEngine ScriptEngine => _scriptEngine ??= new ScriptEngine(Image);
