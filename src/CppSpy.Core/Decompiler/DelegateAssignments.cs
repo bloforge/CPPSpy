@@ -64,25 +64,9 @@ internal static class DelegateAssignments
         foreach (var node in nodes)
         {
             if (ReferenceEquals(node, first) || ReferenceEquals(node, second)) continue;
-            foreach (var expression in Expressions(node)) if (Mentions(expression, variable)) uses++;
+            foreach (var expression in NodeTree.Expressions(node)) if (Mentions(expression, variable)) uses++;
             if (node is StmtNode { Stmt: var statement } && statement.Defs().Contains(variable)) uses++;
             foreach (var nested in Children(node)) Count(nested, variable, first, second, ref uses);
-        }
-    }
-
-    private static IEnumerable<Expr> Expressions(Node node)
-    {
-        switch (node)
-        {
-            case StmtNode stmtNode: foreach (var operand in stmtNode.Stmt.Operands()) yield return operand; break;
-            case IfNode ifNode: yield return ifNode.Cond; break;
-            case WhileNode { Cond: { } whileCond }: yield return whileCond; break;
-            case DoWhileNode doWhileNode: yield return doWhileNode.Cond; break;
-            case ForNode forNode: yield return forNode.Cond; break;
-            case ForEachNode forEachNode: yield return forEachNode.Collection; break;
-            case SwitchNode switchNode: yield return switchNode.Value; break;
-            case ReturnNode { Value: { } returned }: yield return returned; break;
-            case ThrowNode throwNode: yield return throwNode.Value; break;
         }
     }
 
