@@ -38,6 +38,10 @@ public class PackedDxtDecoderTests
         Assert.Equal("texture data is shorter than its size", PackedDecoder.Rgb565(2, 2, new byte[7]).Error);
 
     [Fact]
+    public void PackedFormatsRefuseATextureTooLargeToDecode() =>
+        Assert.Equal("texture is too large to decode", PackedDecoder.Rgb565(50000, 50000, new byte[8]).Error);
+
+    [Fact]
     public void Dxt1FourColourBlockInterpolatesTwoThirds()
     {
         byte[] block = [0x00, 0xF8, 0x1F, 0x00, 0xE4, 0, 0, 0];

@@ -18,6 +18,7 @@ internal static class PackedDecoder
     {
         if (width < 1 || height < 1) return Result<byte[]>.Fail("texture size is not valid");
         long pixels = (long)width * height;
+        if (pixels > int.MaxValue / 4) return Result<byte[]>.Fail("texture is too large to decode");
         if (data.Length < pixels * bytesPerPixel) return Result<byte[]>.Fail("texture data is shorter than its size");
         var rgba = new byte[pixels * 4];
         for (int i = 0; i < pixels; i++) write(data.Slice(i * bytesPerPixel, bytesPerPixel), rgba.AsSpan(i * 4, 4));
