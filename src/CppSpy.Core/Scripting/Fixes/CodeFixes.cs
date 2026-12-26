@@ -124,5 +124,13 @@ internal static class CodeFixes
             yield return new ScriptFix("make it a normal variable", new TextSpan(context.Span.Start, "const ".Length), "", IsSure: true);
         if (message.StartsWith("decimal", StringComparison.Ordinal) && marked == "decimal")
             yield return new ScriptFix("use double instead", context.Span, "double", IsSure: true);
+        if (message.StartsWith("in arguments", StringComparison.Ordinal) && context.TokenAt(context.Span.Start) is { Text: "in" } keyword)
+            yield return new ScriptFix("pass it without in", Through(context, keyword.End), "", IsSure: true);
+    }
+
+    private static TextSpan Through(FixContext context, int end)
+    {
+        while (end < context.Text.Length && char.IsWhiteSpace(context.Text[end])) end++;
+        return new TextSpan(context.Span.Start, end - context.Span.Start);
     }
 }

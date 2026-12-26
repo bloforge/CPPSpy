@@ -66,6 +66,7 @@ public class ScriptFixesTests
     [InlineData("var v = Vector3;", "var v = new Vector3();")]
     [InlineData("if (alive) break;", "if (alive) return;")]
     [InlineData("decimal d = 1;", "double d = 1;")]
+    [InlineData("Heal(in health);", "Heal(health);")]
     public void The_first_fix_repairs_a_common_mistake(string broken, string repaired)
     {
         var (fixes, text) = Find(Source(broken));
