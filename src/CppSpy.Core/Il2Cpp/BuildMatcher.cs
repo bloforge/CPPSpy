@@ -246,7 +246,7 @@ public static class BuildMatcher
             foreach (var (slot, kind, index) in program.UsageSlots())
             {
                 if (kind != Il2CppProgram.UsageKind.StringLiteral) continue;
-                string value = program.Meta.GetStringLiteral(index);
+                string value = program.Meta.OriginalStringLiteral(index);
                 foreach (var xRef in image.XRefs.To(slot))
                 {
                     if (image.FunctionAt(xRef.Src) is not { } function) continue;
