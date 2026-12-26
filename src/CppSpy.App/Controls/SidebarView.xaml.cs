@@ -144,7 +144,7 @@ public partial class SidebarView : UserControl
             TreeFor(t).Visibility = t == tab ? Visibility.Visible : Visibility.Collapsed;
         Hint.Text = tab switch
         {
-            SidebarTab.Types => "Filter types, methods, fields",
+            SidebarTab.Types => "Filter types, members, notes",
             SidebarTab.Scripts => "Filter scripts (e.g. GorillaPlayer)",
             SidebarTab.Functions => "Filter functions or addresses",
             SidebarTab.Strings => "Filter strings",
