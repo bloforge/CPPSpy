@@ -672,8 +672,7 @@ public static class ExplorerBuilder
         if (query.Length == 0) return results;
         foreach (var function in image.Functions)
         {
-            if (function.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) || function.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                AddressMatches(function.Addr, query))
+            if (FunctionMatches(function, query))
             {
                 results.Add(FunctionLeaf(function));
                 if (results.Count >= limit) break;
@@ -681,6 +680,11 @@ public static class ExplorerBuilder
         }
         return results;
     }
+
+    internal static bool FunctionMatches(Function function, string query) =>
+        function.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) || function.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+        function.Demangled?.Contains(query, StringComparison.OrdinalIgnoreCase) == true ||
+        function.Aliases.Exists(alias => alias.Contains(query, StringComparison.OrdinalIgnoreCase)) || AddressMatches(function.Addr, query);
 
     internal static bool AddressMatches(ulong address, string query)
     {
