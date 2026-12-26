@@ -8,7 +8,7 @@ internal static class DelegateAssignments
     {
         for (int i = 0; i < list.Count; i++)
         {
-            foreach (var nested in Children(list[i])) Fold(nested, method, combineOrRemove);
+            foreach (var nested in NodeTree.Children(list[i])) Fold(nested, method, combineOrRemove);
             if (Match(list, i, method, combineOrRemove) is not { } found) continue;
             list.RemoveRange(i, found.Length);
             list.Insert(i, new StmtNode(found.Statement));
@@ -66,24 +66,7 @@ internal static class DelegateAssignments
             if (ReferenceEquals(node, first) || ReferenceEquals(node, second)) continue;
             foreach (var expression in NodeTree.Expressions(node)) if (Mentions(expression, variable)) uses++;
             if (node is StmtNode { Stmt: var statement } && statement.Defs().Contains(variable)) uses++;
-            foreach (var nested in Children(node)) Count(nested, variable, first, second, ref uses);
-        }
-    }
-
-    private static IEnumerable<List<Node>> Children(Node node)
-    {
-        switch (node)
-        {
-            case IfNode ifNode: yield return ifNode.Then; if (ifNode.Else is not null) yield return ifNode.Else; break;
-            case WhileNode whileNode: yield return whileNode.Body; break;
-            case DoWhileNode doWhileNode: yield return doWhileNode.Body; break;
-            case ForNode forNode: yield return forNode.Init; yield return forNode.Step; yield return forNode.Body; break;
-            case ForEachNode forEachNode: yield return forEachNode.Body; break;
-            case SwitchNode switchNode:
-                foreach (var switchCase in switchNode.Cases) yield return switchCase.Body;
-                if (switchNode.Default is not null) yield return switchNode.Default;
-                break;
-            case TryNode tryNode: yield return tryNode.Body; yield return tryNode.Handler; break;
+            foreach (var nested in NodeTree.Children(node)) Count(nested, variable, first, second, ref uses);
         }
     }
 }
