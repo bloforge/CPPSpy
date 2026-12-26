@@ -2,7 +2,6 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using CppSpy.Core;
 using CppSpy.Core.Manifest;
 using Microsoft.Win32;
@@ -77,11 +76,11 @@ public partial class MainWindow
             {
                 Text = text,
                 IsReadOnly = true,
-                FontFamily = new FontFamily("Consolas"),
                 TextWrapping = TextWrapping.NoWrap,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             };
+            view.SetResourceReference(TextBox.FontFamilyProperty, "MonoFont");
             var grid = new Grid();
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
