@@ -67,6 +67,7 @@ public class ScriptFixesTests
     [InlineData("var v = Vector3;", "var v = new Vector3();")]
     [InlineData("if (alive) break;", "if (alive) return;")]
     [InlineData("decimal d = 1;", "double d = 1;")]
+    [InlineData("title = \"C:\\games\";", "title = \"C:\\\\games\";")]
     [InlineData("Heal(amount: 3);", "Heal(3);")]
     [InlineData("Heal(in health);", "Heal(health);")]
     [InlineData("Int x = 3;", "int x = 3;")]

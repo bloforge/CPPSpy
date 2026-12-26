@@ -18,6 +18,8 @@ internal static class SyntaxFixes
             yield return new ScriptFix($"remove the extra {stray.Text}", new TextSpan(stray.Start, stray.End - stray.Start), "");
         if (context.Error.Code == DiagnosticCodes.UnexpectedCharacter && context.Marked is { Length: 1 } character)
             yield return new ScriptFix($"remove the {character}", span, "");
+        if (context.Error.Code == DiagnosticCodes.UnrecognizedEscape && context.Marked is { Length: 2 } escape && escape[0] == '\\')
+            yield return new ScriptFix($"write \\\\ for a backslash: \\{escape}", span, "\\" + escape, IsSure: true);
         if (context.Error.Code != DiagnosticCodes.InvalidStatement) yield break;
         foreach (var fix in Statements(context)) yield return fix;
     }
