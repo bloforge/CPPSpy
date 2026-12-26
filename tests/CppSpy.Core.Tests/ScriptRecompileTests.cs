@@ -37,10 +37,9 @@ public class ScriptRecompileTests
         Assert.True(entry.IsOk, entry.Error);
         int method = new HookKeys(newer).FindMethod(entry.Value!.Key)!.Value;
         var compiled = ScriptCompiler.Compile(newer, newer.Image, entry.Value.Input, new ScriptCompileOptions { Bind = new BindOptions(method, HookMode.Replace) });
-        var choice = ScriptHookTarget.Find(compiled.Value!);
-        Assert.True(choice.IsOk, choice.Error);
-        Assert.Equal(newTick, choice.Value!.MethodIndex);
-        Assert.Equal(newer.Methods[newTick].Address, newer.Methods[choice.Value.MethodIndex].Address);
+        Assert.True(compiled.IsOk, compiled.Error);
+        var target = Assert.Single(compiled.Value!.Methods.Select(compiledMethod => compiledMethod.Target).OfType<ExistingMethodTarget>());
+        Assert.Equal(newTick, target.MethodIndex);
         Assert.NotEqual(older.Methods[oldTick].Address, newer.Methods[newTick].Address);
     }
 
