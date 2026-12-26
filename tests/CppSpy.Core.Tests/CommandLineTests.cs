@@ -156,4 +156,11 @@ public class CommandLineTests
 
     [Fact]
     public void AnUnknownOptionWithAnEqualsSignFails() => Assert.Equal("unknown option --fast=1", Parse("dump", "game.apk", "--out", "a", "--fast=1").Error);
+
+    [Fact]
+    public void AMistypedCommandSuggestsTheClosestOne()
+    {
+        Assert.Equal("unknown command dumpp; did you mean dump? run CppSpy.exe --help", Parse("dumpp", "game.apk", "--out", "out").Error);
+        Assert.Equal("unknown command save-ap; did you mean save-apk? run CppSpy.exe --help", Parse("save-ap", "game.apk").Error);
+    }
 }
