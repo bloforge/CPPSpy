@@ -41,7 +41,7 @@ public static class AssetFiles
     public static Result<IReadOnlyList<StreamSource>> FromFile(string path)
     {
         var paths = SplitParts(path);
-        string folder = Path.GetDirectoryName(path) ?? "";
+        string folder = Path.GetDirectoryName(Path.GetFullPath(path)) ?? "";
         string scripts = Path.Combine(folder, "globalgamemanagers.assets");
         if (File.Exists(scripts) && !paths.Contains(scripts, StringComparer.OrdinalIgnoreCase)) paths.Add(scripts);
         try
