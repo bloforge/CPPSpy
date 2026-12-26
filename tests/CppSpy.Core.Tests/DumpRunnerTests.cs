@@ -13,4 +13,22 @@ public class DumpRunnerTests
 
     [Fact]
     public void PicksNothingWithoutAnIl2CppLibrary() => Assert.Null(DumpRunner.PickLibrary(["lib/arm64-v8a/libmain.so"]));
+
+    [Fact]
+    public async Task RefusesAFileAsTheOutFolder()
+    {
+        string file = Path.GetTempFileName();
+        try
+        {
+            var error = new StringWriter();
+            int code = await DumpRunner.RunAsync(new DumpOptions("missing.so", null, file, ["cs"], false), TextWriter.Null, error);
+
+            Assert.Equal(1, code);
+            Assert.EndsWith("is a file; --out needs a folder", error.ToString().TrimEnd());
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
 }
