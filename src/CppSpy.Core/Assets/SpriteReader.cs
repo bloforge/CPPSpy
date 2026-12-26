@@ -36,7 +36,7 @@ public static class SpriteReader
         var rect = ReadRect(cursor);
         ReadFloats(cursor, 2);
         ReadFloats(cursor, 4);
-        float pixelsToUnits = ReadFloat(cursor);
+        float pixelsToUnits = cursor.ReadSingle();
         var pivot = ReadVector(cursor);
         cursor.ReadInt32();
         cursor.ReadBool();
@@ -58,7 +58,7 @@ public static class SpriteReader
         ReadFloats(cursor, 2);
         uint settings = cursor.ReadUInt32();
         ReadFloats(cursor, 4);
-        ReadFloat(cursor);
+        cursor.ReadSingle();
         var outline = ReadPolygons(cursor);
         ReadPolygons(cursor);
         return new SpriteInfo(name, rect, textureRect, pixelsToUnits, pivot, settings, texture, outline);
@@ -79,11 +79,9 @@ public static class SpriteReader
     private static float[] ReadFloats(ByteCursor cursor, int count)
     {
         var values = new float[count];
-        for (int i = 0; i < count; i++) values[i] = ReadFloat(cursor);
+        for (int i = 0; i < count; i++) values[i] = cursor.ReadSingle();
         return values;
     }
-
-    private static float ReadFloat(ByteCursor cursor) => BitConverter.Int32BitsToSingle(cursor.ReadInt32());
 
     private static ObjectPointer ReadPointer(ByteCursor cursor)
     {
