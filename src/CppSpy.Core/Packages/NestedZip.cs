@@ -17,6 +17,7 @@ internal static class NestedZip
                     var copy = target.CreateEntry(entry.FullName, LevelOf(entry));
                     copy.LastWriteTime = entry.LastWriteTime;
                     copy.ExternalAttributes = entry.ExternalAttributes;
+                    copy.Comment = entry.Comment;
                     using var to = copy.Open();
                     if (files.TryGetValue(entry.FullName, out var data))
                     {

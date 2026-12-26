@@ -44,4 +44,20 @@ public class NestedZipTests
     [Fact]
     public void BytesThatAreNotAZipFail() =>
         Assert.False(NestedZip.Replace("not a zip"u8.ToArray(), new Dictionary<string, byte[]>()).IsOk);
+
+    [Fact]
+    public void EntryCommentsAreKept()
+    {
+        using var memory = new MemoryStream();
+        using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            zip.CreateEntry("a.txt").Comment = "kept";
+            zip.CreateEntry("b.txt");
+        }
+
+        byte[] replaced = NestedZip.Replace(memory.ToArray(), new Dictionary<string, byte[]> { ["b.txt"] = [1] }).Unwrap();
+
+        using var archive = new ZipArchive(new MemoryStream(replaced), ZipArchiveMode.Read);
+        Assert.Equal("kept", archive.GetEntry("a.txt")!.Comment);
+    }
 }
