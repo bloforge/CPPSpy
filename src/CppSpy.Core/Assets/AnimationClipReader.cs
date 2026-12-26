@@ -69,7 +69,7 @@ public static class AnimationClipReader
             for (int i = 0; i < pptr; i++) ReadPPtrCurve(c, paths);
         }
 
-        float sampleRate = ReadFloat(c);
+        float sampleRate = c.ReadSingle();
         int wrapMode = c.ReadInt32();
         if (AtLeast(v, 3, 4)) c.Skip(24);
         float startTime = 0f;
@@ -97,8 +97,6 @@ public static class AnimationClipReader
 
     private static bool AtLeast((int Major, int Minor) version, int major, int minor) =>
         version.Major > major || (version.Major == major && version.Minor >= minor);
-
-    private static float ReadFloat(ByteCursor c) => BitConverter.Int32BitsToSingle(c.ReadInt32());
 
     private static int CheckedCount(ByteCursor c, int minimumRecordSize)
     {
@@ -139,7 +137,7 @@ public static class AnimationClipReader
         int count = CheckedCount(c, size);
         for (int i = 0; i < count; i++)
         {
-            maxTime = Math.Max(maxTime, ReadFloat(c));
+            maxTime = Math.Max(maxTime, c.ReadSingle());
             c.Skip(12L * floats);
             if (weighted)
             {
@@ -207,8 +205,8 @@ public static class AnimationClipReader
         c.Skip(XformSize * 2);
         c.Skip(12);
         ReadClip(c, v);
-        float start = ReadFloat(c);
-        float stop = ReadFloat(c);
+        float start = c.ReadSingle();
+        float stop = c.ReadSingle();
         c.Skip(16);
         SkipInt32Array(c);
         if (!AtLeast(v, 4, 3)) SkipInt32Array(c);
@@ -307,11 +305,11 @@ public static class AnimationClipReader
         var events = new List<Event>(count);
         for (int i = 0; i < count; i++)
         {
-            float time = ReadFloat(c);
+            float time = c.ReadSingle();
             string function = c.ReadLengthPrefixedString();
             string data = c.ReadLengthPrefixedString();
             c.Skip(PointerSize);
-            float floatParameter = ReadFloat(c);
+            float floatParameter = c.ReadSingle();
             int intParameter = AtLeast(v, 3, 0) ? c.ReadInt32() : 0;
             c.ReadInt32();
             maxTime = Math.Max(maxTime, time);
