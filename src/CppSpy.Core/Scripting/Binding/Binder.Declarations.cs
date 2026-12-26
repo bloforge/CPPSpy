@@ -248,9 +248,35 @@ public sealed partial class Binder
                 return null;
             }
             if (parameter.Type is null || ResolveType(parameter.Type) is not { } type) return null;
-            result.Add(new DeclaredParameter(parameter.Name, type, parameter.RefKind != RefKind.None));
+            var declared = new DeclaredParameter(parameter.Name, type, parameter.RefKind != RefKind.None);
+            if (parameter.DefaultValue is { } value)
+            {
+                if (ParameterDefault(parameter, value, type) is not { } optional) return null;
+                declared = declared with { Default = optional };
+            }
+            result.Add(declared);
         }
         return result;
+    }
+
+    private OptionalValue? ParameterDefault(Parameter parameter, Expression value, CsType type)
+    {
+        if (parameter.RefKind != RefKind.None)
+        {
+            Error("CS1741", parameter.Span, $"ref and out parameter {parameter.Name} cannot have a default value");
+            return null;
+        }
+        if (BindValue(value, type) is not { } bound || ConvertTo(bound, type, value.Span) is not { } converted) return null;
+        switch (converted)
+        {
+            case BoundLiteral literal:
+                return new OptionalValue(literal.Value);
+            case BoundDefault:
+                return new OptionalValue(null);
+            default:
+                Error("CS1736", value.Span, $"the default value of {parameter.Name} must be a constant");
+                return null;
+        }
     }
 
     private void DeclareCallable(string name, TextSpan span, bool isStatic, CsType returnType, IReadOnlyList<DeclaredParameter> parameters, Block? body, bool ctor, HookMode? attributeMode = null)
@@ -290,6 +316,8 @@ public sealed partial class Binder
         {
             ScriptType = owner.FullName,
             ScriptMethod = _declared.Count,
+            ParameterNames = parameters.Select(p => p.Name).ToList(),
+            ParameterDefaults = parameters.Select(p => p.Default).ToList(),
         };
         _declared.Add(new DeclaredMethod
         {
