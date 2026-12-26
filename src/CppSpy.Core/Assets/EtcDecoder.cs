@@ -28,26 +28,8 @@ internal static class EtcDecoder
         [0, 183],
     ];
 
-    public static Result<byte[]> Etc1ToRgba(int width, int height, ReadOnlySpan<byte> data)
-    {
-        long blocksX = (width + 3) / 4;
-        long blocksY = (height + 3) / 4;
-        if (width < 1 || height < 1 || data.Length < blocksX * blocksY * BlockBytes)
-            return Result<byte[]>.Fail("texture data is shorter than its size");
-        var rgba = new byte[(long)width * height * 4];
-        Span<byte> tile = stackalloc byte[64];
-        int offset = 0;
-        for (int top = 0; top < height; top += 4)
-        {
-            for (int left = 0; left < width; left += 4)
-            {
-                DecodeTile(data.Slice(offset, BlockBytes), tile, (data[offset + 3] & 2) != 0, punchThrough: false);
-                CopyTile(tile, rgba, width, height, left, top);
-                offset += BlockBytes;
-            }
-        }
-        return Result<byte[]>.Ok(rgba);
-    }
+    public static Result<byte[]> Etc1ToRgba(int width, int height, ReadOnlySpan<byte> data) =>
+        BcDecoder.Decode(width, height, data, BlockBytes, (block, tile) => DecodeTile(block, tile, (block[3] & 2) != 0, punchThrough: false));
 
     internal static void CopyTile(ReadOnlySpan<byte> tile, byte[] rgba, int width, int height, int left, int top)
     {
