@@ -106,6 +106,15 @@ public class ApkZip64Tests : IDisposable
     }
 
     [Fact]
+    public void ZipEndRefusesALocatorInAFileTooSmallForTheRecord()
+    {
+        var bytes = new byte[Zip64Layout.LocatorSize + 22];
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes, Zip64Layout.LocatorSignature);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(Zip64Layout.LocatorSize), 0x06054B50);
+        Assert.Equal("zip64 directory is out of range", ZipEnd.Read(new MemoryStream(bytes)).Error);
+    }
+
+    [Fact]
     public void PlainPackageKeepsTheThirtyTwoBitOffsetField()
     {
         using var file = File.OpenRead(Source());

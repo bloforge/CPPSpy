@@ -30,7 +30,7 @@ internal sealed record ZipEnd(long CdOffset, long CdSize, long EndOffset, int Co
             if (at >= Zip64Layout.LocatorSize && BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(at - Zip64Layout.LocatorSize)) == Zip64Layout.LocatorSignature)
             {
                 ulong recordOffset = BinaryPrimitives.ReadUInt64LittleEndian(tail.AsSpan(at - Zip64Layout.LocatorSize + Zip64Layout.LocatorRecordField));
-                if (recordOffset > (ulong)length - Zip64Layout.RecordSize) return Result<ZipEnd>.Fail("zip64 directory is out of range");
+                if (length < Zip64Layout.RecordSize || recordOffset > (ulong)(length - Zip64Layout.RecordSize)) return Result<ZipEnd>.Fail("zip64 directory is out of range");
                 var record = ReadAt(stream, (long)recordOffset, Zip64Layout.RecordSize);
                 if (!Zip64Layout.IsRecord(record)) return Result<ZipEnd>.Fail("zip64 directory is damaged");
                 count = BinaryPrimitives.ReadUInt64LittleEndian(record.AsSpan(32));
