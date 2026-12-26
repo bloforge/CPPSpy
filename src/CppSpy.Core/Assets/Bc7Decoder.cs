@@ -4,7 +4,7 @@ internal static class Bc7Decoder
 {
     private const int BlockBytes = 16;
 
-    private static readonly int[][] Weights =
+    internal static readonly int[][] Weights =
     [
         [0, 21, 43, 64],
         [0, 9, 18, 27, 37, 46, 55, 64],

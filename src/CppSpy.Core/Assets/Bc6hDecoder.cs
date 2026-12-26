@@ -4,13 +4,6 @@ internal static class Bc6hDecoder
 {
     private const int BlockBytes = 16;
 
-    private static readonly int[][] Weights =
-    [
-        [0, 21, 43, 64],
-        [0, 9, 18, 27, 37, 46, 55, 64],
-        [0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64],
-    ];
-
     private readonly record struct Mode(int Transformed, int PartitionBits, int EndpointBits, int Delta0, int Delta1, int Delta2);
 
     private static readonly Mode[] Modes =
@@ -127,7 +120,7 @@ internal static class Bc6hDecoder
                 anchor = subset != 0 ? Bc7Decoder.AnchorTwo[partition] : 0;
             }
             int count = indexBits - (idx == anchor ? 1 : 0);
-            int weight = Weights[indexBits - 2][Bits(block, ref position, count)];
+            int weight = Bc7Decoder.Weights[indexBits - 2][Bits(block, ref position, count)];
             int first = subset * 2;
             int second = first + 1;
             int r = Finish(Interpolate(epR[first], epR[second], weight), signed);
