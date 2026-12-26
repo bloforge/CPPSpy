@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 using CppSpy.Core.Analysis;
@@ -50,7 +49,7 @@ public static class PseudoC
         public string Run()
         {
             foreach (var labelInstruction in _fn.Instructions)
-                if (Word(labelInstruction) is var word && A64.BranchTarget(labelInstruction.Addr, word) is { } target && !A64.IsBl(word) && _fn.Contains(target))
+                if (labelInstruction.Word is var word && A64.BranchTarget(labelInstruction.Addr, word) is { } target && !A64.IsBl(word) && _fn.Contains(target))
                     _labels.Add(target);
 
             int paramCount = 0;
@@ -110,7 +109,7 @@ public static class PseudoC
             }
             List<string> Skip() { _elided++; return new(); }
 
-            uint word = Word(instruction);
+            uint word = instruction.Word;
 
             switch (mnemonic)
             {
@@ -479,8 +478,6 @@ public static class PseudoC
         private static bool IsZeroReg(string register) => register is "xzr" or "wzr";
         private static bool IsGpr(string register) => register.Length >= 2 && (register[0] is 'x' or 'w') && (char.IsDigit(register[1]) || IsZeroReg(register));
         private static bool IsZero(string text) => text is "0" or "0x0";
-
-        private static uint Word(Instruction instruction) => instruction.Bytes.Length == 4 ? BinaryPrimitives.ReadUInt32LittleEndian(instruction.Bytes) : 0;
 
         private static List<string> Split(string operandText)
         {
