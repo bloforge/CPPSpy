@@ -135,14 +135,15 @@ public sealed class CppWriter
 
     private void EmitEnum(int typeDef, string name)
     {
-        _sb.Write("enum ");
-        _sb.Ref(name, RefKind.Type, typeDef);
-        _sb.Line();
-        _sb.Line("{");
-        _sb.Indent();
         var typeDefinition = _p.Meta.Types[typeDef];
         var constants = new Constants(_p);
         var underlyingType = new TypeRef { Code = constants.UnderlyingCode(typeDef) };
+        _sb.Write("enum ");
+        _sb.Ref(name, RefKind.Type, typeDef);
+        if (underlyingType.Code != Et.I4 && CppNames.Primitive(underlyingType.Code) is { } underlying) _sb.Write(" : " + underlying);
+        _sb.Line();
+        _sb.Line("{");
+        _sb.Indent();
         for (int i = 0; i < typeDefinition.FieldCount; i++)
         {
             int fieldIndex = typeDefinition.FieldStart + i;
