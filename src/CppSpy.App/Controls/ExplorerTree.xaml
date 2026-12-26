@@ -29,7 +29,7 @@
                 <ContextMenu Opened="OnContextMenuOpened">
                     <MenuItem Header="Open" Click="OnMenuOpen"/>
                     <MenuItem Header="Copy name" Click="OnMenuCopyName"/>
-                    <MenuItem Header="Copy address" Click="OnMenuCopyAddress"/>
+                    <MenuItem x:Name="CopyAddressItem" Header="Copy address" Click="OnMenuCopyAddress"/>
                     <MenuItem x:Name="FindUsagesItem" Header="Find Usages" Click="OnMenuFindUsages"/>
                     <MenuItem x:Name="HierarchyItem" Header="Type Hierarchy" Click="OnMenuHierarchy"/>
                     <MenuItem x:Name="FindAssetsItem" Header="Find Assets That Use This" Click="OnMenuFindAssets"/>

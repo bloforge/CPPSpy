@@ -5,6 +5,7 @@ using System.Windows.Input;
 using CppSpy.App.ViewModels;
 using CppSpy.Core;
 using CppSpy.Core.Explorer;
+using CppSpy.Core.Il2Cpp;
 using CppSpy.Core.Packages;
 
 namespace CppSpy.App.Controls;
@@ -41,6 +42,8 @@ public partial class ExplorerTree : UserControl
     public event Action<ExplorerNode>? ScriptDeleteRequested;
 
     public string EmptyMessage { get; set; } = "nothing to show";
+
+    public Il2CppProgram? Program { get; set; }
 
     public void SetRoots(IEnumerable<ExplorerNode> roots, string? emptyMessage = null)
     {
@@ -239,6 +242,7 @@ public partial class ExplorerTree : UserControl
         ExportSeparator.Visibility = visibility;
         if (types.Count > 0) ExportSelectedItem.Header = types.Count == 1 ? "Export As..." : $"Export {types.Count} As...";
         var tag = TagOf(_menuNode);
+        CopyAddressItem.Visibility = AddressNodes().Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         bool managedMethod = tag is MethodTag or Function { Il2CppMethod: >= 0 };
         FindUsagesItem.Visibility = tag is MethodTag or FieldTag or TypeTag or ScriptTag or LiteralTag or PropertyTag or EventTag ? Visibility.Visible : Visibility.Collapsed;
         HierarchyItem.Visibility = tag is MethodTag or TypeTag or ScriptTag ? Visibility.Visible : Visibility.Collapsed;
@@ -344,16 +348,17 @@ public partial class ExplorerTree : UserControl
 
     private void OnMenuCopyAddress(object sender, RoutedEventArgs e)
     {
-        var nodes = _multi.Count > 0 ? _multi : _menuNode is { } node ? new List<ExplorerNodeVm> { node } : new List<ExplorerNodeVm>();
-        var addresses = nodes.Select(viewModel => viewModel.Model is { } model ? AddressOf(model) : null).OfType<string>().ToList();
+        var addresses = AddressNodes();
         if (addresses.Count > 0) CopyText(string.Join(Environment.NewLine, addresses));
     }
 
-    private static string? AddressOf(ExplorerNode model) => model.Tag switch
+    private List<string> AddressNodes()
     {
-        Function function => "0x" + function.Addr.ToString("X"),
-        _ => model.Detail,
-    };
+        var nodes = _multi.Count > 0 ? _multi : _menuNode is { } node ? new List<ExplorerNodeVm> { node } : new List<ExplorerNodeVm>();
+        return nodes.Select(viewModel => viewModel.Model is { } model ? AddressOf(model) : null).OfType<string>().ToList();
+    }
+
+    private string? AddressOf(ExplorerNode model) => NodeAddress.Of(model.Tag, Program) is { } address ? "0x" + address.ToString("X") : null;
 
     private void OnMenuExpand(object sender, RoutedEventArgs e)
     {

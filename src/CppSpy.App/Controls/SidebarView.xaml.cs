@@ -90,7 +90,11 @@ public partial class SidebarView : UserControl
         _secretsCache = null;
         _built = false;
         Filter.Clear();
-        foreach (var tree in new[] { TypesTree, ScriptsTree, FunctionsTree, StringsTree, BinaryTree, SecretsTree, HooksTree }) tree.Clear();
+        foreach (var tree in new[] { TypesTree, ScriptsTree, FunctionsTree, StringsTree, BinaryTree, SecretsTree, HooksTree })
+        {
+            tree.Program = workspace?.Il2Cpp;
+            tree.Clear();
+        }
 
         bool il2cpp = workspace?.Il2Cpp is not null;
         TabTypes.Visibility = il2cpp ? Visibility.Visible : Visibility.Collapsed;
