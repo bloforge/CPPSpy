@@ -1251,12 +1251,15 @@ public sealed partial class BodyEmitter
 
     private void WriteTypeIndexCpp(int typeIndex, bool pointer) => CppNames.WriteType(_sb, _p, _p.TypeTable.Get(typeIndex), pointer);
 
-    private void WriteConst(Const constant)
+    private void WriteConst(Const constant) => _sb.Write(ConstText(constant));
+
+    internal static string ConstText(Const constant)
     {
         long constantValue = constant.Width == 32 ? (int)constant.Value : constant.Value;
-        if (constantValue >= -9999 && constantValue <= 9999) _sb.Write(constantValue.ToString(CultureInfo.InvariantCulture));
-        else if (constantValue < 0 && constantValue >= int.MinValue) _sb.Write(constantValue.ToString(CultureInfo.InvariantCulture));
-        else _sb.Write("0x" + constantValue.ToString("X", CultureInfo.InvariantCulture) + (constant.Width == 64 && constantValue > int.MaxValue ? "L" : ""));
+        if (constantValue >= -9999 && constantValue <= 9999) return constantValue.ToString(CultureInfo.InvariantCulture);
+        if (constantValue < 0 && constantValue >= int.MinValue) return constantValue.ToString(CultureInfo.InvariantCulture);
+        if (constantValue < 0 && constantValue > long.MinValue) return "-0x" + (-constantValue).ToString("X", CultureInfo.InvariantCulture);
+        return "0x" + constantValue.ToString("X", CultureInfo.InvariantCulture) + (constant.Width == 64 && constantValue > int.MaxValue ? "L" : "");
     }
 
     internal static string FormatFloat(FConst floatConstant)
