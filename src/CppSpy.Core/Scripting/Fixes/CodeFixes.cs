@@ -5,12 +5,15 @@ namespace CppSpy.Core.Scripting.Fixes;
 
 internal static class CodeFixes
 {
+    private const int MaxOwners = 3;
+
     public static IEnumerable<ScriptFix> For(FixContext context) => context.Error.Code switch
     {
         "CS0161" => MissingReturn(context),
         "CS0126" => [new ScriptFix("return a default value", context.Span, "return default;", IsSure: true)],
         "CS0127" => [new ScriptFix("return without a value", context.Span, "return;")],
         "CS0120" => Instance(context),
+        "CS0176" => StaticMember(context),
         "CS0128" => Duplicate(context),
         "CS1612" => Copy(context),
         "CS1501" => Arguments(context),
@@ -55,6 +58,16 @@ internal static class CodeFixes
         yield return new ScriptFix($"use the {type} on this object", target, $"GetComponent<{type}>()");
         yield return new ScriptFix($"find a {type} in the scene", target, $"Object.FindObjectOfType<{type}>()");
         yield return new ScriptFix($"find a {type} in the scene", target, $"Object.FindFirstObjectByType<{type}>()");
+    }
+
+    private static IEnumerable<ScriptFix> StaticMember(FixContext context)
+    {
+        if (context.LastName(context.Span) is not { } member || member.Start <= context.Span.Start) yield break;
+        var target = new TextSpan(context.Span.Start, member.Start - 1 - context.Span.Start);
+        var program = context.Symbols.Program;
+        var owners = program.Methods.Where(method => method is { IsStatic: true } && method.Name == member.Text).Select(method => method.TypeIndex).Distinct().Take(MaxOwners);
+        foreach (int owner in owners)
+            yield return new ScriptFix($"call it on the class: {program.Types[owner].Name}.{member.Text}", target, program.TypeName(owner));
     }
 
     private static IEnumerable<ScriptFix> Duplicate(FixContext context)

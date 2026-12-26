@@ -20,6 +20,7 @@ public class ScriptFixesTests
         fixture.Field(fixture.Player, "body", fixture.ClassOf(transform));
         fixture.Method(fixture.Player, "Heal", fixture.Void, parameters: ("amount", fixture.Int));
         fixture.Method(fixture.Player, "Stop", fixture.Void);
+        fixture.Method(fixture.Player, "Spawn", fixture.Void, isStatic: true);
         fixture.Method(fixture.SystemInt32, "ToString", fixture.String, isVirtual: true);
         fixture.Method(fixture.SystemString, "Concat", fixture.String, isStatic: true, parameters: [("a", fixture.String), ("b", fixture.String)]);
         fixture.Method(fixture.SystemObject, "ToString", fixture.String, isVirtual: true);
@@ -83,6 +84,7 @@ public class ScriptFixesTests
     [InlineData("Heal(1, 2);", "remove the extra values", "Heal(1);")]
     [InlineData("int a = 1; int a = 2;", "change the a you already have", "int a = 1; a = 2;")]
     [InlineData("return 3;", "return without a value", "return;")]
+    [InlineData("this.Spawn();", "call it on the class: Player.Spawn", "Game.Player.Spawn();")]
     [InlineData("if (health) { }", "check that it is not 0: != 0", "if (health != 0) { }")]
     [InlineData("if (!health) { }", "check that it is 0: == 0", "if (health == 0) { }")]
     [InlineData("if (!body) { }", "check that it is empty: == null", "if (body == null) { }")]
