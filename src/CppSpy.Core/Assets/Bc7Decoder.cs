@@ -23,7 +23,7 @@ internal static class Bc7Decoder
         new(2, 6, 0, 0, 5, 5, 1, 0, 2, 0),
     ];
 
-    private static readonly ushort[] PartitionTwo =
+    internal static readonly ushort[] PartitionTwo =
     [
         0xcccc, 0x8888, 0xeeee, 0xecc8, 0xc880, 0xfeec, 0xfec8, 0xec80,
         0xc800, 0xffec, 0xfe80, 0xe800, 0xffe8, 0xff00, 0xfff0, 0xf000,
@@ -55,7 +55,7 @@ internal static class Bc7Decoder
         0x40804080u, 0xa9a8a9a8u, 0xaaaaaa44u, 0x2a4a5254u,
     ];
 
-    private static readonly byte[] AnchorTwo =
+    internal static readonly byte[] AnchorTwo =
     [
         15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15,
         15, 2, 8, 2, 2, 8, 8, 15, 2, 8, 2, 2, 8, 8, 2, 2,
