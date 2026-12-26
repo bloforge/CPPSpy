@@ -299,7 +299,7 @@ public sealed class Constants
         '\b' => "\\b",
         '\f' => "\\f",
         '\v' => "\\v",
-        < ' ' => $"\\u{(int)c:X4}",
+        < ' ' or '\u0085' or '\u2028' or '\u2029' => $"\\u{(int)c:X4}",
         _ => c.ToString(),
     };
 }
