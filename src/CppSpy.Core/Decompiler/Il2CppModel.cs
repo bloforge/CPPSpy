@@ -70,7 +70,6 @@ public sealed class MethodSig
     public required TypeRef Return { get; init; }
     public required ParamSig[] Params { get; init; }
     public bool IsCtor => Name == ".ctor";
-    public bool HasThis => !IsStatic;
 }
 
 public sealed record ParamSig(string Name, TypeRef Type, bool ByRef, bool IsOut);
