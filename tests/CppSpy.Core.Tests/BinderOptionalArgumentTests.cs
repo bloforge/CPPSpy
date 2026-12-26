@@ -102,4 +102,25 @@ public class BinderOptionalArgumentTests
 
         Assert.NotEmpty(script.Diagnostics);
     }
+
+    [Fact]
+    public void Script_methods_keep_their_default_values()
+    {
+        var script = Bind("namespace Game; public class C { void G(int count, float scale = 2) { } public void F() { G(scale: 3f, count: 1); G(4); } }", new BindingFixture());
+
+        Assert.Empty(script.Diagnostics);
+        var method = script.Methods.Single(m => m.Name == "F");
+        var named = Assert.IsType<BoundCall>(Assert.IsType<BoundExpressionStatement>(method.Body.Statements[0]).Expression);
+        Assert.Equal(1, Assert.IsType<BoundLiteral>(named.Arguments[0]).Value);
+        var filled = FirstCall(script);
+        Assert.Equal(2f, Assert.IsType<BoundLiteral>(filled.Arguments[1]).Value);
+    }
+
+    [Fact]
+    public void A_default_value_that_is_not_a_constant_is_reported()
+    {
+        var script = Bind("namespace Game; public class C { void G(float f = Mathf.Sqrt(4f)) { } }", new BindingFixture());
+
+        Assert.Contains(script.Diagnostics, d => d.Code == "CS1736");
+    }
 }
