@@ -12,4 +12,7 @@ public class ChangedLinesTests
 
     [Fact]
     public void Equal_text_marks_nothing() => Assert.Empty(ChangedLines.Of("a\r\nb", "a\nb"));
+
+    [Fact]
+    public void A_blank_line_added_at_the_end_is_marked() => Assert.Equal(new HashSet<int> { 3 }, ChangedLines.Of("a\nb", "a\nb\n\n"));
 }

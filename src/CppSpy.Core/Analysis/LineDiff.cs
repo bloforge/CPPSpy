@@ -27,8 +27,12 @@ public static class LineDiff
         return rows;
     }
 
-    private static string[] Split(string text) =>
-        text.Length == 0 ? Array.Empty<string>() : text.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n').Split('\n');
+    private static string[] Split(string text)
+    {
+        if (text.Length == 0) return Array.Empty<string>();
+        string lines = text.Replace("\r\n", "\n", StringComparison.Ordinal);
+        return (lines.EndsWith('\n') ? lines[..^1] : lines).Split('\n');
+    }
 
     private static LineDiffRow Same(string[] olds, string[] news, int oldLine, int newLine) =>
         new("same", oldLine + 1, olds[oldLine], newLine + 1, news[newLine]);

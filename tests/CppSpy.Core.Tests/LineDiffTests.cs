@@ -22,6 +22,8 @@ public class LineDiffTests
     [InlineData("a\nb", "", "-a -b")]
     [InlineData("a\r\nb\r\n", "a\nb\n", "=a =b")]
     [InlineData("a\nb\nc\nd\ne", "a\nx\nc\ny\ne", "=a b>x =c d>y =e")]
+    [InlineData("a\nb\n", "a\nb", "=a =b")]
+    [InlineData("a\nb", "a\nb\n\n", "=a =b +")]
     public void LinesUpChanges(string oldText, string newText, string expected) => Assert.Equal(expected, Shape(oldText, newText));
 
     [Fact]
