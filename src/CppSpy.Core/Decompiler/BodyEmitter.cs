@@ -1334,12 +1334,19 @@ public sealed partial class BodyEmitter
             }
             else WriteExpr(operandExpr, minPrec);
         }
-        if (binary.Op == BinOp.Add && binary.B is Const { Value: < 0 } negative && negative.Width == 64) { WriteExpr(binary.A, prec); _sb.Write(" - "); _sb.Write((-negative.Value).ToString(CultureInfo.InvariantCulture)); return; }
+        if (binary.Op is BinOp.Add or BinOp.Sub && NegatedOffset(binary.B) is { } magnitude) { WriteExpr(binary.A, prec); _sb.Write(binary.Op == BinOp.Add ? " - " : " + "); _sb.Write(magnitude.ToString(CultureInfo.InvariantCulture)); return; }
         bool isShift = binary.Op is BinOp.Shl or BinOp.LShr or BinOp.AShr;
         Operand(binary.A, prec, false);
         _sb.Write($" {OpText(binary.Op)} ");
         Operand(binary.B, prec + 1, isShift);
     }
+
+    internal static long? NegatedOffset(Expr expression) => expression switch
+    {
+        Const { Width: 64, Value: < 0 and > long.MinValue } constant => -constant.Value,
+        Const { Width: 32 } constant when (int)constant.Value is < 0 and > int.MinValue => -(long)(int)constant.Value,
+        _ => null,
+    };
 
     private void WriteUn(Un unary)
     {
