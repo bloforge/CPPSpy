@@ -95,7 +95,7 @@ public sealed class ApkArchive : IDisposable
 
     public IReadOnlyList<string> NativeLibraries()
     {
-        var entries = AllEntries(MaxContainerBytes).ToList();
+        var entries = AllEntries(MaxContainerBytes, withObb: false).ToList();
         var libraries = entries.Where(e => IsNativeLibrary(e.Entry.FullName) || HasSuffix(e.Name, ".so") && Is64BitElf(e.Entry)).ToList();
         if (libraries.Count == 0) libraries = entries.Where(e => Is64BitElf(e.Entry)).ToList();
         return libraries.Select(e => e.Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
@@ -118,10 +118,10 @@ public sealed class ApkArchive : IDisposable
     public IReadOnlyList<PackageFile> Files() =>
         AllEntries(MaxListedContainerBytes).Where(e => !e.Name.EndsWith('/')).Select(e => new PackageFile(e.Name, e.Entry.Length)).ToList();
 
-    private IEnumerable<(string Name, ZipArchiveEntry Entry)> AllEntries(long maxContainerBytes)
+    private IEnumerable<(string Name, ZipArchiveEntry Entry)> AllEntries(long maxContainerBytes, bool withObb = true)
     {
         foreach (var entry in _zip.Entries) yield return (entry.FullName, entry);
-        foreach (var container in _zip.Entries.Where(e => IsContainerName(e.FullName) && e.Length <= maxContainerBytes).ToList())
+        foreach (var container in _zip.Entries.Where(e => IsContainerName(e.FullName) && e.Length <= maxContainerBytes && (withObb || !HasSuffix(e.FullName, ".obb"))).ToList())
             if (OpenContainer(container.FullName) is { } nested)
                 foreach (var entry in nested.Entries) yield return (container.FullName + "/" + entry.FullName, entry);
     }

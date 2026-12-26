@@ -211,4 +211,13 @@ public class ApkArchiveTests
         Assert.Equal(Il2CppBytes, target.ToArray());
         Assert.False(archive.CopyTo("config.arm64_v8a.apk/lib/missing.so", target).IsOk);
     }
+
+    [Fact]
+    public void LibrariesAreNotLookedForInsideAnObb()
+    {
+        byte[] bundle = Zip(("main.1.com.example.obb", Zip(("libextra.so", Elf(183)))), ("config.arm64_v8a.apk", Zip(("lib/arm64-v8a/libil2cpp.so", Il2CppBytes))));
+        using var archive = ApkArchive.Open(WriteTemp(bundle, ".xapk")).Value!;
+
+        Assert.Equal(new[] { "config.arm64_v8a.apk/lib/arm64-v8a/libil2cpp.so" }, archive.NativeLibraries());
+    }
 }
