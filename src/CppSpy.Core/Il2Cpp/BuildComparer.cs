@@ -54,16 +54,39 @@ public sealed class BuildComparer
             cancellationToken.ThrowIfCancellationRequested();
             var olds = Fields(_old, oldType);
             var news = Fields(_new, newType);
-            foreach (string name in news.Keys.Where(olds.ContainsKey).ToList())
+            var common = news.Keys.Where(olds.ContainsKey).ToList();
+            foreach (string name in common)
             {
-                string detail = FieldDetail(oldType, newType, olds[name], news[name]);
-                if (detail.Length > 0) AddField(BuildChangeKind.Changed, newType, oldType, olds[name], news[name], detail);
+                ComparePair(newType, oldType, olds[name], news[name]);
                 olds.Remove(name);
                 news.Remove(name);
             }
-            if (OnlyRenamed(olds.Values, news.Values)) continue;
+            if (common.Count == 0) PairRenamed(newType, oldType, olds, news);
+            else if (OnlyRenamed(olds.Values, news.Values)) continue;
             foreach (int field in olds.Values) AddField(BuildChangeKind.Removed, newType, oldType, field, -1, _old.TypeTable.Name(FieldType(_old, field)));
             foreach (int field in news.Values) AddField(BuildChangeKind.Added, newType, oldType, -1, field, _new.TypeTable.Name(FieldType(_new, field)));
+        }
+    }
+
+    private void ComparePair(int newType, int oldType, int oldField, int newField)
+    {
+        string detail = FieldDetail(oldType, newType, oldField, newField);
+        if (detail.Length > 0) AddField(BuildChangeKind.Changed, newType, oldType, oldField, newField, detail);
+    }
+
+    private void PairRenamed(int newType, int oldType, Dictionary<string, int> olds, Dictionary<string, int> news)
+    {
+        var newLeft = news.OrderBy(pair => pair.Value).ToList();
+        int at = 0;
+        foreach (var (oldName, oldField) in olds.OrderBy(pair => pair.Value).ToList())
+        {
+            string key = _oldNames.Type(FieldType(_old, oldField));
+            int found = newLeft.FindIndex(at, pair => _newNames.Type(FieldType(_new, pair.Value)) == key);
+            if (found < 0) continue;
+            ComparePair(newType, oldType, oldField, newLeft[found].Value);
+            olds.Remove(oldName);
+            news.Remove(newLeft[found].Key);
+            at = found + 1;
         }
     }
 
