@@ -56,7 +56,7 @@ public sealed class BuildComparer
             var news = Fields(_new, newType);
             foreach (string name in news.Keys.Where(olds.ContainsKey).ToList())
             {
-                string detail = FieldDetail(olds[name], news[name]);
+                string detail = FieldDetail(oldType, newType, olds[name], news[name]);
                 if (detail.Length > 0) AddField(BuildChangeKind.Changed, newType, oldType, olds[name], news[name], detail);
                 olds.Remove(name);
                 news.Remove(name);
@@ -76,11 +76,14 @@ public sealed class BuildComparer
         _changes.Add(new BuildChange(kind, BuildMemberKind.Field, _new.TypeName(newType), name, Short(detail), oldField, newField, oldType, newType));
     }
 
-    private string FieldDetail(int oldField, int newField)
+    private string FieldDetail(int oldOwner, int newOwner, int oldField, int newField)
     {
         TypeRef oldType = FieldType(_old, oldField), newType = FieldType(_new, newField);
         string oldName = _old.TypeTable.Name(oldType), newName = _new.TypeTable.Name(newType);
         if (oldName != newName && _oldNames.Type(oldType) != _newNames.Type(newType)) return $"{oldName} -> {newName}";
+        int oldOffset = _old.FieldOffset(oldOwner, oldField - _old.Meta.Types[oldOwner].FieldStart);
+        int newOffset = _new.FieldOffset(newOwner, newField - _new.Meta.Types[newOwner].FieldStart);
+        if (oldOffset >= 0 && newOffset >= 0 && oldOffset != newOffset) return $"offset 0x{oldOffset:X} -> 0x{newOffset:X}";
         string oldValue = DefaultValue(_old, _oldConstants, oldField, oldType), newValue = DefaultValue(_new, _newConstants, newField, newType);
         return oldValue == newValue ? "" : $"{oldValue} -> {newValue}";
     }
