@@ -34,4 +34,7 @@ public class SaveApkCommandLineTests
 
     [Fact]
     public void SaveApkRejectsDumpOptions() => Assert.Equal("unknown option --force", Parse("save-apk", "a.apk", "--out", "new.apk", "--force").Error);
+
+    [Fact]
+    public void SaveApkOverTheInputFails() => Assert.Equal("--out must be a different file from the input", Parse("save-apk", "game.apk", "--out", "./GAME.apk").Error);
 }

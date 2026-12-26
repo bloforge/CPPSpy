@@ -133,6 +133,7 @@ public static class CommandLine
         if (positional.Count == 0) return Result<CliRequest>.Fail("missing input file");
         if (positional.Count > 1) return Result<CliRequest>.Fail($"unexpected argument {positional[1]}");
         if (!values.TryGetValue("--out", out string? output)) return Result<CliRequest>.Fail("missing --out file");
+        if (string.Equals(Path.GetFullPath(positional[0]), Path.GetFullPath(output), StringComparison.OrdinalIgnoreCase)) return Result<CliRequest>.Fail("--out must be a different file from the input");
         var options = new SaveApkOptions(positional[0], output, values.GetValueOrDefault("--library"), values.GetValueOrDefault("--metadata"));
         return Result<CliRequest>.Ok(new CliRequest(CliMode.SaveApk, SaveApk: options));
     }
