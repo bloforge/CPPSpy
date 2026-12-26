@@ -24,6 +24,7 @@ public sealed class PaneHost : Grid
             header.Child = new TextBlock { Text = pane.Title, FontSize = 11, FontWeight = FontWeights.SemiBold, Opacity = 0.7 };
             DockPanel.SetDock(header, Dock.Top);
             dock.Children.Add(header);
+            Detach(pane.Content);
             dock.Children.Add(pane.Content);
             return dock;
         }
@@ -108,5 +109,13 @@ public sealed class PaneHost : Grid
                 Children.Add(HSplit(1, 0, 3));
                 break;
         }
+    }
+
+    private static void Detach(UIElement element)
+    {
+        var parent = VisualTreeHelper.GetParent(element);
+        if (parent is Panel panel) panel.Children.Remove(element);
+        else if (parent is Decorator decorator) decorator.Child = null;
+        else if (parent is ContentControl contentControl) contentControl.Content = null;
     }
 }

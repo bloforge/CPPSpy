@@ -181,13 +181,6 @@ public partial class FunctionDocument : UserControl, IDocumentView
         var primary = panes.Select(pane => pane.Item2).OfType<CodeView>().FirstOrDefault();
         if (primary is not null && _shownCode is not null && primary != _shownCode && _shownCode.CaptureAnchor() is { } captured) _sticky = captured;
 
-        foreach (var (_, el) in panes)
-        {
-            var parent = System.Windows.Media.VisualTreeHelper.GetParent(el);
-            if (parent is Panel panel) panel.Children.Remove(el);
-            else if (parent is Decorator decorator) decorator.Child = null;
-            else if (parent is ContentControl contentControl) contentControl.Content = null;
-        }
         Host.Stacked = StackBtn.IsChecked == true;
         Host.SetPanes(panes);
         if (primary is not null && primary != _shownCode && _sticky is { } anchor) primary.RestoreAnchor(anchor);

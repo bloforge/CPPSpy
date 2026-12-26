@@ -79,17 +79,8 @@ public partial class ScriptDocument : UserControl, IDocumentView
         var panes = new List<(string, UIElement)>();
         if (CsBtn.IsChecked == true) panes.Add(("C# (recovered)", _cs));
         if (CppBtn.IsChecked == true) panes.Add(("C++ (IL2CPP style)", _cpp));
-        foreach (var (_, el) in panes) Detach(el);
         Host.Stacked = StackBtn.IsChecked == true;
         Host.SetPanes(panes);
-    }
-
-    private static void Detach(UIElement element)
-    {
-        var parent = System.Windows.Media.VisualTreeHelper.GetParent(element);
-        if (parent is Panel panel) panel.Children.Remove(element);
-        else if (parent is Decorator decorator) decorator.Child = null;
-        else if (parent is ContentControl contentControl) contentControl.Content = null;
     }
 
     private async Task LoadAsync()
