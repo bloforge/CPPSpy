@@ -2,8 +2,6 @@ namespace CppSpy.Core.Assets;
 
 internal static class DxtDecoder
 {
-    private const int ColourBlockBytes = 8;
-
     public static Result<byte[]> Dxt1(int width, int height, ReadOnlySpan<byte> data) => Decode(width, height, data, 8, alpha: false);
 
     public static Result<byte[]> Dxt5(int width, int height, ReadOnlySpan<byte> data) => Decode(width, height, data, 16, alpha: true);
