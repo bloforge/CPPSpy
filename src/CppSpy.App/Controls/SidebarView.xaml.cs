@@ -275,9 +275,10 @@ public partial class SidebarView : UserControl
         var secretsCache = _secretsCache;
         var hooks = tab == SidebarTab.Hooks ? workspace.Hooks() : new List<HookRecord>();
         var bookmarks = tab == SidebarTab.Binary ? workspace.Project.Bookmarks() : null;
+        var notes = tab == SidebarTab.Types ? workspace.Notes() : null;
         IReadOnlyList<ExplorerNode> results = await Task.Run(() => tab switch
         {
-            SidebarTab.Types when workspace.Il2Cpp is { } program => ExplorerBuilder.SearchTypes(program, query),
+            SidebarTab.Types when workspace.Il2Cpp is { } program => [.. NoteNodes.Search(program, notes!, query), .. ExplorerBuilder.SearchTypes(program, query)],
             SidebarTab.Scripts when workspace.Il2Cpp is { } scriptsProgram => ExplorerBuilder.SearchScripts(scriptsProgram, query),
             SidebarTab.Strings => ExplorerBuilder.SearchStrings(workspace.Image, query),
             SidebarTab.Binary => NodeFilter.Leaves(Roots(workspace, tab, null, bookmarks, null, null), query, 500),
