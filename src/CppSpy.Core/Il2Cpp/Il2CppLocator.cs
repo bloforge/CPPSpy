@@ -6,8 +6,6 @@ namespace CppSpy.Core.Il2Cpp;
 
 public static class Il2CppLocator
 {
-    public const string ApkMetadataEntry = "assets/bin/Data/Managed/Metadata/global-metadata.dat";
-
     public static bool LooksLikeIl2Cpp(BinaryImage image) =>
         image.Exports.Any(e => e.Name is "il2cpp_init" or "il2cpp_domain_get" or "il2cpp_runtime_invoke") ||
         Path.GetFileName(image.Path).StartsWith("libil2cpp", StringComparison.OrdinalIgnoreCase);
