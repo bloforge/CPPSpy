@@ -86,7 +86,7 @@ public static class AnimatorControllerReader
         c.Skip(8L * skeleton);
         uint binding = c.ReadUInt32();
         int stateMachine = c.ReadInt32();
-        float weight = AtLeast(v, 4, 2) ? ReadFloat(c) : 0f;
+        float weight = AtLeast(v, 4, 2) ? c.ReadSingle() : 0f;
         c.ReadBool();
         if (AtLeast(v, 4, 2)) c.ReadBool();
         c.Align4();
@@ -127,8 +127,8 @@ public static class AnimatorControllerReader
         c.ReadUInt32();
         if (AtLeast(v, 5, 1)) c.Skip(12);
         if (AtLeast(v, 2017, 2)) c.ReadUInt32();
-        float speed = ReadFloat(c);
-        if (AtLeast(v, 4, 1)) ReadFloat(c);
+        float speed = c.ReadSingle();
+        if (AtLeast(v, 4, 1)) c.ReadSingle();
         c.ReadBool();
         if (AtLeast(v, 5, 0)) c.ReadBool();
         bool loop = c.ReadBool();
@@ -209,10 +209,10 @@ public static class AnimatorControllerReader
         }
         c.ReadUInt32();
         if (v.Major == 4 && v.Minor >= 5) c.ReadUInt32();
-        ReadFloat(c);
+        c.ReadSingle();
         if (AtLeast(v, 4, 1))
         {
-            ReadFloat(c);
+            c.ReadSingle();
             c.ReadBool();
             c.Align4();
         }
@@ -272,8 +272,6 @@ public static class AnimatorControllerReader
 
     private static bool AtLeast((int Major, int Minor) version, int major, int minor) =>
         version.Major > major || (version.Major == major && version.Minor >= minor);
-
-    private static float ReadFloat(ByteCursor c) => BitConverter.Int32BitsToSingle(c.ReadInt32());
 
     private static int CheckedCount(ByteCursor c, int minimumRecordSize)
     {
