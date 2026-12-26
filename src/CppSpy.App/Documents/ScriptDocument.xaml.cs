@@ -85,7 +85,12 @@ public partial class ScriptDocument : UserControl, IDocumentView
 
     private async Task LoadAsync()
     {
-        if (_ws.Il2Cpp is not { } program || _ws.Decompiler is not { } decompiler) return;
+        if (_ws.Il2Cpp is not { } program || _ws.Decompiler is not { } decompiler)
+        {
+            _cs.ShowMessage("no metadata is attached");
+            _cpp.ShowMessage("no metadata is attached");
+            return;
+        }
         int generation = ++_generation;
         _cancel?.Cancel();
         var cancel = _cancel = new CancellationTokenSource();
