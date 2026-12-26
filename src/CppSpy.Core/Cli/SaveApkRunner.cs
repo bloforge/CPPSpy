@@ -4,7 +4,7 @@ namespace CppSpy.Core.Cli;
 
 public static class SaveApkRunner
 {
-    public static int Run(SaveApkOptions options, TextWriter output, TextWriter error)
+    public static int Run(SaveApkOptions options, TextWriter output, TextWriter error, CancellationToken cancellationToken = default)
     {
         var library = ReadReplacement(options.Library);
         if (!library.IsOk)
@@ -25,7 +25,7 @@ public static class SaveApkRunner
             return 1;
         }
         using var signing = key.Value!;
-        var saved = ApkSaver.Save(options.Input, options.Output, new ApkChanges(library.Value, metadata.Value), signing);
+        var saved = ApkSaver.Save(options.Input, options.Output, new ApkChanges(library.Value, metadata.Value), signing, cancellationToken);
         if (!saved.IsOk)
         {
             error.WriteLine(saved.Error);
