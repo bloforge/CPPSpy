@@ -175,7 +175,7 @@ public sealed class Workspace : IDisposable
         var libraryRead = await Task.Run(() => archive.Read(entry), cancellationToken);
         if (!libraryRead.IsOk) return Result<Workspace>.Fail(libraryRead.Error!);
         byte[] libraryBytes = libraryRead.Value!;
-        string? metaEntry = Il2CppLocator.LooksLikeIl2CppName(entry) ? archive.MetadataEntry() : null;
+        string? metaEntry = Il2CppLocator.LooksLikeIl2CppName(entry) ? await Task.Run(archive.MetadataEntry, cancellationToken) : null;
         byte[]? metadataBytes = null;
         if (metaEntry is not null)
         {
