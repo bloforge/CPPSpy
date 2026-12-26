@@ -57,6 +57,7 @@ public static class TextureMips
         11 or 12 or 24 or 25 or 27 or 36 or 43 or 44 or 47 => (4, 16),
         >= 48 and <= 53 => (AstcDimension(format - 48), 16),
         >= 54 and <= 59 => (AstcDimension(format - 54), 16),
+        >= 66 and <= 71 => (AstcDimension(format - 66), 16),
         _ => null,
     };
 

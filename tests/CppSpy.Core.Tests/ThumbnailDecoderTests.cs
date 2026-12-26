@@ -8,6 +8,7 @@ public class ThumbnailDecoderTests
     private const int Rgba32 = 4;
     private const int Rg16 = 62;
     private const int AstcRgba6x6 = 56;
+    private const int AstcHdr8x8 = 69;
     private const int Pvrtc4 = 32;
     private const int Dxt1Crunched = 28;
 
@@ -44,6 +45,14 @@ public class ThumbnailDecoderTests
     {
         Assert.True(TextureMips.TryRange(AstcRgba6x6, 13, 13, 0, out _, out long size));
         Assert.Equal(144, size);
+    }
+
+    [Fact]
+    public void AstcHdrBlocksAreSlicedLikeOtherAstcBlocks()
+    {
+        Assert.True(TextureMips.TryRange(AstcHdr8x8, 16, 16, 1, out long offset, out long size));
+        Assert.Equal(64, offset);
+        Assert.Equal(16, size);
     }
 
     [Fact]
