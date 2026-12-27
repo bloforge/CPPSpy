@@ -11,6 +11,19 @@ public static class HeaderExporter
         return writer.Run(cancellationToken);
     }
 
+    private static readonly HashSet<string> Keywords = new(StringComparer.Ordinal)
+    {
+        "auto", "break", "case", "char", "const", "continue", "default", "do", "double", "else", "enum", "extern", "float", "for", "goto", "if",
+        "inline", "int", "long", "register", "restrict", "return", "short", "signed", "sizeof", "static", "struct", "switch", "typedef", "union",
+        "unsigned", "void", "volatile", "while", "_Bool", "_Complex", "_Imaginary", "bool", "true", "false",
+    };
+
+    internal static string FieldIdent(string raw)
+    {
+        string name = CppNames.Ident(raw);
+        return Keywords.Contains(name) ? name + "_" : name;
+    }
+
     private sealed class HeaderWriter
     {
         private readonly Il2CppProgram _program;
@@ -168,7 +181,7 @@ public static class HeaderExporter
 
         private static string UniqueIdent(HashSet<string> used, string raw)
         {
-            string name = CppNames.Ident(raw);
+            string name = FieldIdent(raw);
             if (used.Add(name)) return name;
             for (int i = 2; ; i++)
                 if (used.Add($"{name}_{i}")) return $"{name}_{i}";
