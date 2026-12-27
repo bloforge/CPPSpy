@@ -122,6 +122,7 @@
 - The metadata lookup inside a package runs off the UI thread.
 - The manifest of an xapk is read from the game's own apk, not from a config split.
 - The manifest of an `.apks` set is read from `splits/base-master.apk`. Before, it said there was no manifest.
+- The manifest summary shows the application class and the launch activity, and counts uses-permission-sdk-23 permissions.
 
 ## 1.7.8 - 2026-12-24
 
