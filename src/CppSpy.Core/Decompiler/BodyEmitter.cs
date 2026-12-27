@@ -1352,11 +1352,28 @@ public sealed partial class BodyEmitter
     {
         switch (unary.Op)
         {
-            case UnOp.Neg: _sb.Write("-"); WriteExpr(unary.A, PrecUnary); break;
+            case UnOp.Neg: WriteNegated(unary.A); break;
             case UnOp.Not: _sb.Write("~"); WriteExpr(unary.A, PrecUnary); break;
             default: _sb.Write(unary.Op + "("); WriteExpr(unary.A, 0); _sb.Write(")"); break;
         }
     }
+
+    private void WriteNegated(Expr operand)
+    {
+        _sb.Write("-");
+        if (!StartsWithMinus(operand)) { WriteExpr(operand, PrecUnary); return; }
+        _sb.Write("(");
+        WriteExpr(operand, 0);
+        _sb.Write(")");
+    }
+
+    internal static bool StartsWithMinus(Expr expression) => expression switch
+    {
+        Un { Op: UnOp.Neg } or FUn { Op: FOp.Neg } => true,
+        Const constant => ConstText(constant).StartsWith('-'),
+        FConst floatConstant => FormatFloat(floatConstant).StartsWith('-'),
+        _ => false,
+    };
 
     private void WriteFBin(FBin floatBinary)
     {
@@ -1377,7 +1394,7 @@ public sealed partial class BodyEmitter
     {
         switch (floatUnary.Op)
         {
-            case FOp.Neg: _sb.Write("-"); WriteExpr(floatUnary.A, PrecUnary); break;
+            case FOp.Neg: WriteNegated(floatUnary.A); break;
             default: _sb.Write(MathCall(floatUnary.Op, floatUnary.IsDouble, _compileSafe) + "("); WriteExpr(floatUnary.A, 0); _sb.Write(")"); break;
         }
     }
