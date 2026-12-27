@@ -20,6 +20,7 @@ internal sealed partial class Parser
     private Statement ParseStatement()
     {
         int start = _current.Start;
+        if (TooDeep()) return new EmptyStatement(new TextSpan(start, 0));
         if (Is("{")) return ParseBlock();
         if (Accept(";")) return new EmptyStatement(SpanFrom(start));
         if (_current.Kind == TokenKind.Keyword && ParseKeywordStatement(start) is { } keywordStatement) return keywordStatement;

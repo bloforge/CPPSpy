@@ -42,4 +42,8 @@ public class SyntaxNestingTests
     [Fact]
     public void DeepInitializersReportAnErrorInsteadOfCrashing() =>
         AssertTooDeep(InMethod("int[] a = " + new string('{', Deep) + new string('}', Deep) + ";"));
+
+    [Fact]
+    public void DeepBlocksReportAnErrorInsteadOfCrashing() =>
+        AssertTooDeep(InMethod(new string('{', Deep) + new string('}', Deep)));
 }
