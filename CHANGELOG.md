@@ -71,6 +71,7 @@
 - The type view shows the type name and image while it is still decompiling. Before, the header was blank until decompiling finished.
 - Opening a SQLite file that is not a CPPSpy project is refused and leaves the file unchanged and unlocked. Before, CPPSpy added its own tables to it.
 - Renaming a function to its original name with spaces around it, or a variable back to its original name, removes the rename. Before, the rename was stored.
+- Pressing OK in the rename dialogs without changing the name no longer adds an undo step.
 
 ## 1.7.8 - 2026-12-24
 
