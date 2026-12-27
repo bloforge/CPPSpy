@@ -95,6 +95,7 @@
 - C# scripts can pass named arguments, such as `Move(speed: 2f, run: false)`. Before, named arguments were refused.
 - C# scripts can declare const locals. Before, const locals were refused.
 - Recovered C# writes whole double constants with a decimal point, such as `1.0`. Before, they were written as integers such as `1`.
+- Adding or subtracting a negative constant is written as `x - 5`. Before, 32-bit values were written as `x + -5`.
 
 ## 1.7.8 - 2026-12-24
 
