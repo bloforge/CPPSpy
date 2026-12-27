@@ -85,6 +85,7 @@
 - Command line options also take their value after an equals sign, such as `--out=folder`.
 - A mistyped command or option on the command line suggests the closest one.
 - `find` exits 1 when nothing matches. Before, it exited 0.
+- Ctrl+C stops a running command line command, which prints cancelled and exits 1. Before, it could not be cancelled.
 
 ## 1.7.8 - 2026-12-24
 
