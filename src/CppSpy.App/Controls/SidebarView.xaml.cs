@@ -296,6 +296,7 @@ public partial class SidebarView : UserControl
 
     private static int ResultLimit(SidebarTab tab) => tab switch
     {
+        SidebarTab.Types => 1500,
         SidebarTab.Functions or SidebarTab.Strings => 1000,
         SidebarTab.Hooks or SidebarTab.Secrets => int.MaxValue,
         _ => 500,
