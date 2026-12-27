@@ -405,6 +405,7 @@ internal sealed partial class Parser
     private InitializerExpression ParseInitializer()
     {
         int start = _current.Start;
+        if (TooDeep()) return new InitializerExpression(new TextSpan(start, 0), []);
         Advance();
         var items = new List<Expression>();
         while (!AtEnd && !Is("}"))

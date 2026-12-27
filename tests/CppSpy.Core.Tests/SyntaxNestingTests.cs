@@ -38,4 +38,8 @@ public class SyntaxNestingTests
     [Fact]
     public void DeepAssignmentChainsReportAnErrorInsteadOfCrashing() =>
         AssertTooDeep(InMethod(string.Concat(Enumerable.Repeat("a = ", Deep)) + "1;"));
+
+    [Fact]
+    public void DeepInitializersReportAnErrorInsteadOfCrashing() =>
+        AssertTooDeep(InMethod("int[] a = " + new string('{', Deep) + new string('}', Deep) + ";"));
 }
