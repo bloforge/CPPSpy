@@ -80,6 +80,7 @@
 - A static method called through an object gets a fix that calls it on its class.
 - An unknown escape in script text, such as `\g`, gets a fix that doubles the backslash.
 - An unclosed `/*` comment in a script gets a fix that closes it on its line.
+- A bad type pointer, a type that refers to itself or a huge generic argument count in libil2cpp.so no longer crashes or stalls loading. Before, loading could throw, overflow the stack or try to allocate gigabytes.
 
 ## 1.7.8 - 2026-12-24
 
