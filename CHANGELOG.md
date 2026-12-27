@@ -115,6 +115,7 @@
 - Match with Another Build can be cancelled with the status bar button.
 - The changed-line margin and the build diff show blank lines added or removed at the end of the text. Before, they were ignored.
 - Opening any `.splitN` part of a Unity asset file loads every part from `.split0` on. Before, only `.split0` joined the other parts, and opening a later part read that part alone.
+- Thumbnails of ASTC HDR textures decode only the mip level they need. Before, the whole texture was decoded.
 
 ## 1.7.8 - 2026-12-24
 
