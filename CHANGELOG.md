@@ -136,6 +136,7 @@
 - Ctrl+A selects every visible row in a sidebar tree.
 - Filtered sidebar lists refresh when hooks, notes or bookmarks change. Before, a filtered list kept stale rows.
 - The Types filter no longer says it shows only the first matches when it has fewer than 1,500.
+- The script parser reports "code is nested too deeply" for very deeply nested code. Before, a few thousand nested brackets, blocks or classes crashed CPPSpy with a stack overflow.
 
 ## 1.7.8 - 2026-12-24
 
