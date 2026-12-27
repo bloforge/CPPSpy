@@ -84,6 +84,7 @@
 - Checking whether an address is code while loading is faster: the code ranges are worked out once instead of for every method.
 - Command line options also take their value after an equals sign, such as `--out=folder`.
 - A mistyped command or option on the command line suggests the closest one.
+- `find` exits 1 when nothing matches. Before, it exited 0.
 
 ## 1.7.8 - 2026-12-24
 
