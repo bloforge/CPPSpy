@@ -145,6 +145,7 @@
 - The C++ view no longer shows a made-up static field offset for generic classes or for fields with no offset.
 - C++ bodies write string, object and array type-info names without a stray `*`, and static field type-info names match the others.
 - C++ bodies write virtual and interface calls as `VirtualFuncInvokerN<...>` and `InterfaceActionInvokerN<...>` like IL2CPP, with the interface type info. Before, they printed an empty `VirtualInvoker<>`.
+- The C++ view marks methods that return by reference as returning a pointer.
 
 ## 1.7.8 - 2026-12-24
 
