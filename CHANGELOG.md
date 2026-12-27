@@ -148,6 +148,7 @@
 - The C++ view marks methods that return by reference as returning a pointer.
 - The C++ view shows the underlying type of enums that are not int.
 - C++ bodies use `fabs`, `sqrt` and the other double math functions for doubles. Before, they always used the float versions.
+- In `il2cpp.h`, fields whose names are C keywords, such as register, union and signed, get a trailing underscore, so the header compiles.
 
 ## 1.7.8 - 2026-12-24
 
