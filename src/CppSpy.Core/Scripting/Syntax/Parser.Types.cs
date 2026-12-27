@@ -39,6 +39,7 @@ internal sealed partial class Parser
     {
         SkipGlobalAlias();
         int start = _current.Start;
+        if (TooDeep()) return new NamedType(new TextSpan(start, 0), null, "", []);
         if (IsPredefinedKeyword())
         {
             string keyword = Advance().Text;

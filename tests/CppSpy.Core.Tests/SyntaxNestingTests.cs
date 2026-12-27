@@ -46,4 +46,8 @@ public class SyntaxNestingTests
     [Fact]
     public void DeepBlocksReportAnErrorInsteadOfCrashing() =>
         AssertTooDeep(InMethod(new string('{', Deep) + new string('}', Deep)));
+
+    [Fact]
+    public void DeepGenericTypesReportAnErrorInsteadOfCrashing() =>
+        AssertTooDeep("class C { " + string.Concat(Enumerable.Repeat("List<", Deep)) + "int" + new string('>', Deep) + " x; }");
 }
