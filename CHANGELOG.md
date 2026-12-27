@@ -93,6 +93,7 @@
 - An ETC1 texture with a width or height of zero fails with "texture size is not valid". Before, it said the data was shorter than its size.
 - C# scripts can leave out optional arguments of game methods and of their own methods, and the default value is used. Before, every argument had to be given, and defaults on script parameters were ignored.
 - C# scripts can pass named arguments, such as `Move(speed: 2f, run: false)`. Before, named arguments were refused.
+- C# scripts can declare const locals. Before, const locals were refused.
 
 ## 1.7.8 - 2026-12-24
 
