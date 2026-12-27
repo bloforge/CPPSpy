@@ -22,4 +22,5 @@ internal static class DiagnosticCodes
     public const string ExpectedStatementAfterElse = "SYN018";
     public const string InvalidAlignment = "SYN020";
     public const string MissingTryBody = "SYN021";
+    public const string NestedTooDeeply = "SYN022";
 }

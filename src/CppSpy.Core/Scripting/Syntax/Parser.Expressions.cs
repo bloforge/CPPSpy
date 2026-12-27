@@ -95,6 +95,7 @@ internal sealed partial class Parser
     private Expression ParseUnary()
     {
         int start = _current.Start;
+        if (TooDeep()) return new NameExpression(new TextSpan(start, 0), "", []);
         if (_current.Kind == TokenKind.Punctuator && _current.Text is "+" or "-" or "!" or "~" or "++" or "--")
         {
             string op = Advance().Text;

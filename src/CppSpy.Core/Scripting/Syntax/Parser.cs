@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace CppSpy.Core.Scripting.Syntax;
 
 internal sealed partial class Parser
@@ -93,6 +95,14 @@ internal sealed partial class Parser
         if (span.Start == _lastErrorStart) return;
         _lastErrorStart = span.Start;
         _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, code, message, span));
+    }
+
+    private bool TooDeep()
+    {
+        if (RuntimeHelpers.TryEnsureSufficientExecutionStack()) return false;
+        Error(DiagnosticCodes.NestedTooDeeply, "code is nested too deeply", CurrentSpan());
+        while (!AtEnd) Advance();
+        return true;
     }
 
     private void NotSupported(string what) => Error(DiagnosticCodes.NotSupported, $"not supported: {what}", CurrentSpan());
