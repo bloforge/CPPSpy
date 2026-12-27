@@ -147,6 +147,7 @@
 - C++ bodies write virtual and interface calls as `VirtualFuncInvokerN<...>` and `InterfaceActionInvokerN<...>` like IL2CPP, with the interface type info. Before, they printed an empty `VirtualInvoker<>`.
 - The C++ view marks methods that return by reference as returning a pointer.
 - The C++ view shows the underlying type of enums that are not int.
+- C++ bodies use `fabs`, `sqrt` and the other double math functions for doubles. Before, they always used the float versions.
 
 ## 1.7.8 - 2026-12-24
 
