@@ -103,6 +103,7 @@
 - Whole double field defaults keep a decimal point.
 - Negating a negative value is written as `-(-5)`. Before, it was written as `--5`.
 - In libraries without section headers, the GNU_EH_FRAME segment is shown as `.eh_frame_hdr`, and `.eh_frame` is found through its pointer. Before, the header itself was read as the frame table, which gave wrong function starts.
+- PLT stub detection needs a `br` within a few instructions of the GOT load. Before, a stray `adrp x16` and `ldr x17` could make one stub that covered the rest of the code.
 
 ## 1.7.8 - 2026-12-24
 
