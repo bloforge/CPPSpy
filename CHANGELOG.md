@@ -83,6 +83,7 @@
 - A bad type pointer, a type that refers to itself or a huge generic argument count in libil2cpp.so no longer crashes or stalls loading. Before, loading could throw, overflow the stack or try to allocate gigabytes.
 - Checking whether an address is code while loading is faster: the code ranges are worked out once instead of for every method.
 - Command line options also take their value after an equals sign, such as `--out=folder`.
+- A mistyped command or option on the command line suggests the closest one.
 
 ## 1.7.8 - 2026-12-24
 
