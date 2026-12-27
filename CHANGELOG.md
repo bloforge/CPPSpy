@@ -90,6 +90,7 @@
 - `dump` refuses an `--out` that is a file. Before, it crashed.
 - `compile-script` says 1 method and 1 class instead of 1 methods and 1 classes.
 - Packed 16-bit textures such as RGB565 and ARGB4444 that are too large to decode are refused with a message, as the other texture decoders already did. Before, the size was not checked.
+- An ETC1 texture with a width or height of zero fails with "texture size is not valid". Before, it said the data was shorter than its size.
 
 ## 1.7.8 - 2026-12-24
 
