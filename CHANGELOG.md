@@ -127,6 +127,7 @@
 - Package files that are UTF-16 text with a byte order mark are shown. Before, they were refused as not text.
 - Rewriting a nested zip keeps entry comments.
 - The manifest view uses the chosen code font.
+- Copy address in the sidebar copies only real addresses, in `0x` form, and is hidden for rows that have none. Before, it copied the row's detail text, such as a namespace, a library name or a note.
 
 ## 1.7.8 - 2026-12-24
 
