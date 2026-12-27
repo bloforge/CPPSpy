@@ -94,6 +94,7 @@
 - C# scripts can leave out optional arguments of game methods and of their own methods, and the default value is used. Before, every argument had to be given, and defaults on script parameters were ignored.
 - C# scripts can pass named arguments, such as `Move(speed: 2f, run: false)`. Before, named arguments were refused.
 - C# scripts can declare const locals. Before, const locals were refused.
+- Recovered C# writes whole double constants with a decimal point, such as `1.0`. Before, they were written as integers such as `1`.
 
 ## 1.7.8 - 2026-12-24
 
