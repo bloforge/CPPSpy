@@ -88,6 +88,7 @@
 - Ctrl+C stops a running command line command, which prints cancelled and exits 1. Before, it could not be cancelled.
 - `save-apk` refuses an `--out` that is the input before it creates a signing key.
 - `dump` refuses an `--out` that is a file. Before, it crashed.
+- `compile-script` says 1 method and 1 class instead of 1 methods and 1 classes.
 
 ## 1.7.8 - 2026-12-24
 
