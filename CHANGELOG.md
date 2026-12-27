@@ -146,6 +146,7 @@
 - C++ bodies write string, object and array type-info names without a stray `*`, and static field type-info names match the others.
 - C++ bodies write virtual and interface calls as `VirtualFuncInvokerN<...>` and `InterfaceActionInvokerN<...>` like IL2CPP, with the interface type info. Before, they printed an empty `VirtualInvoker<>`.
 - The C++ view marks methods that return by reference as returning a pointer.
+- The C++ view shows the underlying type of enums that are not int.
 
 ## 1.7.8 - 2026-12-24
 
