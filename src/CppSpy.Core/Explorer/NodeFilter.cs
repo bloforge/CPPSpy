@@ -1,3 +1,5 @@
+using CppSpy.Core.Packages;
+
 namespace CppSpy.Core.Explorer;
 
 public static class NodeFilter
@@ -21,5 +23,6 @@ public static class NodeFilter
 
     private static bool Matches(ExplorerNode node, string query) =>
         node.Title.Contains(query, StringComparison.OrdinalIgnoreCase) || node.Detail?.Contains(query, StringComparison.OrdinalIgnoreCase) == true ||
+        node.Tag is PackageFile file && file.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
         NodeAddress.Of(node.Tag, null) is { } address && ExplorerBuilder.AddressMatches(address, query);
 }

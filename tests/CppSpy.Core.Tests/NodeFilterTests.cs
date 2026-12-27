@@ -1,4 +1,5 @@
 using CppSpy.Core.Explorer;
+using CppSpy.Core.Packages;
 
 namespace CppSpy.Core.Tests;
 
@@ -43,6 +44,13 @@ public class NodeFilterTests
         var text = new ExplorerNode { Kind = NodeKind.Section, Title = ".text", Detail = "00011000  2000  AX", Tag = new Section(".text", 0x11000, 0, 0x2000, "PROGBITS", "AX") };
         var data = new ExplorerNode { Kind = NodeKind.Section, Title = ".data", Detail = "00020000  100  WA", Tag = new Section(".data", 0x20000, 0, 0x100, "PROGBITS", "WA") };
         Assert.Equal([".text"], NodeFilter.Leaves([Group("Sections", text, data)], "0x11000", 10).Select(n => n.Title));
+    }
+
+    [Fact]
+    public void MatchesPackageFilePath()
+    {
+        var roots = PackageNodes.Group([new PackageFile("assets/bin/Data/data.unity3d", 10), new PackageFile("res/icon.png", 5)]);
+        Assert.Equal(["data.unity3d"], NodeFilter.Leaves([roots], "bin/data", 10).Select(n => n.Title));
     }
 
     [Fact]
