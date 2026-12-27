@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.8.0 - 2026-12-27
 
 - A command followed by `--help` or `-h` prints the help. Before, it failed with "unknown option --help".
 - An option given twice on the command line is refused. Before, the last value was used.
