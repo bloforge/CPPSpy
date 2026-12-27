@@ -67,6 +67,7 @@
 - The picture viewer's previous and next buttons are turned off at the first and last picture.
 - The script view's Jump to list goes back to Jump to after a jump, so the same method can be picked again.
 - Enter opens the selected scene in the scene list, and the selected component or referrer in a scene hierarchy.
+- The script view says no metadata is attached instead of staying empty.
 
 ## 1.7.8 - 2026-12-24
 
