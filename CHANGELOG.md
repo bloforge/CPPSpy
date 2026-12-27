@@ -98,6 +98,7 @@
 - Adding or subtracting a negative constant is written as `x - 5`. Before, 32-bit values were written as `x + -5`.
 - Large negative long constants are written as `-0x...`. Before, they were written as a hex literal that C# reads as ulong, which did not compile.
 - A char constant holding a double quote is written as `'"'`. Before, it was an invalid literal.
+- String and char literals escape U+0085, U+2028, U+2029 and lone surrogates. Before, these were written raw.
 
 ## 1.7.8 - 2026-12-24
 
