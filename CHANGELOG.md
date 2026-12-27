@@ -97,6 +97,7 @@
 - Recovered C# writes whole double constants with a decimal point, such as `1.0`. Before, they were written as integers such as `1`.
 - Adding or subtracting a negative constant is written as `x - 5`. Before, 32-bit values were written as `x + -5`.
 - Large negative long constants are written as `-0x...`. Before, they were written as a hex literal that C# reads as ulong, which did not compile.
+- A char constant holding a double quote is written as `'"'`. Before, it was an invalid literal.
 
 ## 1.7.8 - 2026-12-24
 
