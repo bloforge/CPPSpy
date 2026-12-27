@@ -138,6 +138,7 @@
 - The Types filter no longer says it shows only the first matches when it has fewer than 1,500.
 - The script parser reports "code is nested too deeply" for very deeply nested code. Before, a few thousand nested brackets, blocks or classes crashed CPPSpy with a stack overflow.
 - Checking the signature of a saved APK no longer throws on a malformed signature length or a damaged zip64 record in a very small file. It reports the problem instead.
+- Reading a map in a type tree no longer reserves memory based on the raw count in the file.
 
 ## 1.7.8 - 2026-12-24
 
