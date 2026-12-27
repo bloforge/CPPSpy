@@ -34,4 +34,8 @@ public class SyntaxNestingTests
     [Fact]
     public void DeepPrefixOperatorsReportAnErrorInsteadOfCrashing() =>
         AssertTooDeep(InMethod("var x = " + new string('!', Deep) + "true;"));
+
+    [Fact]
+    public void DeepAssignmentChainsReportAnErrorInsteadOfCrashing() =>
+        AssertTooDeep(InMethod(string.Concat(Enumerable.Repeat("a = ", Deep)) + "1;"));
 }

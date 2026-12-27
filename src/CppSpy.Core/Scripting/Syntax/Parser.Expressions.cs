@@ -12,6 +12,7 @@ internal sealed partial class Parser
     private Expression ParseAssignment()
     {
         int start = _current.Start;
+        if (TooDeep()) return new NameExpression(new TextSpan(start, 0), "", []);
         if (IsLambdaStart()) return ParseLambda();
         Expression target = ParseBinary(1);
         if (_current.Kind == TokenKind.Punctuator && AssignmentOperators.Contains(_current.Text))
