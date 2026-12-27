@@ -69,6 +69,7 @@
 - Enter opens the selected scene in the scene list, and the selected component or referrer in a scene hierarchy.
 - The script view says no metadata is attached instead of staying empty.
 - The type view shows the type name and image while it is still decompiling. Before, the header was blank until decompiling finished.
+- Opening a SQLite file that is not a CPPSpy project is refused and leaves the file unchanged and unlocked. Before, CPPSpy added its own tables to it.
 
 ## 1.7.8 - 2026-12-24
 
