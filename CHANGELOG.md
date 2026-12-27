@@ -68,6 +68,7 @@
 - The script view's Jump to list goes back to Jump to after a jump, so the same method can be picked again.
 - Enter opens the selected scene in the scene list, and the selected component or referrer in a scene hierarchy.
 - The script view says no metadata is attached instead of staying empty.
+- The type view shows the type name and image while it is still decompiling. Before, the header was blank until decompiling finished.
 
 ## 1.7.8 - 2026-12-24
 
