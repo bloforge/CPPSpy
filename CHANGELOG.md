@@ -86,6 +86,7 @@
 - A mistyped command or option on the command line suggests the closest one.
 - `find` exits 1 when nothing matches. Before, it exited 0.
 - Ctrl+C stops a running command line command, which prints cancelled and exits 1. Before, it could not be cancelled.
+- `save-apk` refuses an `--out` that is the input before it creates a signing key.
 
 ## 1.7.8 - 2026-12-24
 
