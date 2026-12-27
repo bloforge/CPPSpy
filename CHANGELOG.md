@@ -135,6 +135,7 @@
 - The Scripts filter accepts a full name ending in `.cs`, such as `Game.Player.cs`.
 - Ctrl+A selects every visible row in a sidebar tree.
 - Filtered sidebar lists refresh when hooks, notes or bookmarks change. Before, a filtered list kept stale rows.
+- The Types filter no longer says it shows only the first matches when it has fewer than 1,500.
 
 ## 1.7.8 - 2026-12-24
 
