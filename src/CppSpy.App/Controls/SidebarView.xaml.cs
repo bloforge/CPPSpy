@@ -196,22 +196,16 @@ public partial class SidebarView : UserControl
         };
     }
 
-    public void RefreshBinary()
-    {
-        _populated.Remove(SidebarTab.Binary);
-        if (_ws is not null && Current == SidebarTab.Binary && string.IsNullOrWhiteSpace(Filter.Text)) _ = Populate(SidebarTab.Binary);
-    }
+    public void RefreshBinary() => Refresh(SidebarTab.Binary);
 
-    public void RefreshTypes()
-    {
-        _populated.Remove(SidebarTab.Types);
-        if (_ws is not null && Current == SidebarTab.Types && string.IsNullOrWhiteSpace(Filter.Text)) _ = Populate(SidebarTab.Types);
-    }
+    public void RefreshTypes() => Refresh(SidebarTab.Types);
 
-    public void RefreshHooks()
+    public void RefreshHooks() => Refresh(SidebarTab.Hooks);
+
+    private void Refresh(SidebarTab tab)
     {
-        _populated.Remove(SidebarTab.Hooks);
-        if (_ws is not null && Current == SidebarTab.Hooks && string.IsNullOrWhiteSpace(Filter.Text)) _ = Populate(SidebarTab.Hooks);
+        _populated.Remove(tab);
+        if (_ws is not null && Current == tab && string.IsNullOrWhiteSpace(Filter.Text)) _ = Populate(tab);
     }
 
     public void RefreshActive()
