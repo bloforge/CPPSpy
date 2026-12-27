@@ -110,6 +110,7 @@
 - Compare Builds reports a field whose offset moved. Before, it showed only type and default value changes.
 - In obfuscated builds, Compare Builds pairs renamed fields of the same type in order, so it lists only real added and removed fields, plus offset changes. Before, one added field made every field show as removed and added.
 - Compare Builds shows a field whose type changed from one generic parameter of its class to another.
+- Compare Builds reads the right size of literal loads and follows data pages correctly through branches, vector loads, indirect calls and written-back base registers, so fewer methods are wrongly marked changed or unchanged.
 
 ## 1.7.8 - 2026-12-24
 
