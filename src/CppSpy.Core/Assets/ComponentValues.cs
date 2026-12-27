@@ -8,7 +8,6 @@ public static class ComponentValues
 {
     private const int MonoBehaviourClassId = 114;
     private const int MeshFilterClassId = 33;
-    private const int PointerSize = 12;
 
     public static ComponentSection Describe(SerializedFile file, string fileName, SerializedObject obj, Il2CppProgram? program, Func<ObjectPointer, AssetRow?> resolve)
     {
@@ -35,25 +34,15 @@ public static class ComponentValues
 
     private static ComponentSection DescribeMeshFilter(SerializedFile file, SerializedObject obj, Func<ObjectPointer, AssetRow?> resolve)
     {
-        var bytes = file.ObjectBytes(obj);
-        if (!bytes.IsOk) return new ComponentSection("MeshFilter", [bytes.Error!], []);
-        try
+        var filter = RendererInfoReader.ReadMeshFilter(file, obj);
+        if (!filter.IsOk) return new ComponentSection("MeshFilter", [filter.Error!], []);
+        var mesh = filter.Value.Mesh;
+        if (mesh.PathId == 0) return new ComponentSection("MeshFilter", ["mesh: none"], []);
+        if (resolve(mesh) is not { } target)
         {
-            var cursor = new ByteCursor(bytes.Value!, 0, bytes.Value!.Length, file.BigEndian);
-            cursor.Skip(PointerSize);
-            var mesh = new ObjectPointer(cursor.ReadInt32(), cursor.ReadInt64());
-            if (cursor.Remaining != 0) return new ComponentSection("MeshFilter", ["unexpected data after the mesh pointer"], []);
-            if (mesh.PathId == 0) return new ComponentSection("MeshFilter", ["mesh: none"], []);
-            if (resolve(mesh) is not { } target)
-            {
-                string where = mesh.FileId == 0 ? "not in this file" : $"in external file {mesh.FileId}, which is not loaded";
-                return new ComponentSection("MeshFilter", [$"mesh: path id {mesh.PathId} {where}"], []);
-            }
-            return new ComponentSection("MeshFilter", [$"mesh: {target.TypeName} {target.Name} in {target.File} [{target.Object.PathId}]"], [target]);
+            string where = mesh.FileId == 0 ? "not in this file" : $"in external file {mesh.FileId}, which is not loaded";
+            return new ComponentSection("MeshFilter", [$"mesh: path id {mesh.PathId} {where}"], []);
         }
-        catch (AssetFormatException exception)
-        {
-            return new ComponentSection("MeshFilter", [exception.Message], []);
-        }
+        return new ComponentSection("MeshFilter", [$"mesh: {target.TypeName} {target.Name} in {target.File} [{target.Object.PathId}]"], [target]);
     }
 }
