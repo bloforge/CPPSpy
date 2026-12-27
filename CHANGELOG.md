@@ -78,6 +78,7 @@
 - `decimal` in a script gets a fix that uses `double` instead.
 - `in` arguments and named arguments in scripts get fixes that remove the `in` or the name.
 - A static method called through an object gets a fix that calls it on its class.
+- An unknown escape in script text, such as `\g`, gets a fix that doubles the backslash.
 
 ## 1.7.8 - 2026-12-24
 
