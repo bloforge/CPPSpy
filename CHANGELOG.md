@@ -108,6 +108,7 @@
 - Clicking a segment with no file data, such as GNU_STACK, in the Binary tab no longer opens the hex view at offset 0.
 - Code editing accepts `.inst` followed by a tab, and in any letter case.
 - Compare Builds reports a field whose offset moved. Before, it showed only type and default value changes.
+- In obfuscated builds, Compare Builds pairs renamed fields of the same type in order, so it lists only real added and removed fields, plus offset changes. Before, one added field made every field show as removed and added.
 
 ## 1.7.8 - 2026-12-24
 
