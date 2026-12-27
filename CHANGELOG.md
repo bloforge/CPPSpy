@@ -142,6 +142,7 @@
 - The C++ view names arrays of every primitive type the way IL2CPP does, such as `UInt32U5BU5D_t` and `SByteU5BU5D_t`. Before, some showed as `uint32_tU5BU5D_t`.
 - The C++ view writes enum fields and parameters with the enum's underlying type. Before, every enum was `int32_t`.
 - The C++ view shows types nested two or more levels deep. Before, only directly nested types were shown.
+- The C++ view no longer shows a made-up static field offset for generic classes or for fields with no offset.
 
 ## 1.7.8 - 2026-12-24
 
