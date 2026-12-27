@@ -144,6 +144,7 @@
 - The C++ view shows types nested two or more levels deep. Before, only directly nested types were shown.
 - The C++ view no longer shows a made-up static field offset for generic classes or for fields with no offset.
 - C++ bodies write string, object and array type-info names without a stray `*`, and static field type-info names match the others.
+- C++ bodies write virtual and interface calls as `VirtualFuncInvokerN<...>` and `InterfaceActionInvokerN<...>` like IL2CPP, with the interface type info. Before, they printed an empty `VirtualInvoker<>`.
 
 ## 1.7.8 - 2026-12-24
 
