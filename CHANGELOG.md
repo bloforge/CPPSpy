@@ -65,6 +65,7 @@
 - A goto to a label that only jumps on or returns jumps straight to the final label or returns.
 - The C# and C++ buttons of a type view no longer both turn off when the active one is clicked again.
 - The picture viewer's previous and next buttons are turned off at the first and last picture.
+- The script view's Jump to list goes back to Jump to after a jump, so the same method can be picked again.
 
 ## 1.7.8 - 2026-12-24
 
