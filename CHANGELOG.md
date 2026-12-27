@@ -131,6 +131,7 @@
 - Clearing a sidebar filter brings back the tab's own empty message. Before, it kept saying there were no matches.
 - The Functions filter also matches demangled names and the other names of methods that share code.
 - The Types filter also lists notes whose name or text matches, and finds methods by an address starting with `0x`.
+- The Binary filter matches addresses written with `0x`, and package files by their full path.
 
 ## 1.7.8 - 2026-12-24
 
