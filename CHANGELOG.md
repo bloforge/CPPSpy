@@ -129,6 +129,7 @@
 - The manifest view uses the chosen code font.
 - Copy address in the sidebar copies only real addresses, in `0x` form, and is hidden for rows that have none. Before, it copied the row's detail text, such as a namespace, a library name or a note.
 - Clearing a sidebar filter brings back the tab's own empty message. Before, it kept saying there were no matches.
+- The Functions filter also matches demangled names and the other names of methods that share code.
 
 ## 1.7.8 - 2026-12-24
 
