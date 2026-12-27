@@ -77,6 +77,7 @@
 - A script method declared without a body gets a fix that gives it an empty body.
 - `decimal` in a script gets a fix that uses `double` instead.
 - `in` arguments and named arguments in scripts get fixes that remove the `in` or the name.
+- A static method called through an object gets a fix that calls it on its class.
 
 ## 1.7.8 - 2026-12-24
 
