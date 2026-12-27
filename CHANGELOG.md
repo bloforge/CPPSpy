@@ -102,6 +102,7 @@
 - Casts of negative enum values are written as `(State)(-1)`. Before, `(State)-1` did not compile.
 - Whole double field defaults keep a decimal point.
 - Negating a negative value is written as `-(-5)`. Before, it was written as `--5`.
+- In libraries without section headers, the GNU_EH_FRAME segment is shown as `.eh_frame_hdr`, and `.eh_frame` is found through its pointer. Before, the header itself was read as the frame table, which gave wrong function starts.
 
 ## 1.7.8 - 2026-12-24
 
