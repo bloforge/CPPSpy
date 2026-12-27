@@ -124,6 +124,7 @@
 - The manifest of an `.apks` set is read from `splits/base-master.apk`. Before, it said there was no manifest.
 - The manifest summary shows the application class and the launch activity, and counts uses-permission-sdk-23 permissions.
 - Manifests with stripped attribute names show about 30 more framework names, such as extractNativeLibs and allowBackup.
+- Package files that are UTF-16 text with a byte order mark are shown. Before, they were refused as not text.
 
 ## 1.7.8 - 2026-12-24
 
