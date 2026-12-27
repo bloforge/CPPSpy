@@ -107,6 +107,7 @@
 - The Binary tab names GNU_PROPERTY segments and PREINIT_ARRAY, RELR, VERDEF and Android packed relocation sections, and shows T for TLS sections. Before, they showed as hex numbers.
 - Clicking a segment with no file data, such as GNU_STACK, in the Binary tab no longer opens the hex view at offset 0.
 - Code editing accepts `.inst` followed by a tab, and in any letter case.
+- Compare Builds reports a field whose offset moved. Before, it showed only type and default value changes.
 
 ## 1.7.8 - 2026-12-24
 
