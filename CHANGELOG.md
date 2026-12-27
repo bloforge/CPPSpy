@@ -89,6 +89,7 @@
 - `save-apk` refuses an `--out` that is the input before it creates a signing key.
 - `dump` refuses an `--out` that is a file. Before, it crashed.
 - `compile-script` says 1 method and 1 class instead of 1 methods and 1 classes.
+- Packed 16-bit textures such as RGB565 and ARGB4444 that are too large to decode are refused with a message, as the other texture decoders already did. Before, the size was not checked.
 
 ## 1.7.8 - 2026-12-24
 
