@@ -205,7 +205,8 @@ public partial class SidebarView : UserControl
     private void Refresh(SidebarTab tab)
     {
         _populated.Remove(tab);
-        if (_ws is not null && Current == tab && string.IsNullOrWhiteSpace(Filter.Text)) _ = Populate(tab);
+        if (_ws is null || Current != tab) return;
+        _ = string.IsNullOrWhiteSpace(Filter.Text) ? Populate(tab) : ApplyFilterAsync();
     }
 
     public void RefreshActive()
