@@ -117,6 +117,7 @@
 - Opening any `.splitN` part of a Unity asset file loads every part from `.split0` on. Before, only `.split0` joined the other parts, and opening a later part read that part alone.
 - Thumbnails of ASTC HDR textures decode only the mip level they need. Before, the whole texture was decoded.
 - Opening a Unity asset file by a path without a folder no longer fails while looking for stream files next to it.
+- Saving a package file streams it to disk. Before, the whole file was loaded into memory first.
 
 ## 1.7.8 - 2026-12-24
 
