@@ -119,6 +119,7 @@
 - Opening a Unity asset file by a path without a folder no longer fails while looking for stream files next to it.
 - Saving a package file streams it to disk. Before, the whole file was loaded into memory first.
 - Native libraries are no longer looked for inside `.obb` files, and metadata is searched in `.obb` files last, so opening an xapk with a large obb uses less memory.
+- The metadata lookup inside a package runs off the UI thread.
 
 ## 1.7.8 - 2026-12-24
 
