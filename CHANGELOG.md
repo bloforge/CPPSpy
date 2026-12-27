@@ -81,6 +81,7 @@
 - An unknown escape in script text, such as `\g`, gets a fix that doubles the backslash.
 - An unclosed `/*` comment in a script gets a fix that closes it on its line.
 - A bad type pointer, a type that refers to itself or a huge generic argument count in libil2cpp.so no longer crashes or stalls loading. Before, loading could throw, overflow the stack or try to allocate gigabytes.
+- Checking whether an address is code while loading is faster: the code ranges are worked out once instead of for every method.
 
 ## 1.7.8 - 2026-12-24
 
