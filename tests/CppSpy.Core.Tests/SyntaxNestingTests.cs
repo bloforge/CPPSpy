@@ -50,4 +50,8 @@ public class SyntaxNestingTests
     [Fact]
     public void DeepGenericTypesReportAnErrorInsteadOfCrashing() =>
         AssertTooDeep("class C { " + string.Concat(Enumerable.Repeat("List<", Deep)) + "int" + new string('>', Deep) + " x; }");
+
+    [Fact]
+    public void DeepNestedClassesReportAnErrorInsteadOfCrashing() =>
+        AssertTooDeep(string.Concat(Enumerable.Repeat("class C { ", Deep)) + new string('}', Deep));
 }

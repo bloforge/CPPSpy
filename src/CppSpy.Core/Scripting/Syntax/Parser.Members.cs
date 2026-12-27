@@ -4,6 +4,7 @@ internal sealed partial class Parser
 {
     private void ParseMember(string className, List<MemberDeclaration> members)
     {
+        if (TooDeep()) return;
         int start = _current.Start;
         List<string> attributes = ParseAttributeNames();
         int first = members.Count;
