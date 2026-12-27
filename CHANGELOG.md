@@ -132,6 +132,7 @@
 - The Functions filter also matches demangled names and the other names of methods that share code.
 - The Types filter also lists notes whose name or text matches, and finds methods by an address starting with `0x`.
 - The Binary filter matches addresses written with `0x`, and package files by their full path.
+- The Scripts filter accepts a full name ending in `.cs`, such as `Game.Player.cs`.
 
 ## 1.7.8 - 2026-12-24
 
