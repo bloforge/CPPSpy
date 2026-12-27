@@ -73,6 +73,7 @@
 - Renaming a function to its original name with spaces around it, or a variable back to its original name, removes the rename. Before, the rename was stored.
 - Pressing OK in the rename dialogs without changing the name no longer adds an undo step.
 - A project is marked as changed only when something in it really changed. Before, a removal that matched nothing also marked it changed.
+- Notes, field names and variable renames with empty values are skipped when a project opens. Before, they could cause errors.
 
 ## 1.7.8 - 2026-12-24
 
