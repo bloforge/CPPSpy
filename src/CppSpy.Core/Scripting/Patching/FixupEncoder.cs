@@ -1,3 +1,4 @@
+using CppSpy.Core.Arch;
 using CppSpy.Core.Scripting.Emit;
 
 namespace CppSpy.Core.Scripting.Patching;
@@ -24,7 +25,7 @@ internal static class FixupEncoder
 
     private static Result<uint> Branch(uint word, ulong site, ulong target)
     {
-        if ((word & 0xFC000000) != 0x94000000) return Result<uint>.Fail("call fixup is not on a bl");
+        if (!A64.IsBl(word)) return Result<uint>.Fail("call fixup is not on a bl");
         if (!InBranchRange(site, target)) return Result<uint>.Fail("call target is out of branch range");
         long words = unchecked((long)(target - site)) >> 2;
         return Result<uint>.Ok(0x94000000 | ((uint)words & 0x3FFFFFF));
@@ -32,7 +33,7 @@ internal static class FixupEncoder
 
     private static Result<uint> PageAddress(uint word, ulong site, ulong target)
     {
-        if ((word & 0x9F000000) != 0x90000000) return Result<uint>.Fail("page fixup is not on an adrp");
+        if (!A64.IsAdrp(word)) return Result<uint>.Fail("page fixup is not on an adrp");
         long pages = unchecked((long)(target >> 12) - (long)(site >> 12));
         if (pages < -PageReach || pages >= PageReach) return Result<uint>.Fail("address is out of adrp range");
         uint immediate = (uint)pages & 0x1FFFFF;
