@@ -1131,6 +1131,7 @@ public sealed partial class BodyEmitter
                 else WriteUnsupportedExpression($"raw memory load ({load.Bytes} bytes)");
                 break;
             case Intrinsic { Name: Lifter.ExceptionName or Lifter.SelectorName } exceptionValue: _sb.Write(exceptionValue.Name); break;
+            case Intrinsic intrinsic when !_cpp && MathCalls.Lookup(intrinsic.Name) is { } math: WriteMathCall(intrinsic, math.Method, math.IsDouble); break;
             case Intrinsic intrinsic: _sb.Write(intrinsic.Name + "("); WriteArgs(intrinsic.Args); _sb.Write(")"); break;
             default:
                 if (!_compileSafe) _sb.Write("/* " + expression.GetType().Name + " */");
@@ -1477,6 +1478,23 @@ public sealed partial class BodyEmitter
         WriteExpected(floatBinary.A, operandType, prec);
         _sb.Write($" {op} ");
         WriteExpected(floatBinary.B, operandType, prec + 1);
+    }
+
+    private void WriteMathCall(Intrinsic intrinsic, string method, bool isDouble)
+    {
+        if (method == MathCalls.Remainder)
+        {
+            int prec = Prec(new FBin(FOp.Mul, intrinsic.Args[0], intrinsic.Args[1], isDouble));
+            _sb.Write("(");
+            WriteExpr(intrinsic.Args[0], prec);
+            _sb.Write(" % ");
+            WriteExpr(intrinsic.Args[1], prec + 1);
+            _sb.Write(")");
+            return;
+        }
+        _sb.Write(MathCalls.CSharpName(method, isDouble, _compileSafe) + "(");
+        WriteArgs(intrinsic.Args);
+        _sb.Write(")");
     }
 
     private void WriteFUn(FUn floatUnary)

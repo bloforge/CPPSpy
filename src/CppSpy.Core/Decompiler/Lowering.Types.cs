@@ -40,6 +40,7 @@ public static partial class Il2CppLowering
                 }
             case FBin fb: return fb.IsDouble ? CsType.Double : CsType.Single;
             case FUn fu: return fu.IsDouble ? CsType.Double : CsType.Single;
+            case Intrinsic intrinsic when MathCalls.Lookup(intrinsic.Name) is { } math: return math.IsDouble ? CsType.Double : CsType.Single;
             case FConst fc: return fc.IsDouble ? CsType.Double : CsType.Single;
             case Cvt cv:
                 return cv.Kind switch
