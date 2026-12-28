@@ -8,6 +8,7 @@
 - Scalar scvtf and ucvtf on vector registers, single and double, decompile to casts. Before, they were printed as inline assembly.
 - rev64 on 32-bit lanes decompiles to a lane swap.
 - Scalar fmul, fmla and fmls of a double by the low element of a vector register decompile.
+- Fixed-point fcvtzs, fcvtzu, scvtf and ucvtf decompile to a scaled conversion.
 
 ## 1.8.0 - 2026-12-27
 
