@@ -494,8 +494,10 @@ public sealed class CSharpWriter
         EmitAttributes(definition.Token, typeDef, new AttributeTarget(method.Name, IsMethod: true, IsStatic: method.IsStatic, InGeneratedType: IsGenerated(typeDef), InStaticClass: typeInfo.IsAbstract && typeInfo.IsSealed));
         EmitCallAnalysis(method);
         _sb.AnchorMethod(method.Index);
+        var import = _o.BodyWriter is not null ? PinvokeImports.Find(_p, method) : null;
+        if (import is { } dllImport) _sb.Line("[" + (CompileSafe ? "global::System.Runtime.InteropServices." : "") + "DllImport(\"" + Constants.EscapeString(dllImport.Module) + "\", EntryPoint = \"" + Constants.EscapeString(dllImport.EntryPoint) + "\")]");
 
-        string mods = MethodModifiers(method, typeDef, forProperty: false);
+        string mods = MethodModifiers(method, typeDef, forProperty: false) + (import is not null && (definition.IFlags & 0x1000) == 0 ? "extern " : "");
         bool isCtor = method.Name == ".ctor", isCctor = method.Name == ".cctor";
         bool isFinalizer = method.Name == "Finalize" && definition.ParameterCount == 0 && !isInterface;
         if (isCctor) _sb.Write("static ");
@@ -517,7 +519,7 @@ public sealed class CSharpWriter
         _sb.Write(")");
         WriteMethodConstraints(method);
 
-        bool isExtern = (definition.IFlags & 0x1000) != 0;
+        bool isExtern = (definition.IFlags & 0x1000) != 0 || import is not null;
         if (_o.BodyWriter is { } bodyWriter && !method.IsAbstract && !isExtern && !(isInterface && !method.IsStatic))
         {
             _sb.Line();
