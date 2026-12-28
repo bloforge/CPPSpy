@@ -33,6 +33,7 @@
 - The exported `CppSpySupport.cs` has a generic `Unsupported<T>` helper next to the `object` one.
 - Field reads through an address that every branch computes the same way, such as `this + 8` kept in a register across an if, become field accesses instead of raw memory loads.
 - Reads of read-only constants that appear late in decompiling are folded to their values instead of staying raw memory loads.
+- Recovered P/Invoke methods are written as `[DllImport("module", EntryPoint = "name")] static extern` declarations, with the library and entry point read from the method's code. Before, their bodies were the IL2CPP marshalling stub full of placeholders.
 
 ## 1.8.0 - 2026-12-27
 
