@@ -1573,15 +1573,19 @@ public sealed partial class Lifter
         {
             uint size = (word >> 22) & 3, opcode = (word >> 12) & 0xF;
             bool u = ((word >> 29) & 1) != 0;
-            if (size != 2 || u) return false;
+            if (size < 2 || u) return false;
+            bool dbl = size == 3;
+            if (dbl && ((word >> 21) & 1) != 0) return false;
             int idx = (int)((((word >> 11) & 1) << 1) | ((word >> 21) & 1));
+            if (dbl && idx != 0) return false;
             int vm = (int)(((word >> 20) & 1) << 4 | (word >> 16) & 0xF);
-            Expr a = new Trunc(new VarRef(V(rn)), 32), e = L(vm, idx);
+            int width = dbl ? 64 : 32;
+            Expr a = new Trunc(new VarRef(V(rn)), width), e = dbl ? new Trunc(new VarRef(V(vm)), 64) : L(vm, idx), acc = new Trunc(new VarRef(V(rd)), width);
             Expr? res = opcode switch
             {
-                0b1001 => new FBin(FOp.Mul, a, e, false),
-                0b0001 => new FBin(FOp.Add, new Trunc(new VarRef(V(rd)), 32), new FBin(FOp.Mul, a, e, false), false),
-                0b0101 => new FBin(FOp.Sub, new Trunc(new VarRef(V(rd)), 32), new FBin(FOp.Mul, a, e, false), false),
+                0b1001 => new FBin(FOp.Mul, a, e, dbl),
+                0b0001 => new FBin(FOp.Add, acc, new FBin(FOp.Mul, a, e, dbl), dbl),
+                0b0101 => new FBin(FOp.Sub, acc, new FBin(FOp.Mul, a, e, dbl), dbl),
                 _ => null,
             };
             if (res is null) return false;

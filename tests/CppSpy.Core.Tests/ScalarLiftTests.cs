@@ -79,4 +79,26 @@ public class ScalarLiftTests
             Assert.Equal(1, Assert.IsType<VarRef>(lane.Vec).Var.Reg);
         }
     }
+
+    [Fact]
+    public void ScalarDoubleMultiplyByLowElementUsesTheLowDouble()
+    {
+        Assert.Equal("fmul d0, d1, v2.d[0]", Mnemonic(0x5FC29020u));
+        var product = Assert.IsType<FBin>(LiftedAssign(0x5FC29020u, RegClass.Float).Value);
+        Assert.Equal(FOp.Mul, product.Op);
+        Assert.True(product.IsDouble);
+        var left = Assert.IsType<Trunc>(product.A);
+        Assert.Equal(64, left.Width);
+        Assert.Equal(1, Assert.IsType<VarRef>(left.A).Var.Reg);
+        var right = Assert.IsType<Trunc>(product.B);
+        Assert.Equal(64, right.Width);
+        Assert.Equal(2, Assert.IsType<VarRef>(right.A).Var.Reg);
+    }
+
+    [Fact]
+    public void ScalarDoubleMultiplyByHighElementStaysUnlifted()
+    {
+        Assert.Equal("fmul d0, d1, v2.d[1]", Mnemonic(0x5FC29820u));
+        Assert.Equal(1, Lift(0x5FC29820u, Ret).Unliftable);
+    }
 }
