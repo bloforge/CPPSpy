@@ -921,6 +921,7 @@ public sealed partial class BodyEmitter
         }
         if (expected.Kind == CsKind.Ref && expression is Const { Value: 0 }) { _sb.Write(_cpp ? "NULL" : "null"); return; }
         if (!_cpp && expression is Pack pack && VectorConstructor(pack, expected) is { } created) { WriteExpr(created, 2); return; }
+        if (!_cpp && expression is Pack zeroPack && ZeroStruct(zeroPack, expected)) { _sb.Write("default"); return; }
         if (expected.Kind == CsKind.Int && expected.Ref is { TypeDef: >= 0 } enumTypeRef && _p.Types[enumTypeRef.TypeDef].IsEnum && expression is Const enumConstant)
         {
             long raw = expected.Bits >= 64 ? enumConstant.Value : Simplify.SignExtend(enumConstant.Value, expected.Bits);

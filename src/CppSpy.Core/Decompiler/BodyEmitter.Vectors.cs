@@ -13,6 +13,12 @@ public sealed partial class BodyEmitter
         return new NewValue(expected, constructor, -1, pack.Lanes.Take(layout.Instance.Count).ToList());
     }
 
+    private bool ZeroStruct(Pack pack, CsType expected)
+    {
+        if (expected.Ref is not { TypeDef: >= 0, IsValueType: true } typeRef || 4 * pack.Lanes.Count != _m.Layout(typeRef).Size) return false;
+        return pack.Lanes.All(lane => (lane is FConst { Value: 0 } zero && !double.IsNegative(zero.Value)) || lane is Const { Value: 0 });
+    }
+
     internal static bool LanesMatchConstructor(List<FieldSlot> fields, int size, ParamSig[] parameters, int lanes)
     {
         if (fields.Count > lanes || size != 4 * fields.Count || parameters.Length != fields.Count) return false;
