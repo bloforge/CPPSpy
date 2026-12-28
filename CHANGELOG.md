@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Recovered C# writes a field passed by ref or out, or used as the receiver of a struct method, as the field itself, such as `out leftControllerPrimaryButton`. Before, methods without struct locals got the raw address, such as `out this + 192`.
+- Primitive fields passed by ref or out, and int fields used as a `ToString` receiver, are written as the field.
 
 ## 1.8.0 - 2026-12-27
 
