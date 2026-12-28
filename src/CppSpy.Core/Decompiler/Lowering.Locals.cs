@@ -411,6 +411,62 @@ public static partial class Il2CppLowering
         }
     }
 
+    internal static void NarrowVectorSpills(IrFunction function)
+    {
+        var accesses = new List<(long Off, int Bytes, bool IsFloat, bool IsLoad)>();
+        var escapes = new List<long>();
+        void Scan(Expr expression)
+        {
+            if (expression is Load load && Simplify.Fold(load.Addr) is StackAddr loadAddress) { accesses.Add((loadAddress.Offset, load.Bytes, load.IsFloat, true)); return; }
+            if (expression is StackAddr escaped) { escapes.Add(escaped.Offset); return; }
+            foreach (var child in ExprUtil.Children(expression)) Scan(child);
+        }
+        foreach (var block in function.Blocks)
+        {
+            DecompileBudget.Check();
+            foreach (var statement in block.Stmts)
+            {
+                if (statement is StoreStmt { IsLValue: false } store && Simplify.Fold(store.Address) is StackAddr storeAddress)
+                {
+                    accesses.Add((storeAddress.Offset, store.Bytes, store.IsFloat, false));
+                    Scan(store.Value);
+                    continue;
+                }
+                foreach (var operand in statement.Operands()) Scan(operand);
+            }
+            foreach (var phi in block.Phis) foreach (var input in phi.Inputs.Values) Scan(input);
+        }
+        var narrowed = new Dictionary<long, int>();
+        foreach (long offset in accesses.Where(a => a is { Bytes: 16, IsFloat: true, IsLoad: false }).Select(a => a.Off).Distinct())
+        {
+            var overlapping = accesses.Where(a => a.Off < offset + 16 && offset < a.Off + a.Bytes).ToList();
+            var loads = overlapping.Where(a => a.IsLoad).ToList();
+            if (loads.Count == 0 || loads.Any(a => a.Off != offset || !a.IsFloat || a.Bytes != loads[0].Bytes || a.Bytes is not (4 or 8))) continue;
+            if (overlapping.Any(a => !a.IsLoad && (a.Off != offset || !a.IsFloat || a.Bytes != 16 && a.Bytes != loads[0].Bytes))) continue;
+            if (escapes.Any(e => offset + 16 > e && offset < e + SlotEscapeExtent)) continue;
+            narrowed[offset] = loads[0].Bytes;
+        }
+        if (narrowed.Count == 0) return;
+        var wide = function.Blocks.SelectMany(b => b.Stmts).OfType<StoreStmt>().Where(s => !s.IsLValue && s.Bytes == 16 && Simplify.Fold(s.Address) is StackAddr).ToList();
+        foreach (var store in wide)
+            if (Simplify.Fold(store.Address) is StackAddr address && narrowed.TryGetValue(address.Offset, out int bytes) && LowLane(store.Value, bytes) is null) narrowed.Remove(address.Offset);
+        foreach (var block in function.Blocks)
+            for (int i = 0; i < block.Stmts.Count; i++)
+            {
+                if (block.Stmts[i] is not StoreStmt { IsLValue: false, Bytes: 16 } store || Simplify.Fold(store.Address) is not StackAddr address || !narrowed.TryGetValue(address.Offset, out int bytes)) continue;
+                block.Stmts[i] = new StoreStmt(address, LowLane(store.Value, bytes)!, bytes, true) { Addr = store.Addr, Block = block };
+            }
+    }
+
+    private static Expr? LowLane(Expr value, int bytes) => (value, bytes) switch
+    {
+        (FConst { IsDouble: false } single, 4) => single,
+        (FConst { IsDouble: true } wide, 8) => wide,
+        (Pack { Lanes: [var first, ..] }, 4) when first.Bits == 32 => first,
+        (VarRef { Var: { Class: RegClass.Float } variable } reference, _) when variable.Bits == bytes * 8 => reference,
+        _ => null,
+    };
+
     private sealed class FrameSlot
     {
         public long Offset;
@@ -429,6 +485,7 @@ public static partial class Il2CppLowering
         var function = context.Fn;
         bool anySubst = false;
         if (!substituteOnly) NarrowFrameConstants(function);
+        if (!substituteOnly) NarrowVectorSpills(function);
         var slots = new Dictionary<long, FrameSlot>();
         var escapes = new List<long>();
         var zeroStores = new List<(long Off, StoreStmt S, Block B, int Index)>();
