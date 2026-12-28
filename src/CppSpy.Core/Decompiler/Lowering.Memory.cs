@@ -212,6 +212,14 @@ public static partial class Il2CppLowering
         return result;
     }
 
+    internal static Expr FieldChain(Expr root, List<FieldSlot> path, int bytes)
+    {
+        Expr result = root;
+        for (int i = 0; i < path.Count; i++)
+            result = new FieldAccess(result, path[i].FieldIndex, i == path.Count - 1 ? bytes : path[i].Size);
+        return result;
+    }
+
     private static Expr StripIndex(Expr expression)
     {
         while (expression is Ext extension && extension.FromBits == 32) expression = extension.A is Trunc truncate ? truncate.A : extension.A;
