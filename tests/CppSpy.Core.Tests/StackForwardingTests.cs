@@ -5,7 +5,7 @@ namespace CppSpy.Core.Tests;
 
 public class StackForwardingTests
 {
-    private static Load Slot() => new(new StackAddr(-0x10), 4);
+    private static Load Slot(bool isFloat = false) => new(new StackAddr(-0x10), 4, IsFloat: isFloat);
 
     private static StoreStmt Store(Expr value) => new(new StackAddr(-0x10), value, 4);
 
@@ -57,5 +57,21 @@ public class StackForwardingTests
         Il2CppLowering.ForwardStackStores(context);
 
         Assert.True(HasLoad(Consumed(join)));
+    }
+
+    [Fact]
+    public void ReadsAnIntegerConstantAsAFloat()
+    {
+        var function = new IrFunction { Addr = 0x1000 };
+        var block = Block(function, 0x1000);
+        var context = Context(function);
+        Add(block, Store(new Const(0x3D4CCCCD, 32)));
+        Add(block, new ExprStmt(Call(Consume, Slot(isFloat: true))));
+        Add(block, new Return());
+
+        Il2CppLowering.ForwardStackStores(context);
+
+        var consumed = Assert.IsType<FConst>(((CallExpr)((ExprStmt)block.Stmts[^2]).Value).Args[0]);
+        Assert.Equal(0.05f, (float)consumed.Value);
     }
 }
