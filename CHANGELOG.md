@@ -23,6 +23,7 @@
 - Unity script export writes `CppSpySupport.cs`, which defines the `CppSpy.Unsupported` helper that recovered bodies call. Before, it was not defined anywhere.
 - Bitwise and, or and xor of flags are written as bool expressions, or as `cond ? 1 : 0` where an int is expected. Before, they were written as int expressions such as `(flag & 1)` in bool places.
 - Recovered C# carries values stored to stack slots across blocks when every path stores the same value, so more boxed constants and spilled values read as plain values instead of raw memory placeholders.
+- Float spills saved through a full vector register are narrowed to the float that is read back.
 
 ## 1.8.0 - 2026-12-27
 
