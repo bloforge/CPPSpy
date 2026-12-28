@@ -4,9 +4,13 @@ public static partial class Il2CppLowering
 {
     public static void ForwardStackStores(LoweringContext context)
     {
-        foreach (var block in context.Fn.Blocks)
+        var controlFlowGraph = new Cfg(context.Fn);
+        var exits = new Dictionary<Block, Dictionary<(long Off, int Bytes), (Expr Value, bool IsFloat)>>();
+        foreach (var block in controlFlowGraph.Rpo.Concat(context.Fn.Blocks.Except(controlFlowGraph.Rpo)).ToList())
         {
-            var known = new Dictionary<(long Off, int Bytes), (Expr Value, bool IsFloat)>();
+            DecompileBudget.Check();
+            var known = EntryStores(block, exits);
+            exits[block] = known;
             foreach (var statement in block.Stmts)
             {
                 statement.MapExprs(e => ExprUtil.Map(e, node =>
@@ -64,6 +68,23 @@ public static partial class Il2CppLowering
             }
             if (!removed) break;
         }
+    }
+
+    private static Dictionary<(long Off, int Bytes), (Expr Value, bool IsFloat)> EntryStores(Block block, Dictionary<Block, Dictionary<(long Off, int Bytes), (Expr Value, bool IsFloat)>> exits)
+    {
+        var entry = new Dictionary<(long Off, int Bytes), (Expr Value, bool IsFloat)>();
+        if (block.Preds.Count == 0 || block.Handler != HandlerKind.None || block.Preds.Any(p => p.Unwind == block || !exits.ContainsKey(p))) return entry;
+        foreach (var (key, fact) in exits[block.Preds[0]])
+            if (IsStableValue(fact.Value) && block.Preds.All(p => exits[p].TryGetValue(key, out var other) && other.IsFloat == fact.IsFloat && other.Value.Equals(fact.Value))) entry[key] = fact;
+        return entry;
+    }
+
+    private static bool IsStableValue(Expr value)
+    {
+        if (!Optimizer.IsTrivial(value)) return false;
+        bool stable = true;
+        ExprUtil.Visit(value, node => { if (node is VarRef { Var.IsMutable: true } or Undef) stable = false; });
+        return stable;
     }
 
     private static bool IsClearing(Expr value) => Simplify.Fold(value) is Const { Value: 0 } or FConst { Value: 0 } or Undef;
