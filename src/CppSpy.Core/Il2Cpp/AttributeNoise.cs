@@ -21,6 +21,7 @@ internal static class AttributeNoise
         {
             "CompilerGenerated" => target.InGeneratedType || !target.Name.Contains('<', StringComparison.Ordinal),
             "CreateAssetMenu" => target.IsType && !target.IsScriptableObject,
+            "DefaultMember" => target.IsType && target.HasIndexer,
             "Extension" => (target.IsMethod && (!target.IsStatic || !target.InStaticClass)) || (target.IsType && !target.InStaticClass),
             "SerializeField" when target.IsField && target.IsPublic => true,
             _ when FieldOnly.Contains(name) && !target.IsField => true,

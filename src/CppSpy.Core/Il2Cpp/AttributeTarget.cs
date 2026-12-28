@@ -9,4 +9,5 @@ internal readonly record struct AttributeTarget(
     bool IsPublic = false,
     bool InGeneratedType = false,
     bool InStaticClass = false,
-    bool IsScriptableObject = false);
+    bool IsScriptableObject = false,
+    bool HasIndexer = false);

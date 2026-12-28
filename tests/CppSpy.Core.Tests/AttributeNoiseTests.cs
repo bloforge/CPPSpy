@@ -55,6 +55,12 @@ public class AttributeNoiseTests
         Assert.Equal(hidden, AttributeNoise.IsHidden("[CreateAssetMenu(menuName = \"x\")]", new AttributeTarget("Login", IsType: true, IsScriptableObject: scriptableObject)));
 
     [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void DefaultMemberIsHiddenOnTypesWithAnIndexer(bool hasIndexer, bool hidden) =>
+        Assert.Equal(hidden, AttributeNoise.IsHidden("[DefaultMember(\"Item\")]", new AttributeTarget("FastList", IsType: true, HasIndexer: hasIndexer)));
+
+    [Theory]
     [InlineData(true, true, false)]
     [InlineData(false, true, true)]
     [InlineData(true, false, true)]

@@ -161,7 +161,7 @@ public sealed class CSharpWriter
         var typeInfo = _p.Types[typeDef];
         var definition = typeInfo.Def;
         _sb.AnchorType(typeDef);
-        EmitAttributes(definition.Token, typeDef, new AttributeTarget(_p.Types[typeDef].Name, IsType: true, InGeneratedType: typeInfo.DeclaringIndex >= 0 && IsGenerated(typeInfo.DeclaringIndex), InStaticClass: typeInfo.IsAbstract && typeInfo.IsSealed, IsScriptableObject: Derives(typeDef, "UnityEngine", "ScriptableObject")));
+        EmitAttributes(definition.Token, typeDef, new AttributeTarget(_p.Types[typeDef].Name, IsType: true, InGeneratedType: typeInfo.DeclaringIndex >= 0 && IsGenerated(typeInfo.DeclaringIndex), InStaticClass: typeInfo.IsAbstract && typeInfo.IsSealed, IsScriptableObject: Derives(typeDef, "UnityEngine", "ScriptableObject"), HasIndexer: HasIndexer(typeDef)));
 
         string kind = Kind(typeInfo, out bool isDelegate);
         var header = new StringBuilder();
@@ -466,6 +466,20 @@ public sealed class CSharpWriter
     private TypeRef LastParamType(MethodInfo method) =>
         method.Def.ParameterCount == 0 ? _p.TypeTable.Get(method.Def.ReturnType)
             : _p.TypeTable.Get(_p.Meta.Parameters[method.Def.ParameterStart + method.Def.ParameterCount - 1].TypeIndex);
+
+    private bool HasIndexer(int typeDef)
+    {
+        var definition = _p.Meta.Types[typeDef];
+        for (int i = 0; i < definition.PropertyCount; i++)
+        {
+            int propertyIndex = definition.PropertyStart + i;
+            if (propertyIndex < 0 || propertyIndex >= _p.Meta.Properties.Length) break;
+            var property = _p.Meta.Properties[propertyIndex];
+            if (property.Get >= 0 && MethodAt(definition.MethodStart + property.Get) is { Def.ParameterCount: > 0 }) return true;
+            if (property.Get < 0 && property.Set >= 0 && MethodAt(definition.MethodStart + property.Set) is { Def.ParameterCount: > 1 }) return true;
+        }
+        return false;
+    }
 
     private bool IsWrittenExtension(TypeInfo typeInfo, MethodInfo method) =>
         CompileSafe && method.IsStatic && method.Def.ParameterCount > 0 && typeInfo.IsAbstract && typeInfo.IsSealed && typeInfo.DeclaringIndex < 0 && typeInfo.Def.GenericContainerIndex < 0
