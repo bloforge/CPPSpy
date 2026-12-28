@@ -20,6 +20,7 @@
 - Compile-safe C# writes legal names for generic parameters of compiler-generated types and for `typeof` arguments in attributes.
 - Compile-safe C# writes extension methods with `this` on the first parameter and leaves out `[Extension]`, which C# refuses.
 - `DefaultMember` is no longer written on types that have an indexer.
+- Unity script export writes `CppSpySupport.cs`, which defines the `CppSpy.Unsupported` helper that recovered bodies call. Before, it was not defined anywhere.
 
 ## 1.8.0 - 2026-12-27
 
