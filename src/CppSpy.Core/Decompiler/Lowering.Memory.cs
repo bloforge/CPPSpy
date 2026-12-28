@@ -239,7 +239,7 @@ public static partial class Il2CppLowering
             if (bytes < exact.Size && (fieldType.Code == Et.ValueType || fieldType.Code == Et.GenericInst) && fieldType.IsValueType && fieldType.TypeDef >= 0 && !context.P.Types[fieldType.TypeDef].IsEnum)
             {
                 var inner = FieldPath(context, context.Model.Layout(fieldType), 0, bytes, new List<FieldSlot>(prefix) { exact }, depth + 1);
-                if (inner is not null) return inner;
+                return inner;
             }
             return new List<FieldSlot>(prefix) { exact };
         }
