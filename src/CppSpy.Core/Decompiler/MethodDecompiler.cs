@@ -73,8 +73,8 @@ public sealed class MethodDecompiler
             foreach (int nested in Program.Types[current].Nested) types.Push(nested);
             foreach (int index in Program.TypeMethods(current))
             {
-                if (index < 0 || index >= Program.Methods.Length || Program.Methods[index].Address == 0 || _slow.ContainsKey(index)) continue;
-                if ((Program.Image.FunctionAt(Program.Methods[index].Address)?.Size ?? 0) is > 0 and var size && size <= largest) yield return index;
+                if (index < 0 || index >= Program.Methods.Length || CodeAddress(Program.Methods[index]) == 0 || _slow.ContainsKey(index)) continue;
+                if ((Program.Image.FunctionAt(CodeAddress(Program.Methods[index]))?.Size ?? 0) is > 0 and var size && size <= largest) yield return index;
             }
         }
     }
@@ -124,7 +124,7 @@ public sealed class MethodDecompiler
             .Where(m => m >= 0 && m < Program.Methods.Length)
             .Select(m => Program.Methods[m])
             .FirstOrDefault(m => m.Name == "MoveNext" || m.Name.EndsWith(".MoveNext", StringComparison.Ordinal));
-        return new StateMachine(kind, Program.Types[machineType].RawName, moveNext is { Address: not 0 } ? moveNext : null);
+        return new StateMachine(kind, Program.Types[machineType].RawName, moveNext is not null && CodeAddress(moveNext) != 0 ? moveNext : null);
     }
 
     internal static int BestStateMachine(IReadOnlyList<IReadOnlyCollection<string>> candidateFields, IReadOnlyList<string> parameters)
@@ -170,16 +170,18 @@ public sealed class MethodDecompiler
         return false;
     }
 
+    private ulong CodeAddress(MethodInfo method) => method.Address != 0 ? method.Address : Environment.Model.SharedCodeAddress(method.Index);
+
     public bool WriteBody(MethodInfo method, SourceBuilder builder, CSharpWriter writer)
     {
-        if (method.Address == 0) return false;
+        if (CodeAddress(method) == 0) return false;
         bool compileSafe = writer.CompileSafe;
         if (IsDelegateBoilerplate(method)) { Stub(builder, "implemented by the runtime (delegate member)"); return true; }
         if (WriteStateMachineHeader(ref method, builder, compileSafe)) return true;
         bool wholeType = _deadlineTicks != 0;
         if (wholeType)
         {
-            ulong size = Program.Image.FunctionAt(method.Address)?.Size ?? 0;
+            ulong size = Program.Image.FunctionAt(CodeAddress(method))?.Size ?? 0;
             if (size > (ulong)(_maxBytes > 0 ? _maxBytes : MaxBytesInTypeView)) { BodyNotWritten?.Invoke(method.Index); Stub(builder, $"method is large ({size:N0} bytes of code); open it on its own to decompile it", compileSafe); return true; }
             if (_slow.ContainsKey(method.Index)) { BodyNotWritten?.Invoke(method.Index); Stub(builder, SlowMessage, compileSafe); return true; }
             if (OverBudget() && !_cache.Contains(method.Index)) { BodyNotWritten?.Invoke(method.Index); Stub(builder, "decompilation time budget for this view was used up; open the method on its own", compileSafe); return true; }
@@ -210,12 +212,12 @@ public sealed class MethodDecompiler
 
     public bool WriteBodyCpp(MethodInfo method, SourceBuilder builder, bool renameParameters = false)
     {
-        if (method.Address == 0) return false;
+        if (CodeAddress(method) == 0) return false;
         if (IsDelegateBoilerplate(method)) { Stub(builder, "implemented by the runtime (delegate member)"); return true; }
         if (WriteStateMachineHeader(ref method, builder, false)) return true;
         if (_deadlineTicks != 0)
         {
-            ulong size = Program.Image.FunctionAt(method.Address)?.Size ?? 0;
+            ulong size = Program.Image.FunctionAt(CodeAddress(method))?.Size ?? 0;
             if (size > (ulong)(_maxBytes > 0 ? _maxBytes : MaxBytesInTypeView)) { Stub(builder, $"method is large ({size:N0} bytes of code); open it on its own to decompile it"); return true; }
             if (_slow.ContainsKey(method.Index)) { Stub(builder, SlowMessage); return true; }
             if (OverBudget() && !_cache.Contains(method.Index)) { Stub(builder, "decompilation time budget for this view was used up; open the method on its own"); return true; }
