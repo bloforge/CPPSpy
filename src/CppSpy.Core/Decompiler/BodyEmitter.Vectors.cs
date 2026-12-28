@@ -4,13 +4,22 @@ namespace CppSpy.Core.Decompiler;
 
 public sealed partial class BodyEmitter
 {
-    private NewValue? VectorConstructor(Pack pack, CsType expected)
+    private Expr? VectorConstructor(Pack pack, CsType expected)
     {
         if (expected.Ref is not { TypeDef: >= 0, Code: Et.ValueType, Args.Length: 0 } typeRef) return null;
         var layout = _m.Layout(typeRef);
         if (layout.IsEnum || layout.Instance.Count is < 2 or > 4 || Sibling(typeRef.TypeDef, ".ctor", layout.Instance.Count) is not { } constructor) return null;
         if (!LanesMatchConstructor(layout.Instance, layout.Size, _m.Sig(constructor).Params, pack.Lanes.Count)) return null;
-        return new NewValue(expected, constructor, -1, pack.Lanes.Take(layout.Instance.Count).ToList());
+        var lanes = pack.Lanes.Take(layout.Instance.Count).ToList();
+        return CopiedStruct(lanes, layout, typeRef.TypeDef) ?? new NewValue(expected, constructor, -1, lanes);
+    }
+
+    private Expr? CopiedStruct(List<Expr> lanes, TypeLayout layout, int typeDef)
+    {
+        if (lanes[0] is not FieldAccess { Object: var source }) return null;
+        for (int i = 0; i < lanes.Count; i++)
+            if (lanes[i] is not FieldAccess field || field.FieldIndex != layout.Instance[i].FieldIndex || !field.Object.Equals(source)) return null;
+        return TypeOf(source).Ref is { TypeDef: var sourceType, Code: Et.ValueType } && sourceType == typeDef ? source : null;
     }
 
     private bool ZeroStruct(Pack pack, CsType expected)
