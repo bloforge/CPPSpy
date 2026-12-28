@@ -37,6 +37,7 @@
 - The decompiler no longer keeps caller-saved registers x2 to x17 across calls, so stale values such as generic method handles no longer show up in recovered code.
 - Finding functions that never return no longer depends on which methods were decompiled first or in parallel, so identical runs give identical output. Before, a throw helper was sometimes treated as returning, and the same class could come out differently between runs.
 - Catch handlers with no type check are recovered as plain catch blocks instead of `__cxa_begin_catch` and `__cxa_end_catch` placeholders, and a catch of `object` that keeps its variable is written as `catch (System.Exception x)`.
+- Recovered C# writes `new T()`, boxing and new arrays when the class comes from a metadata helper call with extra guessed arguments. Before, these stayed as `il2cpp_object_new`, `il2cpp_value_box` and `il2cpp_array_new_specific` placeholders.
 
 ## 1.8.0 - 2026-12-27
 
