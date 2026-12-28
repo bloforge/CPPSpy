@@ -26,6 +26,7 @@
 - Float spills saved through a full vector register are narrowed to the float that is read back.
 - Integer and float constants stored into stack locals of the other kind are converted, so zero-initialized out floats no longer leave raw stores.
 - A register stored over an int field and padding of a struct local is written as field assignments.
+- Recovered C# lifts single-lane `ld1`/`st1` loads and stores and `ld1r` on 32-bit lanes. Before, they were inline assembly placeholders.
 
 ## 1.8.0 - 2026-12-27
 
