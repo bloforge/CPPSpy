@@ -761,6 +761,7 @@ public sealed class CSharpWriter
             case Et.SzArray: WriteType(type.Element!); _sb.Write("[]"); return;
             case Et.Array: WriteType(type.Element!); _sb.Write("[" + new string(',', type.Rank - 1) + "]"); return;
             case Et.Ptr: WriteType(type.Element!); _sb.Write("*"); return;
+            case Et.Var or Et.MVar: _sb.Write(Identifier(_p.TypeTable.BareName(type))); return;
             case Et.I: _sb.Write("nint"); return;
             case Et.U: _sb.Write("nuint"); return;
             default: _sb.Write(_p.TypeTable.BareName(type)); return;
