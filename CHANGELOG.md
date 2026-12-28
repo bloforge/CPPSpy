@@ -40,6 +40,7 @@
 - Recovered C# writes `new T()`, boxing and new arrays when the class comes from a metadata helper call with extra guessed arguments. Before, these stayed as `il2cpp_object_new`, `il2cpp_value_box` and `il2cpp_array_new_specific` placeholders.
 - Calls to libm functions such as `sinf`, `acosf`, `powf` and `fmod` are written as `Math` or `MathF` calls, and fmod as `%`, instead of placeholders.
 - Calls to the internal memory barrier helper are removed from recovered code instead of being shown as placeholders.
+- Internal helpers that read a metadata slot become the type, method, field or string they load.
 
 ## 1.8.0 - 2026-12-27
 
