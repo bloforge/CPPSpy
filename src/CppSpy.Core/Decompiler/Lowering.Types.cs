@@ -261,6 +261,7 @@ public static partial class Il2CppLowering
         {
             if (old.Kind == CsKind.Ref && type.Kind == CsKind.Ref && old.Name == "object" && type.Name != "object") { context.Types[variable] = type; return true; }
             if (old.Kind == CsKind.Int && old.Ref is null && type.Kind is CsKind.Ref or CsKind.Struct or CsKind.Bool or CsKind.Float or CsKind.Double) { context.Types[variable] = type; return true; }
+            if (old.Kind == CsKind.Ref && type.Kind == CsKind.Ref && old.Ref is { Args.Length: 0 } openRef && type.Ref is { Args.Length: > 0 } closedRef && openRef.TypeDef == closedRef.TypeDef && openRef.TypeDef >= 0 && !Il2CppModel.IsOpen(closedRef)) { context.Types[variable] = type; return true; }
             return false;
         }
         context.Types[variable] = type;
