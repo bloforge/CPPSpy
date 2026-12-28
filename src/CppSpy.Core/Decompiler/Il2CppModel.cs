@@ -93,11 +93,13 @@ public sealed class Il2CppModel
     private readonly ConcurrentDictionary<int, int[]> _ancestors = new();
     private readonly ConcurrentDictionary<int, bool> _extensionMethods = new();
     private readonly Lazy<CustomAttributeAnalyzer> _attributes;
+    private readonly Lazy<Dictionary<int, ulong>> _sharedCode;
 
     public Il2CppModel(Il2CppProgram program)
     {
         P = program;
         _attributes = new Lazy<CustomAttributeAnalyzer>(() => new CustomAttributeAnalyzer(program, new Constants(program)));
+        _sharedCode = new Lazy<Dictionary<int, ulong>>(() => SharedCode(program.GenericMethods));
     }
 
     public bool IsExtensionMethod(int methodIndex) => _extensionMethods.GetOrAdd(methodIndex, index =>
@@ -126,6 +128,22 @@ public sealed class Il2CppModel
     public bool IsSubclassOf(int typeDef, int baseDef) => typeDef >= 0 && Ancestors(typeDef).Contains(baseDef);
 
     public string FullName(int typeDef) => P.Index.TypeFullName(typeDef);
+
+    public ulong SharedCodeAddress(int methodIndex) => _sharedCode.Value.GetValueOrDefault(methodIndex);
+
+    internal static Dictionary<int, ulong> SharedCode(IEnumerable<GenericMethodInfo> instances)
+    {
+        var shared = new Dictionary<int, ulong>();
+        foreach (var instance in instances)
+        {
+            if (instance.Address == 0 || instance.ClassArgs.Length + instance.MethodArgs.Length == 0) continue;
+            if (!instance.ClassArgs.All(IsSharedReference) || !instance.MethodArgs.All(IsSharedReference)) continue;
+            shared.TryAdd(instance.MethodDefIndex, instance.Address);
+        }
+        return shared;
+    }
+
+    private static bool IsSharedReference(TypeRef typeRef) => typeRef is { Code: Et.Object, ByRef: false };
 
     public bool IsSystemType(int typeDef, string name) =>
         typeDef >= 0 && typeDef < P.Types.Length && P.Types[typeDef].Namespace == "System" && P.Types[typeDef].Name == name;
