@@ -160,10 +160,10 @@ public static class MonoBehaviourReader
         {
             foreach (int field in _p.TypeFields(owner))
             {
-                if (!IsSerializedField(field)) continue;
+                if (!IsSerializedField(field, owner)) continue;
                 string name = _p.Meta.GetString(_p.Meta.Fields[field].NameIndex);
                 var fieldType = Resolve(_p.TypeTable.Get(_p.Meta.Fields[field].TypeIndex), map);
-                if (HasSerializeReference(field))
+                if (HasSerializeReference(field, owner))
                 {
                     fields.Add(new AssetField(name, Unknown(fieldType)));
                     continue;
@@ -297,16 +297,16 @@ public static class MonoBehaviourReader
 
         private AssetType Unknown(TypeRef type) => new(AssetKind.Unknown, type.Code is Et.Var or Et.MVar ? "unresolved generic parameter" : _p.TypeTable.Name(type), AssetType.NoFields);
 
-        private bool IsSerializedField(int field)
+        private bool IsSerializedField(int field, int owner)
         {
             ushort attrs = _p.FieldAttributes(field);
             if ((attrs & (StaticFlag | InitOnlyFlag | LiteralFlag | NonSerializedFlag)) != 0) return false;
             if ((attrs & PublicMask) == PublicFlag) return true;
-            return _attributes.Describe(_p.Meta.Fields[field].Token).Any(line => line.Contains("SerializeField", StringComparison.Ordinal));
+            return _attributes.Describe(_p.Meta.Fields[field].Token, _p.Types[owner].ImageIndex).Any(line => line.Contains("SerializeField", StringComparison.Ordinal));
         }
 
-        private bool HasSerializeReference(int field) =>
-            _attributes.Describe(_p.Meta.Fields[field].Token).Any(line => line.Contains("SerializeReference", StringComparison.Ordinal));
+        private bool HasSerializeReference(int field, int owner) =>
+            _attributes.Describe(_p.Meta.Fields[field].Token, _p.Types[owner].ImageIndex).Any(line => line.Contains("SerializeReference", StringComparison.Ordinal));
 
         private bool IsSerializable(int typeDef) => (_p.Types[typeDef].Def.Flags & SerializableFlag) != 0;
 
