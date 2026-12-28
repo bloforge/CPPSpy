@@ -1586,8 +1586,22 @@ public sealed partial class BodyEmitter
     {
         if (!target && TryWriteListCount(fieldAccess)) return;
         string name = Identifier(PropertyForBackingField(fieldAccess.FieldIndex) ?? FieldName(fieldAccess.FieldIndex));
-        if (!OmitsThis(fieldAccess.Object, name)) { WriteExpr(fieldAccess.Object, PrecPrimary); _sb.Write("."); }
+        if (!OmitsThis(fieldAccess.Object, name)) { WriteExpected(fieldAccess.Object, ReceiverType(_p.Index.FieldOwner(fieldAccess.FieldIndex)), PrecPrimary); _sb.Write("."); }
         _sb.Ref(name, RefKind.Field, fieldAccess.FieldIndex);
+    }
+
+    private void WriteExpected(Expr expression, CsType? expected, int minPrec)
+    {
+        _expected = expected;
+        WriteExpr(expression, minPrec);
+    }
+
+    private CsType? ReceiverType(int typeDef)
+    {
+        if (typeDef < 0 || typeDef >= _p.Types.Length) return null;
+        for (int owner = typeDef, depth = 0; owner >= 0 && owner < _p.Types.Length && depth < 16; owner = _p.Types[owner].DeclaringIndex, depth++)
+            if (_p.Meta.Types[owner].GenericContainerIndex >= 0) return null;
+        return _m.ClassType(typeDef);
     }
 
     private string? PropertyForBackingField(int fieldIndex)
@@ -1831,13 +1845,13 @@ public sealed partial class BodyEmitter
 
         if (!signature.IsStatic && args.Count == 1 && name.StartsWith("get_", StringComparison.Ordinal) && signature.Params.Length == 0)
         {
-            WriteExpr(StripAddress(args[0]), PrecPrimary); _sb.Write("."); _sb.Ref(Identifier(name[4..]), RefKind.Method, methodIndex); return;
+            WriteExpected(StripAddress(args[0]), ReceiverType(signature.DeclaringType), PrecPrimary); _sb.Write("."); _sb.Ref(Identifier(name[4..]), RefKind.Method, methodIndex); return;
         }
         if (signature.IsStatic && args.Count == 0 && name.StartsWith("get_", StringComparison.Ordinal))
         {
             WriteTypeRef(_m.ClassType(signature.DeclaringType).Ref!); _sb.Write("."); _sb.Ref(Identifier(name[4..]), RefKind.Method, methodIndex); return;
         }
-        if (!signature.IsStatic && IndexerAccessors.IsGetter(name, _m.IsSystemType(signature.DeclaringType, "String"), args.Count)) { WriteExpr(StripAddress(args[0]), PrecPrimary); _sb.Write("["); WriteExpr(args[1], 0); _sb.Write("]"); return; }
+        if (!signature.IsStatic && IndexerAccessors.IsGetter(name, _m.IsSystemType(signature.DeclaringType, "String"), args.Count)) { WriteExpected(StripAddress(args[0]), ReceiverType(signature.DeclaringType), PrecPrimary); _sb.Write("["); WriteExpr(args[1], 0); _sb.Write("]"); return; }
         if (!_cpp && args.All(arg => arg is not Undef) && IsStringConcat(methodIndex, args.Count))
         {
             WriteStringConcat(args);
@@ -1875,7 +1889,7 @@ public sealed partial class BodyEmitter
         else
         {
             var receiver = StripAddress(args[0]);
-            if (!OmitsThis(receiver, Identifier(_p.Names.Method(methodIndex)))) { WriteExpr(receiver, PrecPrimary); _sb.Write("."); }
+            if (!OmitsThis(receiver, Identifier(_p.Names.Method(methodIndex)))) { WriteExpected(receiver, ReceiverType(signature.DeclaringType), PrecPrimary); _sb.Write("."); }
             first = 1;
         }
         _sb.Ref(Identifier(_p.Names.Method(methodIndex)), RefKind.Method, methodIndex);
