@@ -83,6 +83,7 @@ public static partial class Il2CppLowering
         }
 
         var role = env.Roles.Lookup(address) ?? env.Roles.Lookup(terminal);
+        if (ImportAt(context, address) is null && LowerNativeHelper(context, block, callStatement, role)) return;
         if (role is not null && LowerRuntimeCall(context, block, index, callStatement, role)) return;
 
         if (role is null && (ImportAt(context, address) ?? ImportAt(context, terminal)) is { } library && LowerMathCall(context, block, callStatement, library)) return;
