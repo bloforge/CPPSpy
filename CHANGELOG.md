@@ -21,6 +21,7 @@
 - Compile-safe C# writes extension methods with `this` on the first parameter and leaves out `[Extension]`, which C# refuses.
 - `DefaultMember` is no longer written on types that have an indexer.
 - Unity script export writes `CppSpySupport.cs`, which defines the `CppSpy.Unsupported` helper that recovered bodies call. Before, it was not defined anywhere.
+- Bitwise and, or and xor of flags are written as bool expressions, or as `cond ? 1 : 0` where an int is expected. Before, they were written as int expressions such as `(flag & 1)` in bool places.
 
 ## 1.8.0 - 2026-12-27
 
