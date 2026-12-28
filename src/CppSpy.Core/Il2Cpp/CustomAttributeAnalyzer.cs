@@ -12,6 +12,7 @@ public sealed class CustomAttributeAnalyzer
     private readonly Il2CppProgram _p;
     private readonly Constants _consts;
     private readonly Dictionary<uint, (int Start, int End)> _blobs = new();
+    private readonly Dictionary<(int Image, uint Token), (int Start, int End)> _imageBlobs = new();
     private readonly LegacyAttributeTable? _legacy;
 
     public CustomAttributeAnalyzer(Il2CppProgram program, Constants consts)
@@ -27,7 +28,7 @@ public sealed class CustomAttributeAnalyzer
     public IReadOnlyList<string> Describe(uint token, int imageIndex)
     {
         if (_legacy is not null) return DescribeLegacy(_legacy, token, imageIndex);
-        if (!_blobs.TryGetValue(token, out var blob) || blob.End <= blob.Start) return [];
+        if (!(imageIndex < 0 ? _blobs.TryGetValue(token, out var blob) : _imageBlobs.TryGetValue((imageIndex, token), out blob)) || blob.End <= blob.Start) return [];
 
         using var stream = new MemoryStream(_p.Meta.Data, blob.Start, blob.End - blob.Start, writable: false);
         using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
@@ -88,11 +89,26 @@ public sealed class CustomAttributeAnalyzer
             entries[i] = (BinaryPrimitives.ReadUInt32LittleEndian(meta.Data.AsSpan(at)), (int)BinaryPrimitives.ReadUInt32LittleEndian(meta.Data.AsSpan(at + 4)));
         }
 
+        var ends = new int[count];
         int end = meta.AttributeDataSize;
         for (int i = count - 1; i >= 0; i--)
         {
+            ends[i] = end;
             _blobs.TryAdd(entries[i].Token, (meta.AttributeDataOffset + entries[i].Start, meta.AttributeDataOffset + end));
             end = entries[i].Start;
+        }
+
+        foreach (var (image, index) in ImageEntries(meta.Images, count))
+            _imageBlobs.TryAdd((image, entries[index].Token), (meta.AttributeDataOffset + entries[index].Start, meta.AttributeDataOffset + ends[index]));
+    }
+
+    internal static IEnumerable<(int Image, int Index)> ImageEntries(IReadOnlyList<ImageDef> images, int entryCount)
+    {
+        for (int image = 0; image < images.Count; image++)
+        {
+            var definition = images[image];
+            if (definition.CustomAttributeStart < 0 || (long)definition.CustomAttributeStart + definition.CustomAttributeCount > entryCount) continue;
+            for (int k = 0; k < definition.CustomAttributeCount; k++) yield return (image, definition.CustomAttributeStart + k);
         }
     }
 
