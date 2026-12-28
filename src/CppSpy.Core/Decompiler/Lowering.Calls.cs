@@ -471,4 +471,14 @@ public static partial class Il2CppLowering
             return fieldRef.TypeDef >= 0 ? fieldRef.TypeDef == parameterRef.TypeDef : fieldRef.Code == parameterRef.Code && parameterRef.TypeDef < 0;
         return field.Ref is null && parameter.Ref is null && field.IsKnown && field == parameter;
     }
+
+    private static readonly byte[] PrimitiveCodes = [Et.Boolean, Et.Char, Et.I1, Et.U1, Et.I2, Et.U2, Et.I4, Et.U4, Et.I8, Et.U8, Et.R4, Et.R8, Et.I, Et.U];
+
+    private static CsType StorageOf(LoweringContext context, TypeRef type)
+    {
+        if (type.Code == Et.ValueType && type.TypeDef >= 0 && type.TypeDef < context.P.Types.Length && context.P.Types[type.TypeDef] is { Namespace: "System" } info)
+            foreach (byte code in PrimitiveCodes)
+                if (CppNames.ElementName(code) == info.Name) return context.Model.ToCs(new TypeRef { Code = code });
+        return context.Model.ToCs(type);
+    }
 }

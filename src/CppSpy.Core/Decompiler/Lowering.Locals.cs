@@ -220,7 +220,7 @@ public static partial class Il2CppLowering
             int size = context.Model.SizeOf(Unref(info.Type), out _, out _);
             if (size <= 0) continue;
             var lowered = LowerAccess(context, terms, size, false, false, isStore: false, allowPack: false);
-            if (lowered is not FieldAccess fieldAccess || !SameStorage(TypeOf(context, fieldAccess), context.Model.ToCs(Unref(info.Type)))) continue;
+            if (lowered is not FieldAccess fieldAccess || !SameStorage(TypeOf(context, fieldAccess), StorageOf(context, Unref(info.Type)))) continue;
             arguments ??= callExpression.Args.ToList();
             arguments[k] = new AddrOf(fieldAccess);
         }
