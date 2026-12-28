@@ -111,4 +111,14 @@ public class CSharpIdentifierTests
         string name = CSharpIdentifier.Qualified("Game.class", true);
         Assert.Empty(CSharpSourceValidator.Validate($"using {name}; namespace N {{ class C {{ public {name}.Item Field; }} }}"));
     }
+
+    [Theory]
+    [InlineData("<CurrentVersion>j__TPar", "_CurrentVersion_j__TPar")]
+    [InlineData("<Start>d__2", "_Start_d__2")]
+    public void GeneratedTypeAndParameterNamesParseInTypeof(string name, string expected)
+    {
+        string written = CSharpIdentifier.Written(name, mustParse: true);
+        Assert.Equal(expected, written);
+        Assert.Empty(CSharpSourceValidator.Validate($"class C<{written}> {{ [A(typeof({written}))] {written} M() => default; }}"));
+    }
 }

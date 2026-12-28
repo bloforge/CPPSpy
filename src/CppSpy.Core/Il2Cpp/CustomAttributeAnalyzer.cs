@@ -14,11 +14,13 @@ public sealed class CustomAttributeAnalyzer
     private readonly Dictionary<uint, (int Start, int End)> _blobs = new();
     private readonly Dictionary<(int Image, uint Token), (int Start, int End)> _imageBlobs = new();
     private readonly LegacyAttributeTable? _legacy;
+    private readonly bool _mustParse;
 
-    public CustomAttributeAnalyzer(Il2CppProgram program, Constants consts)
+    public CustomAttributeAnalyzer(Il2CppProgram program, Constants consts, bool mustParse = false)
     {
         _p = program;
         _consts = consts;
+        _mustParse = mustParse;
         if (program.Meta.Version < 29) _legacy = LegacyAttributeTable.Read(program.Meta.Data, program.Meta.Version, program.Meta.Images);
         else IndexBlobs();
     }
@@ -281,7 +283,11 @@ public sealed class CustomAttributeAnalyzer
         return name.EndsWith(suffix, StringComparison.Ordinal) && name.Length > suffix.Length ? name[..^suffix.Length] : name;
     }
 
-    private string TypeName(int typeDef) => _p.Names.OverrideType(typeDef) ?? _p.Types[typeDef].Name;
+    private string TypeName(int typeDef)
+    {
+        string name = _p.Names.OverrideType(typeDef) ?? _p.Types[typeDef].Name;
+        return _mustParse ? CSharpIdentifier.Written(name, mustParse: true) : name;
+    }
 
     internal static bool TryReadConstructors(BinaryReader reader, out uint[] constructors)
     {

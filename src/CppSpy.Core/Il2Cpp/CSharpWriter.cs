@@ -37,7 +37,7 @@ public sealed class CSharpWriter
         _p = program;
         _o = options ?? new CSharpOptions();
         _consts = new Constants(program);
-        _attributes = new CustomAttributeAnalyzer(program, _consts);
+        _attributes = new CustomAttributeAnalyzer(program, _consts, _o.CompileSafe);
         foreach (var method in program.Methods)
             if (method.Address != 0) _addressCounts[method.Address] = _addressCounts.GetValueOrDefault(method.Address) + 1;
     }
