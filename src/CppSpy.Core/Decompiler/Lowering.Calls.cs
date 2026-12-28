@@ -451,4 +451,11 @@ public static partial class Il2CppLowering
                 foreach (var predecessor in phi.Inputs.Keys.ToList()) phi.Inputs[predecessor] = Apply(phi.Inputs[predecessor]);
         }
     }
+
+    internal static bool SameStorage(CsType field, CsType parameter)
+    {
+        if (field.Ref is { } fieldRef && parameter.Ref is { } parameterRef)
+            return fieldRef.TypeDef >= 0 ? fieldRef.TypeDef == parameterRef.TypeDef : fieldRef.Code == parameterRef.Code && parameterRef.TypeDef < 0;
+        return field.Ref is null && parameter.Ref is null && field.IsKnown && field == parameter;
+    }
 }
