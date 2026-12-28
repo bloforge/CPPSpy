@@ -452,6 +452,19 @@ public static partial class Il2CppLowering
         }
     }
 
+    public static bool LowerFieldAddressArguments(LoweringContext context)
+    {
+        bool changed = false;
+        foreach (var block in context.Fn.Blocks)
+            foreach (var statement in block.Stmts)
+            {
+                bool rewritten = false;
+                statement.MapExprs(e => ExprUtil.Map(e, n => n is CallExpr call ? RewriteFieldAddresses(context, call, ref rewritten) : n));
+                changed |= rewritten;
+            }
+        return changed;
+    }
+
     internal static bool SameStorage(CsType field, CsType parameter)
     {
         if (field.Ref is { } fieldRef && parameter.Ref is { } parameterRef)

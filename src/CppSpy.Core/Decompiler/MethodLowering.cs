@@ -45,6 +45,7 @@ public static partial class Il2CppLowering
             changed |= ResolveVirtualCalls(context);
             changed |= MergeConstructors(context);
             changed |= PromoteStackObjects(context);
+            changed |= LowerFieldAddressArguments(context);
             new Optimizer(function).Run();
             if (!changed) break;
         }
@@ -57,6 +58,7 @@ public static partial class Il2CppLowering
             more |= LowerBlockCopies(context);
             more |= CollapseStructStores(context);
             more |= PromoteStackObjects(context);
+            more |= LowerFieldAddressArguments(context);
             if (!more) break;
             new Optimizer(function).Run();
         }
