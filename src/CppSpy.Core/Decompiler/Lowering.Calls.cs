@@ -361,12 +361,12 @@ public static partial class Il2CppLowering
 
     private static bool LowerRuntimeCall(LoweringContext context, Block block, int index, CallStmt callStatement, RoleInfo role)
     {
-        Expr Arg(int i) => i < callStatement.RegArgs.Count ? See(callStatement.RegArgs[i]) : new Undef();
+        Expr RawArg(int i) => i < callStatement.RegArgs.Count ? callStatement.RegArgs[i] : new Undef();
         Var? X0() => callStatement.Outputs.FirstOrDefault(o => o.Class == RegClass.Int && o.Reg == 0);
 
         switch (role.Role)
         {
-            case RuntimeRole.ObjectNew when ClassArgument(context, Arg(0)) is ClassOf cls:
+            case RuntimeRole.ObjectNew when RuntimeClass(context, RawArg(0)) is { } cls:
                 {
                     var x0 = X0();
                     var type = context.P.TypeTable.Get(cls.TypeIndex);
@@ -390,7 +390,7 @@ public static partial class Il2CppLowering
                     CfgEdit.Relink(context.Fn);
                     return true;
                 }
-            case RuntimeRole.Box when Arg(0) is ClassOf boxCls:
+            case RuntimeRole.Box when RuntimeClass(context, RawArg(0)) is { } boxCls:
                 {
                     var x0 = X0();
                     var type = context.P.TypeTable.Get(boxCls.TypeIndex);
@@ -409,7 +409,7 @@ public static partial class Il2CppLowering
                     ReplaceWith(context, block, callStatement, x0 is null ? new ExprStmt(value) : new Assign(x0, value), keepOthers: x0, callStatement.Outputs);
                     return true;
                 }
-            case RuntimeRole.ArrayNew when Arg(0) is ClassOf arrCls:
+            case RuntimeRole.ArrayNew when RuntimeClass(context, RawArg(0)) is { } arrCls:
                 {
                     var x0 = X0();
                     var arrType = context.P.TypeTable.Get(arrCls.TypeIndex);
