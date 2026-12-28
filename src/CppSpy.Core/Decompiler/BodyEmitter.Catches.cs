@@ -14,7 +14,8 @@ public sealed partial class BodyEmitter
             return;
         }
         _sb.Write("catch (");
-        WriteTypeRef(type);
+        if (_m.ToCs(type).Name == "object") _sb.Write("global::System.Exception");
+        else WriteTypeRef(type);
         if (caught is not null)
         {
             _declared.Add(caught.Dst);
