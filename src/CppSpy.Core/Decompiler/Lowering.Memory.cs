@@ -16,8 +16,24 @@ public static partial class Il2CppLowering
         return ExprUtil.Map(expression, node =>
         {
             if (node is VarRef { Var.Def: Assign { Value: var valueExpression } } && IsAddressArithmetic(valueExpression)) return SeeAddress(valueExpression, depth - 1);
+            if (node is VarRef { Var.PhiDef: { } phi } && SameAddressInputs(phi, depth - 1) is { } shared) return shared;
             return node;
         });
+    }
+
+    internal static Expr? SameAddressInputs(PhiNode phi, int depth)
+    {
+        if (depth <= 0 || phi.Inputs.Count == 0) return null;
+        Expr? shared = null;
+        foreach (var input in phi.Inputs.Values)
+        {
+            if (input is VarRef { Var: var self } && self == phi.Dst) return null;
+            var seen = SeeAddress(input, depth);
+            if (seen is VarRef || !IsAddressArithmetic(seen)) return null;
+            if (shared is null) shared = seen;
+            else if (!shared.Equals(seen)) return null;
+        }
+        return shared;
     }
 
     private static bool IsAddressArithmetic(Expr expression) => expression switch
