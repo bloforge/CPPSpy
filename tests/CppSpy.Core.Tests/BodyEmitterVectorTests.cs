@@ -40,4 +40,28 @@ public class BodyEmitterVectorTests
         fields[1] = new FieldSlot { FieldIndex = 1, Owner = 0, Name = "y", Type = Int, Offset = 4, Size = 4 };
         Assert.False(BodyEmitter.LanesMatchConstructor(fields, 8, Parameters("x", "y"), 4));
     }
+
+    [Fact]
+    public void PartialStoreCoversTheLeadingFloatFields()
+    {
+        Assert.True(BodyEmitter.LanesMatchFields(Fields("x", "y", "z"), 8, 2));
+        Assert.True(BodyEmitter.LanesMatchFields(Fields("x", "y", "z"), 12, 4));
+    }
+
+    [Fact]
+    public void StorePastTheLastFieldIsRefused()
+    {
+        Assert.False(BodyEmitter.LanesMatchFields(Fields("x", "y", "z"), 16, 4));
+        Assert.False(BodyEmitter.LanesMatchFields(Fields("x", "y"), 8, 1));
+        Assert.False(BodyEmitter.LanesMatchFields(Fields("x", "y"), 6, 2));
+    }
+
+    [Fact]
+    public void StoreSpanningTheNextFieldNeedsAFloatAtEveryLane()
+    {
+        Assert.True(BodyEmitter.LeavesCoverLanes(new List<int> { 0x10, 0x14, 0x18, 0x1C }, 0x10, 16));
+        Assert.False(BodyEmitter.LeavesCoverLanes(new List<int> { -1, 0x10, 0x14, 0x18 }, 0x10, 16));
+        Assert.False(BodyEmitter.LeavesCoverLanes(new List<int> { 0x10, 0x14, 0x18 }, 0x10, 16));
+        Assert.False(BodyEmitter.LeavesCoverLanes(new List<int> { 0x10, 0x14, 0x1C, 0x20 }, 0x10, 16));
+    }
 }
