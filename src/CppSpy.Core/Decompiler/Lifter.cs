@@ -696,6 +696,12 @@ public sealed partial class Lifter
                 {
                     int rm = (int)((word >> 16) & 0x1F);
                     int lsb = (int)((word >> 10) & 0x3F);
+                    if (!sf && lsb > 31) return false;
+                    if (lsb == 0)
+                    {
+                        WriteInt(pc, rd, sf, ReadInt(rm, sf));
+                        return true;
+                    }
                     if (rn == rm)
                     {
                         WriteInt(pc, rd, sf, new Bin(BinOp.Ror, ReadInt(rn, sf), new Const(lsb, 32), width));

@@ -123,4 +123,25 @@ public class ScalarLiftTests
         Assert.Equal(new FConst(256, false), scaled.B);
         Assert.Equal(CvtKind.UIntToFloat, Assert.IsType<Cvt>(scaled.A).Kind);
     }
+
+    [Fact]
+    public void ExtractWithZeroShiftIsTheLowRegister()
+    {
+        Assert.Equal("extr x0, x1, x2, #0", Mnemonic(0x93C20020u));
+        var value = Assert.IsType<VarRef>(LiftedAssign(0x93C20020u, RegClass.Int).Value);
+        Assert.Equal(2, value.Var.Reg);
+    }
+
+    [Fact]
+    public void ExtractJoinsBothRegisters()
+    {
+        var joined = Assert.IsType<Bin>(LiftedAssign(0x93C22020u, RegClass.Int).Value);
+        Assert.Equal(BinOp.Or, joined.Op);
+        var high = Assert.IsType<Bin>(joined.A);
+        Assert.Equal(BinOp.Shl, high.Op);
+        Assert.Equal(56, Assert.IsType<Const>(high.B).Value);
+        var low = Assert.IsType<Bin>(joined.B);
+        Assert.Equal(BinOp.LShr, low.Op);
+        Assert.Equal(8, Assert.IsType<Const>(low.B).Value);
+    }
 }
