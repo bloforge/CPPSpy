@@ -1473,9 +1473,10 @@ public sealed partial class BodyEmitter
         }
         int prec = Prec(floatBinary);
         string op = floatBinary.Op switch { FOp.Add => "+", FOp.Sub => "-", FOp.Mul => "*", _ => "/" };
-        WriteExpr(floatBinary.A, prec);
+        var operandType = floatBinary.IsDouble ? CsType.Double : CsType.Single;
+        WriteExpected(floatBinary.A, operandType, prec);
         _sb.Write($" {op} ");
-        WriteExpr(floatBinary.B, prec + 1);
+        WriteExpected(floatBinary.B, operandType, prec + 1);
     }
 
     private void WriteFUn(FUn floatUnary)
