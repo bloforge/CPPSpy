@@ -9,6 +9,8 @@ internal static class ForEachFixture
     public const int GetEnumerator = 0, MoveNext = 1, Dispose = 2, Consume = 3, Other = 4;
     public const int CurrentField = 0;
 
+    public const int ObjectTypeIndex = 5;
+
     public static LoweringContext Context(IrFunction function)
     {
         var program = Program();
@@ -56,11 +58,14 @@ internal static class ForEachFixture
         string[] names = ["GetEnumerator", "MoveNext", "Dispose", "Consume", "Other"];
         int[] nameOffsets = names.Select(Add).ToArray();
         int current = Add("_current");
+        int objectName = Add("Object");
+        int systemName = Add("System");
         int literals = (int)strings.Length;
         var data = strings.ToArray();
 
         var methods = nameOffsets.Select((offset, i) => new MethodDef(offset, 0, -1, 0, 0, -1, 0x06000001u + (uint)i, 0, 0, 0xFFFF, 0)).ToArray();
         var type = new TypeDef(typeName, namespaceName, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, (ushort)methods.Length, 0, 1, 0, 0, 0, 0, 0, 0, 0x02000001);
+        var objectType = new TypeDef(objectName, systemName, ObjectTypeIndex, -1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x02000002);
         var metadata = new Il2CppMetadata
         {
             Version = 29,
@@ -70,7 +75,7 @@ internal static class ForEachFixture
             StringLiteralDataOffset = literals,
             DefaultDataOffset = 0,
             DefaultDataSize = 0,
-            Types = [type],
+            Types = [type, objectType],
             Methods = methods,
             Fields = [new FieldDef(current, 0, 0x04000001)],
             Parameters = [],
