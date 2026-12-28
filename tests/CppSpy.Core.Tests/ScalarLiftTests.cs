@@ -63,4 +63,20 @@ public class ScalarLiftTests
         Assert.Equal(CvtKind.FloatToBits, raw.Kind);
         Assert.Equal(bits, raw.FromBits);
     }
+
+    [Theory]
+    [InlineData(0x4EA00820u, "rev64 v0.4s, v1.4s", new[] { 1, 0, 3, 2 })]
+    [InlineData(0x0EA00820u, "rev64 v0.2s, v1.2s", new[] { 1, 0, -1, -1 })]
+    public void Rev64SwapsWordLanesInEachDoubleword(uint word, string text, int[] sources)
+    {
+        Assert.Equal(text, Mnemonic(word));
+        var pack = Assert.IsType<Pack>(LiftedAssign(word, RegClass.Float).Value);
+        for (int i = 0; i < 4; i++)
+        {
+            if (sources[i] < 0) { Assert.Equal(new FConst(0, false), pack.Lanes[i]); continue; }
+            var lane = Assert.IsType<Lane>(pack.Lanes[i]);
+            Assert.Equal(sources[i], lane.Index);
+            Assert.Equal(1, Assert.IsType<VarRef>(lane.Vec).Var.Reg);
+        }
+    }
 }

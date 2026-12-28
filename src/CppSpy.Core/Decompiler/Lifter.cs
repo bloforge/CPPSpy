@@ -1531,6 +1531,7 @@ public sealed partial class Lifter
                 if ((size & 1) != 0 || (size & 2) == 0) return false;
                 Func<int, Expr>? lane = (u, opcode) switch
                 {
+                    (false, 0b00000) => i => L(rn, i ^ 1),
                     (false, 0b01111) => i => new FUn(FOp.Abs, L(rn, i), false),
                     (true, 0b01111) => i => new FUn(FOp.Neg, L(rn, i), false),
                     (true, 0b11111) => i => new FUn(FOp.Sqrt, L(rn, i), false),
