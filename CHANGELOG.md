@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Recovered C# writes a field passed by ref or out, or used as the receiver of a struct method, as the field itself, such as `out leftControllerPrimaryButton`. Before, methods without struct locals got the raw address, such as `out this + 192`.
+
 ## 1.8.0 - 2026-12-27
 
 - A command followed by `--help` or `-h` prints the help. Before, it failed with "unknown option --help".
