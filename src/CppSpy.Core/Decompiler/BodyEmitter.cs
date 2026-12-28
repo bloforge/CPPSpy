@@ -16,6 +16,8 @@ public sealed partial class BodyEmitter
     private readonly Il2CppModel _m;
     private readonly Dictionary<Var, string> _names = new();
     private bool _inStore;
+    private CsType? _expected;
+    private (CsType? Expected, Expr? Value) _placeholder;
     private readonly Dictionary<Var, string> _original = new();
     private readonly HashSet<string> _used = new();
     private readonly HashSet<Var> _declared = new();
@@ -910,6 +912,7 @@ public sealed partial class BodyEmitter
             if (boolExpr is Select { IfTrue: Const { Value: 1 }, IfFalse: Const { Value: 0 } } select) { WriteExpr(Boolify(select.Cond), 0); return; }
             if (boolExpr is Select { IfTrue: Const { Value: 0 }, IfFalse: Const { Value: 1 } } negatedSelect) { WriteExpr(Simplify.Fold(new BoolNot(Boolify(negatedSelect.Cond))), 0); return; }
             if (boolExpr is Bin { Op: BinOp.And, B: Const { Value: 1 } } andBinary && TypeOf(StripWidth(andBinary.A)).Kind == CsKind.Bool) { WriteExpr(StripWidth(andBinary.A), 0); return; }
+            _expected = expected;
             WriteExpr(boolExpr, 0);
             return;
         }
@@ -936,6 +939,7 @@ public sealed partial class BodyEmitter
             WriteIntegerConstant(integerConstant, expected);
             return;
         }
+        _expected = expected;
         WriteExpr(expression, 2);
     }
 
@@ -1003,11 +1007,16 @@ public sealed partial class BodyEmitter
     private void WriteExpr(Expr expression, int minPrec)
     {
         DecompileBudget.Check();
+        var expected = _expected;
+        _expected = null;
         expression = Simplify.Fold(expression);
         int precedence = Prec(expression);
         bool paren = precedence < minPrec;
         if (paren) _sb.Write("(");
+        var outer = _placeholder;
+        _placeholder = (expected, expression);
         WriteExprCore(expression);
+        _placeholder = outer;
         if (paren) _sb.Write(")");
     }
 
@@ -1126,10 +1135,28 @@ public sealed partial class BodyEmitter
     {
         if (_compileSafe)
         {
-            _sb.Write("global::CppSpy.Unsupported(\"" + Constants.EscapeString("CPPSpy could not reconstruct " + reason) + "\")");
+            _sb.Write("global::CppSpy.Unsupported");
+            WritePlaceholderTypeArgument();
+            _sb.Write("(\"" + Constants.EscapeString("CPPSpy could not reconstruct " + reason) + "\")");
             return;
         }
         _sb.Write("throw new global::System.NotSupportedException(\"" + Constants.EscapeString("CPPSpy could not reconstruct " + reason) + "\")");
+    }
+
+    private void WritePlaceholderTypeArgument()
+    {
+        var (expected, value) = _placeholder;
+        if (PlaceholderType(expected, value is null ? CsType.Unknown : TypeOf(value)) is not { } type) return;
+        _sb.Write("<");
+        WriteType(type);
+        _sb.Write(">");
+    }
+
+    internal static CsType? PlaceholderType(CsType? expected, CsType actual)
+    {
+        var type = expected is { IsKnown: true } ? expected : actual;
+        if (!type.IsKnown || type.Kind is CsKind.Void or CsKind.Pointer) return null;
+        return type.Ref is null && type.Name.Length == 0 ? null : type;
     }
 
     private bool IsCallStatement(Expr value) => value switch
