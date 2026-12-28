@@ -25,6 +25,7 @@
 - Recovered C# carries values stored to stack slots across blocks when every path stores the same value, so more boxed constants and spilled values read as plain values instead of raw memory placeholders.
 - Float spills saved through a full vector register are narrowed to the float that is read back.
 - Integer and float constants stored into stack locals of the other kind are converted, so zero-initialized out floats no longer leave raw stores.
+- A register stored over an int field and padding of a struct local is written as field assignments.
 
 ## 1.8.0 - 2026-12-27
 
