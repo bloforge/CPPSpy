@@ -922,6 +922,7 @@ public sealed partial class Lifter
 
         if ((word & 0x5FE00000) == 0x5AC00000)
         {
+            if (((word >> 16) & 0x1F) != 0) return false;
             uint opcode = (word >> 10) & 0x3F;
             Expr a = ReadInt(rn, sf);
             switch (opcode)

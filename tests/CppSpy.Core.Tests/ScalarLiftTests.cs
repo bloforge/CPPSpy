@@ -144,4 +144,11 @@ public class ScalarLiftTests
         Assert.Equal(BinOp.LShr, low.Op);
         Assert.Equal(8, Assert.IsType<Const>(low.B).Value);
     }
+
+    [Fact]
+    public void PointerAuthenticationIsNotReadAsBitReverse()
+    {
+        Assert.Equal(UnOp.Rbit, Assert.IsType<Un>(LiftedAssign(0xDAC00020u, RegClass.Int).Value).Op);
+        Assert.Equal(1, Lift(0xDAC10020u, Ret).Unliftable);
+    }
 }
