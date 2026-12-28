@@ -594,7 +594,7 @@ public sealed partial class BodyEmitter
             if (!_declaresHere.Contains(assign) && _declared.Contains(assign.Dst) && TryWriteCompound(assign, asStatement: false)) continue;
             if (_declaresHere.Contains(assign) && _declared.Add(assign.Dst)) { WriteVarType(assign.Dst); _sb.Write(" "); }
             WriteVariable(assign.Dst); _sb.Write(" = ");
-            WriteCoerced(assign.Value, TypeOfVar(assign.Dst));
+            WriteCoerced(assign.Value, TypeOfVar(assign.Dst), DeclaredType(assign.Dst));
         }
     }
 
@@ -653,7 +653,7 @@ public sealed partial class BodyEmitter
                     var type = TypeOfVar(assign.Dst);
                     if (_declaresHere.Contains(assign) && _declared.Add(assign.Dst)) { WriteVarType(assign.Dst); _sb.Write(" "); }
                     WriteVariable(assign.Dst); _sb.Write(" = ");
-                    WriteCoerced(assign.Value, type);
+                    WriteCoerced(assign.Value, type, DeclaredType(assign.Dst));
                     _sb.Line(";");
                     break;
                 }
@@ -806,6 +806,14 @@ public sealed partial class BodyEmitter
         _sb.Write(variable.Def is Assign { Value: var assignedValue } && assignedValue.Bits == 32 ? "int" : "long");
     }
 
+    private CsType DeclaredType(Var variable)
+    {
+        var type = TypeOfVar(variable);
+        if (type.IsKnown) return type;
+        if (variable.Class == RegClass.Float) return variable.Bits == 64 ? CsType.Double : CsType.Single;
+        return variable.Def is Assign { Value: var assignedValue } && assignedValue.Bits == 32 ? CsType.Int32 : CsType.Int64;
+    }
+
     private void WriteTypeRef(TypeRef typeRef)
     {
         if (_cpp) CppNames.WriteType(_sb, _p, typeRef);
@@ -902,7 +910,7 @@ public sealed partial class BodyEmitter
         }
     }
 
-    private void WriteCoerced(Expr expression, CsType expected)
+    private void WriteCoerced(Expr expression, CsType expected, CsType? declared = null)
     {
         expression = Simplify.Fold(expression);
         if (expected.Kind == CsKind.Bool)
@@ -939,7 +947,7 @@ public sealed partial class BodyEmitter
             WriteIntegerConstant(integerConstant, expected);
             return;
         }
-        _expected = expected;
+        _expected = expected.IsKnown ? expected : declared;
         WriteExpr(expression, 2);
     }
 
