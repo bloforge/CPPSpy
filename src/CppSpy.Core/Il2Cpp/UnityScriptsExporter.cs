@@ -14,6 +14,15 @@ public static class UnityScriptsExporter
 {
     private static readonly UTF8Encoding Utf8NoBom = new(false);
     private const string AssemblyDefinitionName = "CppSpy.Generated";
+    private const string SupportFileName = "CppSpySupport.cs";
+
+    internal const string SupportSource = """
+        internal static class CppSpy
+        {
+            public static object Unsupported(string reason) => throw new global::System.NotSupportedException(reason);
+        }
+
+        """;
 
     public static Result<UnityScriptsExportResult> Export(
         Il2CppProgram program,
@@ -48,7 +57,7 @@ public static class UnityScriptsExporter
 
         var errors = new List<string>();
         var syntaxIssues = new List<CSharpSyntaxIssue>();
-        var usedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var usedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { SupportFileName };
         var exportedFiles = new List<string>();
         var roots = new SortedSet<int>();
 
@@ -105,6 +114,7 @@ public static class UnityScriptsExporter
         try
         {
             WriteAssemblyDefinition(outputFolder);
+            File.WriteAllText(Path.Combine(outputFolder, SupportFileName), SupportSource, Utf8NoBom);
             WriteReadme(outputFolder, includeBodies);
             WriteReport(outputFolder, exportedFiles, errors, syntaxIssues);
             WriteManifest(outputFolder, program.Meta.Version, includeBodies, exportedFiles);
