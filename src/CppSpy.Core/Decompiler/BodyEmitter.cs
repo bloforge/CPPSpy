@@ -1706,8 +1706,24 @@ public sealed partial class BodyEmitter
         _sb.Write("new ");
         if (makeStruct.Type.Ref is not null) WriteType(makeStruct.Type); else _sb.Write(makeStruct.Type.Name);
         _sb.Write("(");
-        WriteArgs(makeStruct.Parts);
+        if (HfaPartType(makeStruct) is { } partType)
+        {
+            for (int i = 0; i < makeStruct.Parts.Count; i++)
+            {
+                if (i > 0) _sb.Write(", ");
+                WriteExpected(makeStruct.Parts[i], partType, 2);
+            }
+        }
+        else WriteArgs(makeStruct.Parts);
         _sb.Write(")");
+    }
+
+    private CsType? HfaPartType(MakeStruct makeStruct)
+    {
+        if (makeStruct.Type.Ref is not { TypeDef: >= 0 } typeRef) return null;
+        var layout = _m.Layout(typeRef);
+        if (!layout.IsHfa || layout.HfaCount != makeStruct.Parts.Count) return null;
+        return layout.HfaDouble ? CsType.Double : CsType.Single;
     }
 
     private Expr? RebuildSource(MakeStruct makeStruct)
