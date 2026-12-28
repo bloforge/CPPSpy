@@ -10,5 +10,6 @@ public class UnityScriptsSupportTests
         Assert.Empty(CSharpSourceValidator.Validate(UnityScriptsExporter.SupportSource));
         Assert.Contains("static class CppSpy", UnityScriptsExporter.SupportSource, StringComparison.Ordinal);
         Assert.Contains("object Unsupported(string reason)", UnityScriptsExporter.SupportSource, StringComparison.Ordinal);
+        Assert.Contains("T Unsupported<T>(string reason)", UnityScriptsExporter.SupportSource, StringComparison.Ordinal);
     }
 }

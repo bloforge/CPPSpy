@@ -20,6 +20,8 @@ public static class UnityScriptsExporter
         internal static class CppSpy
         {
             public static object Unsupported(string reason) => throw new global::System.NotSupportedException(reason);
+
+            public static T Unsupported<T>(string reason) => throw new global::System.NotSupportedException(reason);
         }
 
         """;
