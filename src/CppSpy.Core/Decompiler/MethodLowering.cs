@@ -68,6 +68,7 @@ public static partial class Il2CppLowering
         new Optimizer(function).Run();
         CfgEdit.Simplify(function);
         new Optimizer(function).Run();
+        ForwardStackStores(context);
         DemoteStackSlots(context);
         new Optimizer(function).Run();
         InferTypes(context);
