@@ -1476,6 +1476,7 @@ public sealed partial class Lifter
     private bool LiftSimd(ulong pc, uint word)
     {
         if ((word & 0xBF000000) == 0x0C000000) return LiftStructure(pc, word);
+        if ((word & 0xBF000000) == 0x0D000000) return LiftSingleStructure(pc, word);
         int rd = (int)(word & 0x1F), rn = (int)((word >> 5) & 0x1F), rm = (int)((word >> 16) & 0x1F);
         bool q = ((word >> 30) & 1) != 0;
         int lanes = q ? 4 : 2;

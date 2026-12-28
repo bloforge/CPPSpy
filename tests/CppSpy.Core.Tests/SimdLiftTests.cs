@@ -250,4 +250,68 @@ public class SimdLiftTests
     {
         Assert.Equal(1, Lift(word, Ret).Unliftable);
     }
+
+    [Theory]
+    [InlineData(0x0D409020u, 1, false)]
+    [InlineData(0x4D408020u, 2, false)]
+    [InlineData(0x4D409020u, 3, false)]
+    [InlineData(0x0DDF9020u, 1, true)]
+    public void LoadLaneKeepsTheOtherLanes(uint word, int index, bool post)
+    {
+        Assert.Equal("ld1", Mnemonic(word));
+        AssertLifted(word);
+        var statements = Lift(word, Ret).Blocks.SelectMany(block => block.Stmts).ToList();
+        var assign = statements.OfType<Assign>().Single(a => a.Dst.Class == RegClass.Float);
+        var pack = Assert.IsType<Pack>(assign.Value);
+        for (int i = 0; i < 4; i++)
+        {
+            if (i == index)
+            {
+                var load = Assert.IsType<Load>(pack.Lanes[i]);
+                Assert.Equal(4, load.Bytes);
+                AssertAddress(load.Addr, 0);
+            }
+            else Assert.Equal(i, Assert.IsType<Lane>(pack.Lanes[i]).Index);
+        }
+        var moves = statements.OfType<Assign>().Where(a => a.Dst.Class == RegClass.Int).ToList();
+        if (!post)
+        {
+            Assert.Empty(moves);
+            return;
+        }
+        var add = Assert.IsType<Bin>(Assert.Single(moves).Value);
+        Assert.Equal(4, Assert.IsType<Const>(add.B).Value);
+    }
+
+    [Fact]
+    public void StoreLaneWritesOneWord()
+    {
+        Assert.Equal("st1", Mnemonic(0x4D008020u));
+        AssertLifted(0x4D008020u);
+        var store = Assert.Single(Lift(0x4D008020u, Ret).Blocks.SelectMany(block => block.Stmts).OfType<StoreStmt>());
+        Assert.Equal(4, store.Bytes);
+        Assert.Equal(2, Assert.IsType<Lane>(store.Value).Index);
+        AssertAddress(store.Address, 0);
+    }
+
+    [Theory]
+    [InlineData(0x4D40C820u, 4)]
+    [InlineData(0x0D40C820u, 2)]
+    public void LoadReplicateFillsTheLanes(uint word, int lanes)
+    {
+        Assert.Equal("ld1r", Mnemonic(word));
+        AssertLifted(word);
+        var assign = Lift(word, Ret).Blocks.SelectMany(block => block.Stmts).OfType<Assign>().Single(a => a.Dst.Class == RegClass.Float);
+        var pack = Assert.IsType<Pack>(assign.Value);
+        for (int i = 0; i < lanes; i++) AssertAddress(Assert.IsType<Load>(pack.Lanes[i]).Addr, 0);
+        for (int i = lanes; i < 4; i++) Assert.Equal(new FConst(0, false), pack.Lanes[i]);
+    }
+
+    [Theory]
+    [InlineData(0x0D405020u)]
+    [InlineData(0x0DC19020u)]
+    public void OtherLaneLoadsStayUnlifted(uint word)
+    {
+        Assert.Equal(1, Lift(word, Ret).Unliftable);
+    }
 }

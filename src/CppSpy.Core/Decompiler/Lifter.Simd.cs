@@ -177,4 +177,35 @@ public sealed partial class Lifter
         for (int i = 0; i < lanes; i++) Emit(new StoreStmt(Address(rn, 4 * i), new Lane(new VarRef(V(rt)), i), 4, true), pc);
         return true;
     }
+
+    private bool LiftSingleStructure(ulong pc, uint word)
+    {
+        bool post = ((word >> 23) & 1) != 0, load = ((word >> 22) & 1) != 0, q = ((word >> 30) & 1) != 0;
+        int rt = (int)(word & 0x1F), rn = (int)((word >> 5) & 0x1F), rm = (int)((word >> 16) & 0x1F);
+        uint opcode = (word >> 13) & 7, size = (word >> 10) & 3;
+        bool s = ((word >> 12) & 1) != 0;
+        if (((word >> 21) & 1) != 0 || (post ? rm != 31 : rm != 0)) return false;
+        if (opcode == 0b100 && size == 0)
+        {
+            int index = (q ? 2 : 0) | (s ? 1 : 0);
+            if (load)
+            {
+                var values = new List<Expr>();
+                for (int i = 0; i < 4; i++) values.Add(new Lane(new VarRef(V(rt)), i));
+                values[index] = new Load(Address(rn, 0), 4, false, true);
+                Emit(new Assign(V(rt), new Pack(values)), pc);
+            }
+            else Emit(new StoreStmt(Address(rn, 0), new Lane(new VarRef(V(rt)), index), 4, true), pc);
+        }
+        else if (opcode == 0b110 && size == 2 && load && !s)
+        {
+            var value = new Load(Address(rn, 0), 4, false, true);
+            var values = new List<Expr>();
+            for (int i = 0; i < 4; i++) values.Add(i < (q ? 4 : 2) ? value : new FConst(0, false));
+            Emit(new Assign(V(rt), new Pack(values)), pc);
+        }
+        else return false;
+        if (post) MoveBase(pc, rn, 4);
+        return true;
+    }
 }
