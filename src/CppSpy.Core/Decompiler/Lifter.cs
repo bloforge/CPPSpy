@@ -1348,6 +1348,21 @@ public sealed partial class Lifter
             return false;
         }
 
+        if ((word & 0x7F3E0000) == 0x1E180000 || (word & 0x7F3E0000) == 0x1E020000)
+        {
+            bool sf = (word >> 31) != 0, unsigned = ((word >> 16) & 1) != 0, toInt = ((word >> 19) & 1) != 0;
+            int fbits = 64 - (int)((word >> 10) & 0x3F);
+            if (!sf && fbits > 32) return false;
+            var scale = new FConst(Math.Pow(2, fbits), dbl);
+            if (toInt)
+            {
+                WriteInt(pc, rd, sf, new Cvt(unsigned ? CvtKind.FloatToUInt : CvtKind.FloatToSInt, new FBin(FOp.Mul, left, scale, dbl), sf ? 64 : 32, bits));
+                return true;
+            }
+            Emit(new Assign(V(rd), new FBin(FOp.Div, new Cvt(unsigned ? CvtKind.UIntToFloat : CvtKind.SIntToFloat, ReadInt(rn, sf), bits, sf ? 64 : 32), scale, dbl)), pc);
+            return true;
+        }
+
         if ((word & 0xFF207C00) == 0x1E204000 || (word & 0xFF207C00) == 0x1E204000)
         {
             uint opcode = (word >> 15) & 0x3F;

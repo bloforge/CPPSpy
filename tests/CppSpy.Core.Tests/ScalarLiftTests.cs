@@ -101,4 +101,26 @@ public class ScalarLiftTests
         Assert.Equal("fmul d0, d1, v2.d[1]", Mnemonic(0x5FC29820u));
         Assert.Equal(1, Lift(0x5FC29820u, Ret).Unliftable);
     }
+
+    [Fact]
+    public void FixedPointFloatToIntegerScalesBeforeConverting()
+    {
+        Assert.Equal("fcvtzs w0, s1, #8", Mnemonic(0x1E18E020u));
+        var conversion = Assert.IsType<Cvt>(Assert.IsType<Ext>(LiftedAssign(0x1E18E020u, RegClass.Int).Value).A);
+        Assert.Equal(CvtKind.FloatToSInt, conversion.Kind);
+        Assert.Equal(32, conversion.ToBits);
+        var scaled = Assert.IsType<FBin>(conversion.A);
+        Assert.Equal(FOp.Mul, scaled.Op);
+        Assert.Equal(new FConst(256, false), scaled.B);
+    }
+
+    [Fact]
+    public void FixedPointIntegerToFloatScalesAfterConverting()
+    {
+        Assert.Equal("ucvtf s0, w1, #8", Mnemonic(0x1E03E020u));
+        var scaled = Assert.IsType<FBin>(LiftedAssign(0x1E03E020u, RegClass.Float).Value);
+        Assert.Equal(FOp.Div, scaled.Op);
+        Assert.Equal(new FConst(256, false), scaled.B);
+        Assert.Equal(CvtKind.UIntToFloat, Assert.IsType<Cvt>(scaled.A).Kind);
+    }
 }
