@@ -912,6 +912,13 @@ public sealed partial class BodyEmitter
             WriteExpr(boolExpr, 0);
             return;
         }
+        if (expected.IsInteger && expected.Kind != CsKind.Bool && !_cpp && StripWidth(expression) is Bin { Op: BinOp.Or or BinOp.And or BinOp.Xor } && BoolOperand(expression, IsBoolTyped) is { } flag)
+        {
+            _sb.Write("(");
+            WriteExpr(flag, PrecTernary + 1);
+            _sb.Write(" ? 1 : 0)");
+            return;
+        }
         if (expected.Kind == CsKind.Ref && expression is Const { Value: 0 }) { _sb.Write(_cpp ? "NULL" : "null"); return; }
         if (expected.Kind == CsKind.Int && expected.Ref is { TypeDef: >= 0 } enumTypeRef && _p.Types[enumTypeRef.TypeDef].IsEnum && expression is Const enumConstant)
         {
