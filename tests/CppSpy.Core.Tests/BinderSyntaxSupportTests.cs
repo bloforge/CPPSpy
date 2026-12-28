@@ -84,6 +84,14 @@ public class BinderSyntaxSupportTests
     }
 
     [Fact]
+    public void Typed_unsupported_placeholder_is_reported_with_its_message()
+    {
+        var script = Bind("public class C { public int F() { int value = global::CppSpy.Unsupported<int>(\"CPPSpy could not reconstruct the load\"); return value; } }");
+
+        Assert.Contains(script.Diagnostics, d => d.Code == "SC0007" && d.Message == "CPPSpy could not reconstruct the load");
+    }
+
+    [Fact]
     public void Lock_binds_its_body_with_a_warning()
     {
         var script = Bind("public class C { public int f; public void F() { lock (this) { f = 1; } } }");
