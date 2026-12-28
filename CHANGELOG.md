@@ -24,6 +24,7 @@
 - Bitwise and, or and xor of flags are written as bool expressions, or as `cond ? 1 : 0` where an int is expected. Before, they were written as int expressions such as `(flag & 1)` in bool places.
 - Recovered C# carries values stored to stack slots across blocks when every path stores the same value, so more boxed constants and spilled values read as plain values instead of raw memory placeholders.
 - Float spills saved through a full vector register are narrowed to the float that is read back.
+- Integer and float constants stored into stack locals of the other kind are converted, so zero-initialized out floats no longer leave raw stores.
 
 ## 1.8.0 - 2026-12-27
 
