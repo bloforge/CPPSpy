@@ -110,6 +110,7 @@ public static partial class Il2CppLowering
     {
         if (ArrayEmptyCall(context, load) is { } empty) return empty;
         if (load.Addr is BoxedData boxedData) return new UnboxValue(boxedData.Obj, load.Bytes, load.Signed, load.IsFloat);
+        if (load.Addr is Const address && ReadOnlyConstant(context.Env.Image, (ulong)address.Value, load) is { } folded) return folded;
         var terms = Decompose(load.Addr);
         return LowerAccess(context, terms, load.Bytes, load.IsFloat, load.Signed, isStore: false);
     }
