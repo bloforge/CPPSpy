@@ -1632,9 +1632,11 @@ public sealed partial class Lifter
                 return true;
             }
 
-            if (!u && (word & 0xDFBFFC00) == 0x5E21D800 && ((word >> 22) & 1) == 0)
+            if ((word & 0xDFBFFC00) == 0x5E21D800)
             {
-                Set(new Cvt(CvtKind.SIntToFloat, new Cvt(CvtKind.FloatToBits, L(rn, 0), 32, 32), 32, 32));
+                int bits = ((word >> 22) & 1) != 0 ? 64 : 32;
+                Expr source = bits == 64 ? new Trunc(new VarRef(V(rn)), 64) : L(rn, 0);
+                Set(new Cvt(u ? CvtKind.UIntToFloat : CvtKind.SIntToFloat, new Cvt(CvtKind.FloatToBits, source, bits, bits), bits, bits));
                 return true;
             }
             return false;

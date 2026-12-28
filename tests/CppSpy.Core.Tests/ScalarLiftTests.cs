@@ -1,0 +1,66 @@
+using System.Buffers.Binary;
+using CppSpy.Core.Arch;
+using CppSpy.Core.Decompiler;
+
+namespace CppSpy.Core.Tests;
+
+public class ScalarLiftTests
+{
+    private const ulong Base = 0x100000;
+    private const uint Ret = 0xD65F03C0;
+
+    private static BinaryImage Image(uint[] words)
+    {
+        var raw = new byte[words.Length * 4];
+        for (int i = 0; i < words.Length; i++) BinaryPrimitives.WriteUInt32LittleEndian(raw.AsSpan(i * 4), words[i]);
+        return new BinaryImage
+        {
+            Path = "libil2cpp.so",
+            Sections = Array.Empty<Section>(),
+            Segments = new[] { new Segment("LOAD", Base, 0, (ulong)raw.Length, (ulong)raw.Length, "RX") },
+            Imports = Array.Empty<Symbol>(),
+            Exports = Array.Empty<Symbol>(),
+            Raw = raw,
+        };
+    }
+
+    private static IrFunction Lift(params uint[] words)
+    {
+        var result = new Lifter(Image(words)).Lift(Base, (ulong)words.Length * 4);
+        Assert.True(result.IsOk, result.Error);
+        return result.Value!;
+    }
+
+    private static string Mnemonic(uint word)
+    {
+        var instructions = Arm64Disassembler.Disassemble(BitConverter.GetBytes(word), Base);
+        Assert.Single(instructions);
+        return $"{instructions[0].Mnemonic} {instructions[0].OpStr}".Trim();
+    }
+
+    private static Assign LiftedAssign(uint word, RegClass destination)
+    {
+        var function = Lift(word, Ret);
+        Assert.Equal(0, function.Unliftable);
+        return function.Blocks.SelectMany(block => block.Stmts).OfType<Assign>().Single(a => a.Dst.Class == destination);
+    }
+
+    [Theory]
+    [InlineData(0x5E21D820u, "scvtf s0, s1", CvtKind.SIntToFloat, 32)]
+    [InlineData(0x5E61D820u, "scvtf d0, d1", CvtKind.SIntToFloat, 64)]
+    [InlineData(0x7E21D820u, "ucvtf s0, s1", CvtKind.UIntToFloat, 32)]
+    [InlineData(0x7E61D820u, "ucvtf d0, d1", CvtKind.UIntToFloat, 64)]
+    public void ScalarIntegerToFloatInVectorRegisterConvertsTheBits(uint word, string text, CvtKind kind, int bits)
+    {
+        Assert.Equal(text, Mnemonic(word));
+        var assign = LiftedAssign(word, RegClass.Float);
+        Assert.Equal(0, assign.Dst.Reg);
+        var conversion = Assert.IsType<Cvt>(assign.Value);
+        Assert.Equal(kind, conversion.Kind);
+        Assert.Equal(bits, conversion.ToBits);
+        Assert.Equal(bits, conversion.FromBits);
+        var raw = Assert.IsType<Cvt>(conversion.A);
+        Assert.Equal(CvtKind.FloatToBits, raw.Kind);
+        Assert.Equal(bits, raw.FromBits);
+    }
+}
