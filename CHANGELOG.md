@@ -29,6 +29,7 @@
 - Recovered C# lifts single-lane `ld1`/`st1` loads and stores and `ld1r` on 32-bit lanes. Before, they were inline assembly placeholders.
 - 32-bit integer vector add, sub, mul, min, max and compare instructions are lifted.
 - Packed float values written to Vector2, Vector3, Vector4, Color and Quaternion print as a constructor call, a copy of the source value, or `default`, and partial vector stores are split into per-field writes. Before, they printed as unsupported expressions that throw.
+- Recovered Unity scripts write placeholders as `CppSpy.Unsupported<T>(...)` with the expected type where it is known, so they compile in more places. Before, every placeholder returned `object`.
 
 ## 1.8.0 - 2026-12-27
 
