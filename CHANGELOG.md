@@ -17,6 +17,7 @@
 - Recovered C# no longer writes a partial copy of a struct field as an assignment of the whole struct, which was wrong.
 - Locals that hold a generic instance such as `List<Vector3>` keep that type when a call on them was seen first, so inlined `List.Add` writes `items[size] = value` instead of a raw store.
 - Custom attributes in metadata 29 and later are read from the right assembly. Before, a method or field could show attributes from another assembly that used the same token.
+- Compile-safe C# writes legal names for generic parameters of compiler-generated types and for `typeof` arguments in attributes.
 
 ## 1.8.0 - 2026-12-27
 
