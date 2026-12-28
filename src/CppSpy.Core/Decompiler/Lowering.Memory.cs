@@ -173,15 +173,15 @@ public static partial class Il2CppLowering
             int elemSize = context.Model.SizeOf(elementType, out _, out bool known);
             if (!known || elemSize <= 0 || terms.Constant < 0x20) return null;
             long rest = terms.Constant - 0x20;
-            if (scaled.Count == 0)
-                return rest % elemSize == 0 ? new ArrayElem(baseExpr, new Const(rest / elemSize), bytes, isFloat) : null;
-            if (scaled.Count == 1 && scaled[0].Coeff == elemSize && rest % elemSize == 0)
-            {
-                Expr index = StripIndex(scaled[0].Expr);
-                if (rest != 0) index = new Bin(BinOp.Add, index, new Const(rest / elemSize), 64);
-                return new ArrayElem(baseExpr, index, bytes, isFloat);
-            }
-            return null;
+            if (scaled.Count > 1 || (scaled.Count == 1 && scaled[0].Coeff != elemSize)) return null;
+            Expr elementIndex = scaled.Count == 0 ? new Const(rest / elemSize) : StripIndex(scaled[0].Expr);
+            if (scaled.Count == 1 && rest >= elemSize) elementIndex = new Bin(BinOp.Add, elementIndex, new Const(rest / elemSize), 64);
+            int within = (int)(rest % elemSize);
+            if (!IsStructElement(context, elementType) || (within == 0 && bytes == elemSize))
+                return within == 0 ? new ArrayElem(baseExpr, elementIndex, bytes, isFloat) : null;
+            var elementPath = FieldPath(context, context.Model.Layout(elementType), within, bytes, new List<FieldSlot>());
+            if (elementPath is null || (isStore && elementPath[^1].Size != bytes)) return null;
+            return FieldChain(new ArrayElem(baseExpr, elementIndex, elemSize, false), elementPath, bytes);
         }
 
         if (typeReference.Code == Et.String)
@@ -219,6 +219,9 @@ public static partial class Il2CppLowering
             result = new FieldAccess(result, path[i].FieldIndex, i == path.Count - 1 ? bytes : path[i].Size);
         return result;
     }
+
+    private static bool IsStructElement(LoweringContext context, TypeRef elementType) =>
+        elementType.Code is Et.ValueType or Et.GenericInst && elementType.IsValueType && elementType.TypeDef >= 0 && !context.P.Types[elementType.TypeDef].IsEnum;
 
     private static Expr StripIndex(Expr expression)
     {
