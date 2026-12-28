@@ -10,6 +10,7 @@
 - Scalar fmul, fmla and fmls of a double by the low element of a vector register decompile.
 - Fixed-point fcvtzs, fcvtzu, scvtf and ucvtf decompile to a scaled conversion.
 - extr with a shift of 0 decompiles to a plain copy. Before, it was read as an or of both registers.
+- Pointer authentication instructions are no longer decompiled as rbit, rev, clz or cls.
 
 ## 1.8.0 - 2026-12-27
 
