@@ -130,12 +130,13 @@ public sealed class MethodLifter
         var program = Env.Program;
         if (methodIndex < 0 || methodIndex >= program.Methods.Length) return Result<LoweringContext>.Fail($"no such method {methodIndex}");
         var method = program.Methods[methodIndex];
-        if (method.Address == 0) return Result<LoweringContext>.Fail($"method {method.Name} has no native code (abstract, interface or stripped)");
-        ulong size = sizeOf?.Invoke(method.Address) ?? Env.Image.FunctionAt(method.Address)?.Size ?? 0;
+        ulong address = method.Address != 0 ? method.Address : Env.Model.SharedCodeAddress(methodIndex);
+        if (address == 0) return Result<LoweringContext>.Fail($"method {method.Name} has no native code (abstract, interface or stripped)");
+        ulong size = sizeOf?.Invoke(address) ?? Env.Image.FunctionAt(address)?.Size ?? 0;
         if (size == 0) return Result<LoweringContext>.Fail($"size of method {method.Name} is unknown");
 
-        GenericMethodInfo? generic = ResolveGenericMethod(program.GenericMethodsByAddress, method.Address, methodIndex);
-        var lowered = DecompilerPipeline.Lower(Env.Image, method.Address, size, Env.NoReturn);
+        GenericMethodInfo? generic = method.Address != 0 ? ResolveGenericMethod(program.GenericMethodsByAddress, address, methodIndex) : null;
+        var lowered = DecompilerPipeline.Lower(Env.Image, address, size, Env.NoReturn);
         if (!lowered.IsOk) return Result<LoweringContext>.Fail(lowered.Error!);
 
         var context = new LoweringContext
@@ -151,8 +152,12 @@ public sealed class MethodLifter
         {
             return Result<LoweringContext>.Fail("decompilation failed: " + (Environment.GetEnvironmentVariable("CPPSPY_DEBUG") is null ? expression.Message : expression.ToString()));
         }
+        if (method.Address == 0 && !IsPlainSharedBody(context.Fn, target => IsReceiverCall(program, Env.GenericOf(target.GenericIndex)))) return Result<LoweringContext>.Fail($"shared generic code of {method.Name} uses runtime type lookups");
         return Result<LoweringContext>.Ok(context);
     }
+
+    private static bool IsReceiverCall(Il2CppProgram program, GenericMethodInfo? generic) =>
+        generic is { MethodArgs.Length: 0 } && generic.MethodDefIndex >= 0 && generic.MethodDefIndex < program.Methods.Length && !program.Methods[generic.MethodDefIndex].IsStatic;
 
     internal static bool IsPlainSharedBody(IrFunction function, Func<ManagedTarget, bool> plainGenericCall)
     {
