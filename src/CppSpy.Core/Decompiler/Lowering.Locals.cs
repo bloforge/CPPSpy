@@ -137,6 +137,11 @@ public static partial class Il2CppLowering
                         storeBlock.Stmts[i] = new Assign(local.Var, store.Value) { Addr = store.Addr, Block = storeBlock };
                         changed = true;
                     }
+                    else if (relative == 0 && store.Bytes == local.Size && !local.IsStruct && ReinterpretConstant(store.Value, store.Bytes, local.IsFloat, false) is { } converted)
+                    {
+                        storeBlock.Stmts[i] = new Assign(local.Var, converted) { Addr = store.Addr, Block = storeBlock };
+                        changed = true;
+                    }
                     else if (local.IsStruct)
                     {
                         var terms = new AddressTerms { Constant = relative };

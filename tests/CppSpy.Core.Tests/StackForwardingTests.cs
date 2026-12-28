@@ -74,4 +74,13 @@ public class StackForwardingTests
         var consumed = Assert.IsType<FConst>(((CallExpr)((ExprStmt)block.Stmts[^2]).Value).Args[0]);
         Assert.Equal(0.05f, (float)consumed.Value);
     }
+
+    [Fact]
+    public void ReinterpretsConstantsForTheOtherRegisterKind()
+    {
+        Assert.Equal(new FConst(0, false), Il2CppLowering.ReinterpretConstant(new Const(0, 32), 4, true, false));
+        Assert.Equal(new FConst(1, true), Il2CppLowering.ReinterpretConstant(new Const(0x3FF0000000000000), 8, true, false));
+        Assert.Equal(new Const(0x3F800000), Simplify.Fold(Il2CppLowering.ReinterpretConstant(new FConst(1, false), 4, false, false)!));
+        Assert.Null(Il2CppLowering.ReinterpretConstant(new VarRef(Local("value")), 4, true, false));
+    }
 }

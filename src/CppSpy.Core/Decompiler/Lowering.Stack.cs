@@ -15,7 +15,7 @@ public static partial class Il2CppLowering
             {
                 statement.MapExprs(e => ExprUtil.Map(e, node =>
                 {
-                    if (node is Load { Addr: StackAddr b } m && known.TryGetValue((b.Offset, m.Bytes), out var bits) && bits.IsFloat != m.IsFloat && ReinterpretConstant(bits.Value, m) is { } reinterpreted) return reinterpreted;
+                    if (node is Load { Addr: StackAddr b } m && known.TryGetValue((b.Offset, m.Bytes), out var bits) && bits.IsFloat != m.IsFloat && ReinterpretConstant(bits.Value, m.Bytes, m.IsFloat, m.Signed) is { } reinterpreted) return reinterpreted;
                     if (node is Load { Addr: StackAddr a } l && known.TryGetValue((a.Offset, l.Bytes), out var k) && k.IsFloat == l.IsFloat)
                     {
                         if (l.IsFloat) return k.Value;
@@ -88,12 +88,12 @@ public static partial class Il2CppLowering
         return stable;
     }
 
-    internal static Expr? ReinterpretConstant(Expr value, Load load) => (Simplify.Fold(value), load.Bytes) switch
+    internal static Expr? ReinterpretConstant(Expr value, int bytes, bool isFloat, bool signed) => (Simplify.Fold(value), bytes) switch
     {
-        (Const constant, 4) when load.IsFloat => new FConst(BitConverter.Int32BitsToSingle((int)constant.Value), false),
-        (Const constant, 8) when load.IsFloat => new FConst(BitConverter.Int64BitsToDouble(constant.Value), true),
-        (FConst { IsDouble: false } single, 4) when !load.IsFloat => new Ext(load.Signed, 32, new Const(BitConverter.SingleToInt32Bits((float)single.Value) & 0xFFFFFFFFL, 32)),
-        (FConst { IsDouble: true } wide, 8) when !load.IsFloat => new Const(BitConverter.DoubleToInt64Bits(wide.Value)),
+        (Const constant, 4) when isFloat => new FConst(BitConverter.Int32BitsToSingle((int)constant.Value), false),
+        (Const constant, 8) when isFloat => new FConst(BitConverter.Int64BitsToDouble(constant.Value), true),
+        (FConst { IsDouble: false } single, 4) when !isFloat => new Ext(signed, 32, new Const(BitConverter.SingleToInt32Bits((float)single.Value) & 0xFFFFFFFFL, 32)),
+        (FConst { IsDouble: true } wide, 8) when !isFloat => new Const(BitConverter.DoubleToInt64Bits(wide.Value)),
         _ => null,
     };
 
