@@ -61,6 +61,9 @@ public class SimdLiftTests
         Select select => EvaluateCondition(select.Cond, registers) ? EvaluateLane(select.IfTrue, registers) : EvaluateLane(select.IfFalse, registers),
         Const constant => unchecked((uint)constant.Value),
         Cvt { Kind: CvtKind.FloatToBits } bits => EvaluateLane(bits.A, registers),
+        Bin { Op: BinOp.Add } add => EvaluateLane(add.A, registers) + EvaluateLane(add.B, registers),
+        Bin { Op: BinOp.Sub } sub => EvaluateLane(sub.A, registers) - EvaluateLane(sub.B, registers),
+        Bin { Op: BinOp.Mul } mul => EvaluateLane(mul.A, registers) * EvaluateLane(mul.B, registers),
         Bin { Op: BinOp.And } and => EvaluateLane(and.A, registers) & EvaluateLane(and.B, registers),
         Bin { Op: BinOp.Or } or => EvaluateLane(or.A, registers) | EvaluateLane(or.B, registers),
         Bin { Op: BinOp.Xor } xor => EvaluateLane(xor.A, registers) ^ EvaluateLane(xor.B, registers),
@@ -79,12 +82,29 @@ public class SimdLiftTests
     private static bool EvaluateCondition(Expr condition, Dictionary<int, uint[]> registers)
     {
         var cmp = Assert.IsType<Cmp>(condition);
+        if (!cmp.IsFloat) return EvaluateIntegerCondition(cmp, registers);
         float a = BitConverter.UInt32BitsToSingle(EvaluateLane(cmp.A, registers)), b = BitConverter.UInt32BitsToSingle(EvaluateLane(cmp.B, registers));
         return cmp.Cc switch
         {
             Cc.Eq => a == b,
             Cc.Ge => a >= b,
             Cc.Gt => a > b,
+            _ => throw new InvalidOperationException($"unexpected condition {cmp.Cc}"),
+        };
+    }
+
+    private static bool EvaluateIntegerCondition(Cmp cmp, Dictionary<int, uint[]> registers)
+    {
+        uint a = EvaluateLane(cmp.A, registers), b = EvaluateLane(cmp.B, registers);
+        return cmp.Cc switch
+        {
+            Cc.Eq => a == b,
+            Cc.Gt => (int)a > (int)b,
+            Cc.Ge => (int)a >= (int)b,
+            Cc.Lt => (int)a < (int)b,
+            Cc.Hi => a > b,
+            Cc.Hs => a >= b,
+            Cc.Lo => a < b,
             _ => throw new InvalidOperationException($"unexpected condition {cmp.Cc}"),
         };
     }
@@ -311,6 +331,41 @@ public class SimdLiftTests
     [InlineData(0x0D405020u)]
     [InlineData(0x0DC19020u)]
     public void OtherLaneLoadsStayUnlifted(uint word)
+    {
+        Assert.Equal(1, Lift(word, Ret).Unliftable);
+    }
+
+    private static readonly Dictionary<int, uint[]> IntegerInputs = new()
+    {
+        [1] = new uint[] { 5, 0xFFFFFFFE, 7, 0x80000000 },
+        [2] = new uint[] { 3, 1, 7, 1 },
+    };
+
+    [Theory]
+    [InlineData(0x4EA28420u, "add", new uint[] { 8, 0xFFFFFFFF, 14, 0x80000001 })]
+    [InlineData(0x6EA28420u, "sub", new uint[] { 2, 0xFFFFFFFD, 0, 0x7FFFFFFF })]
+    [InlineData(0x4EA29C20u, "mul", new uint[] { 15, 0xFFFFFFFE, 49, 0x80000000 })]
+    [InlineData(0x4EA26420u, "smax", new uint[] { 5, 1, 7, 1 })]
+    [InlineData(0x6EA26420u, "umax", new uint[] { 5, 0xFFFFFFFE, 7, 0x80000000 })]
+    [InlineData(0x4EA26C20u, "smin", new uint[] { 3, 0xFFFFFFFE, 7, 0x80000000 })]
+    [InlineData(0x6EA26C20u, "umin", new uint[] { 3, 1, 7, 1 })]
+    [InlineData(0x6EA28C20u, "cmeq", new uint[] { 0, 0, 0xFFFFFFFF, 0 })]
+    [InlineData(0x4EA23420u, "cmgt", new uint[] { 0xFFFFFFFF, 0, 0, 0 })]
+    [InlineData(0x4EA23C20u, "cmge", new uint[] { 0xFFFFFFFF, 0, 0xFFFFFFFF, 0 })]
+    [InlineData(0x6EA23420u, "cmhi", new uint[] { 0xFFFFFFFF, 0xFFFFFFFF, 0, 0xFFFFFFFF })]
+    [InlineData(0x6EA23C20u, "cmhs", new uint[] { 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF })]
+    [InlineData(0x0EA26420u, "smax", new uint[] { 5, 1, 0, 0 })]
+    public void IntegerLanesMatchTheArmManual(uint word, string mnemonic, uint[] expected)
+    {
+        Assert.Equal(mnemonic, Mnemonic(word));
+        AssertLifted(word);
+        Assert.Equal(expected, Evaluate(word, IntegerInputs));
+    }
+
+    [Theory]
+    [InlineData(0x4EE28420u)]
+    [InlineData(0x4E628420u)]
+    public void IntegerLanesOfOtherSizesStayUnlifted(uint word)
     {
         Assert.Equal(1, Lift(word, Ret).Unliftable);
     }

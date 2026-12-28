@@ -208,4 +208,34 @@ public sealed partial class Lifter
         if (post) MoveBase(pc, rn, 4);
         return true;
     }
+
+    private bool LiftIntegerLanes(ulong pc, uint word)
+    {
+        int rd = (int)(word & 0x1F), rn = (int)((word >> 5) & 0x1F), rm = (int)((word >> 16) & 0x1F);
+        bool q = ((word >> 30) & 1) != 0, u = ((word >> 29) & 1) != 0;
+        Func<Expr, Expr, Expr>? lane = (u, (word >> 11) & 0x1F) switch
+        {
+            (false, 0b10000) => (n, m) => new Bin(BinOp.Add, n, m, 32),
+            (true, 0b10000) => (n, m) => new Bin(BinOp.Sub, n, m, 32),
+            (false, 0b10011) => (n, m) => new Bin(BinOp.Mul, n, m, 32),
+            (false, 0b01100) => (n, m) => new Select(new Cmp(Cc.Gt, n, m, 32), n, m),
+            (true, 0b01100) => (n, m) => new Select(new Cmp(Cc.Hi, n, m, 32), n, m),
+            (false, 0b01101) => (n, m) => new Select(new Cmp(Cc.Lt, n, m, 32), n, m),
+            (true, 0b01101) => (n, m) => new Select(new Cmp(Cc.Lo, n, m, 32), n, m),
+            (true, 0b10001) => (n, m) => LaneMask(Cc.Eq, n, m),
+            (false, 0b00110) => (n, m) => LaneMask(Cc.Gt, n, m),
+            (false, 0b00111) => (n, m) => LaneMask(Cc.Ge, n, m),
+            (true, 0b00110) => (n, m) => LaneMask(Cc.Hi, n, m),
+            (true, 0b00111) => (n, m) => LaneMask(Cc.Hs, n, m),
+            _ => null,
+        };
+        if (lane is null) return false;
+        var lanes = new List<Expr>();
+        for (int i = 0; i < (q ? 4 : 2); i++) lanes.Add(new Cvt(CvtKind.BitsToFloat, lane(Bits(new Lane(new VarRef(V(rn)), i)), Bits(new Lane(new VarRef(V(rm)), i))), 32, 32));
+        while (lanes.Count < 4) lanes.Add(new FConst(0, false));
+        Emit(new Assign(V(rd), new Pack(lanes)), pc);
+        return true;
+    }
+
+    private static Expr LaneMask(Cc cc, Expr a, Expr b) => new Select(new Cmp(cc, a, b, 32), new Const(-1, 32), new Const(0, 32));
 }

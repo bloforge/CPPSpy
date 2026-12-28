@@ -1521,6 +1521,7 @@ public sealed partial class Lifter
                 }
                 if (opcode == 0b00011) return LiftVectorLogic(pc, word);
                 if (opcode is 0b11100 or 0b11101 && (size & 1) == 0) return LiftCompare(pc, word);
+                if (size == 2 && opcode < 0b11000) return LiftIntegerLanes(pc, word);
                 if (opcode < 0b11000 || (size & 1) != 0) return false;
                 bool hi = (size & 2) != 0;
                 Func<int, Expr>? lane = null;
