@@ -459,13 +459,13 @@ public static partial class Il2CppLowering
             foreach (var statement in block.Stmts)
             {
                 bool rewritten = false;
-                statement.MapExprs(e => ExprUtil.Map(e, n => n is CallExpr call ? RewriteElementAddresses(context, RewriteFieldAddresses(context, call, ref rewritten), ref rewritten) : n));
+                statement.MapExprs(e => ExprUtil.Map(e, n => n is CallExpr call ? RewriteMemberAddresses(context, RewriteFieldAddresses(context, call, ref rewritten), ref rewritten) : n));
                 changed |= rewritten;
             }
         return changed;
     }
 
-    private static Expr RewriteElementAddresses(LoweringContext context, Expr expression, ref bool changed)
+    private static Expr RewriteMemberAddresses(LoweringContext context, Expr expression, ref bool changed)
     {
         if (expression is not CallExpr callExpression) return expression;
         var kinds = FrameArguments(context, callExpression);
@@ -473,20 +473,28 @@ public static partial class Il2CppLowering
         for (int k = 0; k < kinds.Length; k++)
         {
             if (kinds[k] is not { ByValue: false } info || callExpression.Args[k] is AddrOf or StackAddr or Const) continue;
-            var terms = Decompose(callExpression.Args[k]);
-            if (terms.Terms.Count is < 1 or > 2 || terms.Constant < 0x20) continue;
-            if (terms.Terms.FirstOrDefault(t => t.Coeff == 1 && IsObjectLike(TypeOf(context, t.Expr))).Expr is not { } receiver) continue;
-            if (TypeOf(context, receiver) is not { Kind: CsKind.Ref, Ref: { Code: Et.SzArray, Element: { } element } }) continue;
-            int size = context.Model.SizeOf(Unref(info.Type), out _, out bool known);
-            if (!known || size <= 0 || context.Model.SizeOf(element, out _, out _) != size) continue;
-            var lowered = LowerAccess(context, terms, size, element.Code is Et.R4 or Et.R8, false, isStore: false, allowPack: false);
-            if (lowered is not ArrayElem elementAccess || !ReferenceEquals(elementAccess.Array, receiver) || !SameStorage(context.Model.ToCs(element), StorageOf(context, Unref(info.Type)))) continue;
+            var parameterType = Unref(info.Type);
+            int size = context.Model.SizeOf(parameterType, out _, out bool known);
+            if (!known || size <= 0 || MemberAt(context, Decompose(callExpression.Args[k]), size) is not { } member) continue;
+            if (!SameStorage(TypeOf(context, member), StorageOf(context, parameterType))) continue;
             arguments ??= callExpression.Args.ToList();
-            arguments[k] = new AddrOf(elementAccess);
+            arguments[k] = new AddrOf(member);
         }
         if (arguments is null) return callExpression;
         changed = true;
         return callExpression with { Args = arguments };
+    }
+
+    private static Expr? MemberAt(LoweringContext context, AddressTerms terms, int size)
+    {
+        if (terms.Terms is [{ Expr: StaticBase, Coeff: 1 }])
+            return LowerAccess(context, terms, size, false, false, isStore: false, allowPack: false) is { } member and (StaticFieldAccess or FieldAccess) ? member : null;
+        if (terms.Terms.Count is < 1 or > 2 || terms.Constant < 0x20) return null;
+        if (terms.Terms.FirstOrDefault(t => t.Coeff == 1 && IsObjectLike(TypeOf(context, t.Expr))).Expr is not { } receiver) return null;
+        if (TypeOf(context, receiver) is not { Kind: CsKind.Ref, Ref: { Code: Et.SzArray, Element: { } element } }) return null;
+        if (context.Model.SizeOf(element, out _, out _) != size) return null;
+        var lowered = LowerAccess(context, terms, size, element.Code is Et.R4 or Et.R8, false, isStore: false, allowPack: false);
+        return lowered is ArrayElem elementAccess && ReferenceEquals(elementAccess.Array, receiver) ? elementAccess : null;
     }
 
     internal static bool SameStorage(CsType field, CsType parameter)
