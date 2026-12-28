@@ -444,13 +444,16 @@ public static partial class Il2CppLowering
             for (int i = 0; i < block.Stmts.Count; i++)
             {
                 if (block.Stmts[i] is not StoreStmt { IsLValue: false, IsFloat: true, Bytes: 8 or 16, Value: VarRef { Var: var variable } } store) continue;
-                if (variable.Def is not Assign { Value: Load { IsFloat: true } load } definition || definition.Block != block || load.Bytes != store.Bytes) continue;
-                int defAt = block.Stmts.IndexOf(definition);
-                if (defAt < 0 || defAt > i) continue;
-
-                bool clear = true;
+                if (variable.Def is not Assign { Value: Load { IsFloat: true } load } definition || load.Bytes != store.Bytes) continue;
+                int defAt = definition.Block == block ? block.Stmts.IndexOf(definition) : -1;
+                bool clear = defAt >= 0 && defAt < i;
                 for (int k = defAt + 1; k < i && clear; k++) clear = block.Stmts[k] is Assign assign && !ExprUtil.HasCall(assign.Value) || StoresToOtherLocal(context, block.Stmts[k], load);
-                if (!clear || CountUses(context.Fn, variable) != 1) continue;
+                if (CountUses(context.Fn, variable) != 1) continue;
+                if (!clear)
+                {
+                    if (SplitCopiedLoad(context, block, store, definition, load)) changed = true;
+                    continue;
+                }
 
                 var sourceTerms = TermsOf(context, load.Addr);
                 var destinationTerms = TermsOf(context, store.Address);
@@ -497,6 +500,38 @@ public static partial class Il2CppLowering
             }
         }
         return changed;
+    }
+
+    private static bool SplitCopiedLoad(LoweringContext context, Block block, StoreStmt store, Assign definition, Load load)
+    {
+        if (definition.Block is not { } loadBlock || loadBlock.Stmts.IndexOf(definition) is not (>= 0 and var defAt)) return false;
+        var sourceTerms = TermsOf(context, load.Addr);
+        var destinationTerms = TermsOf(context, store.Address);
+        var fields = CopiedFields(context, destinationTerms, store.Bytes) ?? CopiedFields(context, sourceTerms, store.Bytes);
+        if (fields is null) return false;
+        var loads = new List<Stmt>();
+        var stores = new List<Stmt>();
+        foreach (var (field, relative) in fields)
+        {
+            var sourceOffsetTerms = new AddressTerms { Constant = sourceTerms.Constant + relative };
+            sourceOffsetTerms.Terms.AddRange(sourceTerms.Terms);
+            var destinationOffsetTerms = new AddressTerms { Constant = destinationTerms.Constant + relative };
+            destinationOffsetTerms.Terms.AddRange(destinationTerms.Terms);
+            var sourceAccess = LowerAccess(context, sourceOffsetTerms, field.Size, field.IsFloat, false, isStore: false, allowPack: false);
+            var destinationAccess = LowerAccess(context, destinationOffsetTerms, field.Size, field.IsFloat, false, isStore: true, allowPack: false);
+            if (sourceAccess is null || destinationAccess is null) return false;
+            var part = new Var(field.IsFloat ? RegClass.Float : RegClass.Int, definition.Dst.Reg, definition.Dst.Version) { Bits = Math.Max(32, field.Size * 8) };
+            var partLoad = new Assign(part, sourceAccess) { Addr = definition.Addr, Block = loadBlock };
+            part.Def = partLoad;
+            loads.Add(partLoad);
+            stores.Add(new StoreStmt(destinationAccess, new VarRef(part), field.Size, field.IsFloat) { IsLValue = true, Addr = store.Addr, Block = block });
+        }
+        loadBlock.Stmts.RemoveAt(defAt);
+        loadBlock.Stmts.InsertRange(defAt, loads);
+        int at = block.Stmts.IndexOf(store);
+        block.Stmts.RemoveAt(at);
+        block.Stmts.InsertRange(at, stores);
+        return true;
     }
 
     private static AddressTerms TermsOf(LoweringContext context, Expr address)
