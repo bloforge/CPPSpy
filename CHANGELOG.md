@@ -13,6 +13,7 @@
 - Pointer authentication instructions are no longer decompiled as rbit, rev, clz or cls.
 - Recovered C# decompiles methods of generic classes and generic methods from their shared code for reference types when that code needs no runtime type lookups. Before, every such method had a placeholder body. Methods whose shared code looks up types at run time say so in their placeholder.
 - Recovered C# writes fields inside struct array elements as `arr[i].field`. Before, the access stayed a raw memory store or load.
+- Struct copies between object fields that the compiler interleaved with other code are written as one field copy per member. Before, they stayed raw memory stores.
 
 ## 1.8.0 - 2026-12-27
 
