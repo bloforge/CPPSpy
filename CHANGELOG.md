@@ -6,6 +6,7 @@
 - Primitive fields passed by ref or out, and int fields used as a `ToString` receiver, are written as the field.
 - Array elements and static struct fields passed by ref, or used as a struct method receiver, are written as `arr[i]` and `s_field` instead of a raw address.
 - Scalar scvtf and ucvtf on vector registers, single and double, decompile to casts. Before, they were printed as inline assembly.
+- rev64 on 32-bit lanes decompiles to a lane swap.
 
 ## 1.8.0 - 2026-12-27
 
