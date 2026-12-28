@@ -11,6 +11,7 @@
 - Fixed-point fcvtzs, fcvtzu, scvtf and ucvtf decompile to a scaled conversion.
 - extr with a shift of 0 decompiles to a plain copy. Before, it was read as an or of both registers.
 - Pointer authentication instructions are no longer decompiled as rbit, rev, clz or cls.
+- Recovered C# decompiles methods of generic classes and generic methods from their shared code for reference types when that code needs no runtime type lookups. Before, every such method had a placeholder body. Methods whose shared code looks up types at run time say so in their placeholder.
 
 ## 1.8.0 - 2026-12-27
 
