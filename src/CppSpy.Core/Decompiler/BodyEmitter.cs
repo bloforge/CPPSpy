@@ -858,6 +858,8 @@ public sealed partial class BodyEmitter
             case Select select: return new Select(Boolify(select.Cond), select.IfTrue, select.IfFalse);
             case Bin { Op: BinOp.Xor, B: Const { Value: 1 } } toggle when TypeOf(StripWidth(toggle.A)).Kind == CsKind.Bool:
                 return Simplify.Fold(new BoolNot(StripWidth(toggle.A)));
+            case Bin { Op: BinOp.Or or BinOp.And or BinOp.Xor } or Ext or Trunc when StripWidth(expression) is Bin { Op: BinOp.Or or BinOp.And or BinOp.Xor } && BoolOperand(expression, IsBoolTyped) is { } logicalBool:
+                return logicalBool;
             case Ext or Trunc or Bin { Op: BinOp.And, B: Const { Value: 1 } }:
                 {
                     var inner = StripWidth(expression is Bin binary ? binary.A : expression);
@@ -867,6 +869,23 @@ public sealed partial class BodyEmitter
         }
         return expression;
     }
+
+    private bool IsBoolTyped(Expr expression) => TypeOf(expression).Kind == CsKind.Bool;
+
+    internal static Expr? BoolOperand(Expr expression, Func<Expr, bool> isBool)
+    {
+        var inner = StripWidth(expression);
+        return inner switch
+        {
+            Select { IfTrue: Const { Value: 1 }, IfFalse: Const { Value: 0 } } select when IsBoolShaped(select.Cond, isBool) => select.Cond,
+            Select { IfTrue: Const { Value: 0 }, IfFalse: Const { Value: 1 } } select when IsBoolShaped(select.Cond, isBool) => new BoolNot(select.Cond),
+            Bin { Op: BinOp.Or or BinOp.And or BinOp.Xor } logical when BoolOperand(logical.A, isBool) is { } left && BoolOperand(logical.B, isBool) is { } right => new Bin(logical.Op, left, right, logical.Width),
+            _ when IsBoolShaped(inner, isBool) => inner,
+            _ => null,
+        };
+    }
+
+    private static bool IsBoolShaped(Expr expression, Func<Expr, bool> isBool) => expression is Cmp or BoolAnd or BoolOr or BoolNot or BoolConst || isBool(expression);
 
     private static Expr StripWidth(Expr expression)
     {
