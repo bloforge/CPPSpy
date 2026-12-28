@@ -19,6 +19,7 @@ public enum RuntimeRole
     TypeGetObject,
     ResolveIcall,
     Other,
+    MemoryBarrier,
 }
 
 public sealed record RoleInfo(RuntimeRole Role, string Name);
@@ -28,6 +29,7 @@ public sealed class RuntimeRoles
     private readonly BinaryImage _image;
     private readonly Dictionary<ulong, RoleInfo> _byTerminal = new();
     private readonly ConcurrentDictionary<ulong, ulong> _terminal = new();
+    private readonly ConcurrentDictionary<ulong, RoleInfo?> _shapes = new();
 
     private static readonly Dictionary<string, RuntimeRole> Known = new()
     {
@@ -73,7 +75,79 @@ public sealed class RuntimeRoles
     public RoleInfo? Lookup(ulong address)
     {
         ulong terminal = _terminal.GetOrAdd(address, Terminal);
-        return _byTerminal.GetValueOrDefault(terminal);
+        return _byTerminal.GetValueOrDefault(terminal) ?? _shapes.GetOrAdd(terminal, Shape);
+    }
+
+    private RoleInfo? Shape(ulong address)
+    {
+        var words = ReadWords(address, ShapeWords * 4);
+        if (IsMemoryBarrier(words)) return new RoleInfo(RuntimeRole.MemoryBarrier, MemoryBarrierName);
+        if (IsExceptionRaise(words, address, ImportName)) return new RoleInfo(RuntimeRole.Throw, RaiseName);
+        if (RaiseStubTarget(words, address) is { } target && IsExceptionRaise(ReadWords(target, ShapeWords * 4), target, ImportName)) return new RoleInfo(RuntimeRole.Throw, RaiseName);
+        return null;
+    }
+
+    private string? ImportName(ulong address)
+    {
+        if (_image.FunctionAt(address) is { IsPlt: true } function && function.Addr == address)
+            return function.Name.EndsWith("@plt", StringComparison.Ordinal) ? function.Name[..^4] : function.Name;
+        foreach (var import in _image.Imports)
+            if (import.PltAddr == address) return import.Name;
+        return null;
+    }
+
+    private const int ShapeWords = 16;
+    private const string MemoryBarrierName = "il2cpp_codegen_memory_barrier";
+    internal const string RaiseName = "il2cpp_codegen_raise_exception";
+    private const uint DmbIsh = 0xD5033BBF;
+    private const uint PushLink = 0xF81F0FFE;
+    private const uint MoveEightToW0 = 0x52800100;
+
+    internal static bool IsMemoryBarrier(IReadOnlyList<uint> words) =>
+        words.Count >= 2 && words[0] == DmbIsh && A64.IsRet(words[1]);
+
+    internal static ulong? RaiseStubTarget(IReadOnlyList<uint> words, ulong address)
+    {
+        if (words.Count == 0 || words[0] != PushLink) return null;
+        for (int i = 1; i < words.Count; i++)
+        {
+            uint word = words[i];
+            if (A64.IsBl(word)) return A64.BranchTarget(address + (ulong)(i * 4), word);
+            if ((word & 0xFFC07FFF) != 0xA9007C1F && (word & 0xFFC003FF) != 0xF900001F) return null;
+        }
+        return null;
+    }
+
+    internal static bool IsExceptionRaise(IReadOnlyList<uint> words, ulong address, Func<ulong, string?> importName)
+    {
+        int saved = -1;
+        bool called = false, allocated = false, stored = false;
+        for (int i = 0; i < words.Count; i++)
+        {
+            uint word = words[i];
+            if (A64.IsRet(word) || A64.IsBr(word) || A64.IsB(word) || A64.IsBCond(word) || A64.IsCbzCbnz(word) || A64.IsTbzTbnz(word)) return false;
+            if (A64.IsBl(word))
+            {
+                string? name = A64.BranchTarget(address + (ulong)(i * 4), word) is { } target ? importName(target) : null;
+                if (name == "__cxa_throw") return stored;
+                if (saved < 0 || allocated) return false;
+                if (name == "__cxa_allocate_exception")
+                {
+                    if (i == 0 || words[i - 1] != MoveEightToW0 || (called && saved is < 19 or > 28)) return false;
+                    allocated = true;
+                }
+                else called = true;
+                continue;
+            }
+            if (saved < 0)
+            {
+                if ((word & 0xFFFFFFE0) == 0xAA0003E0 && (word & 31) is not (0 or 31)) saved = (int)(word & 31);
+                continue;
+            }
+            if (allocated && !stored && word == (0xF9000000 | (uint)saved)) { stored = true; continue; }
+            if ((word & 31) == saved) return false;
+        }
+        return false;
     }
 
     public RuntimeRole RoleOf(ulong address) => Lookup(address)?.Role ?? RuntimeRole.None;
