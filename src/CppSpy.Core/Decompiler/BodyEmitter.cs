@@ -879,6 +879,8 @@ public sealed partial class BodyEmitter
         {
             Select { IfTrue: Const { Value: 1 }, IfFalse: Const { Value: 0 } } select when IsBoolShaped(select.Cond, isBool) => select.Cond,
             Select { IfTrue: Const { Value: 0 }, IfFalse: Const { Value: 1 } } select when IsBoolShaped(select.Cond, isBool) => new BoolNot(select.Cond),
+            Bin { Op: BinOp.Xor, B: Const { Value: 1 } } toggle when BoolOperand(toggle.A, isBool) is { } toggled => new BoolNot(toggled),
+            Bin { Op: BinOp.And, B: Const { Value: 1 } } masked when BoolOperand(masked.A, isBool) is { } maskedBool => maskedBool,
             Bin { Op: BinOp.Or or BinOp.And or BinOp.Xor } logical when BoolOperand(logical.A, isBool) is { } left && BoolOperand(logical.B, isBool) is { } right => new Bin(logical.Op, left, right, logical.Width),
             _ when IsBoolShaped(inner, isBool) => inner,
             _ => null,

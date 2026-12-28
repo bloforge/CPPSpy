@@ -29,4 +29,12 @@ public class BodyEmitterBoolTests
         Assert.Null(BodyEmitter.BoolOperand(new Bin(BinOp.Or, AsInt(Left), new Const(5, 32), 32), _ => false));
         Assert.Null(BodyEmitter.BoolOperand(new Bin(BinOp.Or, new Select(new Const(7, 32), new Const(1, 32), new Const(0, 32)), AsInt(Right), 32), _ => false));
     }
+
+    [Fact]
+    public void ToggledAndMaskedFlagsBecomeBool()
+    {
+        var toggled = new Bin(BinOp.Xor, AsInt(Right), new Const(1, 32), 32);
+        var result = BodyEmitter.BoolOperand(new Bin(BinOp.And, new Bin(BinOp.And, AsInt(Left), new Const(1, 32), 32), toggled, 32), _ => false);
+        Assert.Equal(new Bin(BinOp.And, Left, new BoolNot(Right), 32), result);
+    }
 }
