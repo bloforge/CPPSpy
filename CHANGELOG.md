@@ -36,6 +36,7 @@
 - Recovered P/Invoke methods are written as `[DllImport("module", EntryPoint = "name")] static extern` declarations, with the library and entry point read from the method's code. Before, their bodies were the IL2CPP marshalling stub full of placeholders.
 - The decompiler no longer keeps caller-saved registers x2 to x17 across calls, so stale values such as generic method handles no longer show up in recovered code.
 - Finding functions that never return no longer depends on which methods were decompiled first or in parallel, so identical runs give identical output. Before, a throw helper was sometimes treated as returning, and the same class could come out differently between runs.
+- Catch handlers with no type check are recovered as plain catch blocks instead of `__cxa_begin_catch` and `__cxa_end_catch` placeholders, and a catch of `object` that keeps its variable is written as `catch (System.Exception x)`.
 
 ## 1.8.0 - 2026-12-27
 
