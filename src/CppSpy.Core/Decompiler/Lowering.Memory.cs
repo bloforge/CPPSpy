@@ -443,10 +443,10 @@ public static partial class Il2CppLowering
         {
             for (int i = 0; i < block.Stmts.Count; i++)
             {
-                if (block.Stmts[i] is not StoreStmt { IsLValue: false, IsFloat: true, Bytes: 8 or 16, Value: VarRef { Var: var variable } } store) continue;
-                if (variable.Def is not Assign { Value: Load { IsFloat: true } load } definition || load.Bytes != store.Bytes) continue;
+                if (block.Stmts[i] is not StoreStmt { IsLValue: false, Bytes: 8 or 16, Value: VarRef { Var: var variable } } store || (!store.IsFloat && store.Bytes != 8)) continue;
+                if (variable.Def is not Assign { Value: Load load } definition || load.IsFloat != store.IsFloat || load.Bytes != store.Bytes) continue;
                 int defAt = definition.Block == block ? block.Stmts.IndexOf(definition) : -1;
-                bool clear = defAt >= 0 && defAt < i;
+                bool clear = store.IsFloat && defAt >= 0 && defAt < i;
                 for (int k = defAt + 1; k < i && clear; k++) clear = block.Stmts[k] is Assign assign && !ExprUtil.HasCall(assign.Value) || StoresToOtherLocal(context, block.Stmts[k], load);
                 if (CountUses(context.Fn, variable) != 1) continue;
                 if (!clear)
