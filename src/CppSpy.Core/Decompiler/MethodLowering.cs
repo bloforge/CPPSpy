@@ -153,4 +153,28 @@ public sealed class MethodLifter
         }
         return Result<LoweringContext>.Ok(context);
     }
+
+    internal static bool IsPlainSharedBody(IrFunction function, Func<ManagedTarget, bool> plainGenericCall)
+    {
+        foreach (var block in function.Blocks)
+        {
+            foreach (var statement in block.Stmts)
+            {
+                DecompileBudget.Check();
+                switch (statement)
+                {
+                    case AsmStmt: return false;
+                    case StoreStmt store when !store.IsLValue || store.Value is Const: return false;
+                    case CallStmt { Target: IndirectTarget }: return false;
+                    case CallStmt { Target: ManagedTarget { GenericIndex: >= 0 } target } when !plainGenericCall(target): return false;
+                    case Return { Value: Const }: return false;
+                    case Assign { Value: ArrayElem }: return false;
+                }
+                bool raw = false;
+                foreach (var operand in statement.Operands()) ExprUtil.Visit(operand, e => raw |= e is Load or NewValue { GenericIndex: >= 0 } or CallExpr { Target: IndirectTarget } || e is CallExpr { Target: ManagedTarget { GenericIndex: >= 0 } target } && !plainGenericCall(target));
+                if (raw) return false;
+            }
+        }
+        return true;
+    }
 }
