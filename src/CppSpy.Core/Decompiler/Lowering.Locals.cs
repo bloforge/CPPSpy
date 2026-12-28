@@ -149,6 +149,7 @@ public static partial class Il2CppLowering
                         var lvalue = LowerAccess(context, terms, store.Bytes, store.IsFloat, false, isStore: true);
                         if (lvalue is not null) { store.Address = lvalue; store.IsLValue = true; changed = true; }
                         else if (SplitConstantIntoLocal(context, storeBlock, i, store, local, relative)) { i--; changed = true; }
+                        else if (SplitValueIntoLocal(context, storeBlock, i, store, local, relative)) { i--; changed = true; }
                         else if (Simplify.Fold(store.Value) is Const { Value: 0 } or FConst { Value: 0 } or Undef)
                         {
                             storeBlock.Stmts.RemoveAt(i--);
@@ -267,6 +268,34 @@ public static partial class Il2CppLowering
         block.Stmts.RemoveAt(index);
         block.Stmts.InsertRange(index, stores);
         return true;
+    }
+
+    private static bool SplitValueIntoLocal(LoweringContext context, Block block, int index, StoreStmt store, StackLocal local, int relative)
+    {
+        if (SplitValue(store, LeafLayout(context.Model.Layout(local.Type), context.Model.Layout), relative, local.Offset, block) is not { } stores) return false;
+        block.Stmts.RemoveAt(index);
+        block.Stmts.InsertRange(index, stores);
+        return true;
+    }
+
+    internal static List<Stmt>? SplitValue(StoreStmt store, TypeLayout layout, int relative, long localOffset, Block block)
+    {
+        if (store.IsFloat || store.Bytes is < 2 or > 8) return null;
+        var value = Simplify.Fold(store.Value);
+        bool fromStruct = value is StructPart;
+        if (!fromStruct && !(value is VarRef { Var: { Class: RegClass.Int } variable } && variable.Bits >= store.Bytes * 8)) return null;
+        int end = relative + store.Bytes;
+        var parts = layout.Instance.Where(f => f.Offset < end && relative < f.Offset + f.Size).ToList();
+        if (parts.Count == 0 || parts.Any(f => f.Offset < relative || f.Offset + f.Size > end || f.IsFloat || !f.Type.IsPrimitive || f.Size is not (1 or 2 or 4 or 8) || f.Size >= store.Bytes || !fromStruct && f.Type.Code is Et.Boolean or Et.Char)) return null;
+        if (parts.Any(f => f.Offset != relative) && value is StructPart or VarRef { Var.Def: Assign { Value: Load or FieldAccess } }) return null;
+        var stores = new List<Stmt>();
+        foreach (var field in parts)
+        {
+            int shift = (field.Offset - relative) * 8;
+            Expr shifted = shift == 0 ? value : new Bin(BinOp.LShr, value, new Const(shift), 64);
+            stores.Add(new StoreStmt(new StackAddr(localOffset + field.Offset), new Trunc(shifted, field.Size * 8), field.Size) { Addr = store.Addr, Block = block });
+        }
+        return stores;
     }
 
     private static VarRef? RootVar(Expr expression)
