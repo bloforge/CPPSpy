@@ -220,6 +220,7 @@ public sealed class CSharpWriter
     {
         foreach (var attribute in _attributes.Describe(token, _p.Types[typeDef].ImageIndex))
         {
+            if (CompileSafe && Decompiler.ExtensionMethods.IsExtensionAttribute(attribute)) continue;
             if (!AttributeNoise.IsHidden(attribute, target)) _sb.Line(attribute);
         }
     }
@@ -466,6 +467,10 @@ public sealed class CSharpWriter
         method.Def.ParameterCount == 0 ? _p.TypeTable.Get(method.Def.ReturnType)
             : _p.TypeTable.Get(_p.Meta.Parameters[method.Def.ParameterStart + method.Def.ParameterCount - 1].TypeIndex);
 
+    private bool IsWrittenExtension(TypeInfo typeInfo, MethodInfo method) =>
+        CompileSafe && method.IsStatic && method.Def.ParameterCount > 0 && typeInfo.IsAbstract && typeInfo.IsSealed && typeInfo.DeclaringIndex < 0 && typeInfo.Def.GenericContainerIndex < 0
+        && Decompiler.ExtensionMethods.HasAttribute(_attributes.Describe(method.Def.Token, typeInfo.ImageIndex));
+
     private void EmitMethod(int typeDef, MethodInfo method)
     {
         var definition = method.Def;
@@ -493,6 +498,7 @@ public sealed class CSharpWriter
             if (genericParameters.Count > 0) _sb.Write("<" + string.Join(", ", genericParameters.Select(Identifier)) + ">");
         }
         _sb.Write("(");
+        if (IsWrittenExtension(typeInfo, method)) _sb.Write("this ");
         WriteParameters(method);
         _sb.Write(")");
         WriteMethodConstraints(method);
