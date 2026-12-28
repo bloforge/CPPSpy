@@ -102,4 +102,62 @@ public class CatchPadsTests
 
         Assert.False(CatchPads.Run(shape.Context));
     }
+
+    private static (LoweringContext Context, Block Pad, Block Body, Var Caught) BuildUntyped(bool load)
+    {
+        var function = new IrFunction { Addr = 0x1000 };
+        var pointer = Local("pointer");
+        var caught = Local("caught");
+        var entry = Block(function, 0x1000);
+        var done = Block(function, 0x1010);
+        var pad = Block(function, 0x1030, HandlerKind.Catch);
+        var body = Block(function, 0x1040);
+        entry.Unwind = pad;
+        Add(entry, new ExprStmt(Call(Other)));
+        Add(entry, new Jump(done));
+        Add(done, new Return());
+        Add(pad, new Assign(pointer, Native(0x9000, Exception(), Selector())));
+        if (load) Add(pad, new Assign(caught, new Load(new VarRef(pointer), 8)));
+        Add(pad, new ExprStmt(Native(0x9010, new VarRef(pointer))));
+        Add(pad, new Jump(body));
+        if (load) Add(body, new ExprStmt(Call(Consume, new VarRef(caught))));
+        Add(body, new Jump(done));
+        CfgEdit.PruneUnreachable(function);
+        return (Context(function), pad, body, caught);
+    }
+
+    [Fact]
+    public void PadWithNoTypeCheckBecomesCatchOfObject()
+    {
+        var (context, pad, body, caught) = BuildUntyped(load: true);
+
+        Assert.True(CatchPads.Run(context));
+
+        Assert.Equal(ObjectTypeIndex, pad.CatchType);
+        var assign = Assert.IsType<Assign>(pad.Stmts[0]);
+        Assert.Same(caught, assign.Dst);
+        Assert.Equal(Lifter.ExceptionName, Assert.IsType<Intrinsic>(assign.Value).Name);
+        Assert.Same(body, Assert.IsType<Jump>(pad.Stmts[1]).Target);
+        Assert.Equal(2, body.Stmts.Count);
+    }
+
+    [Fact]
+    public void PadWithNoTypeCheckAndNoValueBecomesPlainCatch()
+    {
+        var (context, pad, body, _) = BuildUntyped(load: false);
+
+        Assert.True(CatchPads.Run(context));
+
+        Assert.Equal(ObjectTypeIndex, pad.CatchType);
+        Assert.Same(body, Assert.IsType<Jump>(Assert.Single(pad.Stmts)).Target);
+    }
+
+    [Fact]
+    public void PadWhoseEndCallTakesAnotherValueIsLeftAlone()
+    {
+        var (context, pad, _, _) = BuildUntyped(load: false);
+        pad.Stmts[1] = new ExprStmt(Native(0x9010, new Const(0))) { Addr = pad.Addr, Block = pad };
+
+        Assert.False(CatchPads.Run(context));
+    }
 }

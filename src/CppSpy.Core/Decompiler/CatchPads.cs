@@ -6,7 +6,7 @@ internal static class CatchPads
 {
     private const string AssignableName = "il2cpp_class_is_assignable_from";
 
-    private sealed record Pad(Block Entry, List<Block> Chain, List<Block> Trampolines, Block Accept, Block Reject, int TypeIndex, Assign? Caught, Stmt End, Block? Relay);
+    private sealed record Pad(Block Entry, List<Block> Chain, List<Block> Trampolines, Block Accept, int TypeIndex, Assign? Caught, Stmt End, Block? Relay);
 
     public static bool Run(LoweringContext context)
     {
@@ -31,6 +31,7 @@ internal static class CatchPads
     private static Pad? Match(LoweringContext context, Block entry)
     {
         var start = Dispatched(entry, out var exception) ?? entry;
+        if (Untyped(context, entry, start, exception) is { } untyped) return untyped;
         if (start.Stmts is not [Assign { Value: CallExpr { Target: DirectTarget or NativeTarget, Args: [var first, ..] } beginCall } begin, ..] || !IsException(first, exception)) return null;
         var pointer = begin.Dst;
         var chain = start == entry ? new List<Block> { entry } : new List<Block> { entry, start };
@@ -51,11 +52,36 @@ internal static class CatchPads
         if (assigns.Count(assign => assign != check && ExprUtil.HasCall(assign.Value)) > 1 || ClassIndex(context, classArg, assigns) is not { } typeIndex) return null;
         if (Branches(test, check.Dst) is not var (accept, reject)) return null;
 
-        if (accept.Handler != HandlerKind.None || accept.Preds.Count != 1 || reject.Preds.Count != 1 || Cfg.NormalSuccessorsOf(reject).Any()) return null;
+        if (reject.Preds.Count != 1 || Cfg.NormalSuccessorsOf(reject).Any()) return null;
         var caught = accept.Stmts.Count > 0 && accept.Stmts[0] is Assign { Value: Load { Bytes: 8, Addr: VarRef { Var: var read } } } load && read == pointer ? load : null;
         int at = caught is null ? 0 : 1;
         if (at >= accept.Stmts.Count || accept.Stmts[at] is not ExprStmt { Value: CallExpr { Target: DirectTarget or NativeTarget } endCall } end || endCall.Target == beginCall.Target) return null;
+        return Finish(context, entry, start, chain, accept, typeIndex, caught, end);
+    }
 
+    private static Pad? Untyped(LoweringContext context, Block entry, Block start, Var? exception)
+    {
+        if (ObjectIndex(context.P) is not { } typeIndex || start.Term is not Jump { Target: var accept }) return null;
+        var chain = start == entry ? new List<Block> { entry } : new List<Block> { entry, start };
+        var body = start.Stmts.Take(start.Stmts.Count - 1).ToArray();
+        if (body is [ExprStmt { Value: CallExpr { Target: DirectTarget or NativeTarget, Args: [CallExpr { Target: DirectTarget or NativeTarget, Args: [var nested, ..] } inner, ..] } outer } both]
+            && outer.Target != inner.Target && IsException(nested, exception))
+            return Finish(context, entry, start, chain, accept, typeIndex, null, both);
+        if (body is not [Assign { Value: CallExpr { Target: DirectTarget or NativeTarget, Args: [var first, ..] } beginCall } begin, .. var rest] || !IsException(first, exception)) return null;
+        var caught = rest is [Assign { Value: Load { Bytes: 8, Addr: VarRef { Var: var read } } } load, ..] && read == begin.Dst ? load : null;
+        if (rest.Length != (caught is null ? 1 : 2) || rest[^1] is not ExprStmt { Value: CallExpr { Target: DirectTarget or NativeTarget, Args: [VarRef { Var: var ended }, ..] } endCall } end) return null;
+        return ended == begin.Dst && endCall.Target != beginCall.Target ? Finish(context, entry, start, chain, accept, typeIndex, caught, end) : null;
+    }
+
+    private static int? ObjectIndex(Il2CppProgram program)
+    {
+        int definition = program.TypeTable.ObjectDef;
+        return definition >= 0 && definition < program.Meta.Types.Length ? program.Meta.Types[definition].ByvalTypeIndex : null;
+    }
+
+    private static Pad? Finish(LoweringContext context, Block entry, Block start, List<Block> chain, Block accept, int typeIndex, Assign? caught, Stmt end)
+    {
+        if (accept.Handler != HandlerKind.None || accept.Preds.Count != 1 || chain.Contains(accept)) return null;
         Block? relay = null;
         if (start != entry)
         {
@@ -64,7 +90,7 @@ internal static class CatchPads
             if (relay is null && !FinallyPads.IsNoise([foreign], FinallyPads.NormalWorld(context.Fn), [.. chain, accept], entry, start, [])) return null;
         }
         var trampolines = entry.Preds.Where(predecessor => IsTrampoline(predecessor, entry)).ToList();
-        return new Pad(entry, chain, trampolines, accept, reject, typeIndex, caught, end, relay);
+        return new Pad(entry, chain, trampolines, accept, typeIndex, caught, end, relay);
     }
 
     private static Block? Dispatched(Block entry, out Var? exception)
