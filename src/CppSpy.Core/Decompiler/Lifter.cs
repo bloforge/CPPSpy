@@ -539,6 +539,7 @@ public sealed partial class Lifter
         call.Outputs.Add(X(0));
         call.Outputs.Add(X(1));
         for (int i = 0; i < 4; i++) call.Outputs.Add(V(i));
+        for (int i = 2; i < 18; i++) call.Outputs.Add(X(i));
         return call;
     }
 
