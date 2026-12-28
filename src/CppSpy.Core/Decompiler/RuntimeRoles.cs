@@ -152,19 +152,19 @@ public sealed class NoReturnOracle : ILiftContext
 
     public bool IsFunctionStart(ulong address) => _image.FunctionAt(address) is { } function && function.Addr == address;
 
-    public bool IsNoReturn(ulong address) => IsNoReturn(address, 0);
+    public bool IsNoReturn(ulong address) => _memo.GetOrAdd(address, start => IsNoReturn(start, 0, new Dictionary<ulong, bool>()));
 
-    private bool IsNoReturn(ulong address, int depth)
+    private bool IsNoReturn(ulong address, int depth, Dictionary<ulong, bool> memo)
     {
-        if (_memo.TryGetValue(address, out bool known)) return known;
+        if (memo.TryGetValue(address, out bool known)) return known;
         if (depth > 10) return false;
-        _memo[address] = false;
-        bool result = Analyze(address, depth);
-        _memo[address] = result;
+        memo[address] = false;
+        bool result = Analyze(address, depth, memo);
+        memo[address] = result;
         return result;
     }
 
-    private bool Analyze(ulong address, int depth)
+    private bool Analyze(ulong address, int depth, Dictionary<ulong, bool> memo)
     {
         if (_roles?.Lookup(address) is { Role: RuntimeRole.Throw }) return true;
         var function = _image.FunctionAt(address);
@@ -196,7 +196,7 @@ public sealed class NoReturnOracle : ILiftContext
                 {
                     ulong target = A64.BranchTarget(pc, word)!.Value;
                     if (target >= start && target < end) { pc = target; continue; }
-                    if (!IsNoReturn(target, depth + 1)) return false;
+                    if (!IsNoReturn(target, depth + 1, memo)) return false;
                     break;
                 }
                 if (A64.IsBCond(word) || A64.IsCbzCbnz(word) || A64.IsTbzTbnz(word))
@@ -208,7 +208,7 @@ public sealed class NoReturnOracle : ILiftContext
                 if (A64.IsBl(word))
                 {
                     ulong callTarget = A64.BranchTarget(pc, word)!.Value;
-                    if (IsNoReturn(callTarget, depth + 1)) break;
+                    if (IsNoReturn(callTarget, depth + 1, memo)) break;
                 }
                 pc += 4;
             }
