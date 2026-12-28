@@ -15,6 +15,7 @@
 - Recovered C# writes fields inside struct array elements as `arr[i].field`. Before, the access stayed a raw memory store or load.
 - Struct copies between object fields that the compiler interleaved with other code are written as one field copy per member. Before, they stayed raw memory stores.
 - Recovered C# no longer writes a partial copy of a struct field as an assignment of the whole struct, which was wrong.
+- Locals that hold a generic instance such as `List<Vector3>` keep that type when a call on them was seen first, so inlined `List.Add` writes `items[size] = value` instead of a raw store.
 
 ## 1.8.0 - 2026-12-27
 
